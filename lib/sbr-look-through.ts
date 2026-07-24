@@ -1,12 +1,15 @@
 import { economicSleeveTicker } from "@/lib/instrument-identity"
-import { FUND_COMPANY_WEIGHTS, FUND_SECTOR_WEIGHTS } from "@/lib/fund-weights"
+import { FUND_COMPANY_WEIGHTS, FUND_SECTOR_WEIGHTS, FUND_WEIGHTS_AS_OF } from "@/lib/fund-weights"
 
 // SBR look-through. These fund-level coefficients are planning estimates and must
 // carry an as-of date; actual portfolio weights always come from the owner account.
-// Governed funds only (VWRA/EQAC/SMH/BTC/DBMFE/A35). Baselines refreshed 2026-07-16
-// from the same fact sheets as lib/look-through.ts; the daily Yahoo refresh
-// (lib/look-through-refresh.ts) supersedes them at runtime for the equity funds.
-export const SBR_WEIGHTS_AS_OF = "2026-07-16"
+// Governed funds only (VWRA/EQAC/SMH/BTC/DBMFE/A35). Baselines come from the same
+// fact sheets as lib/look-through.ts, so the as-of date is the same single source
+// (lib/fund-weights.ts) rather than a second hand-set date that can drift from it —
+// two engines sharing one weight table previously carried two different "as of"
+// dates. The daily Yahoo refresh (lib/look-through-refresh.ts) supersedes them at
+// runtime for the equity funds.
+export const SBR_WEIGHTS_AS_OF = FUND_WEIGHTS_AS_OF
 
 // Alternate exchange lines of the same instrument (EQQQ→EQAC, SEMI→SMH, IBIT/GBTC→BTC —
 // see GOVERNED_LINE_ALIASES) must roll up to one sleeve here too, or an aliased holding

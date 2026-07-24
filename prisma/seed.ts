@@ -12,7 +12,7 @@ const RISK_REGISTER_ITEMS = [
     level: "high",
     description:
       "Non-US persons are subject to US estate tax on US-sited assets above ~USD 60k. " +
-      "Art. XV: estate-tax risk begins at USD 60k (warn); a mandatory REVIEW is triggered above USD 100k. " +
+      "Article VII (Legacy migration): estate-tax risk begins at USD 60k (warn); a mandatory REVIEW is triggered above USD 100k. " +
       "The review must confirm migration is the correct action under current law and tax advice before executing. " +
       "Expected outcome: migrate VWRA, EQQQ, SEMI, VFEA to Irish UCITS equivalents. No action required below USD 60k.",
     preCommittedResponseId: "A1",

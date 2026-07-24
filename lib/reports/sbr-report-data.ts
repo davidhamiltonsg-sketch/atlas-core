@@ -9,6 +9,7 @@ import { evaluateSbrGovernance } from "@/lib/sbr-governance"
 import type { NextMove } from "@/lib/next-best-move"
 import type { GovAlignment } from "@/lib/governance-status"
 import { PERIOD_MONTHS, PERIOD_LABEL, formatPeriodLabel, formatGeneratedOn, type ReportPeriod } from "@/lib/reports/pdf-theme"
+import { getYtdIncomeAndCosts, type YtdIncomeAndCosts } from "@/lib/reports/ytd-income"
 
 const SBR_FUND_TICKERS = SBR.funds.map((f) => f.ticker)
 
@@ -40,6 +41,7 @@ export interface SbrReportData {
   governance: GovAlignment
   lookThrough: SbrLookThrough
   nextMove: NextMove
+  ytd: YtdIncomeAndCosts | null
 }
 
 /**
@@ -56,10 +58,11 @@ export interface SbrReportData {
  * timing nuance. Acceptable for a periodic summary rather than a real-time surface.
  */
 export async function getSbrReportData(userId: string, period: ReportPeriod): Promise<SbrReportData> {
-  const [holdings,lookThroughSources,liquidityVerified] = await Promise.all([
+  const [holdings,lookThroughSources,liquidityVerified,ytd] = await Promise.all([
     db.holding.findMany({ where: { userId }, include: { snapshots: { orderBy: { date: "desc" } } } }),
     db.etfLookThrough.findMany({ where: { ticker: { in: SBR_FUND_TICKERS } }, select: { ticker: true, updatedAt: true } }),
     getExternalLiquidityVerified(userId),
+    getYtdIncomeAndCosts(userId),
   ])
 
   const fundOrder = SBR.funds.map((f) => f.ticker)
@@ -145,7 +148,7 @@ export async function getSbrReportData(userId: string, period: ReportPeriod): Pr
     generatedOn: formatGeneratedOn(now),
     totalValue, periodAgoValue, valueChangeAbs, valueChangePct,
     positions: reportPositions, driftAlerts, hardBreaches, softBreaches, maxDrift,
-    health, governance, lookThrough, nextMove,
+    health, governance, lookThrough, nextMove, ytd,
   }
 }
 
