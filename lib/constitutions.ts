@@ -119,10 +119,11 @@ export const ATLAS_CORE: Constitution = {
     { category: "Authority", title: "The written constitution controls", description: "Atlas v10.6 governs. The app implements its thresholds and contribution-first decision process; any disagreement must be resolved in favour of the written constitution." },
     { category: "Portfolio construction", title: "A broad core with bounded return sleeves", description: "Target VWRA 70%, EQAC 10%, SMH 5%, Bitcoin through IBIT 5% and DBMFE managed futures 10%. Personal SGD liquidity is maintained outside Atlas." },
     { category: "Legacy migration", title: "History stays with the original instrument", description: "VT, VWO, QQQM, US-listed SMH and GBTC remain visible until authoritative sale settlement. Never rename them or transfer their cost basis. Settled proceeds enter the DCA cash bank before replacement purchases." },
+    { category: "Legacy migration", title: "US-sited exposure has an estate-tax review trigger", description: "US-sited legacy instruments (VT, VWO, QQQM, US-listed SMH, GBTC) carry US estate-tax exposure that Irish-domiciled UCITS funds do not. At USD 60,000 of combined US-sited value, the compliance page raises a watch. At USD 100,000, it escalates to a mandatory review — migration to the equivalent UCITS line is expected but must be confirmed with a qualified adviser first, not executed automatically." },
     { category: "Contributions", title: "Repair drift with new money", description: "Route each contribution to the furthest-underweight eligible holding. Buy whole shares after commission and FX; unused cash carries in Atlas's separate DCA bank." },
     { category: "Contributions", title: "The rebalancing rule, written down", description: "If VWRA breaches 65% or 75% of the portfolio, steer it back toward 70% at the next monthly contribution or the quarterly review, whichever comes first. Drift is repaired with new money; a market fall alone never forces a sale." },
     { category: "Portfolio construction", title: "Bitcoin and semiconductors keep a 2% minimum", description: "BTC and SMH each hold a 2% hard floor as deliberate conviction positions. Below the floor, contributions top the sleeve back up; above the cap, additions pause. Removing either sleeve requires a written amendment, not quiet attrition during a drawdown." },
-    { category: "Portfolio construction", title: "The EQAC + SMH overlap is known and offset", description: "EQAC and SMH together create roughly 15% deliberate technology concentration (ceiling 25%). DBMFE is the designed offset during corrections. Both falling together is expected behaviour, not a signal to panic-rebalance." },
+    { category: "Portfolio construction", title: "The EQAC + SMH overlap is known and offset", description: "EQAC and SMH together create roughly 15% deliberate technology concentration, watched at 18.75% combined and hard-capped at 25%. DBMFE is the designed offset during corrections. Both falling together is expected behaviour, not a signal to panic-rebalance." },
     { category: "Look-through", title: "Measure underlying concentration", description: "Combine repeated company, country, technology and semiconductor exposure across funds. Stale data block concentration-led trades until refreshed." },
     { category: "Crash behaviour", title: "A drawdown is not a sell rule", description: "Continue contributions when personal liquidity is secure. Do not borrow, use margin or panic sell. Wait 72 hours before an unscheduled trade." },
     { category: "Amendments", title: "Evidence before change", description: "Material allocation changes require a written case, versioned decision minute and 30-day cooling-off period unless a legal or operational emergency makes delay unsafe." },
@@ -206,14 +207,17 @@ export const SILICON_BRICK_ROAD: Constitution = {
     { category: "Changing the Rules", title: "Changes require evidence and cooling-off", description: "Material allocation changes need a written case and 30-day cooling-off period. Recent performance, fear or a persuasive forecast is not sufficient evidence." },
     { category: "Changing the Rules", title: "Bands are re-examined every year", description: "The wide VWRA band (60\u201370%) is a deliberate choice, not an accident. Each annual review re-examines every band against how the portfolio actually behaved; tightening them is a one-line amendment if drift proves troublesome." },
   ],
+  // Mirrors computeSbrHealth's real weights (lib/sbr-engine.ts) exactly — governance .25 +
+  // risk .20 + allocation .15 + contribution/freshness .20 + behavioural .10 + liquidity
+  // .10. The engine's "documentation" output field is not separately weighted; it mirrors
+  // the same freshness score as contribution, so that content is folded into that line here.
   scorecard: [
     { category: "Governance compliance", weight: 25, assessed: "Monthly decision ladder followed; no undocumented trades or hard-limit breaches." },
     { category: "Risk management", weight: 20, assessed: "Holding, combined-satellite and look-through limits respected or a documented correction is active." },
     { category: "Allocation discipline", weight: 15, assessed: "Contribution routed to the furthest-underweight eligible holding." },
-    { category: "Contribution discipline", weight: 15, assessed: "Contribution and DCA-bank carry-forward recorded accurately." },
+    { category: "Contribution & data freshness", weight: 20, assessed: "Contribution and DCA-bank carry-forward recorded accurately; trades, source data and exceptions are current." },
     { category: "Behavioural discipline", weight: 10, assessed: "No prediction-led trading; crash and 72-hour rules followed." },
     { category: "Liquidity and currency safety", weight: 10, assessed: "Personal SGD liquidity remains outside SBR; investment and FX risks are understood." },
-    { category: "Documentation", weight: 5, assessed: "Trades, source freshness, exceptions and any future liability are current." },
   ],
 }
 

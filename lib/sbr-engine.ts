@@ -55,6 +55,27 @@ export function sbrRoute(positions: SbrPosition[], totalValue: number, opts: Sbr
   return route(positions,totalValue,c,opts)
 }
 
+export type SbrLadderStepStatus = "fired" | "watch" | "passed" | "not_evaluated" | "not_reached"
+
+// Maps sbrRoute's real control flow onto SBR's six documented decision-ladder steps
+// (SILICON_BRICK_ROAD.decisionLadder). Steps 3 ("Is look-through data stale or a
+// concentration trigger active?") and 4 ("Has Dami recorded a real SGD use, amount and
+// date?") are never checked by route() — it only evaluates hard cap/floor, the combined
+// ceiling, then underweight/standard — so they can never be honestly marked "passed";
+// they get "not_evaluated" whenever the ladder gets past step 2 without stopping.
+export function sbrLadderStatuses(tag: SbrBranch["tag"]): Record<number, SbrLadderStepStatus> {
+  const base: Record<number, SbrLadderStepStatus> = { 1: "not_reached", 2: "not_reached", 3: "not_evaluated", 4: "not_evaluated", 5: "not_reached", 6: "not_reached" }
+  if (tag === "hard_cap" || tag === "floor") return { ...base, 1: "fired" }
+  if (tag === "combined_hard") return { ...base, 1: "passed", 2: "fired" }
+  // A watch-level combined reading is an early-warning note, not a pause — must never
+  // borrow step 2's "pause both satellites" language (that state genuinely does not pause).
+  if (tag === "combined_watch") return { ...base, 1: "passed", 2: "watch" }
+  if (tag === "underweight") return { ...base, 1: "passed", 2: "passed", 5: "fired" }
+  // "standard" | "empty" — the underweight check (step 5's real logic) ran and found
+  // nothing, so step 5 is honestly "passed" before falling to step 6's on-mandate case.
+  return { ...base, 1: "passed", 2: "passed", 5: "passed", 6: "fired" }
+}
+
 function eligibleDestination(positions: SbrPosition[], excluded: Set<string>): SbrPosition | null {
   return [...positions]
     .filter(p => !excluded.has(p.ticker) && (p.hardCap === null || p.actualPct < p.hardCap))

@@ -22,7 +22,7 @@ export function evaluateGovernance({positions,lookThrough,usSitedValueUsd}:{posi
  const companies=lookThrough.companies,sectors=lookThrough.sectors
  checks.push({id:"company",label:"Single-company look-through",status:companies.some(x=>x.status==="breach")?"breach":companies.some(x=>x.status==="watch")?"watch":"ok",detail:companies[0]?`${companies[0].label} is largest at ${companies[0].pct.toFixed(1)}%`:"No exposure data"})
  checks.push({id:"sector",label:"Sector/country look-through",status:sectors.some(x=>x.status==="breach")?"breach":sectors.some(x=>x.status==="watch")?"watch":"ok",detail:sectors[0]?`${sectors[0].label} is largest at ${sectors[0].pct.toFixed(1)}%`:"No exposure data"})
- // Art. XV two-tier trigger: warn past usEstateTaxTriggerUsd (60k), escalate to the stronger
+ // Article VII (Legacy migration) two-tier trigger: warn past usEstateTaxTriggerUsd (60k), escalate to the stronger
  // "mandatory review" tier once ucitsMandatoryTriggerUsd (100k) is crossed — previously only
  // the warn tier was ever reachable, so the mandatory-review escalation could never fire.
  if(usSitedValueUsd!==undefined&&usSitedValueUsd>0){

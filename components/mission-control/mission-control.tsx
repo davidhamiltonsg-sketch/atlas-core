@@ -203,9 +203,9 @@ const SBR_AGENTS: AgentDef[] = [
     icon: Coins,
     accent: C.gold,
     script: [
-      { t: 120, level: "info", msg: "Routing this month's contribution across five governed sleeves" },
+      { t: 120, level: "info", msg: "Routing this month's contribution across six governed sleeves" },
       { t: 700, level: "data", msg: "Buying only whole shares · carrying the rest forward" },
-      { t: 1300, level: "data", msg: "Whole-share plan uses VWRA, EQAC, SMH, BTC and DBMFE" },
+      { t: 1300, level: "data", msg: "Whole-share plan uses VWRA, EQAC, SMH, Bitcoin, DBMFE and A35" },
     ],
     result: { status: "done", line: { t: 1800, level: "ok", msg: "Buy list ready — a little carries to next month" } },
   },
@@ -213,7 +213,7 @@ const SBR_AGENTS: AgentDef[] = [
     id: "balance",
     name: "Balance Check",
     codename: "BALANCE",
-    blurb: "Keeps the five portfolio sleeves near their targets",
+    blurb: "Keeps the six portfolio sleeves near their targets",
     icon: Gauge,
     accent: C.blue,
     script: [

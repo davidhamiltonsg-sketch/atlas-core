@@ -28,6 +28,7 @@ import { openPositionValuation } from "@/lib/valuation"
 import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { PortfolioUpdateButton } from "@/components/portfolio-update-button"
 import { ensureSbrPresentation } from "@/lib/holdings-sync"
+import { GettingStartedGuide } from "@/components/getting-started-guide"
 
 const SBR_FUND_TICKERS = SBR.funds.map(f => f.ticker)
 
@@ -361,6 +362,8 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
           </p>
         </div>
       )}
+
+      <GettingStartedGuide />
 
       <div className="grid gap-5">
         <div className="space-y-5 min-w-0 reveal-stack">

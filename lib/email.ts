@@ -331,7 +331,7 @@ export async function sendAnnualAuditEmail(
 
   const atlasChecklist = isAtlas ? `
     <li>Confirm personal SGD emergency liquidity remains outside Atlas.</li>
-    <li>Review UCITS threshold status (Art. XV) — if US-sited ETF value is approaching USD 100k, confirm migration timeline.</li>
+    <li>Review UCITS threshold status (Article VII — Legacy migration) — if US-sited ETF value is approaching USD 100k, confirm migration timeline.</li>
     <li>Check look-through data freshness — has any factsheet changed materially in the past year?</li>
     <li>Review the governed 5% Bitcoin sleeve and its approved vehicle identity.</li>
     <li>Confirm broker (IBKR Singapore) and custodian risk is acceptable.</li>` : `

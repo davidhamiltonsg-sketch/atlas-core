@@ -9,25 +9,7 @@ import {DownloadReportCard} from "@/components/reports/download-report-card"
 import {RefreshLookThroughButton} from "@/components/reports/refresh-look-through-button"
 import {LookThroughReconciliation} from "@/components/reports/look-through-reconciliation"
 import {formatCurrency} from "@/lib/utils"
-import {db} from "@/lib/db"
-
-// Dividends, fees and interest received so far this calendar year, from the imported IBKR
-// records (Dividend rows + immutable ledger FEE/INTEREST categories). Amounts are stored in
-// the account base currency (SGD) — same as every other figure on this page. Returns null
-// when nothing has been recorded so the page renders no empty-state noise.
-async function getYtdIncomeAndCosts(userId:string):Promise<{dividends:number;fees:number;interest:number}|null>{
- const yearStart=new Date(new Date().getFullYear(),0,1)
- const [divAgg,ledgerRows]=await Promise.all([
-  db.dividend.aggregate({_sum:{amount:true},where:{userId,paymentDate:{gte:yearStart}}}),
-  db.ibkrLedgerEntry.findMany({where:{userId,category:{in:["FEE","INTEREST"]},date:{gte:yearStart}},select:{category:true,amount:true,amountBase:true,fxRate:true}}),
- ])
- const dividends=divAgg._sum.amount??0
- const baseOf=(r:{amount:number;amountBase:number|null;fxRate:number|null})=>r.amountBase??(r.fxRate?r.amount*r.fxRate:r.amount)
- const fees=ledgerRows.filter(r=>r.category==="FEE").reduce((s,r)=>s+baseOf(r),0)
- const interest=ledgerRows.filter(r=>r.category==="INTEREST").reduce((s,r)=>s+baseOf(r),0)
- if(dividends===0&&ledgerRows.length===0)return null
- return {dividends,fees,interest}
-}
+import {getYtdIncomeAndCosts} from "@/lib/reports/ytd-income"
 
 export default async function Reports(){const session=await getSession();if(!session)redirect("/login");const active=await activePortfolioContext(session);if(active.constitutionId==="silicon-brick-road")return <SbrReportPage userId={active.owner.id} userName={session.name} isAdmin={session.role==="admin"}/>;const d=await getAtlasReportData(active.owner.id,"monthly");const ytd=await getYtdIncomeAndCosts(active.owner.id);return <Shell title="Look-through" subtitle="Atlas Core · every headline reconciled to its fund contributions" userName={session.name} isAdmin={session.role==="admin"} constitutionId="atlas-core"><div className="report-deck">
  <section className="report-hero"><div><p>PORTFOLIO X-RAY</p><h1>See through the ETF labels.</h1><span>Actual settled holdings, including transition positions. Every exposure below opens into the fund-level multiplication that creates it.</span><RefreshLookThroughButton compact lastUpdated={null}/></div><AllocationDonut data={d.positions.map(p=>({ticker:p.ticker,name:p.name,color:p.color,value:p.value,actualPct:p.actualPct,targetPct:p.targetPct}))} totalValue={d.totalValue}/><dl><div><dt>Portfolio value</dt><dd>{formatCurrency(d.totalValue,"SGD")}</dd></div><div><dt>Health</dt><dd>{d.health.overall}/100</dd></div><div><dt>Source status</dt><dd className={d.lookThrough.stale?"down":"up"}>{d.lookThrough.freshness}</dd></div></dl></section>
