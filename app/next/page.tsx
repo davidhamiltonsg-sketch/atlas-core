@@ -4,7 +4,7 @@ import { getSession } from "@/lib/session"
 import { redirect } from "next/navigation"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { computeNextBestMove, computeMarketAwareDca, type PositionInput, type NextMove, type DcaPlan } from "@/lib/next-best-move"
-import { computeSbrNextMove, computeSbrDca, sbrRoute, type SbrPosition } from "@/lib/sbr-engine"
+import { computeSbrNextMove, computeSbrDca, sbrRoute, sbrLadderStatuses, type SbrPosition, type SbrLadderStepStatus } from "@/lib/sbr-engine"
 import { computeLadder, type LadderInstruction } from "@/lib/ladder"
 import { SILICON_BRICK_ROAD as SBR } from "@/lib/constitutions"
 import { ATLAS_SPEC, SBR_SPEC } from "@/lib/portfolio-spec"
@@ -53,7 +53,7 @@ async function getNextData(userId: string, constitutionId: string) {
   let move: NextMove
   let dca: DcaPlan
   let ladder: LadderInstruction | null = null
-  let sbrFiredStep: number | null = null
+  let sbrStepStatuses: Record<number, SbrLadderStepStatus> | null = null
   if (isSbr) {
     // Mirror the SBR dashboard/digest position build (registry ranges over DB bands).
     const positions: SbrPosition[] = holdings
@@ -74,12 +74,10 @@ async function getNextData(userId: string, constitutionId: string) {
     move = computeSbrNextMove(positions, totalValue)
     dca = computeSbrDca(positions, amountSgd)
     // Which of SBR's six documented decision-ladder rules governs this month's routing —
-    // same priority order sbrRoute itself evaluates in (lib/sbr-engine.ts).
+    // mirrors sbrRoute's own real control flow (lib/sbr-engine.ts), so a step can never be
+    // shown as checked/clear when the engine never actually evaluated it.
     const branch = sbrRoute(positions, totalValue)
-    sbrFiredStep = branch.tag === "hard_cap" || branch.tag === "floor" ? 1
-      : branch.tag === "combined_hard" || branch.tag === "combined_watch" ? 2
-      : branch.tag === "underweight" ? 5
-      : 6
+    sbrStepStatuses = sbrLadderStatuses(branch.tag)
   } else {
     // Mirror how app/page.tsx builds engine inputs (Bitcoin-sleeve merge happens inside).
     const moveInputs: PositionInput[] = holdings.map((h) => {
@@ -149,7 +147,7 @@ async function getNextData(userId: string, constitutionId: string) {
   })
 
   return {
-    move, ladder, sbrFiredStep, amountPrimary, amountSecondary, shares, selectedSgdPrice, planLine, buyTicker,
+    move, ladder, sbrStepStatuses, amountPrimary, amountSecondary, shares, selectedSgdPrice, planLine, buyTicker,
     windowOpen: window.isOpen, windowLabel,
     daysToWindow: window.isOpen ? null : window.daysUntilOpen,
     windowClosesLabel: window.windowClosesLabel,
@@ -198,7 +196,7 @@ export default async function NextPage() {
         {d.alreadyLogged && (d.shares === null || d.shares === 0) && (
           <p className="text-xs text-center text-success font-semibold">This month&apos;s purchase is already logged.</p>
         )}
-        {isSbr && d.sbrFiredStep !== null && (
+        {isSbr && d.sbrStepStatuses !== null && (
           <details className="group rounded-2xl border border-border bg-card card-elevated overflow-hidden">
             <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-[11px] font-bold uppercase tracking-widest text-muted-foreground [&::-webkit-details-marker]:hidden">
               Why this month&apos;s rule — SBR decision ladder
@@ -207,7 +205,7 @@ export default async function NextPage() {
             <div className="px-3 pb-3">
               <SbrDecisionLadderCard
                 steps={SBR.decisionLadder}
-                firedStep={d.sbrFiredStep}
+                statuses={d.sbrStepStatuses}
                 severity={d.move.severity}
                 reason={d.move.why}
                 constitutionVersion={SBR.version}
