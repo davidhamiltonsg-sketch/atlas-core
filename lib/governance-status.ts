@@ -23,9 +23,9 @@ export function evaluateGovernance({positions,lookThrough,usSitedValueUsd}:{posi
  const companies=lookThrough.companies,sectors=lookThrough.sectors
  checks.push({id:"company",label:"Single-company look-through",status:companies.some(x=>x.status==="breach")?"breach":companies.some(x=>x.status==="watch")?"watch":"ok",detail:companies[0]?`${companies[0].label} is largest at ${companies[0].pct.toFixed(1)}%`:"No exposure data"})
  checks.push({id:"sector",label:"Sector/country look-through",status:sectors.some(x=>x.status==="breach")?"breach":sectors.some(x=>x.status==="watch")?"watch":"ok",detail:sectors[0]?`${sectors[0].label} is largest at ${sectors[0].pct.toFixed(1)}%`:"No exposure data"})
- // Article VII (Legacy migration) two-tier trigger: warn past usEstateTaxTriggerUsd (60k), escalate to the stronger
- // "mandatory review" tier once ucitsMandatoryTriggerUsd (100k) is crossed — previously only
- // the warn tier was ever reachable, so the mandatory-review escalation could never fire.
+ // Article VII (Legacy migration) two-tier trigger: warn past usEstateTaxTriggerUsd (45k = 75%
+ // of the fixed 60k nonresident-alien exemption), escalate to the stronger "mandatory review"
+ // tier once ucitsMandatoryTriggerUsd (54k = 90% of the exemption) is crossed.
  if(usSitedValueUsd!==undefined&&usSitedValueUsd>0){
    const warnAt=OPERATING_ASSUMPTIONS.usEstateTaxTriggerUsd,breachAt=OPERATING_ASSUMPTIONS.ucitsMandatoryTriggerUsd
    checks.push({id:"estate",label:"US-sited legacy exposure",status:usSitedValueUsd>=breachAt?"breach":usSitedValueUsd>=warnAt?"watch":"ok",detail:`USD ${Math.round(usSitedValueUsd).toLocaleString()} remains in US-sited instruments${usSitedValueUsd>=breachAt?` — mandatory UCITS migration review required above $${breachAt.toLocaleString()}`:""}`})

@@ -706,7 +706,12 @@ async function loadSbrFindings(userId: string): Promise<Record<string, AgentFind
         const withPct = rows.map(r => ({ ...r, actualPct: (r.value / totalValue) * 100 }))
         const capBreaches = withPct.filter(r => {
           const fund = SBR_SPEC.funds.find(f => f.ticker === r.ticker)
-          return fund?.hardCap != null && r.actualPct >= fund.hardCap
+          if (fund?.hardCap == null) return false
+          // Article II Bitcoin sleeve halving-cycle overlay — the spec's stored hardCap is
+          // only the "normal"-phase baseline; live-resolve it for BTC/IBIT/GBTC so this
+          // narrative can never disagree with the compliance page (lib/sbr-governance.ts).
+          const cap = isBitcoinSleeveTicker(r.ticker) ? getBitcoinSleeveHardCap() : fund.hardCap
+          return r.actualPct >= cap
         })
         if (capBreaches.length > 0) {
           findings.safety = {

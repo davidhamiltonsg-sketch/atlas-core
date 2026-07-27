@@ -158,7 +158,10 @@ async function getDashboardData(userId: string) {
     const ibitPos = positions.find(p => p.ticker === "IBIT")
     if (btcPos && ibitPos && totalValue > 0) {
       const sleevePct = btcPos.actualPct + ibitPos.actualPct
-      const sleeveCap = HARD_THRESHOLDS["IBIT"]?.high ?? 8
+      // HARD_THRESHOLDS has no "IBIT" key (it's keyed by ATLAS_SPEC.funds tickers), so this
+      // always fell through to the literal 8 fallback regardless of cycle phase — the exact
+      // disguised-static-cap bug Article II's halving-cycle overlay is meant to prevent.
+      const sleeveCap = getBitcoinSleeveHardCap()
       btcPos.targetPct = btcPos.actualPct; btcPos.driftPct = 0; btcPos.status = "healthy"
       const ibitTarget = Math.max(0, BITCOIN_SLEEVE_TARGET_PCT - btcPos.actualPct)
       const ibitBand = ibitPos.toleranceBand ?? 1
@@ -391,7 +394,9 @@ async function getDashboardData(userId: string) {
     if (btc && ibit) {
       const sleevePct = btc.actualPct + ibit.actualPct
       const band = 1  // Art. VIII healthy range 6–8% (target 7 ± 1)
-      const cap = HARD_THRESHOLDS["IBIT"]?.high ?? 8
+      // Same disguised-static-cap bug as the consolidation block above — "IBIT" is not a
+      // HARD_THRESHOLDS key, so this always silently fell back to the literal 8.
+      const cap = getBitcoinSleeveHardCap()
       const sleeve: ComplianceBandPosition = {
         ticker: "BTC", name: "Bitcoin sleeve · BTC + IBIT", color: btc.color,
         value: btc.value + ibit.value,
@@ -489,7 +494,7 @@ export default async function Dashboard() {
   const costBasisStale = d.holdingsRows.some(p => p.value > 0 && p.valuationStale)
 
   return (
-  <Shell title="Cockpit" subtitle="Atlas Core — Constitution v10.6" userName={session.name} isAdmin={session.role === "admin"}>
+  <Shell title="Cockpit" subtitle="Atlas Core — Constitution v10.7" userName={session.name} isAdmin={session.role === "admin"}>
 
     {/* Toolbar */}
     <div className="mb-5 flex flex-wrap items-start gap-2">
