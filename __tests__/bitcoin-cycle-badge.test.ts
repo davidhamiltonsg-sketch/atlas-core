@@ -1,54 +1,50 @@
 import { describe, it, expect } from "vitest"
-import { getBitcoinCyclePhase } from "@/lib/bitcoin-cycle"
+import { getBitcoinCyclePhase, getBitcoinSleeveHardCap, btcDrawdownFromCycleHighPct } from "@/lib/bitcoin-cycle"
 
 describe("Bitcoin Cycle Badge", () => {
   describe("getBitcoinCyclePhase", () => {
-    it("should identify pre-halving phase (within 6 months of next halving)", () => {
-      // Oct 2028 is 6 months before April 2029 halving
-      const date = new Date("2028-10-19")
-      const phase = getBitcoinCyclePhase(date)
-      expect(phase).toBe("pre-halving")
-    })
-
-    it("should identify post-halving year 1 (0-12 months after halving)", () => {
-      // June 2024 is 2 months after April 2024 halving
+    it("should identify normal phase before the post-halving bull window", () => {
+      // June 2024 is 2 months after April 2024 halving — before the 12-month bull window opens.
       const date = new Date("2024-06-19")
-      const phase = getBitcoinCyclePhase(date)
-      expect(phase).toBe("post-halving-year-1")
+      expect(getBitcoinCyclePhase(date)).toBe("normal")
     })
 
-    it("should identify post-halving year 2 (12-24 months after halving)", () => {
-      // May 2025 is 13 months after April 2024 halving
+    it("should identify post-halving-bull phase (12-24 months after halving)", () => {
+      // May 2025 is 13 months after April 2024 halving.
       const date = new Date("2025-05-19")
-      const phase = getBitcoinCyclePhase(date)
-      expect(phase).toBe("post-halving-year-2")
+      expect(getBitcoinCyclePhase(date)).toBe("post-halving-bull")
     })
 
-    it("should identify bear phase (after 24 months post-halving)", () => {
-      // May 2026 is 25 months after April 2024 halving
+    it("should identify normal phase after the bull window closes (24+ months, absent a bear signal)", () => {
+      // May 2026 is 25 months after April 2024 halving.
       const date = new Date("2026-05-19")
-      const phase = getBitcoinCyclePhase(date)
-      expect(phase).toBe("bear")
+      expect(getBitcoinCyclePhase(date)).toBe("normal")
     })
 
     it("should use current date by default", () => {
-      // Should not throw and return a valid phase
       const phase = getBitcoinCyclePhase()
-      expect(["pre-halving", "post-halving-year-1", "post-halving-year-2", "bear"]).toContain(phase)
+      expect(["post-halving-bull", "normal", "bear"]).toContain(phase)
     })
 
     it("should handle boundary dates correctly", () => {
-      // Exactly at halving date
-      const atHalving = getBitcoinCyclePhase(new Date("2024-04-19"))
-      expect(["post-halving-year-1", "pre-halving"]).toContain(atHalving)
-
-      // Exactly 12 months after
       const at12mo = getBitcoinCyclePhase(new Date("2025-04-19"))
-      expect(["post-halving-year-1", "post-halving-year-2"]).toContain(at12mo)
+      expect(["normal", "post-halving-bull"]).toContain(at12mo)
 
-      // Exactly 24 months after
       const at24mo = getBitcoinCyclePhase(new Date("2026-04-19"))
-      expect(["post-halving-year-2", "bear"]).toContain(at24mo)
+      expect(["post-halving-bull", "normal"]).toContain(at24mo)
+    })
+  })
+
+  describe("getBitcoinSleeveHardCap", () => {
+    it("maps each phase to its constitution-defined cap", () => {
+      expect(getBitcoinSleeveHardCap(new Date("2025-05-19"))).toBe(10) // post-halving-bull
+      expect(getBitcoinSleeveHardCap(new Date("2026-05-19"))).toBe(8) // normal
+    })
+  })
+
+  describe("btcDrawdownFromCycleHighPct", () => {
+    it("returns a negative percentage when the reference spot is below the reference cycle high", () => {
+      expect(btcDrawdownFromCycleHighPct()).toBeLessThan(0)
     })
   })
 })

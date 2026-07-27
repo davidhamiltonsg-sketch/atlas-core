@@ -6,7 +6,7 @@ import {
 } from "@/lib/sbr-look-through"
 import type { SbrPosition } from "@/lib/sbr-engine"
 import type { GovAlignment, Align } from "@/lib/governance-status"
-import { evaluateFundLimits, evaluateCombinedSleeve, sleeveActuals, summarize } from "@/lib/governance-engine"
+import { evaluateFundLimits, evaluateCombinedSleeve, sleeveActuals, summarize, withDynamicBitcoinCap } from "@/lib/governance-engine"
 
 export function evaluateSbrGovernance(positions: SbrPosition[], totalValue: number, weightsAsOf?: Date, now = new Date(), computedLookThrough?:SbrLookThrough): GovAlignment {
   if (totalValue <= 0) return { checks: [], breaches: 0, watches: 0, overall: "ok" }
@@ -19,7 +19,7 @@ export function evaluateSbrGovernance(positions: SbrPosition[], totalValue: numb
   // evaluateGovernance uses, reading limits straight off SILICON_BRICK_ROAD.funds instead
   // of a hand-copied loop, so a boundary/threshold fix (e.g. this session's inclusive->=
   // fix, or the alias-consolidation fix) can never need a second edit in the Atlas file.
-  const fundLimits = evaluateFundLimits(SBR.funds, positions)
+  const fundLimits = evaluateFundLimits(withDynamicBitcoinCap(SBR.funds), positions)
   const checks: GovAlignment["checks"] = [
     { ...fundLimits, id: "holding-hard", label: "Allocation bands" },
     ...(SBR.combined ? [{ ...evaluateCombinedSleeve(SBR.combined, positions), id: "satellites", label: `EQAC + SMH stay below ${SBR.combined.hard}%` }] : []),

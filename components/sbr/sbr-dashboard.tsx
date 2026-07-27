@@ -29,6 +29,8 @@ import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { PortfolioUpdateButton } from "@/components/portfolio-update-button"
 import { ensureSbrPresentation } from "@/lib/holdings-sync"
 import { GettingStartedGuide } from "@/components/getting-started-guide"
+import { getBitcoinCyclePhase, getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
+import { BitcoinCycleBadge } from "@/components/bitcoin-cycle-badge"
 
 const SBR_FUND_TICKERS = SBR.funds.map(f => f.ticker)
 
@@ -78,7 +80,11 @@ async function getSbrData(userId: string) {
       // Registry colour wins over the DB row so a palette rebrand applies without a reseed.
       ticker: h.ticker, name: h.name, color: fund?.color ?? h.color, value, actualPct,
       targetPct: h.targetPct, rangeLow: fund?.rangeLow ?? h.targetPct - h.toleranceBand,
-      rangeHigh: fund?.rangeHigh ?? h.targetPct + h.toleranceBand, hardCap: h.hardCapPct,
+      rangeHigh: fund?.rangeHigh ?? h.targetPct + h.toleranceBand,
+      // Article II Bitcoin sleeve halving-cycle overlay — stored hardCapPct is only the
+      // "normal"-phase baseline; live-resolve it so this row can never disagree with the
+      // compliance page (lib/sbr-governance.ts).
+      hardCap: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : h.hardCapPct,
       floor: fund?.floor, latestPrice: live?.price || h.snapshots[0]?.price || 0, hi52: live?.hi52 || 0,
     }
   })
@@ -149,7 +155,7 @@ async function getSbrData(userId: string) {
       unrealisedSgd: valuation.reconciles ? valuation.unrealizedPnl : null,
       unrealisedPct: valuation.reconciles ? valuation.unrealizedReturnPct : null,
       actualPct: totalValue>0?((cb?.value??0)/totalValue)*100:0, targetPct: p?.targetPct ?? 0, toleranceBand: p ? h.toleranceBand : 0,
-      hardCapPct: p ? h.hardCapPct : 0, status: p ? statusOf(p) : "hard",
+      hardCapPct: p ? p.hardCap : 0, status: p ? statusOf(p) : "hard",
       thisMonth: a ? { amount: a.amount, tag: a.tag, reason: a.reason } : null,
     }
   })
@@ -201,6 +207,7 @@ async function getSbrData(userId: string) {
 
   return {
     totalValue, valueChange, nextMove, dca, holdingsRows, govAlignment, health,
+    btcCyclePhase: getBitcoinCyclePhase(new Date()),
     marketStale: market.stale, marketAsOf: market.asOf, lastDone: recentExec[0] ?? null,
     historyPoints, complianceBands, donutData, growthRates,
     usdSgdRate, fxDeviation, fxOutOfBand,
@@ -254,6 +261,7 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
               <span className={d.marketStale ? "warn" : "ok"} />
               {d.marketStale ? "IBKR snapshot · refresh due" : "IBKR snapshot · current"}
             </div>
+            <BitcoinCycleBadge phase={d.btcCyclePhase} />
             {/* Update path for SBR — sync from the SBR IBKR account, type values in, or
                 upload a screenshot/PDF. First sync SEEDS the portfolio: the confirm step
                 creates any holding that doesn't exist yet. */}
@@ -299,7 +307,7 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
       <section className="mb-5 grid gap-3 lg:grid-cols-3" aria-label="What to do, why, and where SBR is going">
         <article className="atlas-command-band"><div><span>WHAT TO DO</span><h2>{d.nextMove.action}</h2><p>{d.nextMove.what}</p></div><Link href="/portfolio">Review activity →</Link></article>
         <article className="atlas-command-band"><div><span>WHY</span><h2>{d.nextMove.why}</h2><p>{d.nextMove.when??"At the next permitted contribution window."}</p></div><Link href="/mission-control?portfolio=silicon-brick-road">Review & Adjust →</Link></article>
-        <article className="atlas-command-band"><div><span>WHERE WE ARE GOING</span><h2>Flexible medium-term compounding</h2><p>VWRA 65 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10 · A35 5. A real SGD use must be documented before risk changes.</p></div><a href="/downloads/silicon-brick-road-constitution-v10.5.html" target="_blank" rel="noopener noreferrer">Read constitution ↗</a></article>
+        <article className="atlas-command-band"><div><span>WHERE WE ARE GOING</span><h2>Flexible medium-term compounding</h2><p>VWRA 65 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10 · A35 5. A real SGD use must be documented before risk changes.</p></div><a href={SBR.docPath} target="_blank" rel="noopener noreferrer">Read constitution ↗</a></article>
       </section>
 
       {/* Governance seal: ring score + per-dimension breakdown, click-through to full compliance page */}

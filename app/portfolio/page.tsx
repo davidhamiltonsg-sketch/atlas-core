@@ -19,6 +19,7 @@ import { DriftNotifications } from "@/components/drift-notifications"
 import { HARD_THRESHOLDS } from "@/lib/constants"
 import { applyEconomicSleeves } from "@/lib/next-best-move"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
+import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 import { findDuplicateGroups, findSharedIdentityWarnings, foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { openPositionValuation } from "@/lib/valuation"
@@ -93,8 +94,10 @@ async function getPortfolioData(userId: string, governedTickers: string[]) {
       // (ticker === sleeve key) carries the §3 drift-trigger lookup — alias/accumulation
       // rows are governed via their derived targets, mirroring the BTC/IBIT precedent.
       const judged = sleeveActual[sleeveKey] ?? actualPct
+      // Article II Bitcoin sleeve halving-cycle overlay — live-resolve BTC/IBIT/GBTC's cap.
+      const liveHardCapPct = isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : h.hardCapPct
       // Inclusive (>=/<=) — matches evaluateGovernance/evaluateFundLimits (see app/page.tsx).
-      const overCap = hasBalance && !isLegacy && h.hardCapPct !== null && judged >= h.hardCapPct
+      const overCap = hasBalance && !isLegacy && liveHardCapPct !== null && judged >= liveHardCapPct
       const ht = h.ticker === sleeveKey ? HARD_THRESHOLDS[h.ticker] : undefined
       const isHard = hasBalance && !isLegacy && (overCap ||
         (ht?.low !== undefined && judged <= ht.low) ||
@@ -106,7 +109,7 @@ async function getPortfolioData(userId: string, governedTickers: string[]) {
       const valuation=openPositionValuation({value,units:latest?.units??0,snapshotCostBasis:latest?.costBasis,snapshotUnrealizedPnl:latest?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate,costBasisAsOf:latest?.costBasisAsOf})
       const avgCostUsd=valuation.averagePriceInstrumentCurrency, unrealisedSgd=valuation.reconciles?valuation.unrealizedPnl:null, unrealisedPct=valuation.reconciles?valuation.unrealizedReturnPct:null
 
-      return { ...h, targetPct: tgt, latestSnapshot: latest ?? null, value, actualPct, drift, withinBand, overCap, isHard, isSoft, sparklineValues, avgCostUsd, unrealisedSgd, unrealisedPct, sleeveKey, isLegacy }
+      return { ...h, targetPct: tgt, hardCapPct: liveHardCapPct, latestSnapshot: latest ?? null, value, actualPct, drift, withinBand, overCap, isHard, isSoft, sparklineValues, avgCostUsd, unrealisedSgd, unrealisedPct, sleeveKey, isLegacy }
     })
     // Dead rows — no units, no value, and no (effective) governed target: SGOV, IWQU,
     // IMID, a run-off line that fully closed, or a zeroed erroneous row. Removed from

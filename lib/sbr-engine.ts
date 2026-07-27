@@ -1,6 +1,7 @@
 import type { DcaPlan, DcaAllocation, NextMove } from "@/lib/next-best-move"
 import { SILICON_BRICK_ROAD, type Constitution } from "@/lib/constitutions"
 import { SBR_PHASE_CAPS, type SbrPhaseKey } from "@/lib/portfolio-spec"
+import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 
 export interface SbrPosition {
   ticker: string; name: string; color: string; value: number; actualPct: number
@@ -24,6 +25,17 @@ export type SbrBranch =
 
 export function getPhaseCaps(phaseKey: string) {
   return SBR_PHASE_CAPS[(phaseKey in SBR_PHASE_CAPS ? phaseKey : "GROWTH") as SbrPhaseKey]
+}
+
+// Article II Bitcoin sleeve halving-cycle overlay — every one of the four public entry points
+// below (sbrRoute, computeSbrNextMove, computeSbrDca, computeSbrHealth) patches ONCE at its
+// own boundary and threads the SAME patched array into both route()'s breach detection and
+// result()'s eligibleDestination() selection. Patching only inside route() and separately
+// re-reading the caller's raw positions inside result() was the earlier design — that let
+// destination-selection silently use a stale cap even though the breach check used the live
+// one. Patch at the entry point, not inside a helper, so a future entry point can't repeat it.
+export function withLiveBitcoinCap(positions: SbrPosition[]): SbrPosition[] {
+  return positions.map((p) => (isBitcoinSleeveTicker(p.ticker) ? { ...p, hardCap: getBitcoinSleeveHardCap() } : p))
 }
 
 function route(positions: SbrPosition[], totalValue: number, c: Constitution, opts: SbrEngineOpts = {}): SbrBranch {
@@ -52,7 +64,7 @@ function route(positions: SbrPosition[], totalValue: number, c: Constitution, op
 }
 
 export function sbrRoute(positions: SbrPosition[], totalValue: number, opts: SbrEngineOpts = {}, c: Constitution = SILICON_BRICK_ROAD): SbrBranch {
-  return route(positions,totalValue,c,opts)
+  return route(withLiveBitcoinCap(positions),totalValue,c,opts)
 }
 
 export type SbrLadderStepStatus = "fired" | "watch" | "passed" | "not_evaluated" | "not_reached"
@@ -92,10 +104,14 @@ function result(branch: SbrBranch, c: Constitution, positions: SbrPosition[]): {
   return { selected:branch.fund.ticker, move:{severity:branch.tag==="underweight"?"medium":"none",ticker:branch.fund.ticker,action:`Route cash to ${branch.fund.ticker}`,what:`Direct the next contribution to ${branch.fund.ticker}.`,why:`It is ${branch.fund.actualPct.toFixed(1)}% versus its ${branch.fund.targetPct}% target and is the furthest-underweight eligible holding.`,when:"At the next permitted dealing window.",color:branch.fund.color} }
 }
 
-export function computeSbrNextMove(positions:SbrPosition[],totalValue:number,opts:SbrEngineOpts={},c:Constitution=SILICON_BRICK_ROAD):NextMove { return result(route(positions,totalValue,c,opts),c,positions).move }
+export function computeSbrNextMove(positions:SbrPosition[],totalValue:number,opts:SbrEngineOpts={},c:Constitution=SILICON_BRICK_ROAD):NextMove {
+  const live=withLiveBitcoinCap(positions)
+  return result(route(live,totalValue,c,opts),c,live).move
+}
 
 export function computeSbrDca(positions:SbrPosition[],monthly:number,opts:SbrEngineOpts={},c:Constitution=SILICON_BRICK_ROAD):DcaPlan {
-  const {selected,move}=result(route(positions,positions.reduce((s,p)=>s+p.value,0),c,opts),c,positions)
+  const live=withLiveBitcoinCap(positions)
+  const {selected,move}=result(route(live,live.reduce((s,p)=>s+p.value,0),c,opts),c,live)
   const allocations=c.funds.map<DcaAllocation>(f=>({ticker:f.ticker,name:f.name,color:f.color,amount:f.ticker===selected?monthly:0,standardAmount:Math.round(monthly*f.target/100),tag:f.ticker===selected?"boosted":"zeroed",reason:f.ticker===selected?move.why:"Not selected by the contribution-first rule."}))
   return {allocations,headline:selected?`Route this contribution to ${selected}`:"Bank this contribution pending review",marketOverlayActive:move.severity==="critical",overlayNote:move.why}
 }
@@ -103,7 +119,7 @@ export function computeSbrDca(positions:SbrPosition[],monthly:number,opts:SbrEng
 export interface SbrHealth { overall:number; overallLabel:"Good standing"|"Review recommended"|"Action required"; governance:number; risk:number; allocation:number; contribution:number; behavioural:number; liquidity:number; documentation:number }
 export function computeSbrHealth(positions:SbrPosition[],totalValue:number,snapshotAgeDays:number,c:Constitution=SILICON_BRICK_ROAD,externalLiquidityVerified=false):SbrHealth {
   if(totalValue<=0) return {overall:0,overallLabel:"Action required",governance:0,risk:0,allocation:0,contribution:0,behavioural:0,liquidity:0,documentation:0}
-  const b=route(positions,totalValue,c), breach=b.tag==="hard_cap"||b.tag==="floor"||b.tag==="combined_hard", watch=b.tag==="combined_watch"||b.tag==="underweight"
+  const b=route(withLiveBitcoinCap(positions),totalValue,c), breach=b.tag==="hard_cap"||b.tag==="floor"||b.tag==="combined_hard", watch=b.tag==="combined_watch"||b.tag==="underweight"
   const governance=breach?35:watch?75:100, risk=breach?25:watch?70:100
   const allocation=Math.max(0,100-positions.reduce((s,p)=>s+Math.min(20,Math.abs(p.actualPct-p.targetPct)*4),0))
   const freshness=snapshotAgeDays<=7?100:snapshotAgeDays<=35?75:snapshotAgeDays<=95?45:10

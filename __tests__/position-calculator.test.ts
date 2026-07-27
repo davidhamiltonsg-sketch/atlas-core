@@ -22,7 +22,7 @@ type TestHolding = {
 describe("position-calculator", () => {
   describe("calculateAllocationPercentages", () => {
     it("should calculate percentages correctly for simple holdings", () => {
-      // A portfolio exactly on the Atlas v10.5 targets (lib/portfolio-spec.ts):
+      // A portfolio exactly on the current Atlas targets (lib/portfolio-spec.ts):
       // VWRA 70%, EQAC 10%, SMH 5%, BTC 5%, DBMFE 10%
       const holdings: TestHolding[] = [
         { ticker: "VWRA", name: "VWRA", value: 7000 },

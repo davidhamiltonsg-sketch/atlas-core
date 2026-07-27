@@ -34,7 +34,7 @@ import { GettingStartedGuide } from "@/components/getting-started-guide"
 import { redirect } from "next/navigation"
 import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { BitcoinCycleBadge } from "@/components/bitcoin-cycle-badge"
-import { getBitcoinCyclePhase } from "@/lib/bitcoin-cycle"
+import { getBitcoinCyclePhase, getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 import { sgtToday, sgtDateOnly, dealingWindowStatus } from "@/lib/sgt-date"
 import { money, convert } from "@/lib/money"
 import { StatusChip } from "@/components/ui/status-chip"
@@ -124,11 +124,15 @@ async function getDashboardData(userId: string) {
     const driftPct = actualPct - effTarget
     const absDrift = Math.abs(driftPct)
     const judged = sleeveActualMap.get(sleeveKey) ?? actualPct
+    // Article II Bitcoin sleeve halving-cycle overlay — the stored hardCapPct is only the
+    // "normal"-phase baseline (lib/portfolio-spec.ts); live-resolve it for BTC/IBIT/GBTC so
+    // this row's status can never disagree with the compliance page (lib/governance-status.ts).
+    const liveHardCapPct = isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : h.hardCapPct
     // Inclusive (>=/<=) — a holding sitting exactly at its hard cap/floor is already AT the
     // limit, matching evaluateGovernance/evaluateFundLimits (lib/governance-engine.ts). An
     // exclusive comparison here would let this row show "healthy" while the governance
     // check on the same dashboard correctly calls it a breach.
-    const overCap = h.hardCapPct !== null && judged >= h.hardCapPct
+    const overCap = liveHardCapPct !== null && judged >= liveHardCapPct
     const ht = h.ticker === sleeveKey ? HARD_THRESHOLDS[h.ticker] : undefined
     const isHardDrift = totalValue > 0 && (overCap ||
       (ht?.low !== undefined && judged <= ht.low) ||
@@ -145,7 +149,7 @@ async function getDashboardData(userId: string) {
     // Reconstructing from the full trade table can double-count re-imported or partial history,
     // so the trade ledger is used only when the latest IBKR snapshot omitted these fields.
     const valuation = openPositionValuation({value,units:latestSnapshot?.units??0,snapshotCostBasis:latestSnapshot?.costBasis,snapshotUnrealizedPnl:latestSnapshot?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate,costBasisAsOf:latestSnapshot?.costBasisAsOf})
-    return { ticker: h.ticker, name: h.name, color: CORE_DEFAULTS[h.ticker]?.color ?? h.color, value, actualPct, targetPct: effTarget, driftPct, status, hardCapPct: h.hardCapPct, toleranceBand: h.toleranceBand, latestPrice, priceChangePct, priceHistory, avgCostUsd:valuation.averagePriceInstrumentCurrency, costBasisSgd:valuation.costBasis??0, unrealisedSgd:valuation.reconciles?valuation.unrealizedPnl:null, unrealisedPct:valuation.reconciles?valuation.unrealizedReturnPct:null, valuationSource:valuation.source, valuationReconciles:valuation.reconciles, valuationStale:valuation.costBasisStale, units: h.snapshots[0]?.units ?? 0 }
+    return { ticker: h.ticker, name: h.name, color: CORE_DEFAULTS[h.ticker]?.color ?? h.color, value, actualPct, targetPct: effTarget, driftPct, status, hardCapPct: liveHardCapPct, toleranceBand: h.toleranceBand, latestPrice, priceChangePct, priceHistory, avgCostUsd:valuation.averagePriceInstrumentCurrency, costBasisSgd:valuation.costBasis??0, unrealisedSgd:valuation.reconciles?valuation.unrealizedPnl:null, unrealisedPct:valuation.reconciles?valuation.unrealizedReturnPct:null, valuationSource:valuation.source, valuationReconciles:valuation.reconciles, valuationStale:valuation.costBasisStale, units: h.snapshots[0]?.units ?? 0 }
   })
 
   // Bitcoin sleeve consolidation — BTC in run-off, IBIT is accumulation vehicle
@@ -154,7 +158,10 @@ async function getDashboardData(userId: string) {
     const ibitPos = positions.find(p => p.ticker === "IBIT")
     if (btcPos && ibitPos && totalValue > 0) {
       const sleevePct = btcPos.actualPct + ibitPos.actualPct
-      const sleeveCap = HARD_THRESHOLDS["IBIT"]?.high ?? 8
+      // HARD_THRESHOLDS has no "IBIT" key (it's keyed by ATLAS_SPEC.funds tickers), so this
+      // always fell through to the literal 8 fallback regardless of cycle phase — the exact
+      // disguised-static-cap bug Article II's halving-cycle overlay is meant to prevent.
+      const sleeveCap = getBitcoinSleeveHardCap()
       btcPos.targetPct = btcPos.actualPct; btcPos.driftPct = 0; btcPos.status = "healthy"
       const ibitTarget = Math.max(0, BITCOIN_SLEEVE_TARGET_PCT - btcPos.actualPct)
       const ibitBand = ibitPos.toleranceBand ?? 1
@@ -342,7 +349,7 @@ async function getDashboardData(userId: string) {
       const costBasis = reconciled ? bitcoinRows.reduce((sum,r)=>sum+r.value-(r.unrealisedSgd ?? 0),0) : 0
       const unrealisedPct = unrealisedSgd !== null && costBasis > 0 ? (unrealisedSgd / costBasis) * 100 : null
       const sleevePct = bitcoinRows.reduce((sum,r)=>sum+r.actualPct,0)
-      const cap = 8
+      const cap = getBitcoinSleeveHardCap()
       // Inclusive (>=) — matches evaluateGovernance/evaluateFundLimits (lib/governance-engine.ts).
       const status: ActionStatus = sleevePct >= cap ? "hard" : Math.abs(sleevePct - BITCOIN_SLEEVE_TARGET_PCT) > 1 ? "soft" : "healthy"
       const sleeve = {
@@ -387,7 +394,9 @@ async function getDashboardData(userId: string) {
     if (btc && ibit) {
       const sleevePct = btc.actualPct + ibit.actualPct
       const band = 1  // Art. VIII healthy range 6–8% (target 7 ± 1)
-      const cap = HARD_THRESHOLDS["IBIT"]?.high ?? 8
+      // Same disguised-static-cap bug as the consolidation block above — "IBIT" is not a
+      // HARD_THRESHOLDS key, so this always silently fell back to the literal 8.
+      const cap = getBitcoinSleeveHardCap()
       const sleeve: ComplianceBandPosition = {
         ticker: "BTC", name: "Bitcoin sleeve · BTC + IBIT", color: btc.color,
         value: btc.value + ibit.value,
@@ -485,7 +494,7 @@ export default async function Dashboard() {
   const costBasisStale = d.holdingsRows.some(p => p.value > 0 && p.valuationStale)
 
   return (
-  <Shell title="Cockpit" subtitle="Atlas Core — Constitution v10.6" userName={session.name} isAdmin={session.role === "admin"}>
+  <Shell title="Cockpit" subtitle="Atlas Core — Constitution v10.7" userName={session.name} isAdmin={session.role === "admin"}>
 
     {/* Toolbar */}
     <div className="mb-5 flex flex-wrap items-start gap-2">

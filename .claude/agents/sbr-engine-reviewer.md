@@ -18,7 +18,7 @@ Treat this document as a starting map, not gospel — always cross-check against
 - `lib/sbr-look-through.ts` — company/technology/semiconductor/country watch-hard thresholds
 - `lib/sbr-governance.ts` — evaluateSbrGovernance()
 
-## The SBR Constitution v10.5 — summary (verify version number against lib/constitutions.ts before relying on it)
+## The SBR Constitution v10.6 — summary (verify version number against lib/constitutions.ts before relying on it)
 
 ### Goal
 Flexible-horizon SGD growth. No fixed target value, no required end date (`hasFixedTarget: false`). This is a deliberate difference from Atlas Core's fixed 2045 horizon — do not flag the absence of a target date as a bug.
