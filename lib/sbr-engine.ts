@@ -1,6 +1,7 @@
 import type { DcaPlan, DcaAllocation, NextMove } from "@/lib/next-best-move"
 import { SILICON_BRICK_ROAD, type Constitution } from "@/lib/constitutions"
 import { SBR_PHASE_CAPS, type SbrPhaseKey } from "@/lib/portfolio-spec"
+import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 
 export interface SbrPosition {
   ticker: string; name: string; color: string; value: number; actualPct: number
@@ -26,8 +27,12 @@ export function getPhaseCaps(phaseKey: string) {
   return SBR_PHASE_CAPS[(phaseKey in SBR_PHASE_CAPS ? phaseKey : "GROWTH") as SbrPhaseKey]
 }
 
-function route(positions: SbrPosition[], totalValue: number, c: Constitution, opts: SbrEngineOpts = {}): SbrBranch {
+function route(rawPositions: SbrPosition[], totalValue: number, c: Constitution, opts: SbrEngineOpts = {}): SbrBranch {
   if (totalValue <= 0) return { tag: "empty" }
+  // Article II Bitcoin sleeve halving-cycle overlay — every consumer of route() (sbrRoute,
+  // computeSbrNextMove, computeSbrDca, computeSbrHealth) shares this one patch point, so the
+  // routing decision can never disagree with the compliance check's live cap.
+  const positions = rawPositions.map((p) => (isBitcoinSleeveTicker(p.ticker) ? { ...p, hardCap: getBitcoinSleeveHardCap() } : p))
   // Inclusive (>=/<=) — a fund sitting exactly at its hard cap/floor is already AT the limit
   // Decision-ladder Step 1 names ("above a hard cap or below a required floor" is the
   // constitution's plain-English framing, but "at 8%, stop adding" in the same Article II

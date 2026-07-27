@@ -58,13 +58,13 @@ describe("evaluateGovernance — estate-tax two-tier trigger", () => {
     expect(result.checks.find(c => c.id === "estate")).toBeUndefined()
   })
 
-  it("watches between the warn (60k) and mandatory-review (100k) thresholds", () => {
-    const result = evaluateGovernance({ positions: positions({}), bufferPct: 0, lookThrough: EMPTY_LT, usSitedValueUsd: 75_000 })
+  it("watches between the warn (45k = 75% of the 60k exemption) and mandatory-review (54k = 90%) thresholds", () => {
+    const result = evaluateGovernance({ positions: positions({}), bufferPct: 0, lookThrough: EMPTY_LT, usSitedValueUsd: 48_000 })
     expect(result.checks.find(c => c.id === "estate")?.status).toBe("watch")
   })
 
-  it("escalates to breach at the mandatory-review threshold (100k)", () => {
-    const result = evaluateGovernance({ positions: positions({}), bufferPct: 0, lookThrough: EMPTY_LT, usSitedValueUsd: 100_000 })
+  it("escalates to breach at the mandatory-review threshold (54k = 90% of the exemption)", () => {
+    const result = evaluateGovernance({ positions: positions({}), bufferPct: 0, lookThrough: EMPTY_LT, usSitedValueUsd: 54_000 })
     expect(result.checks.find(c => c.id === "estate")?.status).toBe("breach")
   })
 })

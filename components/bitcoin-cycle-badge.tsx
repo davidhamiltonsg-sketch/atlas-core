@@ -1,7 +1,7 @@
 "use client"
 
 import { Badge } from "@/components/ui/badge"
-import type { BitcoinCyclePhase } from "@/lib/bitcoin-cycle"
+import { BITCOIN_CYCLE_HARD_CAP, type BitcoinCyclePhase } from "@/lib/bitcoin-cycle"
 
 export type { BitcoinCyclePhase }
 
@@ -10,24 +10,19 @@ interface BitcoinCycleBadgeProps {
 }
 
 const PHASE_CONFIG: Record<BitcoinCyclePhase, { label: string; description: string; bgColor: string }> = {
-  "pre-halving": {
-    label: "Pre-Halving",
-    description: "Leading into halving event. 8% cap.",
-    bgColor: "bg-blue-50 border-blue-200",
-  },
-  "post-halving-year-1": {
-    label: "Post-Halving Bull (Year 1)",
-    description: "Early post-halving bull market. 8% cap.",
-    bgColor: "bg-green-50 border-green-200",
-  },
-  "post-halving-year-2": {
-    label: "Post-Halving Bull (Year 2)",
-    description: "Continued post-halving bull. 8% cap.",
+  "post-halving-bull": {
+    label: "Post-Halving Bull",
+    description: `12–24 months post-halving. ${BITCOIN_CYCLE_HARD_CAP["post-halving-bull"]}% cap.`,
     bgColor: "bg-emerald-50 border-emerald-200",
   },
+  normal: {
+    label: "Normal",
+    description: `No active halving catalyst. ${BITCOIN_CYCLE_HARD_CAP.normal}% cap.`,
+    bgColor: "bg-blue-50 border-blue-200",
+  },
   bear: {
-    label: "Bear Market",
-    description: "Price < 50% of cycle high. 6% cap (defensive).",
+    label: "Bear / Risk-Off",
+    description: `Drawdown >50% from the post-halving cycle high. ${BITCOIN_CYCLE_HARD_CAP.bear}% cap (defensive).`,
     bgColor: "bg-amber-50 border-amber-200",
   },
 }

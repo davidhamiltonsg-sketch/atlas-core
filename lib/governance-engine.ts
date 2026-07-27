@@ -1,5 +1,6 @@
 import type { Constitution, ConstitutionFund } from "@/lib/constitutions"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
+import { getBitcoinSleeveHardCap } from "@/lib/bitcoin-cycle"
 
 export type Align = "ok" | "watch" | "breach"
 export interface GovCheck { id: string; label: string; status: Align; detail: string }
@@ -14,6 +15,17 @@ interface Pos { ticker: string; actualPct: number }
 function sleeveTicker(ticker: string): string {
   const raw = ticker.trim().toUpperCase()
   return economicSleeveTicker(raw === "SMH.L" ? "SMH" : raw)
+}
+
+// Article II Bitcoin sleeve halving-cycle overlay — BTC's hard cap flexes with the cycle
+// phase (lib/bitcoin-cycle.ts) instead of the flat value stored on the constitution's fund
+// registry. Both ATLAS_CORE.funds and SILICON_BRICK_ROAD.funds carry the "normal" phase
+// value (8) as their static baseline; every consumer of the fund list for a governance or
+// routing decision must resolve the live cap through this function first, so a phase change
+// can never need a matching edit in a second file.
+export function withDynamicBitcoinCap(funds: ConstitutionFund[]): ConstitutionFund[] {
+  const liveCap = getBitcoinSleeveHardCap()
+  return funds.map((f) => (f.ticker === "BTC" ? { ...f, hardCap: liveCap } : f))
 }
 
 export function sleeveActuals(positions: Pos[]): Map<string, number> {

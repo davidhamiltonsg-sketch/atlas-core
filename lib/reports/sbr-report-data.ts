@@ -10,6 +10,7 @@ import type { NextMove } from "@/lib/next-best-move"
 import type { GovAlignment } from "@/lib/governance-status"
 import { PERIOD_MONTHS, PERIOD_LABEL, formatPeriodLabel, formatGeneratedOn, type ReportPeriod } from "@/lib/reports/pdf-theme"
 import { getYtdIncomeAndCosts, type YtdIncomeAndCosts } from "@/lib/reports/ytd-income"
+import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 
 const SBR_FUND_TICKERS = SBR.funds.map((f) => f.ticker)
 
@@ -78,7 +79,10 @@ export async function getSbrReportData(userId: string, period: ReportPeriod): Pr
     return {
       ticker: h.ticker, name: h.name, color: fund?.color ?? h.color, value, actualPct,
       targetPct: h.targetPct, rangeLow: fund?.rangeLow ?? h.targetPct - h.toleranceBand,
-      rangeHigh: fund?.rangeHigh ?? h.targetPct + h.toleranceBand, hardCap: h.hardCapPct,
+      rangeHigh: fund?.rangeHigh ?? h.targetPct + h.toleranceBand,
+      // Article II Bitcoin sleeve halving-cycle overlay — live-resolve BTC/IBIT/GBTC's cap so
+      // this report's hard/soft status can never disagree with evaluateSbrGovernance.
+      hardCap: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : h.hardCapPct,
       floor: fund?.floor, latestPrice: h.snapshots[0]?.price ?? 0, hi52: 0,
     }
   })

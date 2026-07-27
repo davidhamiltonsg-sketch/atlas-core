@@ -34,7 +34,7 @@ import { GettingStartedGuide } from "@/components/getting-started-guide"
 import { redirect } from "next/navigation"
 import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { BitcoinCycleBadge } from "@/components/bitcoin-cycle-badge"
-import { getBitcoinCyclePhase } from "@/lib/bitcoin-cycle"
+import { getBitcoinCyclePhase, getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 import { sgtToday, sgtDateOnly, dealingWindowStatus } from "@/lib/sgt-date"
 import { money, convert } from "@/lib/money"
 import { StatusChip } from "@/components/ui/status-chip"
@@ -124,11 +124,15 @@ async function getDashboardData(userId: string) {
     const driftPct = actualPct - effTarget
     const absDrift = Math.abs(driftPct)
     const judged = sleeveActualMap.get(sleeveKey) ?? actualPct
+    // Article II Bitcoin sleeve halving-cycle overlay — the stored hardCapPct is only the
+    // "normal"-phase baseline (lib/portfolio-spec.ts); live-resolve it for BTC/IBIT/GBTC so
+    // this row's status can never disagree with the compliance page (lib/governance-status.ts).
+    const liveHardCapPct = isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : h.hardCapPct
     // Inclusive (>=/<=) — a holding sitting exactly at its hard cap/floor is already AT the
     // limit, matching evaluateGovernance/evaluateFundLimits (lib/governance-engine.ts). An
     // exclusive comparison here would let this row show "healthy" while the governance
     // check on the same dashboard correctly calls it a breach.
-    const overCap = h.hardCapPct !== null && judged >= h.hardCapPct
+    const overCap = liveHardCapPct !== null && judged >= liveHardCapPct
     const ht = h.ticker === sleeveKey ? HARD_THRESHOLDS[h.ticker] : undefined
     const isHardDrift = totalValue > 0 && (overCap ||
       (ht?.low !== undefined && judged <= ht.low) ||
@@ -145,7 +149,7 @@ async function getDashboardData(userId: string) {
     // Reconstructing from the full trade table can double-count re-imported or partial history,
     // so the trade ledger is used only when the latest IBKR snapshot omitted these fields.
     const valuation = openPositionValuation({value,units:latestSnapshot?.units??0,snapshotCostBasis:latestSnapshot?.costBasis,snapshotUnrealizedPnl:latestSnapshot?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate,costBasisAsOf:latestSnapshot?.costBasisAsOf})
-    return { ticker: h.ticker, name: h.name, color: CORE_DEFAULTS[h.ticker]?.color ?? h.color, value, actualPct, targetPct: effTarget, driftPct, status, hardCapPct: h.hardCapPct, toleranceBand: h.toleranceBand, latestPrice, priceChangePct, priceHistory, avgCostUsd:valuation.averagePriceInstrumentCurrency, costBasisSgd:valuation.costBasis??0, unrealisedSgd:valuation.reconciles?valuation.unrealizedPnl:null, unrealisedPct:valuation.reconciles?valuation.unrealizedReturnPct:null, valuationSource:valuation.source, valuationReconciles:valuation.reconciles, valuationStale:valuation.costBasisStale, units: h.snapshots[0]?.units ?? 0 }
+    return { ticker: h.ticker, name: h.name, color: CORE_DEFAULTS[h.ticker]?.color ?? h.color, value, actualPct, targetPct: effTarget, driftPct, status, hardCapPct: liveHardCapPct, toleranceBand: h.toleranceBand, latestPrice, priceChangePct, priceHistory, avgCostUsd:valuation.averagePriceInstrumentCurrency, costBasisSgd:valuation.costBasis??0, unrealisedSgd:valuation.reconciles?valuation.unrealizedPnl:null, unrealisedPct:valuation.reconciles?valuation.unrealizedReturnPct:null, valuationSource:valuation.source, valuationReconciles:valuation.reconciles, valuationStale:valuation.costBasisStale, units: h.snapshots[0]?.units ?? 0 }
   })
 
   // Bitcoin sleeve consolidation — BTC in run-off, IBIT is accumulation vehicle
@@ -342,7 +346,7 @@ async function getDashboardData(userId: string) {
       const costBasis = reconciled ? bitcoinRows.reduce((sum,r)=>sum+r.value-(r.unrealisedSgd ?? 0),0) : 0
       const unrealisedPct = unrealisedSgd !== null && costBasis > 0 ? (unrealisedSgd / costBasis) * 100 : null
       const sleevePct = bitcoinRows.reduce((sum,r)=>sum+r.actualPct,0)
-      const cap = 8
+      const cap = getBitcoinSleeveHardCap()
       // Inclusive (>=) — matches evaluateGovernance/evaluateFundLimits (lib/governance-engine.ts).
       const status: ActionStatus = sleevePct >= cap ? "hard" : Math.abs(sleevePct - BITCOIN_SLEEVE_TARGET_PCT) > 1 ? "soft" : "healthy"
       const sleeve = {

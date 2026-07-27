@@ -13,6 +13,7 @@ import { SBR_SPEC } from "@/lib/portfolio-spec"
 import { ExposureBarChart, type ExposureBar } from "@/components/charts/exposure-bar-chart"
 import { computeLookThrough } from "@/lib/look-through"
 import { computeSbrLookThrough } from "@/lib/sbr-look-through"
+import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 
 const SBR_TARGET_HHI=SBR_SPEC.funds.reduce((sum,f)=>sum+(f.target/100)**2,0)
 const SBR_HHI_THRESHOLDS={onTarget:SBR_TARGET_HHI+0.04,drifting:SBR_TARGET_HHI+0.08}
@@ -201,7 +202,8 @@ async function getRiskData(userId: string,isSbr=false) {
       color: h.color,
       targetPct: h.targetPct,
       toleranceBand: h.toleranceBand ?? 2.5,
-      hardCapPct: h.hardCapPct,
+      // Article II Bitcoin sleeve halving-cycle overlay — live-resolve BTC/IBIT/GBTC's cap.
+      hardCapPct: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : h.hardCapPct,
       latestValue: latestDate ? dm.get(latestDate)!.value : 0,
       annualisedVol: annualise(stdDev(hReturns), Math.max(hAvgDays, 1)),
       dataPoints: sortedDates.length,

@@ -13,6 +13,7 @@ import { blendedGrowthRates, projectPortfolio } from "@/lib/forecast"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { sbrBlendedGrowthRate } from "@/lib/sbr-forecast"
 import { SBR_SPEC } from "@/lib/portfolio-spec"
+import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 import { buildPortfolioTimeline, annualisedVolatility } from "@/lib/portfolio-metrics"
 import { getCombinedTechCeiling } from "@/lib/cycle"
 import { HARD_THRESHOLDS } from "@/lib/constants"
@@ -179,7 +180,8 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
           value,
           actualPct,
           targetPct: h.targetPct,
-          hardCapPct: h.hardCapPct ?? null,
+          // Article II Bitcoin sleeve halving-cycle overlay — live-resolve BTC/IBIT/GBTC's cap.
+          hardCapPct: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : (h.hardCapPct ?? null),
           toleranceBand: h.toleranceBand ?? 2.5,
           latestPrice: h.snapshots[0]?.price ?? 0,
         }

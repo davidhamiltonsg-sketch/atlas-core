@@ -195,13 +195,17 @@ export const OPERATING_ASSUMPTIONS = {
   retirementCurrency: "SGD",
   // Emergency cash held OUTSIDE this portfolio (so SGOV stays available for deployment).
   emergencyReserveMonths: 6,
-  // US estate tax bites on US-sited assets above ~USD 60k for non-US persons (estate-tax risk begins).
-  // Article VII (Legacy migration): above USD 100k, a mandatory REVIEW is triggered — migration to
-  // Irish UCITS is the expected outcome but must be confirmed against current law, IBKR
-  // availability, and tax advice before executing. "Mandatory review" not "mandatory execution"
-  // because laws change.
-  usEstateTaxTriggerUsd:    60_000,   // Article VII: warn — estate-tax risk begins
-  ucitsMandatoryTriggerUsd: 100_000,  // Article VII: mandatory review — migration to UCITS is expected but must be confirmed first
+  // The nonresident-alien US estate-tax exemption is a fixed USD 60k in aggregate — above it,
+  // the ENTIRE US-sited estate is taxable, not just the excess. v10.7 amendment: the watch/
+  // review thresholds sit below the exemption itself (75%/90%) so a review is triggered and
+  // actioned before the line is actually crossed, not after — a buffer for market moves and
+  // review lag. Article VII (Legacy migration): above the 90% threshold, a mandatory REVIEW is
+  // triggered — migration to Irish UCITS is the expected outcome but must be confirmed against
+  // current law, IBKR availability, and tax advice before executing. "Mandatory review" not
+  // "mandatory execution" because laws change.
+  usNonresidentAlienExemptionUsd: 60_000,  // Article VII: the fixed exemption itself, unabridged
+  usEstateTaxTriggerUsd:    45_000,   // Article VII: warn — 75% of the exemption
+  ucitsMandatoryTriggerUsd: 54_000,   // Article VII: mandatory review — 90% of the exemption
   broker: "IBKR Singapore",
   // Single-broker exposure is accepted; revisit a second custodian on a regulatory change,
   // sanctions/capital-control risk, or once the balance is a material single-point risk.

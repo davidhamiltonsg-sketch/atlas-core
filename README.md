@@ -2,8 +2,8 @@
 
 A personal portfolio-governance app (Next.js + Prisma/libSQL) that runs two constitution-governed portfolios, selected by who logs in:
 
-- **Atlas Core v10.5** (David) — USD retirement portfolio to 2045: VWRA 70 / EQAC 10 / SMH 5 / BTC (IBIT) 5 / DBMFE 10.
-- **Silicon Brick Road v10.4** (Dami) — SGD flexible medium-term growth: the same funds plus an A35 bond anchor.
+- **Atlas Core v10.7** (David) — USD retirement portfolio to 2045: VWRA 70 / EQAC 10 / SMH 5 / BTC (IBIT) 5 / DBMFE 10.
+- **Silicon Brick Road v10.6** (Dami) — SGD flexible medium-term growth: the same funds plus an A35 bond anchor.
 
 Rule numbers live in one place (`lib/portfolio-spec.ts`); contract checks fail the build the moment the engine, seed, or served constitution drift from it.
 
