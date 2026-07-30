@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server"
 import { jwtVerify } from "jose"
 
-const SECRET = new TextEncoder().encode(
-  process.env.SESSION_SECRET ?? "atlas-core-secret-key-change-in-production"
-)
+function getSecret(): Uint8Array {
+  const rawSecret = process.env.SESSION_SECRET ?? (process.env.NODE_ENV === "production" ? "" : "atlas-core-local-development-only")
+  if (!rawSecret) {
+    // Validate when authentication is used, not while Next.js examines the module graph.
+    // Production requests still fail closed; builds do not require runtime secrets.
+    throw new Error("[atlas-core] SESSION_SECRET env var is not set.")
+  }
+  return new TextEncoder().encode(rawSecret)
+}
 
 const PUBLIC_PATHS = ["/forgot-password", "/reset-password"]
 
@@ -49,7 +55,7 @@ export async function proxy(req: NextRequest) {
   }
 
   try {
-    await jwtVerify(token, SECRET)
+    await jwtVerify(token, getSecret())
   } catch {
     // Expired or tampered token — clear cookie and redirect
     const res = NextResponse.redirect(new URL("/", req.url))
