@@ -16,6 +16,18 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Baseline hardening on every response — no CSP here (Next.js inline
+        // hydration scripts + the PWA service worker need real testing before
+        // a content policy can be added without risking a broken page).
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+        ],
+      },
+      {
         // Never let a CDN/browser cache a stale worker — clients must pick up
         // updates (e.g. a bumped CACHE_NAME) on the very next load.
         source: "/sw.js",
