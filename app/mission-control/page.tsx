@@ -13,6 +13,7 @@ import { blendedGrowthRates, projectPortfolio } from "@/lib/forecast"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { sbrBlendedGrowthRate } from "@/lib/sbr-forecast"
 import { SBR_SPEC } from "@/lib/portfolio-spec"
+import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 import { buildPortfolioTimeline, annualisedVolatility } from "@/lib/portfolio-metrics"
 import { getCombinedTechCeiling } from "@/lib/cycle"
 import { HARD_THRESHOLDS } from "@/lib/constants"
@@ -100,7 +101,12 @@ async function loadPortfolioContext(active?: { constitutionId: "atlas-core" | "s
     const dayChangePct = prevTotal > 0 ? ((total - prevTotal) / prevTotal) * 100 : null
 
     const withPct = rows.map(r => ({ ...r, pct: (r.value / total) * 100 }))
-    const driftAlerts = withPct.filter(r => r.targetPct > 0 && Math.abs(r.pct - r.targetPct) > r.toleranceBand).length
+    // Alias lines (EQQQ/SEMI/IBIT reported by IBKR on an alternate exchange line) must be
+    // rolled into their governed sleeve before judging drift, or a real breach can hide
+    // behind a raw per-row comparison — this previously disagreed with the governance
+    // check further down this same page (loadAgentFindings), which already consolidates.
+    const sleeveAdjusted = applyEconomicSleeves(withPct.map(r => ({ ...r, actualPct: r.pct })))
+    const driftAlerts = sleeveAdjusted.filter(r => r.targetPct > 0 && Math.abs(r.actualPct - r.targetPct) > r.toleranceBand).length
     const cashPct = withPct.filter(r => ["SGOV", "CASH", "SGD"].includes(r.ticker.toUpperCase())).reduce((s, r) => s + r.pct, 0)
 
     const targetTickers=new Set(constitution.funds.map(f=>f.ticker))
@@ -174,7 +180,8 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
           value,
           actualPct,
           targetPct: h.targetPct,
-          hardCapPct: h.hardCapPct ?? null,
+          // Article II Bitcoin sleeve halving-cycle overlay — live-resolve BTC/IBIT/GBTC's cap.
+          hardCapPct: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : (h.hardCapPct ?? null),
           toleranceBand: h.toleranceBand ?? 2.5,
           latestPrice: h.snapshots[0]?.price ?? 0,
         }
@@ -194,20 +201,21 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
     const sgovPct = positions.filter(p => ["SGOV", "CASH", "SGD", "AGG"].includes(p.ticker.toUpperCase())).reduce((s, p) => s + p.actualPct, 0)
     const govAlignment = evaluateGovernance({ positions, bufferPct: sgovPct, lookThrough })
 
+    // Inclusive (>=/<=) — matches evaluateGovernance/evaluateFundLimits (lib/governance-engine.ts).
     const hardBreaches = positions.filter(p => {
       const ht = HARD_THRESHOLDS[p.ticker]
-      const overCap = p.hardCapPct !== null && p.actualPct > p.hardCapPct
+      const overCap = p.hardCapPct !== null && p.actualPct >= p.hardCapPct
       return overCap ||
-        (ht?.low !== undefined && p.actualPct < ht.low) ||
-        (ht !== undefined && p.actualPct > ht.high)
+        (ht?.low !== undefined && p.actualPct <= ht.low) ||
+        (ht !== undefined && p.actualPct >= ht.high)
     }).length
 
     const softBreaches = positions.filter(p => {
       const ht = HARD_THRESHOLDS[p.ticker]
-      const overCap = p.hardCapPct !== null && p.actualPct > p.hardCapPct
+      const overCap = p.hardCapPct !== null && p.actualPct >= p.hardCapPct
       const isHard = overCap ||
-        (ht?.low !== undefined && p.actualPct < ht.low) ||
-        (ht !== undefined && p.actualPct > ht.high)
+        (ht?.low !== undefined && p.actualPct <= ht.low) ||
+        (ht !== undefined && p.actualPct >= ht.high)
       return !isHard && p.targetPct > 0 && Math.abs(p.actualPct - p.targetPct) > p.toleranceBand
     }).length
 
@@ -698,7 +706,12 @@ async function loadSbrFindings(userId: string): Promise<Record<string, AgentFind
         const withPct = rows.map(r => ({ ...r, actualPct: (r.value / totalValue) * 100 }))
         const capBreaches = withPct.filter(r => {
           const fund = SBR_SPEC.funds.find(f => f.ticker === r.ticker)
-          return fund?.hardCap != null && r.actualPct > fund.hardCap
+          if (fund?.hardCap == null) return false
+          // Article II Bitcoin sleeve halving-cycle overlay — the spec's stored hardCap is
+          // only the "normal"-phase baseline; live-resolve it for BTC/IBIT/GBTC so this
+          // narrative can never disagree with the compliance page (lib/sbr-governance.ts).
+          const cap = isBitcoinSleeveTicker(r.ticker) ? getBitcoinSleeveHardCap() : fund.hardCap
+          return r.actualPct >= cap
         })
         if (capBreaches.length > 0) {
           findings.safety = {

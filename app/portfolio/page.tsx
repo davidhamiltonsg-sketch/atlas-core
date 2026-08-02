@@ -8,12 +8,18 @@ import { PortfolioUpdateButton } from "@/components/portfolio-update-button"
 import { AllocationDonut } from "@/components/charts/allocation-donut"
 import { HoldingsTableInteractive } from "@/components/portfolio/holdings-table-interactive"
 import { RefreshPricesButton } from "@/components/portfolio/refresh-prices-button"
+import { ReconcileButton } from "@/components/portfolio/reconcile-button"
 import { DataCorrectionPanel } from "@/components/portfolio/data-correction-panel"
+import { ExternalAwardCard, type AwardCardData } from "@/components/cockpit/external-award-card"
+import { getAwardPipeline } from "@/lib/external-awards"
+import { getSyncStatus, formatSyncStatus } from "@/lib/sync-status"
+import { money, convert } from "@/lib/money"
 import { AutoRefresh } from "@/components/auto-refresh"
 import { DriftNotifications } from "@/components/drift-notifications"
 import { HARD_THRESHOLDS } from "@/lib/constants"
 import { applyEconomicSleeves } from "@/lib/next-best-move"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
+import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 import { findDuplicateGroups, findSharedIdentityWarnings, foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { openPositionValuation } from "@/lib/valuation"
@@ -88,19 +94,22 @@ async function getPortfolioData(userId: string, governedTickers: string[]) {
       // (ticker === sleeve key) carries the §3 drift-trigger lookup — alias/accumulation
       // rows are governed via their derived targets, mirroring the BTC/IBIT precedent.
       const judged = sleeveActual[sleeveKey] ?? actualPct
-      const overCap = hasBalance && !isLegacy && h.hardCapPct !== null && judged > h.hardCapPct
+      // Article II Bitcoin sleeve halving-cycle overlay — live-resolve BTC/IBIT/GBTC's cap.
+      const liveHardCapPct = isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : h.hardCapPct
+      // Inclusive (>=/<=) — matches evaluateGovernance/evaluateFundLimits (see app/page.tsx).
+      const overCap = hasBalance && !isLegacy && liveHardCapPct !== null && judged >= liveHardCapPct
       const ht = h.ticker === sleeveKey ? HARD_THRESHOLDS[h.ticker] : undefined
       const isHard = hasBalance && !isLegacy && (overCap ||
-        (ht?.low !== undefined && judged < ht.low) ||
-        (ht !== undefined && judged > ht.high))
+        (ht?.low !== undefined && judged <= ht.low) ||
+        (ht !== undefined && judged >= ht.high))
       const isSoft = hasBalance && !isLegacy && !isHard && !withinBand
       const sparklineValues = h.snapshots.map(s => s.value)
 
       const cb = avgCostMap[h.ticker]
-      const valuation=openPositionValuation({value,units:latest?.units??0,snapshotCostBasis:latest?.costBasis,snapshotUnrealizedPnl:latest?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate})
+      const valuation=openPositionValuation({value,units:latest?.units??0,snapshotCostBasis:latest?.costBasis,snapshotUnrealizedPnl:latest?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate,costBasisAsOf:latest?.costBasisAsOf})
       const avgCostUsd=valuation.averagePriceInstrumentCurrency, unrealisedSgd=valuation.reconciles?valuation.unrealizedPnl:null, unrealisedPct=valuation.reconciles?valuation.unrealizedReturnPct:null
 
-      return { ...h, targetPct: tgt, latestSnapshot: latest ?? null, value, actualPct, drift, withinBand, overCap, isHard, isSoft, sparklineValues, avgCostUsd, unrealisedSgd, unrealisedPct, sleeveKey, isLegacy }
+      return { ...h, targetPct: tgt, hardCapPct: liveHardCapPct, latestSnapshot: latest ?? null, value, actualPct, drift, withinBand, overCap, isHard, isSoft, sparklineValues, avgCostUsd, unrealisedSgd, unrealisedPct, sleeveKey, isLegacy }
     })
     // Dead rows — no units, no value, and no (effective) governed target: SGOV, IWQU,
     // IMID, a run-off line that fully closed, or a zeroed erroneous row. Removed from
@@ -129,6 +138,35 @@ export default async function Portfolio() {
   const targetSleeveCount = constitutionFunds.length
   const canCorrect = session.role === "admin" || session.userId === active.owner.id
   const { holdings, totalValue, hasBalance, sleeveActual, duplicates, identityWarnings } = await getPortfolioData(active.owner.id, constitutionFunds.map((f) => f.ticker))
+  const syncStatus = await getSyncStatus(active.owner.id)
+  const syncStatusLabel = syncStatus ? formatSyncStatus(syncStatus) : null
+
+  // Outside-Atlas employer award pipeline — never part of NAV/targets/drift, but it
+  // should still be visible somewhere holdings live rather than only on the dashboard.
+  // Atlas-specific by design (the "Outside Atlas" framing); SBR's portfolio owner has no
+  // such pipeline.
+  const awardPipeline = isSbr ? null : await getAwardPipeline(active.owner.id)
+  const usdSgdRate = await getCachedUsdSgdRate()
+  // eslint-disable-next-line react-hooks/purity -- server-rendered at request time, see daysSinceUpdate above
+  const nextVestDays = awardPipeline?.vests.length ? Math.max(0, Math.ceil((awardPipeline.vests[0].date.getTime() - Date.now()) / 86_400_000)) : null
+  const awardCard: AwardCardData | null = awardPipeline
+    ? {
+        label: awardPipeline.award.label,
+        ticker: awardPipeline.award.ticker,
+        priceUsd: awardPipeline.priceUsd,
+        priceIsLive: awardPipeline.priceIsLive,
+        taxRatePct: awardPipeline.award.taxRatePct,
+        vests: awardPipeline.vests.map((v) => ({
+          dateLabel: v.date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
+          units: v.units,
+          grossUsd: v.grossUsd,
+          afterTaxUsd: v.afterTaxUsd,
+          grossSgd: convert(money(v.grossUsd, "USD"), "SGD", usdSgdRate).amount,
+        })),
+        nextVestDays,
+        tranchesRaw: awardPipeline.award.tranches,
+      }
+    : null
 
   const snapshotDate = holdings[0]?.latestSnapshot
     ? new Date(holdings[0].latestSnapshot.date).toLocaleDateString("en-GB", {
@@ -320,14 +358,43 @@ export default async function Portfolio() {
           ))}
         </div>
 
-        {/* Update portfolio — three options */}
+        {/* Update portfolio — four options */}
         <div className="rounded-xl border border-border bg-card overflow-hidden">
           <div className="px-5 py-3.5 border-b border-border bg-muted/20">
-            <h2 className="text-sm font-semibold mb-0.5">Update Your Portfolio</h2>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <h2 className="text-sm font-semibold mb-0.5">Update Your Portfolio</h2>
+              {syncStatusLabel && (
+                <span className={`text-[11px] font-medium ${syncStatus?.lastOutcome === "failure" ? "text-danger" : "text-muted-foreground"}`}>
+                  {syncStatusLabel}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground">Keep your holdings current — choose how you&apos;d like to enter new prices</p>
           </div>
-          <div className="grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border">
-            <div className="px-5 py-4 flex items-start gap-3">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-px bg-border">
+            <div className="px-5 py-4 flex items-start gap-3 bg-card">
+              <div className="shrink-0 h-8 w-8 rounded-lg bg-violet-500/10 flex items-center justify-center mt-0.5">
+                <span className="text-sm">🔄</span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold mb-1">Closing refresh</p>
+                <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
+                  Pulls positions, cost basis, units, dividends, tax, buys, sells, deposits and conversions from IBKR in one pass.
+                </p>
+                <PortfolioUpdateButton
+                  defaultMode="ibkr"
+                  label="Closing Refresh"
+                  holdings={holdings.map((h) => ({
+                    id: h.id,
+                    ticker: h.ticker,
+                    name: h.name,
+                    latestUnits: h.latestSnapshot?.units ?? 0,
+                    latestPrice: h.latestSnapshot?.price ?? 0,
+                  }))}
+                />
+              </div>
+            </div>
+            <div className="px-5 py-4 flex items-start gap-3 bg-card">
               <div className="shrink-0 h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center mt-0.5">
                 <span className="text-sm font-black text-primary">✎</span>
               </div>
@@ -349,7 +416,7 @@ export default async function Portfolio() {
                 />
               </div>
             </div>
-            <div className="px-5 py-4 flex items-start gap-3">
+            <div className="px-5 py-4 flex items-start gap-3 bg-card">
               <div className="shrink-0 h-8 w-8 rounded-lg bg-violet-500/10 flex items-center justify-center mt-0.5">
                 <span className="text-sm font-black text-violet-500">📷</span>
               </div>
@@ -373,7 +440,7 @@ export default async function Portfolio() {
             </div>
 
             {/* Live prices panel */}
-            <div className="px-5 py-4 flex items-start gap-3">
+            <div className="px-5 py-4 flex items-start gap-3 bg-card">
               <div className="shrink-0 h-8 w-8 rounded-lg bg-green-500/10 flex items-center justify-center mt-0.5">
                 <span className="text-sm">📡</span>
               </div>
@@ -383,6 +450,20 @@ export default async function Portfolio() {
                   Fetch current market prices automatically. Your existing unit counts are kept — only the price per unit is updated.
                 </p>
                 <RefreshPricesButton />
+              </div>
+            </div>
+
+            {/* Reconciliation panel */}
+            <div className="px-5 py-4 flex items-start gap-3 bg-card">
+              <div className="shrink-0 h-8 w-8 rounded-lg bg-amber-500/10 flex items-center justify-center mt-0.5">
+                <span className="text-sm">🧮</span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold mb-1">Reconcile cost basis</p>
+                <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
+                  If cost basis or unrealised return shows &ldquo;Needs reconciliation&rdquo;, re-check every trade, dividend and cash entry against your broker in one pass.
+                </p>
+                <ReconcileButton />
               </div>
             </div>
           </div>
@@ -403,6 +484,10 @@ export default async function Portfolio() {
               valueSgd: h.value,
             }))}
           />
+        )}
+
+        {!isSbr && (awardCard || canCorrect) && (
+          <ExternalAwardCard data={awardCard} editable={canCorrect} />
         )}
 
         {/* Holdings table */}

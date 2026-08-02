@@ -9,6 +9,8 @@ import { evaluateSbrGovernance } from "@/lib/sbr-governance"
 import type { NextMove } from "@/lib/next-best-move"
 import type { GovAlignment } from "@/lib/governance-status"
 import { PERIOD_MONTHS, PERIOD_LABEL, formatPeriodLabel, formatGeneratedOn, type ReportPeriod } from "@/lib/reports/pdf-theme"
+import { getYtdIncomeAndCosts, type YtdIncomeAndCosts } from "@/lib/reports/ytd-income"
+import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 
 const SBR_FUND_TICKERS = SBR.funds.map((f) => f.ticker)
 
@@ -40,6 +42,7 @@ export interface SbrReportData {
   governance: GovAlignment
   lookThrough: SbrLookThrough
   nextMove: NextMove
+  ytd: YtdIncomeAndCosts | null
 }
 
 /**
@@ -56,10 +59,11 @@ export interface SbrReportData {
  * timing nuance. Acceptable for a periodic summary rather than a real-time surface.
  */
 export async function getSbrReportData(userId: string, period: ReportPeriod): Promise<SbrReportData> {
-  const [holdings,lookThroughSources,liquidityVerified] = await Promise.all([
+  const [holdings,lookThroughSources,liquidityVerified,ytd] = await Promise.all([
     db.holding.findMany({ where: { userId }, include: { snapshots: { orderBy: { date: "desc" } } } }),
     db.etfLookThrough.findMany({ where: { ticker: { in: SBR_FUND_TICKERS } }, select: { ticker: true, updatedAt: true } }),
     getExternalLiquidityVerified(userId),
+    getYtdIncomeAndCosts(userId),
   ])
 
   const fundOrder = SBR.funds.map((f) => f.ticker)
@@ -75,7 +79,10 @@ export async function getSbrReportData(userId: string, period: ReportPeriod): Pr
     return {
       ticker: h.ticker, name: h.name, color: fund?.color ?? h.color, value, actualPct,
       targetPct: h.targetPct, rangeLow: fund?.rangeLow ?? h.targetPct - h.toleranceBand,
-      rangeHigh: fund?.rangeHigh ?? h.targetPct + h.toleranceBand, hardCap: h.hardCapPct,
+      rangeHigh: fund?.rangeHigh ?? h.targetPct + h.toleranceBand,
+      // Article II Bitcoin sleeve halving-cycle overlay — live-resolve BTC/IBIT/GBTC's cap so
+      // this report's hard/soft status can never disagree with evaluateSbrGovernance.
+      hardCap: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : h.hardCapPct,
       floor: fund?.floor, latestPrice: h.snapshots[0]?.price ?? 0, hi52: 0,
     }
   })
@@ -86,7 +93,8 @@ export async function getSbrReportData(userId: string, period: ReportPeriod): Pr
     const actualPct=totalValue>0?value/totalValue*100:0
     const targetPct=p?.targetPct??0
     const drift = actualPct-targetPct
-    const isHard = hasBalance && (!p || ((p.hardCap !== null && actualPct > p.hardCap) || (p.floor !== undefined && actualPct < p.floor)))
+    // Inclusive (>=/<=) — matches evaluateSbrGovernance/evaluateFundLimits (lib/governance-engine.ts).
+    const isHard = hasBalance && (!p || ((p.hardCap !== null && actualPct >= p.hardCap) || (p.floor !== undefined && actualPct <= p.floor)))
     const isSoft = hasBalance && !!p && !isHard && (actualPct < p.rangeLow || actualPct > p.rangeHigh)
     return {
       ticker: h.ticker, name: h.name, color: p?.color??h.color, value,
@@ -144,7 +152,7 @@ export async function getSbrReportData(userId: string, period: ReportPeriod): Pr
     generatedOn: formatGeneratedOn(now),
     totalValue, periodAgoValue, valueChangeAbs, valueChangePct,
     positions: reportPositions, driftAlerts, hardBreaches, softBreaches, maxDrift,
-    health, governance, lookThrough, nextMove,
+    health, governance, lookThrough, nextMove, ytd,
   }
 }
 

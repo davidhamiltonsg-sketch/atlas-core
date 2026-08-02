@@ -1,8 +1,10 @@
 "use client"
 
 import { useEffect, useRef, useState, useTransition, useMemo } from "react"
+import { createPortal } from "react-dom"
 import { X, RefreshCw, Check, AlertCircle, ArrowUpCircle, Loader2, TrendingUp, Info, ShieldAlert } from "lucide-react"
 import { isInScope } from "@/lib/approved-alternatives"
+import { formatFlexDate } from "@/lib/ibkr-flex"
 
 interface Execution {
   tradeID: string
@@ -45,15 +47,6 @@ interface IBKRActivityImportProps {
   onImported: () => void
 }
 
-function formatFlexDate(s: string) {
-  if (s.length === 8) {
-    return new Date(`${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`).toLocaleDateString("en-GB", {
-      day: "numeric", month: "short", year: "2-digit",
-    })
-  }
-  return s
-}
-
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 export function IBKRActivityImport({ onClose, onImported }: IBKRActivityImportProps) {
@@ -72,6 +65,25 @@ export function IBKRActivityImport({ onClose, onImported }: IBKRActivityImportPr
   const [selectedTrades, setSelectedTrades] = useState<Set<string>>(new Set())
   const [selectedDivs, setSelectedDivs] = useState<Set<string>>(new Set())
   const [behaviourAcknowledged, setBehaviourAcknowledged] = useState(false)
+
+  // Mobile viewport fix: `dvh` doesn't reliably track the visual viewport on every mobile
+  // browser (notably when the on-screen keyboard is up), which can let this centred,
+  // height-capped dialog compute itself taller than what's actually visible — pushing the
+  // footer's action button below the fold with no way to scroll to it (see the identical
+  // fix in update-portfolio-modal.tsx). window.visualViewport tracks it correctly.
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null)
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null
+    if (!vv) return
+    const update = () => setViewportHeight(vv.height)
+    update()
+    vv.addEventListener("resize", update)
+    vv.addEventListener("scroll", update)
+    return () => {
+      vv.removeEventListener("resize", update)
+      vv.removeEventListener("scroll", update)
+    }
+  }, [])
 
   useEffect(() => {
     closeRef.current?.focus()
@@ -174,11 +186,22 @@ export function IBKRActivityImport({ onClose, onImported }: IBKRActivityImportPr
   const hasSells = executions.some(e => selectedTrades.has(e.tradeID) && e.buySell === "SELL")
   const canImport = totalNew > 0 && (!hasSells || behaviourAcknowledged)
 
-  return (
+  // Portal straight to document.body — see the identical fix (and rationale) in
+  // update-portfolio-modal.tsx: a `backdrop-filter`/`transform` on an ancestor `bg-card`
+  // panel creates a new containing block for this dialog's `position: fixed`, silently
+  // shrinking it to that panel's box instead of the real viewport.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
 
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="ibkr-activity-title" className="relative z-10 flex max-h-[calc(100dvh-16px)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ibkr-activity-title"
+        style={viewportHeight ? { maxHeight: `${viewportHeight - 16}px` } : undefined}
+        className="relative z-10 flex max-h-[calc(100dvh-16px)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-border">
           <div>
@@ -487,6 +510,7 @@ export function IBKRActivityImport({ onClose, onImported }: IBKRActivityImportPr
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

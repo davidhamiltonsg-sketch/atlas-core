@@ -9,6 +9,7 @@ import {
 } from "@/lib/constants"
 import { ATLAS_SPEC } from "@/lib/portfolio-spec"
 import { economicSleeveTicker, GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
+import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 
 export type Severity = "critical" | "high" | "medium" | "low" | "none"
 export interface LiveMarketPos { price: number; lo52: number; hi52: number; histVolPct?: number }
@@ -33,6 +34,16 @@ export interface DcaAllocation {
 export interface DcaPlan { allocations: DcaAllocation[]; headline: string; marketOverlayActive: boolean; overlayNote: string | null }
 
 export { BITCOIN_TICKERS, BITCOIN_SLEEVE_TARGET_PCT, BITCOIN_RUNOFF_TICKER, BITCOIN_ACCUMULATION_TICKER, applyBitcoinSleeve, applyEconomicSleeves }
+
+// Article II Bitcoin sleeve halving-cycle overlay — every consumer of this shared engine
+// (computeMarketAwareDca, computeNextBestMove, lib/ladder.ts's computeLadder via the latter,
+// and any report/dashboard building its own PositionInput[] display rows) patches the
+// incoming positions through this, so no surface can ever disagree with the compliance
+// page's live cap (lib/governance-engine.ts).
+export function withDynamicBtcCap(positions: PositionInput[]): PositionInput[] {
+  const liveCap = getBitcoinSleeveHardCap()
+  return positions.map((p) => (isBitcoinSleeveTicker(p.ticker) ? { ...p, hardCapPct: liveCap } : p))
+}
 
 const governed = new Set(ATLAS_SPEC.funds.map((f) => f.ticker))
 const core = "VWRA"
@@ -75,7 +86,7 @@ function selectedHolding(positions: PositionInput[]) {
 }
 
 export function computeMarketAwareDca(raw: PositionInput[], monthlyAmount: number, _opts: EngineOptions = {}): DcaPlan {
-  const positions = applyEconomicSleeves(raw)
+  const positions = withDynamicBtcCap(applyEconomicSleeves(raw))
   const { selected, techPaused, floorRouted } = selectedHolding(positions)
   const allocations = positions.map<DcaAllocation>((p) => ({
     ticker: p.ticker, name: p.name, color: p.color,
@@ -95,7 +106,7 @@ export function computeMarketAwareDca(raw: PositionInput[], monthlyAmount: numbe
 }
 
 export function computeNextBestMove(raw: PositionInput[], _monthlyAmount: number, opts: EngineOptions = {}): NextMove {
-  const positions = applyEconomicSleeves(raw)
+  const positions = withDynamicBtcCap(applyEconomicSleeves(raw))
   if (!positions.some((p) => p.value > 0)) return { severity:"none",ticker:core,action:"Start with VWRA",what:"Invest the first contribution in VWRA.",why:"VWRA is the broad global core.",when:"At the next permitted dealing window.",color:"#7c3aed" }
   // Constitution priority order: 1) sleeve hard caps, 2) look-through hard limits,
   // 3) hard-floor routing, 4) combined satellite ceiling, then standard routing.

@@ -1,6 +1,7 @@
 import type { DcaPlan, DcaAllocation, NextMove } from "@/lib/next-best-move"
 import { SILICON_BRICK_ROAD, type Constitution } from "@/lib/constitutions"
 import { SBR_PHASE_CAPS, type SbrPhaseKey } from "@/lib/portfolio-spec"
+import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 
 export interface SbrPosition {
   ticker: string; name: string; color: string; value: number; actualPct: number
@@ -26,12 +27,29 @@ export function getPhaseCaps(phaseKey: string) {
   return SBR_PHASE_CAPS[(phaseKey in SBR_PHASE_CAPS ? phaseKey : "GROWTH") as SbrPhaseKey]
 }
 
+// Article II Bitcoin sleeve halving-cycle overlay — every one of the four public entry points
+// below (sbrRoute, computeSbrNextMove, computeSbrDca, computeSbrHealth) patches ONCE at its
+// own boundary and threads the SAME patched array into both route()'s breach detection and
+// result()'s eligibleDestination() selection. Patching only inside route() and separately
+// re-reading the caller's raw positions inside result() was the earlier design — that let
+// destination-selection silently use a stale cap even though the breach check used the live
+// one. Patch at the entry point, not inside a helper, so a future entry point can't repeat it.
+export function withLiveBitcoinCap(positions: SbrPosition[]): SbrPosition[] {
+  return positions.map((p) => (isBitcoinSleeveTicker(p.ticker) ? { ...p, hardCap: getBitcoinSleeveHardCap() } : p))
+}
+
 function route(positions: SbrPosition[], totalValue: number, c: Constitution, opts: SbrEngineOpts = {}): SbrBranch {
   if (totalValue <= 0) return { tag: "empty" }
+  // Inclusive (>=/<=) — a fund sitting exactly at its hard cap/floor is already AT the limit
+  // Decision-ladder Step 1 names ("above a hard cap or below a required floor" is the
+  // constitution's plain-English framing, but "at 8%, stop adding" in the same Article II
+  // box is explicit that landing exactly on the number already triggers the stop). Matches
+  // evaluateFundLimits (lib/governance-engine.ts) — routing must never send a contribution
+  // toward a fund the compliance check already calls a breach.
   const byGap = [...positions].sort((a,b) => (a.actualPct-a.targetPct)-(b.actualPct-b.targetPct))
-  const cap = positions.filter(p => p.hardCap !== null && p.actualPct > p.hardCap).sort((a,b) => (b.actualPct-(b.hardCap??100))-(a.actualPct-(a.hardCap??100)))[0]
+  const cap = positions.filter(p => p.hardCap !== null && p.actualPct >= p.hardCap).sort((a,b) => (b.actualPct-(b.hardCap??100))-(a.actualPct-(a.hardCap??100)))[0]
   if (cap) return { tag: "hard_cap", fund: cap, cap: cap.hardCap! }
-  const floor = positions.filter(p => p.floor !== undefined && p.actualPct < p.floor).sort((a,b) => (a.actualPct-(a.floor??0))-(b.actualPct-(b.floor??0)))[0]
+  const floor = positions.filter(p => p.floor !== undefined && p.actualPct <= p.floor).sort((a,b) => (a.actualPct-(a.floor??0))-(b.actualPct-(b.floor??0)))[0]
   if (floor) return { tag: "floor", fund: floor, floor: floor.floor! }
   const combined = positions.filter(p => c.combined?.tickers.includes(p.ticker)).reduce((s,p)=>s+p.actualPct,0)
   // Constitution levels (Article II, derived from each fund's own hard cap — same method as
@@ -39,14 +57,35 @@ function route(positions: SbrPosition[], totalValue: number, c: Constitution, op
   // pause holds until combined falls back below the soft band (18.75%); crossing the soft band
   // on the way up is an early warning only and never blocks routing.
   const hard = c.combined?.hard ?? 25, warning = c.combined?.warning ?? 18.75, resume = c.combined?.resume ?? 18.75
-  if (combined > hard || (opts.previouslyPaused && combined >= resume)) return { tag: "combined_hard", combined }
+  if (combined >= hard || (opts.previouslyPaused && combined >= resume)) return { tag: "combined_hard", combined }
   if (combined >= warning) return { tag: "combined_watch", combined }
   const under = byGap.find(p => p.actualPct < p.rangeLow && p.actualPct < p.rangeHigh)
   return under ? { tag: "underweight", fund: under } : { tag: "standard", fund: byGap.find(p=>p.actualPct<p.rangeHigh) ?? byGap[0] }
 }
 
 export function sbrRoute(positions: SbrPosition[], totalValue: number, opts: SbrEngineOpts = {}, c: Constitution = SILICON_BRICK_ROAD): SbrBranch {
-  return route(positions,totalValue,c,opts)
+  return route(withLiveBitcoinCap(positions),totalValue,c,opts)
+}
+
+export type SbrLadderStepStatus = "fired" | "watch" | "passed" | "not_evaluated" | "not_reached"
+
+// Maps sbrRoute's real control flow onto SBR's six documented decision-ladder steps
+// (SILICON_BRICK_ROAD.decisionLadder). Steps 3 ("Is look-through data stale or a
+// concentration trigger active?") and 4 ("Has Dami recorded a real SGD use, amount and
+// date?") are never checked by route() — it only evaluates hard cap/floor, the combined
+// ceiling, then underweight/standard — so they can never be honestly marked "passed";
+// they get "not_evaluated" whenever the ladder gets past step 2 without stopping.
+export function sbrLadderStatuses(tag: SbrBranch["tag"]): Record<number, SbrLadderStepStatus> {
+  const base: Record<number, SbrLadderStepStatus> = { 1: "not_reached", 2: "not_reached", 3: "not_evaluated", 4: "not_evaluated", 5: "not_reached", 6: "not_reached" }
+  if (tag === "hard_cap" || tag === "floor") return { ...base, 1: "fired" }
+  if (tag === "combined_hard") return { ...base, 1: "passed", 2: "fired" }
+  // A watch-level combined reading is an early-warning note, not a pause — must never
+  // borrow step 2's "pause both satellites" language (that state genuinely does not pause).
+  if (tag === "combined_watch") return { ...base, 1: "passed", 2: "watch" }
+  if (tag === "underweight") return { ...base, 1: "passed", 2: "passed", 5: "fired" }
+  // "standard" | "empty" — the underweight check (step 5's real logic) ran and found
+  // nothing, so step 5 is honestly "passed" before falling to step 6's on-mandate case.
+  return { ...base, 1: "passed", 2: "passed", 5: "passed", 6: "fired" }
 }
 
 function eligibleDestination(positions: SbrPosition[], excluded: Set<string>): SbrPosition | null {
@@ -65,10 +104,14 @@ function result(branch: SbrBranch, c: Constitution, positions: SbrPosition[]): {
   return { selected:branch.fund.ticker, move:{severity:branch.tag==="underweight"?"medium":"none",ticker:branch.fund.ticker,action:`Route cash to ${branch.fund.ticker}`,what:`Direct the next contribution to ${branch.fund.ticker}.`,why:`It is ${branch.fund.actualPct.toFixed(1)}% versus its ${branch.fund.targetPct}% target and is the furthest-underweight eligible holding.`,when:"At the next permitted dealing window.",color:branch.fund.color} }
 }
 
-export function computeSbrNextMove(positions:SbrPosition[],totalValue:number,opts:SbrEngineOpts={},c:Constitution=SILICON_BRICK_ROAD):NextMove { return result(route(positions,totalValue,c,opts),c,positions).move }
+export function computeSbrNextMove(positions:SbrPosition[],totalValue:number,opts:SbrEngineOpts={},c:Constitution=SILICON_BRICK_ROAD):NextMove {
+  const live=withLiveBitcoinCap(positions)
+  return result(route(live,totalValue,c,opts),c,live).move
+}
 
 export function computeSbrDca(positions:SbrPosition[],monthly:number,opts:SbrEngineOpts={},c:Constitution=SILICON_BRICK_ROAD):DcaPlan {
-  const {selected,move}=result(route(positions,positions.reduce((s,p)=>s+p.value,0),c,opts),c,positions)
+  const live=withLiveBitcoinCap(positions)
+  const {selected,move}=result(route(live,live.reduce((s,p)=>s+p.value,0),c,opts),c,live)
   const allocations=c.funds.map<DcaAllocation>(f=>({ticker:f.ticker,name:f.name,color:f.color,amount:f.ticker===selected?monthly:0,standardAmount:Math.round(monthly*f.target/100),tag:f.ticker===selected?"boosted":"zeroed",reason:f.ticker===selected?move.why:"Not selected by the contribution-first rule."}))
   return {allocations,headline:selected?`Route this contribution to ${selected}`:"Bank this contribution pending review",marketOverlayActive:move.severity==="critical",overlayNote:move.why}
 }
@@ -76,7 +119,7 @@ export function computeSbrDca(positions:SbrPosition[],monthly:number,opts:SbrEng
 export interface SbrHealth { overall:number; overallLabel:"Good standing"|"Review recommended"|"Action required"; governance:number; risk:number; allocation:number; contribution:number; behavioural:number; liquidity:number; documentation:number }
 export function computeSbrHealth(positions:SbrPosition[],totalValue:number,snapshotAgeDays:number,c:Constitution=SILICON_BRICK_ROAD,externalLiquidityVerified=false):SbrHealth {
   if(totalValue<=0) return {overall:0,overallLabel:"Action required",governance:0,risk:0,allocation:0,contribution:0,behavioural:0,liquidity:0,documentation:0}
-  const b=route(positions,totalValue,c), breach=b.tag==="hard_cap"||b.tag==="floor"||b.tag==="combined_hard", watch=b.tag==="combined_watch"||b.tag==="underweight"
+  const b=route(withLiveBitcoinCap(positions),totalValue,c), breach=b.tag==="hard_cap"||b.tag==="floor"||b.tag==="combined_hard", watch=b.tag==="combined_watch"||b.tag==="underweight"
   const governance=breach?35:watch?75:100, risk=breach?25:watch?70:100
   const allocation=Math.max(0,100-positions.reduce((s,p)=>s+Math.min(20,Math.abs(p.actualPct-p.targetPct)*4),0))
   const freshness=snapshotAgeDays<=7?100:snapshotAgeDays<=35?75:snapshotAgeDays<=95?45:10

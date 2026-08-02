@@ -28,6 +28,9 @@ import { openPositionValuation } from "@/lib/valuation"
 import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { PortfolioUpdateButton } from "@/components/portfolio-update-button"
 import { ensureSbrPresentation } from "@/lib/holdings-sync"
+import { GettingStartedGuide } from "@/components/getting-started-guide"
+import { getBitcoinCyclePhase, getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
+import { BitcoinCycleBadge } from "@/components/bitcoin-cycle-badge"
 
 const SBR_FUND_TICKERS = SBR.funds.map(f => f.ticker)
 
@@ -77,7 +80,11 @@ async function getSbrData(userId: string) {
       // Registry colour wins over the DB row so a palette rebrand applies without a reseed.
       ticker: h.ticker, name: h.name, color: fund?.color ?? h.color, value, actualPct,
       targetPct: h.targetPct, rangeLow: fund?.rangeLow ?? h.targetPct - h.toleranceBand,
-      rangeHigh: fund?.rangeHigh ?? h.targetPct + h.toleranceBand, hardCap: h.hardCapPct,
+      rangeHigh: fund?.rangeHigh ?? h.targetPct + h.toleranceBand,
+      // Article II Bitcoin sleeve halving-cycle overlay — stored hardCapPct is only the
+      // "normal"-phase baseline; live-resolve it so this row can never disagree with the
+      // compliance page (lib/sbr-governance.ts).
+      hardCap: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : h.hardCapPct,
       floor: fund?.floor, latestPrice: live?.price || h.snapshots[0]?.price || 0, hi52: live?.hi52 || 0,
     }
   })
@@ -115,8 +122,13 @@ async function getSbrData(userId: string) {
   const govAlignment: GovAlignment = evaluateSbrGovernance(positions, totalValue, lookThroughAsOf,new Date(),lookThrough)
 
   // Holdings rows
+  // Inclusive (>=/<=): a holding sitting exactly at its hard cap or floor is already AT the
+  // limit, not one basis point shy of it — matches evaluateFundLimits (lib/governance-engine.ts),
+  // the same boundary the Rule Check panel above judges this exact holding against. These
+  // must never disagree: an exclusive comparison here previously let a fund sitting exactly
+  // on its limit show green in this table while the Rule Check panel called it a breach.
   const statusOf = (p: SbrPosition): HoldingRow["status"] => {
-    const hard = (p.hardCap !== null && p.actualPct > p.hardCap) || (p.floor !== undefined && p.actualPct < p.floor)
+    const hard = (p.hardCap !== null && p.actualPct >= p.hardCap) || (p.floor !== undefined && p.actualPct <= p.floor)
     const soft = !hard && (p.actualPct < p.rangeLow || p.actualPct > p.rangeHigh)
     return hard ? "hard" : soft ? "soft" : "healthy"
   }
@@ -132,6 +144,7 @@ async function getSbrData(userId: string) {
       reconstructedCostBasis: null,
       reconstructedAveragePrice: null,
       reportingFxRate: cb?.currency === "SGD" ? 1 : usdSgdRate,
+      costBasisAsOf: cb?.costBasisAsOf,
     })
     return {
       ticker: h.ticker, name: h.name, color: p?.color ?? h.color, units: cb?.units ?? 0, value: cb?.value ?? 0,
@@ -142,7 +155,7 @@ async function getSbrData(userId: string) {
       unrealisedSgd: valuation.reconciles ? valuation.unrealizedPnl : null,
       unrealisedPct: valuation.reconciles ? valuation.unrealizedReturnPct : null,
       actualPct: totalValue>0?((cb?.value??0)/totalValue)*100:0, targetPct: p?.targetPct ?? 0, toleranceBand: p ? h.toleranceBand : 0,
-      hardCapPct: p ? h.hardCapPct : 0, status: p ? statusOf(p) : "hard",
+      hardCapPct: p ? p.hardCap : 0, status: p ? statusOf(p) : "hard",
       thisMonth: a ? { amount: a.amount, tag: a.tag, reason: a.reason } : null,
     }
   })
@@ -180,8 +193,11 @@ async function getSbrData(userId: string) {
   const windowOpen = isInDealingWindow(now)
   const nextWindowOpens = windowOpen ? null : getDealingWindow(new Date(now.getFullYear(), now.getMonth() + 1, 1)).opens
 
-  // Exceptional Market Event detection — portfolio down ≥30% from peak
-  const EME_THRESHOLD = -30
+  // Exceptional Market Event detection — portfolio down past the constitutional trigger from
+  // peak. Sourced from SBR.drawdownTriggerPct (asserted against SBR_SPEC by check-spec.ts)
+  // rather than a second hardcoded copy, so an amendment to the trigger can't silently
+  // desync this banner + the 72h committee-minute gate from the constitution.
+  const EME_THRESHOLD = -(SBR.drawdownTriggerPct ?? 30)
   const emeActive = drawdownPct !== undefined && drawdownPct <= EME_THRESHOLD
   const emeMinuteFiled = recentMinute !== null
 
@@ -191,6 +207,7 @@ async function getSbrData(userId: string) {
 
   return {
     totalValue, valueChange, nextMove, dca, holdingsRows, govAlignment, health,
+    btcCyclePhase: getBitcoinCyclePhase(new Date()),
     marketStale: market.stale, marketAsOf: market.asOf, lastDone: recentExec[0] ?? null,
     historyPoints, complianceBands, donutData, growthRates,
     usdSgdRate, fxDeviation, fxOutOfBand,
@@ -244,10 +261,11 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
               <span className={d.marketStale ? "warn" : "ok"} />
               {d.marketStale ? "IBKR snapshot · refresh due" : "IBKR snapshot · current"}
             </div>
+            <BitcoinCycleBadge phase={d.btcCyclePhase} />
             {/* Update path for SBR — sync from the SBR IBKR account, type values in, or
                 upload a screenshot/PDF. First sync SEEDS the portfolio: the confirm step
                 creates any holding that doesn't exist yet. */}
-            <PortfolioUpdateButton label="Update values" holdings={d.updateHoldings} />
+            <PortfolioUpdateButton label="Closing Refresh" defaultMode="ibkr" holdings={d.updateHoldings} />
           </div>
         </div>
 
@@ -256,9 +274,9 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
             <p className="atlas-kicker">TOTAL PORTFOLIO VALUE</p>
             <strong className="atlas-total"><AnimatedNumber value={d.totalValue} currency="SGD" /></strong>
             <div className="atlas-value-stats">
-              <div><span>Cost basis</span><b>{totalCostBasis!==null?formatCurrency(totalCostBasis,"SGD"):"Needs reconciliation"}</b></div>
+              <div><span>Cost basis</span><b>{totalCostBasis!==null?formatCurrency(totalCostBasis,"SGD"):<Link href="/portfolio" className="underline decoration-dotted underline-offset-2">Needs reconciliation</Link>}</b></div>
               <div><span>Unrealised P&amp;L</span><b className={totalUnrealised!==null&&totalUnrealised<0?"down":"up"}>{totalUnrealised===null?"—":`${totalUnrealised>=0?"+":"−"}${formatCurrency(Math.abs(totalUnrealised),"SGD")}`}</b></div>
-              <div><span>Unrealised return</span><b className={totalReturnPct!==null&&totalReturnPct<0?"down":"up"}>{totalReturnPct===null?"Needs reconciliation":`${totalReturnPct>=0?"+":""}${totalReturnPct.toFixed(1)}%`}</b></div>
+              <div><span>Unrealised return</span><b className={totalReturnPct!==null&&totalReturnPct<0?"down":"up"}>{totalReturnPct===null?<Link href="/portfolio" className="underline decoration-dotted underline-offset-2">Needs reconciliation</Link>:`${totalReturnPct>=0?"+":""}${totalReturnPct.toFixed(1)}%`}</b></div>
             </div>
             <div className="atlas-command-line">
               <span>CONSTITUTION SAYS</span>
@@ -289,7 +307,7 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
       <section className="mb-5 grid gap-3 lg:grid-cols-3" aria-label="What to do, why, and where SBR is going">
         <article className="atlas-command-band"><div><span>WHAT TO DO</span><h2>{d.nextMove.action}</h2><p>{d.nextMove.what}</p></div><Link href="/portfolio">Review activity →</Link></article>
         <article className="atlas-command-band"><div><span>WHY</span><h2>{d.nextMove.why}</h2><p>{d.nextMove.when??"At the next permitted contribution window."}</p></div><Link href="/mission-control?portfolio=silicon-brick-road">Review & Adjust →</Link></article>
-        <article className="atlas-command-band"><div><span>WHERE WE ARE GOING</span><h2>Flexible medium-term compounding</h2><p>VWRA 65 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10 · A35 5. A real SGD use must be documented before risk changes.</p></div><a href="/downloads/silicon-brick-road-constitution-v10.5.html" target="_blank" rel="noopener noreferrer">Read constitution ↗</a></article>
+        <article className="atlas-command-band"><div><span>WHERE WE ARE GOING</span><h2>Flexible medium-term compounding</h2><p>VWRA 65 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10 · A35 5. A real SGD use must be documented before risk changes.</p></div><a href={SBR.docPath} target="_blank" rel="noopener noreferrer">Read constitution ↗</a></article>
       </section>
 
       {/* Governance seal: ring score + per-dimension breakdown, click-through to full compliance page */}
@@ -352,6 +370,8 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
           </p>
         </div>
       )}
+
+      <GettingStartedGuide />
 
       <div className="grid gap-5">
         <div className="space-y-5 min-w-0 reveal-stack">
@@ -478,13 +498,15 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
             <div className="rounded-2xl card-lux p-5 space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Score breakdown</h3>
               {[
-                { label: "Governance",    value: d.health.governance,    weight: "25%" },
-                { label: "Risk",          value: d.health.risk,          weight: "20%" },
-                { label: "Allocation",    value: d.health.allocation,    weight: "15%" },
-                { label: "Contribution",  value: d.health.contribution,  weight: "15%" },
-                { label: "Behaviour",     value: d.health.behavioural,   weight: "10%" },
-                { label: "Liquidity",     value: d.health.liquidity,     weight: "10%" },
-                { label: "Documentation", value: d.health.documentation, weight: "5%"  },
+                // Weights mirror computeSbrHealth's overall formula exactly (lib/sbr-engine.ts).
+                // "documentation" is a duplicate of freshness, not a separately-weighted term, so
+                // it isn't listed again here to avoid implying it's double-counted in the total.
+                { label: "Governance",   value: d.health.governance,   weight: "25%" },
+                { label: "Risk",         value: d.health.risk,         weight: "20%" },
+                { label: "Allocation",   value: d.health.allocation,   weight: "15%" },
+                { label: "Contribution", value: d.health.contribution, weight: "20%" },
+                { label: "Behaviour",    value: d.health.behavioural,  weight: "10%" },
+                { label: "Liquidity",    value: d.health.liquidity,    weight: "10%" },
               ].map(({ label, value, weight }) => (
                 <div key={label}>
                   <div className="flex items-center justify-between mb-1">

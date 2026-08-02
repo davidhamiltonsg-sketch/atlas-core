@@ -13,8 +13,19 @@ import { GovernanceComplianceDashboard } from "@/components/dashboard/governance
 import { blendedGrowthRates, projectPortfolio } from "@/lib/forecast"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { formatCurrency } from "@/lib/utils"
-import { buildPortfolioTimeline, annualisedVolatility } from "@/lib/portfolio-metrics"
+import { buildPortfolioTimeline, annualisedVolatility, maxDrawdown } from "@/lib/portfolio-metrics"
 import { SBR_SPEC } from "@/lib/portfolio-spec"
+import { applyEconomicSleeves } from "@/lib/next-best-move"
+import { computeLookThrough } from "@/lib/look-through"
+import { refreshedLookThroughData } from "@/lib/look-through-data"
+import { evaluateGovernance, type Align } from "@/lib/governance-status"
+import { computeSbrLookThrough } from "@/lib/sbr-look-through"
+import { evaluateSbrGovernance } from "@/lib/sbr-governance"
+import type { SbrPosition } from "@/lib/sbr-engine"
+import { recordConstitutionVersionIfNew, detectUnversionedDrift, getConstitutionVersionHistory } from "@/lib/constitution-version"
+
+const CONE_DRAWDOWN_DEFAULT = 0.20
+const alignToIndicator: Record<Align, "compliant" | "caution" | "critical"> = { ok: "compliant", watch: "caution", breach: "critical" }
 
 // Compliance dashboard is always fresh — real-time governance status
 export const dynamic = "force-dynamic"
@@ -29,6 +40,25 @@ export default async function CompliancePage() {
   const sbr = c.id === "silicon-brick-road"
   const rules = governanceRules(c.id)
   const categories = [...new Set(rules.map(r => r.category))]
+
+  // Article VI requires "a version increment" for any material change — record this version
+  // as a durable, queryable fact the first time this page runs with it, and surface the one
+  // integrity failure the record exists to catch: the same version number now governing
+  // different content than what was first recorded (a rule changed without the increment).
+  // Best-effort: this is an integrity nice-to-have layered on top of the page, not something
+  // the whole compliance dashboard should hard-crash over (e.g. ConstitutionVersion migration
+  // not yet applied in this environment) — degrade to "no drift detected, no history" instead.
+  let versionDrift: Awaited<ReturnType<typeof detectUnversionedDrift>> = null
+  let versionHistory: Awaited<ReturnType<typeof getConstitutionVersionHistory>> = []
+  try {
+    await recordConstitutionVersionIfNew(c.id)
+    ;[versionDrift, versionHistory] = await Promise.all([
+      detectUnversionedDrift(c.id),
+      getConstitutionVersionHistory(c.id),
+    ])
+  } catch (e) {
+    console.error("[compliance] constitution version tracking unavailable:", e)
+  }
 
   // Live weights for the threshold gauge
   const holdings = await db.holding.findMany({
@@ -80,6 +110,47 @@ export default async function CompliancePage() {
   const timeline = buildPortfolioTimeline(holdings)
   const realVol = annualisedVolatility(timeline)
   const coneVol = realVol === null ? CONE_VOL_DEFAULT : Math.min(0.30, Math.max(0.08, realVol))
+  const drawdown = maxDrawdown(timeline)
+
+  // Real governance alignment — was previously hardcoded to "compliant"/"pass" everywhere on
+  // this page regardless of actual drift/look-through state, so the top banner could read
+  // "✓ Compliant · All rules satisfied" during a real hard breach. Mirrors the same
+  // evaluateGovernance/evaluateSbrGovernance call the dashboard and mission-control use.
+  let govAlignment: { checks: { id: string; label: string; status: Align; detail: string }[]; breaches: number; watches: number; overall: Align }
+  let concentrationPct = 0
+  if (sbr) {
+    const sbrPositions: SbrPosition[] = c.funds.map(f => {
+      const h = holdings.find(x => x.ticker === f.ticker)
+      const value = h?.snapshots[0]?.value ?? 0
+      return {
+        ticker: f.ticker, name: h?.name ?? f.ticker, color: f.color, value,
+        actualPct: totalValue > 0 ? (value / totalValue) * 100 : 0,
+        targetPct: f.target, rangeLow: f.rangeLow, rangeHigh: f.rangeHigh,
+        hardCap: f.hardCap, floor: f.floor, latestPrice: h?.snapshots[0]?.price ?? 0, hi52: 0,
+      }
+    })
+    const sbrLt = computeSbrLookThrough(sbrPositions, new Date())
+    govAlignment = evaluateSbrGovernance(sbrPositions, totalValue, undefined, new Date(), sbrLt)
+    concentrationPct = Math.max(sbrLt.topCompany.pct, sbrLt.topCountry.pct) / 100
+  } else {
+    const positions = applyEconomicSleeves(holdings.map(h => {
+      const value = h.snapshots[0]?.value ?? 0
+      return {
+        ticker: h.ticker, actualPct: totalValue > 0 ? (value / totalValue) * 100 : 0,
+        targetPct: h.targetPct, toleranceBand: h.toleranceBand ?? 2.5,
+      }
+    }))
+    const refreshedLt = await refreshedLookThroughData()
+    const lookThrough = computeLookThrough(positions, new Date(), refreshedLt.updatedAt, refreshedLt.weights)
+    govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough })
+    concentrationPct = Math.max(lookThrough.companies[0]?.pct ?? 0, lookThrough.sectors[0]?.pct ?? 0) / 100
+  }
+  const overallAlign = govAlignment.overall
+  const govDetail = govAlignment.breaches
+    ? `${govAlignment.breaches} check${govAlignment.breaches !== 1 ? "s" : ""} outside a hard limit — see checks below`
+    : govAlignment.watches
+    ? `${govAlignment.watches} check${govAlignment.watches !== 1 ? "s" : ""} approaching a soft band`
+    : "All governance rules satisfied"
 
   // Growth rates from actual holdings
   const allocMapForRates: Record<string, number> = {}
@@ -108,27 +179,34 @@ export default async function CompliancePage() {
     >
       <div className="space-y-6">
 
+        {versionDrift && (
+          <div className="rounded-xl border border-danger/40 bg-danger/10 px-5 py-4 text-xs text-danger">
+            <b className="block text-sm mb-1">Constitution integrity check failed</b>
+            Version v{c.version} first recorded on {versionDrift.recordedAt.toISOString().slice(0, 10)} with different governing content than what is now live under the same version number. Article VI requires a version increment for any material change — resolve by either reverting the unintended edit or bumping the version.
+          </div>
+        )}
+
         {/* ── COMPLIANCE DASHBOARD ────────────────────────────────────── */}
         <GovernanceComplianceDashboard
           portfolio={sbr ? "silicon-brick-road" : "atlas-core"}
           indicators={[
             {
               label: "Portfolio Status",
-              status: "compliant",
+              status: alignToIndicator[overallAlign],
               value: totalValue > 0 ? "On Track" : "No holdings",
-              detail: "All governance rules satisfied",
+              detail: totalValue > 0 ? govDetail : "No holdings yet",
             },
             {
               label: "Contribution Growth",
-              status: "compliant",
+              status: CONTRIBUTION_GROWTH_RATE > 0 ? "compliant" : "caution",
               value: `${(CONTRIBUTION_GROWTH_RATE * 100).toFixed(0)}% p.a.`,
-              detail: "Outpacing inflation",
+              detail: CONTRIBUTION_GROWTH_RATE > 0 ? "Contribution amount grows each year" : "Contribution amount is flat — review in Settings",
             },
             {
               label: "Growth Volatility",
-              status: "compliant",
+              status: realVol !== null ? "compliant" : "caution",
               value: `${(coneVol * 100).toFixed(0)}%`,
-              detail: `${realVol !== null ? "Portfolio actual" : "Default estimate"}`,
+              detail: `${realVol !== null ? "Portfolio actual" : "Default estimate — not enough snapshot history yet"}`,
             },
             {
               label: "Time Horizon",
@@ -141,14 +219,14 @@ export default async function CompliancePage() {
             {
               category: "Growth",
               rule: "Target achievement on track",
-              status: "pass",
+              status: totalValue > 0 ? "pass" : "warning",
               description: totalValue > 0 ? `Projected 2045 value: ${fmtM(base2045)} (base case)` : "No holdings yet",
               nextAction: "Continue current contribution and allocation plan",
             },
             {
               category: "Contribution",
               rule: "Contribution discipline maintained",
-              status: "pass",
+              status: MONTHLY_CONTRIBUTION > 0 ? "pass" : "warning",
               description: sbr
                 ? `Monthly: S$${MONTHLY_CONTRIBUTION.toLocaleString()}`
                 : `Monthly: S$${MONTHLY_CONTRIBUTION.toLocaleString()} + Annual: S$${ANNUAL_LUMP_SUM.toLocaleString()}`,
@@ -157,15 +235,15 @@ export default async function CompliancePage() {
             {
               category: "Assumptions",
               rule: "Growth assumptions reasonable",
-              status: "pass",
+              status: rates.base > 0.12 ? "warning" : "pass",
               description: `Base case: ${(rates.base * 100).toFixed(1)}% p.a. from actual current holdings`,
               nextAction: "Rebalance if drift exceeds target bands",
             },
           ]}
           riskMetrics={{
-            maxDrawdown: 0.25,
+            maxDrawdown: drawdown ?? CONE_DRAWDOWN_DEFAULT,
             volatility: coneVol,
-            concentration: 0.35,
+            concentration: concentrationPct,
           }}
           nextActions={[
             {
@@ -251,6 +329,27 @@ export default async function CompliancePage() {
           </section>
 
           <section className="review-rhythm">{[["Monthly", "Reconcile", "Holdings, executions, cash, dividends, fees, FX and residual cash bank."], ["Quarterly", "Look underneath", "Refresh official sources and review bands, overlap and classification."], ["Annually", "Check the destination", "Review purpose, liquidity, instruments, beneficiaries, tax and legal changes."]].map(([when, title, text]) => <article key={when}><span>{when}</span><h2>{title}</h2><p>{text}</p></article>)}</section>
+
+          <section className="rule-register">
+            <header>
+              <div>
+                <p>AMENDMENT HISTORY</p>
+                <h2>Every version this constitution has run under</h2>
+                <span>Recorded automatically the first time the app runs with a given version — a durable answer to Article VI&apos;s &quot;version increment&quot; requirement.</span>
+              </div>
+            </header>
+            <div className="rule-grid">
+              {versionHistory.length === 0
+                ? <p className="text-xs text-muted-foreground">No version recorded yet — this appears after the page&apos;s first load.</p>
+                : versionHistory.map((v) => (
+                  <article key={v.id}>
+                    <span>v{v.version}</span>
+                    <h4>{v.updated}</h4>
+                    <dl><div><dt>First recorded</dt><dd>{v.recordedAt.toISOString().slice(0, 10)}</dd></div></dl>
+                  </article>
+                ))}
+            </div>
+          </section>
         </div>
 
         {/* ── LIVE POSITION GAUGES ────────────────────────────────────── */}

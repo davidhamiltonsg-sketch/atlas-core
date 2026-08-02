@@ -1,6 +1,6 @@
 import { db } from "@/lib/db"
 import { HARD_THRESHOLDS } from "@/lib/constants"
-import { applyEconomicSleeves, type PositionInput } from "@/lib/next-best-move"
+import { applyEconomicSleeves, withDynamicBtcCap, type PositionInput } from "@/lib/next-best-move"
 import { computeLadder, type LadderInstruction } from "@/lib/ladder"
 import { computeLookThrough, worstLookThroughBreach, worstLookThroughApproach, type LookThroughResult } from "@/lib/look-through"
 import { refreshedLookThroughData } from "@/lib/look-through-data"
@@ -75,13 +75,14 @@ export async function getAtlasReportData(userId: string, period: ReportPeriod): 
       latestPrice: h.snapshots[0]?.price ?? 0,
     }
   })
-  const sleeved = applyEconomicSleeves(rawPositions)
+  const sleeved = withDynamicBtcCap(applyEconomicSleeves(rawPositions))
 
   const positions: AtlasReportPosition[] = sleeved.map((p) => {
     const ht = HARD_THRESHOLDS[p.ticker]
     const drift = p.actualPct - p.targetPct
-    const overCap = p.hardCapPct !== null && p.actualPct > p.hardCapPct
-    const isHard = hasBalance && (overCap || (ht?.low !== undefined && p.actualPct < ht.low) || (ht !== undefined && p.actualPct > ht.high))
+    // Inclusive (>=/<=) — matches evaluateGovernance/evaluateFundLimits (lib/governance-engine.ts).
+    const overCap = p.hardCapPct !== null && p.actualPct >= p.hardCapPct
+    const isHard = hasBalance && (overCap || (ht?.low !== undefined && p.actualPct <= ht.low) || (ht !== undefined && p.actualPct >= ht.high))
     const isSoft = hasBalance && !isHard && Math.abs(drift) > p.toleranceBand
     return {
       ticker: p.ticker, name: p.name, color: p.color, value: p.value,

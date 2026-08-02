@@ -3,21 +3,22 @@
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { getSession } from "@/lib/session"
-import { fetchFlexPositions } from "@/lib/ibkr-flex"
-import { upsertSnapshotToday, ensureCoreHoldings, ensureSbrPresentation } from "@/lib/holdings-sync"
+import { fetchFlexPositions, fetchFlexActivity } from "@/lib/ibkr-flex"
+import { upsertSnapshotToday, ensureCoreHoldings, ensureSbrPresentation, importIbkrActivityForUser } from "@/lib/holdings-sync"
 import { ibkrCredentialsFor } from "@/lib/ibkr-config"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import Anthropic from "@anthropic-ai/sdk"
 import { SBR_SPEC, ATLAS_SPEC } from "@/lib/portfolio-spec"
 import { assertCanMutateOwner } from "@/lib/mutation-auth"
-import { economicSleeveTicker } from "@/lib/instrument-identity"
+import { economicSleeveTicker, instrumentIdentity } from "@/lib/instrument-identity"
 import { GOVERNANCE_UNIVERSE } from "@/lib/approved-alternatives"
 import { valueConsistentPrice } from "@/lib/unit-price"
 import { findDuplicateGroups } from "@/lib/holding-duplicates"
-import { getCachedUsdSgdRate } from "@/lib/fx-cache"
+import { getCachedUsdSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
+import { recordSyncAttempt } from "@/lib/sync-status"
 
 // Yahoo Finance ticker overrides for non-US instruments held by SBR users.
-const YF_TICKER_MAP: Record<string, string> = { VWRA: "VWRA.L", EQAC: "EQAC.L", SMH: "SMH.L", IBIT: "IBIT", BTC: "IBIT", DBMFE: "DBMFE.PA" }
+const YF_TICKER_MAP: Record<string, string> = { VWRA: "VWRA.L", EQAC: "EQAC.L", SMH: "SMH.L", "SMH.US": "SMH", IBIT: "IBIT", BTC: "IBIT", DBMFE: "DBMFE.PA" }
 const YF_REVERSE_MAP = Object.fromEntries(Object.entries(YF_TICKER_MAP).map(([k, v]) => [v, k]))
 // Tickers whose Yahoo Finance price is already in SGD (no USD→SGD conversion needed).
 const YF_SGD_PRICED = new Set<string>()
@@ -177,7 +178,7 @@ export async function applyExtractedHoldings(
   }
 
   if (updated > 0 || created > 0) {
-    for (const p of ["/portfolio", "/", "/reports", "/forecast", "/governance", "/holdings", "/ytd", "/risk", "/mission-control", "/next"]) revalidatePath(p)
+    for (const p of ["/portfolio", "/", "/reports", "/forecast", "/compliance", "/risk", "/mission-control", "/next"]) revalidatePath(p)
   }
   return { updated, created, needsConfirmation }
 }
@@ -253,7 +254,7 @@ export async function correctPositions(
     applied++
   }
 
-  for (const p of ["/portfolio", "/", "/reports", "/forecast", "/governance", "/risk", "/mission-control", "/next", "/contributions"]) revalidatePath(p)
+  for (const p of ["/portfolio", "/", "/reports", "/forecast", "/compliance", "/risk", "/mission-control", "/next", "/contributions"]) revalidatePath(p)
   return { success: true, applied }
 }
 
@@ -319,7 +320,7 @@ export async function mergeDuplicateHoldings(): Promise<{ success?: true; merged
     merged++
   }
 
-  for (const p of ["/portfolio", "/", "/reports", "/forecast", "/governance", "/risk", "/mission-control", "/next", "/contributions"]) revalidatePath(p)
+  for (const p of ["/portfolio", "/", "/reports", "/forecast", "/compliance", "/risk", "/mission-control", "/next", "/contributions"]) revalidatePath(p)
   return { success: true, merged, closed }
 }
 
@@ -354,7 +355,7 @@ export async function removeErroneousPosition(holdingId: string): Promise<{ succ
     },
   })
 
-  for (const p of ["/portfolio", "/", "/reports", "/forecast", "/governance", "/risk", "/mission-control", "/next"]) revalidatePath(p)
+  for (const p of ["/portfolio", "/", "/reports", "/forecast", "/compliance", "/risk", "/mission-control", "/next"]) revalidatePath(p)
   return { success: true }
 }
 
@@ -363,9 +364,23 @@ export async function removeErroneousPosition(holdingId: string): Promise<{ succ
 // we pull live positions (units + mark price + value) — the source of truth. Holdings IBKR
 // doesn't report, and the case where IBKR is unconfigured/unavailable, fall back to Yahoo
 // Finance price-only with units carried forward.
-export async function refreshLivePrices(opts: { withIbkr?: boolean; reconcile?: boolean } = {}): Promise<{
+type RefreshLivePricesResult = {
   success: boolean; updated?: number; unitsUpdated?: number; added?: number; removed?: number; source?: "ibkr" | "yahoo"; note?: string; error?: string
-}> {
+}
+
+// Thin wrapper so every call — success or failure — lands in SyncStatus (lib/sync-status.ts),
+// without threading recording calls through refreshLivePricesImpl's several early-return
+// paths below.
+export async function refreshLivePrices(opts: { withIbkr?: boolean; reconcile?: boolean } = {}): Promise<RefreshLivePricesResult> {
+  const session = await getSession()
+  if (!session) throw new Error("Unauthenticated")
+  const active = await activePortfolioContext(session)
+  const result = await refreshLivePricesImpl(opts)
+  await recordSyncAttempt(active.owner.id, "positions", result.success ? "success" : "failure", result.error)
+  return result
+}
+
+async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boolean } = {}): Promise<RefreshLivePricesResult> {
   const withIbkr = opts.withIbkr !== false        // default: use IBKR when configured
   const reconcile = opts.reconcile ?? withIbkr     // add/remove holdings only when we have brokerage truth
   const session = await getSession()
@@ -438,13 +453,30 @@ export async function refreshLivePrices(opts: { withIbkr?: boolean; reconcile?: 
   // SBR users get their own Flex tokens (IBKR_SBR_*), falling back to the main tokens
   // if the SBR account isn't wired up yet. Shared with the modal + cron sync paths.
   const { token: ibkrToken, positionsQuery: ibkrQuery } = ibkrCredentialsFor(constitutionId)
-  const posMap: Record<string, { units: number; markPrice: number; positionValue: number }> = {}
+  // Canonical position map — ONE entry per real position, keyed by the identity-resolved
+  // ticker (venue-ambiguous symbols like SMH US vs SMH UCITS only resolve correctly via
+  // ISIN/CUSIP/exchange; see instrument-identity.ts). Used for creating not-yet-tracked
+  // holdings below, where a second alias key would mint a duplicate row.
+  const posMap: Record<string, { units: number; markPrice: number; positionValue: number; currency: string }> = {}
+  const posIdentityMap: Record<string, ReturnType<typeof instrumentIdentity>> = {}
+  // Alias map for MATCHING existing holdings only — also keyed by the raw display ticker,
+  // so a row still stored under the old ambiguous symbol (not yet self-healed) finds its
+  // position too.
+  const posAliasMap: Record<string, { units: number; markPrice: number; positionValue: number; currency: string }> = {}
+  const posIdentityAliasMap: Record<string, ReturnType<typeof instrumentIdentity>> = {}
   let ibkrError: string | null = null
   if (withIbkr && ibkrToken && ibkrQuery) {
     const r = await fetchFlexPositions(ibkrToken, ibkrQuery)
     if (r.success) {
       for (const p of r.positions) {
-        posMap[p.symbol.toUpperCase()] = { units: p.units, markPrice: p.markPrice, positionValue: p.positionValue }
+        const identity = instrumentIdentity({ symbol: p.symbol, isin: p.isin, cusip: p.cusip, exchange: p.exchange, conid: p.conid })
+        const entry = { units: p.units, markPrice: p.markPrice, positionValue: p.positionValue, currency: p.currency }
+        posMap[identity.ticker] = entry
+        posIdentityMap[identity.ticker] = identity
+        posAliasMap[identity.ticker] = entry
+        posAliasMap[identity.displayTicker] = entry
+        posIdentityAliasMap[identity.ticker] = identity
+        posIdentityAliasMap[identity.displayTicker] = identity
       }
     } else {
       ibkrError = r.error
@@ -474,7 +506,7 @@ export async function refreshLivePrices(opts: { withIbkr?: boolean; reconcile?: 
   let unitsUpdated = 0
   for (const holding of holdings) {
     const latest = holding.snapshots[0]
-    const pos = posMap[holding.ticker.toUpperCase()]
+    const pos = posAliasMap[holding.ticker.toUpperCase()]
     const yh = priceMap[holding.ticker]
 
     let units: number
@@ -482,10 +514,31 @@ export async function refreshLivePrices(opts: { withIbkr?: boolean; reconcile?: 
     let value: number
 
     if (pos) {
+      // Brokerage truth confirms this row's real identity (ISIN/CUSIP/exchange) — self-heal
+      // a ticker seeded before the venue was known (e.g. legacy US SMH stored as bare "SMH")
+      // so governance scope, sleeve bucketing and price lookup all key off the right value.
+      const identity = posIdentityAliasMap[holding.ticker.toUpperCase()]
+      if (identity && identity.ticker !== holding.ticker) {
+        await db.holding.update({ where: { id: holding.id }, data: {
+          ticker: identity.ticker, displayTicker: identity.displayTicker, instrumentKey: identity.instrumentKey,
+          isin: identity.isin, cusip: identity.cusip, exchange: identity.exchange, ibkrConid: identity.ibkrConid,
+          instrumentStatus: (ATLAS_KNOWN_LEGACY as readonly string[]).includes(identity.ticker) ? "LEGACY" : "ACTIVE",
+        } })
+        // Keep the in-memory row consistent with the write above — the reconcile block
+        // below re-derives dbTickers/posMap lookups from this same `holdings` array, and
+        // must see the corrected ticker rather than re-deriving the stale one.
+        holding.ticker = identity.ticker
+      }
       // Brokerage truth — update units AND price together.
       units = pos.units
-      value = pos.positionValue > 0 ? pos.positionValue : pos.units * pos.markPrice * usdSgdRate
-      // IBKR's positionValue (SGD base) is authoritative; keep the stored price consistent
+      // positionValue is in the position's OWN trading currency, not pre-converted to SGD
+      // despite the field name — see convertToSgd's doc comment for how this was confirmed.
+      if (!isConvertibleToSgd(pos.currency)) {
+        console.warn(`[refreshLivePrices] ${holding.ticker} reported in unhandled currency "${pos.currency}" — value stored unconverted`)
+      }
+      const rawValue = pos.positionValue > 0 ? pos.positionValue : pos.units * pos.markPrice
+      value = convertToSgd(rawValue, pos.currency, usdSgdRate)
+      // IBKR's positionValue is now converted to SGD above; keep the stored price consistent
       // with it (a stray mark in the wrong currency would otherwise contradict the value).
       price = valueConsistentPrice(units, pos.markPrice, value, usdSgdRate)
       if (!latest || Math.abs((latest.units ?? 0) - units) > 1e-6) unitsUpdated++
@@ -526,9 +579,12 @@ export async function refreshLivePrices(opts: { withIbkr?: boolean; reconcile?: 
           targetPct: 0, hardCapPct: null, toleranceBand: 2.5, color: "#64748b",
         },
       })
+      if (!isConvertibleToSgd(p.currency)) {
+        console.warn(`[refreshLivePrices] new position ${sym} reported in unhandled currency "${p.currency}" — value stored unconverted`)
+      }
       await upsertSnapshotToday(created.id, {
         units: p.units, price: p.markPrice,
-        value: p.positionValue > 0 ? p.positionValue : p.units * p.markPrice * usdSgdRate,
+        value: convertToSgd(p.positionValue > 0 ? p.positionValue : p.units * p.markPrice, p.currency, usdSgdRate),
       })
       added++
     }
@@ -547,7 +603,7 @@ export async function refreshLivePrices(opts: { withIbkr?: boolean; reconcile?: 
   revalidatePath("/")
   revalidatePath("/reports")
   revalidatePath("/forecast")
-  revalidatePath("/governance")
+  revalidatePath("/compliance")
   revalidatePath("/risk")
   revalidatePath("/mission-control")
 
@@ -558,6 +614,48 @@ export async function refreshLivePrices(opts: { withIbkr?: boolean; reconcile?: 
     : undefined
 
   return { success: true, updated, unitsUpdated, added, removed, source: haveIbkr ? "ibkr" : "yahoo", note }
+}
+
+// One-click cost-basis reconciliation. "Needs reconciliation" appears when a holding's
+// cost basis can't be derived — IBKR's Flex positions report doesn't always carry it, and
+// the fallback reconstructs it from imported Trade rows. Historically fixing that required
+// walking the multi-step "Closing Refresh" modal (fetch → hand-select every execution/
+// dividend/ledger row → confirm). This re-fetches the same Flex activity report and imports
+// everything in one pass — importIbkrActivityForUser already dedupes by IBKR trade/
+// transaction ID (and by natural key), so re-submitting already-imported rows is a no-op.
+type ReconcileCostBasisResult = {
+  success: boolean; tradesImported?: number; dividendsImported?: number; ledgerImported?: number; contributionsImported?: number; error?: string
+}
+
+export async function reconcileCostBasis(): Promise<ReconcileCostBasisResult> {
+  const session = await getSession()
+  if (!session) throw new Error("Unauthenticated")
+  const active = await activePortfolioContext(session)
+  assertCanMutateOwner(session, active.owner.id)
+  const result = await reconcileCostBasisImpl(active.owner.id, active.constitutionId)
+  await recordSyncAttempt(active.owner.id, "reconcile", result.success ? "success" : "failure", result.error)
+  return result
+}
+
+async function reconcileCostBasisImpl(ownerId: string, constitutionId: Parameters<typeof ibkrCredentialsFor>[0]): Promise<ReconcileCostBasisResult> {
+  const { token, activityQuery } = ibkrCredentialsFor(constitutionId)
+  if (!token || !activityQuery) {
+    return { success: false, error: "The IBKR activity feed is not configured for this portfolio. Set the Flex token and a dedicated Activity Flex query (Trades + Cash Transactions + Dividends), then retry." }
+  }
+
+  const result = await fetchFlexActivity(token, activityQuery)
+  if (!result.success) return { success: false, error: result.error }
+
+  const { trades: tradesImported, dividends: dividendsImported, ledger: ledgerImported, contributions: contributionsImported, tickers } =
+    await importIbkrActivityForUser(ownerId, result.executions, result.dividends, result.ledger)
+
+  if (tickers.length > 0) {
+    for (const p of ["/", "/contributions", "/next", "/portfolio", "/compliance", "/reports", "/forecast", "/risk", "/mission-control"]) {
+      revalidatePath(p)
+    }
+  }
+
+  return { success: true, tradesImported, dividendsImported, ledgerImported, contributionsImported }
 }
 
 type ExtractResult =

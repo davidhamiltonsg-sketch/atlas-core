@@ -7,7 +7,7 @@ import { instrumentIdentity } from "@/lib/instrument-identity"
 import { recordDcaBankMovement } from "@/lib/dca-bank-service"
 import { portfolioOwner } from "@/lib/active-portfolio"
 import { ibkrCredentialsFor } from "@/lib/ibkr-config"
-import { getCachedUsdSgdRate } from "@/lib/fx-cache"
+import { getCachedUsdSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
 import {
   parseFlexDate, naturalKey, executionNaturalKey,
   selectExecutionsToImport, selectStaleDuplicateTrades, type ExistingTradeRow,
@@ -44,7 +44,7 @@ export async function ensureCoreHoldings(userId: string): Promise<number> {
     created++
   }
   // Former governed rows remain visible for sale/cost-basis history but must not
-  // receive new contributions under v10.5.
+  // receive new contributions under the current constitution.
   await db.holding.updateMany({
     where: { userId, ticker: { notIn: [...CORE_TICKERS, "IBIT"] }, instrumentStatus: "ACTIVE" },
     data: { targetPct: 0, hardCapPct: null, instrumentStatus: "LEGACY" },
@@ -128,7 +128,14 @@ export async function ensureSbrPresentation(userId: string): Promise<void> {
  */
 export async function upsertSnapshotToday(
   holdingId: string,
-  data: { units: number; price: number; value: number; costBasis?: number | null; unrealizedPnl?: number | null },
+  data: {
+    units: number; price: number; value: number
+    costBasis?: number | null; unrealizedPnl?: number | null
+    // Provenance for costBasis/unrealizedPnl — set only by an authoritative write (the IBKR
+    // positions sync). Omitted (not explicit null) by every other caller, so it carries
+    // forward below exactly like costBasis/unrealizedPnl themselves.
+    costBasisSource?: string | null; costBasisAsOf?: Date | null
+  },
 ): Promise<void> {
   const startOfDay = new Date()
   startOfDay.setHours(0, 0, 0, 0)
@@ -142,8 +149,26 @@ export async function upsertSnapshotToday(
       data: { ...data, currency: "SGD", date: new Date() },
     })
   } else {
+    // Cost basis / unrealised P&L don't move on a plain price refresh. When the caller
+    // omits them (e.g. refreshLivePrices only ever passes units/price/value), carry
+    // forward the prior snapshot's values instead of letting Prisma default a brand-new
+    // row to null — otherwise the first refresh of every calendar day wiped cost basis
+    // to null and the UI permanently read "Needs reconciliation" until the next full
+    // IBKR sync. An explicitly-passed value (including null, e.g. zeroing a closed
+    // position) is never overridden.
+    const carryForward: { costBasis?: number | null; unrealizedPnl?: number | null; costBasisSource?: string | null; costBasisAsOf?: Date | null } = {}
+    const carriesAny = !("costBasis" in data) || !("unrealizedPnl" in data) || !("costBasisSource" in data) || !("costBasisAsOf" in data)
+    if (carriesAny) {
+      const prior = await db.snapshot.findFirst({ where: { holdingId }, orderBy: { date: "desc" } })
+      if (prior) {
+        if (!("costBasis" in data)) carryForward.costBasis = prior.costBasis
+        if (!("unrealizedPnl" in data)) carryForward.unrealizedPnl = prior.unrealizedPnl
+        if (!("costBasisSource" in data)) carryForward.costBasisSource = prior.costBasisSource
+        if (!("costBasisAsOf" in data)) carryForward.costBasisAsOf = prior.costBasisAsOf
+      }
+    }
     await db.snapshot.create({
-      data: { holdingId, ...data, currency: "SGD", date: new Date() },
+      data: { holdingId, ...carryForward, ...data, currency: "SGD", date: new Date() },
     })
   }
 }
@@ -169,6 +194,7 @@ async function brokerPortfolioOwners(){
  */
 export async function applyFlexPositionsForUser(userId: string, positions: FlexPosition[]): Promise<number> {
   let snapshots = 0
+  const usdSgdRate = await getCachedUsdSgdRate()
   const identified = positions.map((p) => ({ p, identity: instrumentIdentity({ symbol: p.symbol, isin: p.isin, cusip: p.cusip, exchange: p.exchange, conid: p.conid }) }))
   const bySymbol = new Map(identified.flatMap((x) => [[x.identity.ticker, x], [x.identity.displayTicker, x]]))
   const holdings = await db.holding.findMany({ where: { userId }, include: { snapshots: { orderBy: { date: "desc" }, take: 1 } } })
@@ -179,19 +205,38 @@ export async function applyFlexPositionsForUser(userId: string, positions: FlexP
     const { p: pos, identity } = matched
     matchedHoldingIds.add(h.id)
     await db.holding.update({ where: { id: h.id }, data: {
+      // Self-heal the ticker itself, not just presentation — a row seeded under an
+      // ambiguous symbol (e.g. "SMH" before its venue was known) must converge on the
+      // identity-resolved value once brokerage data (ISIN/CUSIP/exchange) confirms it,
+      // or every downstream consumer keyed off holding.ticker (governance scope, sleeve
+      // bucketing, price lookup) keeps reading the wrong instrument forever.
+      ticker: identity.ticker,
       displayTicker: identity.displayTicker, instrumentKey: identity.instrumentKey,
       isin: identity.isin, cusip: identity.cusip, exchange: identity.exchange, ibkrConid: identity.ibkrConid,
       instrumentStatus: ["VT", "QQQM", "VWO", "SMH.US", "GBTC"].includes(identity.ticker) ? "LEGACY" : "ACTIVE",
     } })
+    // positionValue/costBasis/unrealizedPnl are in the position's OWN trading currency, not
+    // pre-converted to the account base currency despite the field names — confirmed against
+    // a live account balance breakdown and real Flex XML (positionValue reproduces units ×
+    // markPrice exactly, no FX factor applied). Only SGD/USD convert correctly today; anything
+    // else is passed through unconverted with a warning rather than silently guessed.
+    if (!isConvertibleToSgd(pos.currency)) {
+      console.warn(`[holdings-sync] ${pos.symbol} reported in unhandled currency "${pos.currency}" — value/cost basis stored unconverted`)
+    }
     await upsertSnapshotToday(h.id, {
-      units: pos.units, price: pos.markPrice, value: pos.positionValue,
-      costBasis: pos.costBasis, unrealizedPnl: pos.unrealizedPnl,
+      units: pos.units, price: pos.markPrice, value: convertToSgd(pos.positionValue, pos.currency, usdSgdRate),
+      costBasis: pos.costBasis != null ? convertToSgd(pos.costBasis, pos.currency, usdSgdRate) : pos.costBasis,
+      unrealizedPnl: pos.unrealizedPnl != null ? convertToSgd(pos.unrealizedPnl, pos.currency, usdSgdRate) : pos.unrealizedPnl,
+      // IBKR's Flex report doesn't always carry cost basis for every position (see
+      // lib/valuation.ts) — only mark this as an authoritative, freshly-confirmed source
+      // when it actually supplied one, not on every sync regardless of what came back.
+      ...(pos.costBasis != null ? { costBasisSource: "ibkr", costBasisAsOf: new Date() } : {}),
     })
     snapshots++
   }
   for (const h of holdings) {
     if (!matchedHoldingIds.has(h.id) && (h.snapshots[0]?.units ?? 0) > 0) {
-      await upsertSnapshotToday(h.id, { units: 0, price: 0, value: 0, costBasis: 0, unrealizedPnl: 0 })
+      await upsertSnapshotToday(h.id, { units: 0, price: 0, value: 0, costBasis: 0, unrealizedPnl: 0, costBasisSource: "ibkr", costBasisAsOf: new Date() })
       await db.holding.update({ where: { id: h.id }, data: { instrumentStatus: "CLOSED" } })
       snapshots++
     }

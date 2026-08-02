@@ -11,10 +11,10 @@ const RISK_REGISTER_ITEMS = [
     title: "US Estate Tax — UCITS Migration",
     level: "high",
     description:
-      "Non-US persons are subject to US estate tax on US-sited assets above ~USD 60k. " +
-      "Art. XV: estate-tax risk begins at USD 60k (warn); a mandatory REVIEW is triggered above USD 100k. " +
+      "The nonresident-alien US estate-tax exemption is a fixed USD 60k in aggregate — above it, the entire US-sited estate is taxable, not just the excess. " +
+      "Article VII (Legacy migration): a watch is raised at USD 45k (75% of the exemption); a mandatory REVIEW is triggered above USD 54k (90% of the exemption). " +
       "The review must confirm migration is the correct action under current law and tax advice before executing. " +
-      "Expected outcome: migrate VWRA, EQQQ, SEMI, VFEA to Irish UCITS equivalents. No action required below USD 60k.",
+      "Expected outcome: migrate VWRA, EQQQ, SEMI, VFEA to Irish UCITS equivalents. No action required below USD 45k.",
     preCommittedResponseId: "A1",
   },
   {

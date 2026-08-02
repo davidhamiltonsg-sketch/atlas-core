@@ -31,6 +31,7 @@ model User {
   dcaCashBanks           DcaCashBank[]
   dcaBankEntries         DcaBankEntry[]
   ibkrSyncLogs           IbkrSyncLog[]
+  syncStatus             SyncStatus?
 }
 
 model DcaCashBank {
@@ -110,6 +111,16 @@ model Snapshot {
   currency      String   @default("USD")
   costBasis     Float?
   unrealizedPnl Float?
+  // Provenance for costBasis/unrealizedPnl — explicit instead of inferred by null-checking
+  // at render time (lib/valuation.ts). "ibkr" = authoritative, set by the IBKR positions
+  // sync; costBasisAsOf is the sync time it was last confirmed, NOT this row's own `date`
+  // (a plain price refresh creates/updates a row daily via upsertSnapshotToday without ever
+  // touching cost basis — see lib/holdings-sync.ts — so `date` alone can't tell you how
+  // stale the cost basis actually is). Null means no IBKR-confirmed cost basis has ever
+  // been recorded for this holding; the app falls back to reconstructing it from the Trade
+  // log at render time, which stays unprovenanced (recomputed fresh every read).
+  costBasisSource String?  // "ibkr" | null
+  costBasisAsOf DateTime?
   createdAt     DateTime @default(now())
 }
 
@@ -288,4 +299,43 @@ model IbkrSyncLog {
   createdAt DateTime @default(now())
 
   @@index([userId, syncedAt])
+}
+
+// ── IBKR Sync Status ──────────────────────────────────────────────────────────
+// One row per owner, upserted on every sync ATTEMPT (success or failure) — unlike
+// IbkrSyncLog above, which only ever logs successes for rate-limiting. Answers "did my
+// last refresh actually work?" without the owner needing to catch an ephemeral toast at
+// the moment it fires, or check Vercel logs. See lib/sync-status.ts.
+model SyncStatus {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source        String    // "positions" | "activity" | "reconcile" | "cron"
+  lastAttemptAt DateTime
+  lastOutcome   String    // "success" | "failure"
+  lastError     String?   // set only when lastOutcome = "failure"
+  lastSuccessAt DateTime?
+  updatedAt     DateTime  @updatedAt
+}
+
+// ── Constitution Versioning ────────────────────────────────────────────────────
+// The constitution's version number lives only as a string literal in lib/constitutions.ts
+// (config-as-data, not DB-editable) — there was no queryable record of when a version first
+// went live or what it governed. Article VI requires "a version increment" for any material
+// change; this table makes that increment a durable, auditable fact instead of only a git
+// commit. One row per (constitutionId, version), written once via
+// recordConstitutionVersionIfNew() the first time the app runs with it (see
+// lib/constitution-version.ts) — never edited afterward, so contentHash is a fixed snapshot
+// to detect the one integrity failure this exists to catch: the same version number later
+// serving different governing content (a rule changed without the required increment).
+model ConstitutionVersion {
+  id             String   @id @default(cuid())
+  constitutionId String   // "atlas-core" | "silicon-brick-road"
+  version        String
+  updated        String   // the constitution's own "updated" label, e.g. "2026-07"
+  contentHash    String   // sha256 of funds/bands/caps/decisionLadder/rules at first recording
+  recordedAt     DateTime @default(now())
+
+  @@unique([constitutionId, version])
+  @@index([constitutionId])
 }
