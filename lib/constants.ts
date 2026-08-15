@@ -208,6 +208,12 @@ export const OPERATING_ASSUMPTIONS = {
   usNonresidentAlienExemptionUsd: 60_000,  // Article VII: the fixed exemption itself, unabridged
   usEstateTaxTriggerUsd:    45_000,   // Article VII: warn — 75% of the exemption
   ucitsMandatoryTriggerUsd: 54_000,   // Article VII: mandatory review — 90% of the exemption
+  // v11 Art. VII/X.2: unlike the legacy migration exposure (which resolves to zero as
+  // VT/VWO/QQQM/GBTC are sold), the Bitcoin sleeve and Visa are PERMANENTLY US-sited —
+  // no UCITS wrapper exists for either exposure. Their combined target weight converts
+  // the $45k/$54k value triggers into total-portfolio-value equivalents below, built as
+  // live thresholds rather than an annual-review footnote. Derived, never hand-edited.
+  permanentUsSitusWeightPct: ATLAS_SPEC.funds.filter((f) => f.usSitus).reduce((s, f) => s + f.target, 0), // 10.6
   broker: "IBKR Singapore",
   // Single-broker exposure is accepted; revisit a second custodian on a regulatory change,
   // sanctions/capital-control risk, or once the balance is a material single-point risk.
@@ -215,6 +221,15 @@ export const OPERATING_ASSUMPTIONS = {
   // Overrides are allowed ONLY at the scheduled January review or a documented emergency,
   // and must be logged with a reason.
   overridePolicy: "overrides only at the annual January review or a documented emergency — logged with reason",
+} as const
+
+// Total-portfolio-value equivalents of the Article VII estate-tax triggers at the target's
+// permanent US-situs weight (v11 X.2): watch ≈ $424,528, mandatory review ≈ $509,434.
+// The live compliance check still measures ACTUAL US-sited value (governance-status.ts) —
+// these portfolio-level lines exist for forward planning and cockpit alerts.
+export const US_SITUS_PORTFOLIO_TRIGGERS = {
+  watchPortfolioValueUsd: Math.round(OPERATING_ASSUMPTIONS.usEstateTaxTriggerUsd / (OPERATING_ASSUMPTIONS.permanentUsSitusWeightPct / 100)),
+  reviewPortfolioValueUsd: Math.round(OPERATING_ASSUMPTIONS.ucitsMandatoryTriggerUsd / (OPERATING_ASSUMPTIONS.permanentUsSitusWeightPct / 100)),
 } as const
 
 export const GOVERNANCE_VERSION = '6.7' as const  // legacy v6.x version string (retained for backward compat)
