@@ -43,11 +43,12 @@ const SAMPLE_CONTEXT: PortfolioContext = {
   live: false,
   variant: "atlas",
   holdings: [
-    { ticker: "VWRA", name: "Global equity core", pct: 70, color: "#4A9EFF" },
-    { ticker: "EQAC", name: "Nasdaq-100 tilt", pct: 10, color: "#C9A84C" },
-    { ticker: "SMH", name: "UCITS semiconductor tilt", pct: 5, color: "#8B7FE8" },
-    { ticker: "BTC", name: "Bitcoin sleeve", pct: 5, color: "#E0913A" },
-    { ticker: "DBMFE", name: "Managed futures", pct: 10, color: "#2ECC9A" },
+    { ticker: "VWRA", name: "Global equity core", pct: 60.2, color: "#4A9EFF" },
+    { ticker: "SMH", name: "UCITS semiconductor tilt", pct: 13.1, color: "#8B7FE8" },
+    { ticker: "VFEM", name: "Emerging markets tilt", pct: 12.1, color: "#C9A84C" },
+    { ticker: "MMLP", name: "Energy infrastructure", pct: 4, color: "#2ECC9A" },
+    { ticker: "BTC", name: "Bitcoin sleeve", pct: 5.6, color: "#E0913A" },
+    { ticker: "V", name: "Visa (single-stock)", pct: 5, color: "#E86FA8" },
   ],
 }
 
@@ -290,9 +291,9 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
     const vol = annualisedVolatility(timeline)
 
     // Tech ceiling
-    const eqacPct = positions.find(p => p.ticker === "EQAC")?.actualPct ?? 0
+    const vfemPct = positions.find(p => p.ticker === "VFEM")?.actualPct ?? 0
     const smhPct = positions.find(p => p.ticker === "SMH")?.actualPct ?? 0
-    const techCeiling = getCombinedTechCeiling(eqacPct, smhPct)
+    const techCeiling = getCombinedTechCeiling(vfemPct, smhPct)
 
     // Trade counts
     const buyCount = trades.filter(t => t.type === "BUY").length
@@ -818,7 +819,7 @@ export default async function MissionControlPage() {
       : await loadAgentFindings(active.owner.id)
   }
 
-  const requiredTickers = ["VWRA", "EQAC", "SMH", "BTC", "DBMFE"]
+  const requiredTickers = ["VWRA", "SMH", "VFEM", "MMLP", "BTC", "V"]
   const requiredLookThrough = await db.etfLookThrough.findMany({
         where: { ticker: { in: requiredTickers } },
         select: { ticker: true, updatedAt: true },

@@ -43,7 +43,10 @@ eq("Atlas registry tickers", ATLAS_CORE.funds.map(f => f.ticker), ATLAS_SPEC.fun
 for (const f of ATLAS_SPEC.funds) {
   const r = ATLAS_CORE.funds.find(x => x.ticker === f.ticker)
   eq(`Atlas ${f.ticker} registry`, [r?.target, r?.rangeLow, r?.rangeHigh, r?.hardCap, r?.floor ?? null], [f.target, f.target-f.band, f.target+f.band, f.hardCap, f.hardFloor ?? null])
-  eq(`Atlas ${f.ticker} identity`, [f.isin ?? null, f.cusip ?? null], [f.ticker === "BTC" ? null : ({VWRA:"IE00BK5BQT80",EQAC:"IE00BFZXGZ54",SMH:"IE00BMC38736",DBMFE:"LU2951555403"} as Record<string,string>)[f.ticker], f.ticker === "BTC" ? "46438F101" : null])
+  eq(`Atlas ${f.ticker} identity`, [f.isin ?? null, f.cusip ?? null], [
+    ({VWRA:"IE00BK5BQT80",SMH:"IE00BMC38736",VFEM:"IE00B3VVMM84",MMLP:"IE00BKPTXQ89"} as Record<string,string>)[f.ticker] ?? null,
+    ({BTC:"46438F101",V:"92826C839"} as Record<string,string>)[f.ticker] ?? null,
+  ])
 }
 eq("combined tech soft", COMBINED_TECH_RULE.softCeiling, ATLAS_SPEC.combinedTech.soft)
 eq("combined tech hard", COMBINED_TECH_RULE.hardCeiling, ATLAS_SPEC.combinedTech.hard)

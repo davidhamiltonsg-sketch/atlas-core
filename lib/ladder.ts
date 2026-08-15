@@ -1,5 +1,11 @@
 import { computeNextBestMove, type EngineMarket, type PositionInput, type Severity } from "@/lib/next-best-move"
 import { GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
+import { ATLAS_SPEC } from "@/lib/portfolio-spec"
+import { ATLAS_CORE } from "@/lib/constitutions"
+
+// Governed target tickers plus the Bitcoin accumulation vehicle — anything else holding
+// value (and not an alternate exchange line) is a legacy/migration row for step 2.
+const GOVERNED_OR_VEHICLE = new Set<string>([...ATLAS_SPEC.funds.map((f) => f.ticker), "IBIT"])
 
 export type { PositionInput }
 export interface LiveMarketPos { price: number; lo52: number; hi52: number; histVolPct?: number }
@@ -43,7 +49,7 @@ export function computeLadder(positions: PositionInput[], _totalValue: number, o
   // An alternate exchange line of a governed instrument (EQQQ/SEMI — same ISIN as EQAC/SMH)
   // is governed exposure inside its sleeve, never a migration item — mirrors the same
   // exclusion next-best-move.ts's computeNextBestMove applies (lib/next-best-move.ts:116).
-  const legacy = positions.some((p) => p.value > 0 && !["VWRA", "EQAC", "SMH", "BTC", "IBIT", "DBMFE"].includes(p.ticker) && !GOVERNED_LINE_ALIASES[p.ticker])
+  const legacy = positions.some((p) => p.value > 0 && !GOVERNED_OR_VEHICLE.has(p.ticker) && !GOVERNED_LINE_ALIASES[p.ticker])
   const firedStep = move.severity === "critical" ? 1 : legacy ? 2 : move.ticker ? 3 : 4
   const steps = labels.map<LadderStep>((label, index) => {
     const step = index + 1
@@ -57,7 +63,7 @@ export function computeLadder(positions: PositionInput[], _totalValue: number, o
   return {
     firedStep, severity: move.severity, ticker: move.ticker, headline: move.action,
     instruction: move.what, rationale: move.why, when: move.when,
-    citation: "Atlas Core Constitution v10.7 · contribution-first decision ladder",
+    citation: `Atlas Core Constitution v${ATLAS_CORE.version} · contribution-first decision ladder`,
     steps, exceptions, isTerminal: move.severity === "none",
   }
 }

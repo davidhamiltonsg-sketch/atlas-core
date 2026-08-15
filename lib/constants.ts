@@ -50,11 +50,12 @@ export const HARD_THRESHOLDS: Record<string, { low?: number; high: number; amber
 // TICKER_TARGETS + HARD_THRESHOLDS + this profile — never hand-maintained — so the
 // displayed bands can never disagree with the numbers the engine enforces.
 export const POSITION_PROFILE: Record<string, { band: number; classification: string; color: string }> = {
-  VWRA: { band: 5, classification: "Global Market Core",       color: "#7c3aed" },
-  EQAC: { band: 2.5, classification: "Nasdaq Growth Tilt",     color: "#a78bfa" },
-  SMH:  { band: 1.25, classification: "Semiconductor Satellite", color: "#c026d3" },
-  BTC:  { band: 1.25, classification: "Bitcoin — IBIT",        color: "#f59e0b" },
-  DBMFE:{ band: 2.5, classification: "Managed Futures",        color: "#10b981" },
+  VWRA: { band: 5, classification: "Global Market Core",         color: "#7c3aed" },
+  SMH:  { band: 3, classification: "Semiconductor Satellite",    color: "#c026d3" },
+  VFEM: { band: 3, classification: "Emerging Markets Tilt",      color: "#8b5cf6" },
+  MMLP: { band: 1.5, classification: "Energy Infrastructure",    color: "#0d9488" },
+  BTC:  { band: 1.5, classification: "Bitcoin — IBIT",           color: "#f59e0b" },
+  V:    { band: 1, classification: "Visa — Single-Stock Exception", color: "#db2777" },
 }
 
 export interface GovernanceBandRow {
@@ -85,30 +86,31 @@ export function getGovernanceBandRow(ticker: string): GovernanceBandRow | null {
 }
 
 export const GOVERNANCE_BAND_ROWS: GovernanceBandRow[] =
-  (["VWRA", "EQAC", "SMH", "BTC", "DBMFE"] as const)
-    .map(getGovernanceBandRow)
+  ATLAS_SPEC.funds.map((f) => getGovernanceBandRow(f.ticker))
     .filter((r): r is GovernanceBandRow => r !== null)
 
-// ─── §4.3 — COMBINED TECH CONCENTRATION RULE ─────────────────────────────────
-// Display/governance rule. EQQQ+SEMI combined exposure as a whole-number percent.
+// ─── §4.3 — COMBINED GROWTH-SATELLITE CONCENTRATION RULE ─────────────────────
+// v11: SMH + VFEM combined exposure (0.74 measured correlation on synchronized weekly
+// closes — the highest pair in the book; successor to the retired EQAC + SMH rule).
+const COMBINED_TICKERS = ATLAS_SPEC.combinedTech.tickers.join(" and ")
 export const COMBINED_TECH_RULE = {
-  tickers:     ['EQAC', 'SMH'] as const,
-  softCeiling: ATLAS_SPEC.combinedTech.soft,  // derived from lib/portfolio-spec.ts
+  tickers:     ATLAS_SPEC.combinedTech.tickers,  // derived from lib/portfolio-spec.ts
+  softCeiling: ATLAS_SPEC.combinedTech.soft,
   hardCeiling: ATLAS_SPEC.combinedTech.hard,
-  label:       'Combined Tech Concentration',
-  rationale:   'EQAC+SMH combined exposure. Semiconductor overlap means individual caps understate concentration risk.',
+  label:       'Combined Growth-Satellite Concentration',
+  rationale:   `${ATLAS_SPEC.combinedTech.tickers.join("+")} combined exposure. Their measured correlation means individual caps understate concentration risk.`,
   action: {
-    soft: `Flag for review. No new EQAC or SMH buys until combined falls below the ${ATLAS_SPEC.combinedTech.soft}% watch level.`,
-    hard: `Halt all EQAC and SMH contributions until combined falls below the ${ATLAS_SPEC.combinedTech.hard}% cap. Review at next monthly cycle.`,
+    soft: `Flag for review. No new ${COMBINED_TICKERS} buys until combined falls below the ${ATLAS_SPEC.combinedTech.soft}% watch level.`,
+    hard: `Halt all ${COMBINED_TICKERS} contributions until combined falls below the ${ATLAS_SPEC.combinedTech.hard}% cap. Review at next monthly cycle.`,
   },
 } as const
 
 // ─── Bitcoin sleeve constants (Art. VIII) ────────────────────────────────────
 // BTC and IBIT are ONE economic exposure (Bitcoin). BTC is in run-off (held, not bought);
 // IBIT is the accumulation vehicle. New Bitcoin money always flows to IBIT.
-// Combined sleeve target 5%; the 8% hard cap lives in HARD_THRESHOLDS (from the spec).
+// Sleeve target derives from the spec (v11: 5.6%); the hard cap lives in HARD_THRESHOLDS.
 export const BITCOIN_TICKERS = ["BTC", "IBIT"] as const
-export const BITCOIN_SLEEVE_TARGET_PCT = 5
+export const BITCOIN_SLEEVE_TARGET_PCT = ATLAS_SPEC.funds.find((f) => f.ticker === "BTC")!.target
 export const BITCOIN_RUNOFF_TICKER     = "BTC"   // transitioning out like-for-like
 export const BITCOIN_ACCUMULATION_TICKER = "IBIT" // accumulation vehicle
 

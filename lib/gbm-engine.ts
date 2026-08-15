@@ -30,17 +30,26 @@ export interface Milestone {
 // constitution-governed thresholds (those live in lib/portfolio-spec.ts) — kept here once
 // instead of duplicated per engine. A ticker missing from ASSET_CORRELATION correlates at
 // 0.08 with everything except itself (matches the previous engines' fallback for new tickers).
+// v11 additions (VFEM, MMLP, V) are set from MEASURED 2020–2026 weekly correlations on
+// synchronized US-listed proxies (VT/VWO/MLPX/V, AlphaVantage, Aug 2026), lightly rounded
+// and vol-buffered upward the same way the pre-existing rows are (e.g. VWRA 16 vs ~15.5
+// measured). Never mix LSE and NYSE closes when refreshing these — the asynchronous-close
+// artifact suppresses every cross-exchange correlation toward zero (v11 Art. IX finding).
 export const ASSET_VOLATILITY: Record<string, number> = {
   VWRA: 0.16, EQAC: 0.23, SMH: 0.30, BTC: 0.70, DBMFE: 0.135, A35: 0.08,
+  VFEM: 0.18, MMLP: 0.23, V: 0.23,
 }
 
 export const ASSET_CORRELATION: Record<string, Record<string, number>> = {
-  VWRA:  { VWRA: 1.00, EQAC: 0.88, SMH: 0.78, BTC: 0.30, DBMFE: 0.00, A35: 0.30 },
-  EQAC:  { VWRA: 0.88, EQAC: 1.00, SMH: 0.82, BTC: 0.35, DBMFE: 0.00, A35: 0.15 },
-  SMH:   { VWRA: 0.78, EQAC: 0.82, SMH: 1.00, BTC: 0.35, DBMFE: 0.00, A35: 0.10 },
-  BTC:   { VWRA: 0.30, EQAC: 0.35, SMH: 0.35, BTC: 1.00, DBMFE: 0.00, A35: 0.05 },
-  DBMFE: { VWRA: 0.00, EQAC: 0.00, SMH: 0.00, BTC: 0.00, DBMFE: 1.00, A35: 0.00 },
-  A35:   { VWRA: 0.30, EQAC: 0.15, SMH: 0.10, BTC: 0.05, DBMFE: 0.00, A35: 1.00 },
+  VWRA:  { VWRA: 1.00, EQAC: 0.88, SMH: 0.78, BTC: 0.30, DBMFE: 0.00, A35: 0.30, VFEM: 0.80, MMLP: 0.40, V: 0.60 },
+  EQAC:  { VWRA: 0.88, EQAC: 1.00, SMH: 0.82, BTC: 0.35, DBMFE: 0.00, A35: 0.15, VFEM: 0.65, MMLP: 0.25, V: 0.40 },
+  SMH:   { VWRA: 0.78, EQAC: 0.82, SMH: 1.00, BTC: 0.35, DBMFE: 0.00, A35: 0.10, VFEM: 0.66, MMLP: 0.20, V: 0.32 },
+  BTC:   { VWRA: 0.30, EQAC: 0.35, SMH: 0.35, BTC: 1.00, DBMFE: 0.00, A35: 0.05, VFEM: 0.27, MMLP: 0.20, V: 0.17 },
+  DBMFE: { VWRA: 0.00, EQAC: 0.00, SMH: 0.00, BTC: 0.00, DBMFE: 1.00, A35: 0.00, VFEM: 0.00, MMLP: 0.00, V: 0.00 },
+  A35:   { VWRA: 0.30, EQAC: 0.15, SMH: 0.10, BTC: 0.05, DBMFE: 0.00, A35: 1.00, VFEM: 0.15, MMLP: 0.05, V: 0.15 },
+  VFEM:  { VWRA: 0.80, EQAC: 0.65, SMH: 0.66, BTC: 0.27, DBMFE: 0.00, A35: 0.15, VFEM: 1.00, MMLP: 0.26, V: 0.34 },
+  MMLP:  { VWRA: 0.40, EQAC: 0.25, SMH: 0.20, BTC: 0.20, DBMFE: 0.00, A35: 0.05, VFEM: 0.26, MMLP: 1.00, V: 0.23 },
+  V:     { VWRA: 0.60, EQAC: 0.40, SMH: 0.32, BTC: 0.17, DBMFE: 0.00, A35: 0.15, VFEM: 0.34, MMLP: 0.23, V: 1.00 },
 }
 
 function buildCorrelationMatrix(tickers: string[]): number[][] {

@@ -15,7 +15,7 @@ export function evaluateGovernance({positions,lookThrough,usSitedValueUsd}:{posi
  // reading limits straight off ATLAS_CORE.funds instead of a parallel hand-copied threshold
  // map, so a boundary/threshold fix can never need a second edit in sbr-governance.ts.
  checks.push(evaluateFundLimits(withDynamicBitcoinCap(ATLAS_CORE.funds), positions))
- if (ATLAS_CORE.combined) checks.push({ ...evaluateCombinedSleeve(ATLAS_CORE.combined, positions), id: "tech", label: "EQAC + SMH" })
+ if (ATLAS_CORE.combined) checks.push({ ...evaluateCombinedSleeve(ATLAS_CORE.combined, positions), id: "tech", label: ATLAS_CORE.combined.tickers.join(" + ") })
  const sleeveActual=sleeveActuals(positions)
  const btc=sleeveActual.get("BTC")??0
  const btcTarget=TICKER_TARGETS.BTC??5,btcBand=POSITION_PROFILE.BTC?.band??1.25,btcHardCap=getBitcoinSleeveHardCap()

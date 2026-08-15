@@ -19,12 +19,13 @@ export interface AltVehicle {
 export const APPROVED_ALTERNATIVES: Record<string, AltVehicle> = {
   EQAC: { tickers: ["CNDX"],  reason: "CNDX is an approved alternative Nasdaq-100 UCITS vehicle, subject to implementation review." },
   BTC:  { tickers: ["IBIT"],  reason: "IBIT is the approved Atlas vehicle. GBTC is aggregated during migration; price recovery is never a timing rule." },
-  IBIT: { tickers: [],        reason: "Retain as the governed Bitcoin vehicle, subject to the combined 5% target and 8% cap." },
+  IBIT: { tickers: [],        reason: "Retain as the governed Bitcoin vehicle, subject to the combined 5.6% target and the cycle-aware cap." },
 }
 
 // Irish-UCITS alternatives (NOT US-sited → outside US estate tax). IBIT is excluded:
 // it is a US-domiciled ETF, so it still counts toward US-sited estate-tax exposure.
-export const UCITS_TICKERS = ["VWRA", "EQAC", "SMH", "DBMFE", "CNDX"] as const
+// EQAC/DBMFE stay listed: they remain governed UCITS lines in SBR and legacy Atlas rows.
+export const UCITS_TICKERS = ["VWRA", "EQAC", "SMH", "DBMFE", "CNDX", "VFEM", "MMLP"] as const
 
 /** Is this ticker a US-sited asset (relevant to US estate-tax exposure)? */
 export function isUsSited(ticker: string): boolean {
@@ -45,7 +46,9 @@ export function isActuallyUsSited(exposureId: string): boolean {
 // pre-approved alternative vehicle. Anything else held in the brokerage is "out of
 // scope" — it is still imported (so the portfolio stays accurate), but flagged as an
 // action so you can decide: keep & classify it, switch to an approved fund, or exit.
-export const CORE_TICKERS = ["VWRA", "EQAC", "SMH", "BTC", "DBMFE"] as const
+// v11: EQAC and DBMFE retired from the Atlas target but retained in the universe below via
+// SBR_TICKERS (SBR still governs them) so live legacy rows never fall "out of scope".
+export const CORE_TICKERS = ["VWRA", "SMH", "VFEM", "MMLP", "BTC", "V"] as const
 
 // SBR-specific tickers: all UCITS/SGX from day one.
 export const SBR_TICKERS = ["VWRA", "EQAC", "SMH", "BTC", "DBMFE"] as const

@@ -109,7 +109,7 @@ export function decidePortfolio(c: Constitution, positions: GovernedPosition[], 
     const severity = combinedPct > c.combined.hard ? "critical" : "medium"
     return {
       state: "invested", legacyTickers: [],
-      move: move(severity, destination?.ticker ?? null, "Pause EQAC and SMH purchases", `EQAC plus SMH is ${combinedPct.toFixed(1)}%.`, `The combined watch/hard levels are ${c.combined.warning}%/${c.combined.hard}%; route new cash away from both sleeves.`, destination?.color),
+      move: move(severity, destination?.ticker ?? null, `Pause ${c.combined.tickers.join(" and ")} purchases`, `${c.combined.tickers.join(" plus ")} is ${combinedPct.toFixed(1)}%.`, `The combined watch/hard levels are ${c.combined.warning}%/${c.combined.hard}%; route new cash away from both sleeves.`, destination?.color),
       contribution: allocationPlan(c, monthly, destination, destination ? `Combined concentration routes cash to ${destination.ticker}.` : "Bank the contribution pending review."),
     }
   }

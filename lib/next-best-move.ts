@@ -101,7 +101,7 @@ export function computeMarketAwareDca(raw: PositionInput[], monthlyAmount: numbe
     allocations,
     headline: selected ? `Route this contribution to ${selected.ticker}` : "Hold contribution in the DCA cash bank",
     marketOverlayActive: techPaused,
-    overlayNote: techPaused ? `EQAC and SMH additions are paused at the ${COMBINED_TECH_RULE.softCeiling}% combined watch level.` : "Contribution-first rebalancing; no price forecast used.",
+    overlayNote: techPaused ? `${COMBINED_TECH_RULE.tickers.join(" and ")} additions are paused at the ${COMBINED_TECH_RULE.softCeiling}% combined watch level.` : "Contribution-first rebalancing; no price forecast used.",
   }
 }
 
@@ -120,7 +120,7 @@ export function computeNextBestMove(raw: PositionInput[], _monthlyAmount: number
   const floorFund = belowFloor(positions)
   if (floorFund) return { severity:"high",ticker:floorFund.ticker,action:`Route all new money to ${floorFund.ticker}`,what:`${floorFund.ticker} is ${sleevePct(positions, floorFund.ticker).toFixed(1)}%, below its ${floors.get(floorFund.ticker)}% hard floor.`,why:"A sleeve below its hard floor takes priority for every new contribution until the floor is restored.",when:"At the next permitted dealing window.",color:floorFund.color }
   const combined=techPct(positions)
-  if (combined >= COMBINED_TECH_RULE.hardCeiling) return { severity:"critical",ticker:"SMH",action:"Pause growth satellites",what:`EQAC plus SMH is ${combined.toFixed(1)}%, above the ${COMBINED_TECH_RULE.hardCeiling}% cap.`,why:"Overlapping technology exposure is governed as one risk.",when:"Route new cash to an eligible core holding.",color:"#ef4444" }
+  if (combined >= COMBINED_TECH_RULE.hardCeiling) return { severity:"critical",ticker:"SMH",action:"Pause growth satellites",what:`${COMBINED_TECH_RULE.tickers.join(" plus ")} is ${combined.toFixed(1)}%, above the ${COMBINED_TECH_RULE.hardCeiling}% cap.`,why:"Overlapping technology exposure is governed as one risk.",when:"Route new cash to an eligible core holding.",color:"#ef4444" }
   // Genuinely-legacy = a DIFFERENT instrument outside the plan (VT, VWO, QQQM, GBTC, …).
   // An alternate exchange line of a governed instrument (EQQQ/SEMI — same ISIN) is
   // governed exposure inside its sleeve, never a migration item.
@@ -129,5 +129,5 @@ export function computeNextBestMove(raw: PositionInput[], _monthlyAmount: number
   const {selected,techPaused}=selectedHolding(positions)
   if (!selected) return { severity:"none",ticker:null,action:"Hold course",what:"No eligible contribution route is available.",why:"The DCA cash bank carries forward until a constitutional route opens.",when:"Review next month.",color:"#64748b" }
   const gap=selected.actualPct-selected.targetPct
-  return { severity:gap < -selected.toleranceBand ? "medium" : "none",ticker:selected.ticker,action:`Route cash to ${selected.ticker}`,what:`Direct the next contribution to ${selected.ticker}.`,why:`${selected.ticker} is ${selected.actualPct.toFixed(1)}% versus its ${selected.targetPct.toFixed(1)}% target.${techPaused?" EQAC and SMH are paused by their combined watch level.":""}`,when:"At the next permitted dealing window.",color:selected.color }
+  return { severity:gap < -selected.toleranceBand ? "medium" : "none",ticker:selected.ticker,action:`Route cash to ${selected.ticker}`,what:`Direct the next contribution to ${selected.ticker}.`,why:`${selected.ticker} is ${selected.actualPct.toFixed(1)}% versus its ${selected.targetPct.toFixed(1)}% target.${techPaused?` ${COMBINED_TECH_RULE.tickers.join(" and ")} are paused by their combined watch level.`:""}`,when:"At the next permitted dealing window.",color:selected.color }
 }
