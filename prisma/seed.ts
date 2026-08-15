@@ -14,7 +14,7 @@ const RISK_REGISTER_ITEMS = [
       "The nonresident-alien US estate-tax exemption is a fixed USD 60k in aggregate — above it, the entire US-sited estate is taxable, not just the excess. " +
       "Article VII (Legacy migration): a watch is raised at USD 45k (75% of the exemption); a mandatory REVIEW is triggered above USD 54k (90% of the exemption). " +
       "The review must confirm migration is the correct action under current law and tax advice before executing. " +
-      "Expected outcome: migrate VWRA, EQQQ, SEMI, VFEA to Irish UCITS equivalents. No action required below USD 45k.",
+      "Applies to US-sited instruments: legacy VT, VWO, QQQM, US-listed SMH and GBTC (migrate to the Irish UCITS lines already governed), plus the PERMANENT slice — the Bitcoin sleeve and Visa — which has no UCITS equivalent and is monitored against the Article X.2 portfolio-value triggers instead. No action required below USD 45k.",
     preCommittedResponseId: "A1",
   },
   {
@@ -43,10 +43,10 @@ const RISK_REGISTER_ITEMS = [
     title: "Tech Sector Concentration",
     level: "medium",
     description:
-      "EQQQ and SEMI hold overlapping semiconductor and mega-cap tech exposure. Combined EQQQ+SEMI " +
-      "position must stay below the soft ceiling of 38% (Art. IX) and hard ceiling of 42%. " +
-      "Individual caps (EQQQ 30%, SEMI 12%) understate the true sector concentration risk due to " +
-      "their overlap. The combined tech rule is the binding constraint when both are elevated.",
+      "SMH and VFEM hold correlated growth exposure (0.74 measured on synchronized weekly closes). " +
+      "Combined SMH+VFEM is watched past 22% and hard-capped at 30% (Art. II). " +
+      "Individual caps (SMH 18%, VFEM 18%) understate the combined concentration because of that " +
+      "correlation. The combined ceiling is the binding constraint when both are elevated.",
   },
 ] as const
 

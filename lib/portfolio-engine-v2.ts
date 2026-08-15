@@ -18,6 +18,11 @@ export interface PortfolioDecision {
 }
 
 const LEGACY_ATLAS = new Set(["VT", "QQQM", "VWO", "SMH.US", "SMH_US", "SMH-US", "GBTC", "IB01", "IMID", "IWQU"])
+// v11 Article VII: EQAC (and its alternate line EQQQ) and DBMFE are retired to legacy in
+// ATLAS ONLY — SBR still governs both, so the retirement set is constitution-scoped.
+const ATLAS_RETIRED = new Set(["EQAC", "EQQQ", "DBMFE"])
+const legacySetFor = (constitutionId: string) =>
+  constitutionId === "atlas-core" ? new Set([...LEGACY_ATLAS, ...ATLAS_RETIRED]) : LEGACY_ATLAS
 
 function move(severity: NextMove["severity"], ticker: string | null, action: string, what: string, why: string, color = "#38bdf8"): NextMove {
   return { severity, ticker, action, what, why, when: "At the next permitted dealing window.", color }
@@ -43,7 +48,8 @@ function allocationPlan(c: Constitution, monthly: number, selected: Constitution
 export function decidePortfolio(c: Constitution, positions: GovernedPosition[], monthly = c.monthlyContribution): PortfolioDecision {
   const total = positions.reduce((sum, p) => sum + Math.max(0, p.value), 0)
   const approved = new Map(c.funds.map((f) => [f.ticker, f]))
-  const legacyTickers = positions.filter((p) => p.value > 0 && LEGACY_ATLAS.has(p.ticker.toUpperCase())).map((p) => p.ticker)
+  const legacySet = legacySetFor(c.id)
+  const legacyTickers = positions.filter((p) => p.value > 0 && legacySet.has(p.ticker.toUpperCase())).map((p) => p.ticker)
 
   if (total <= 0) {
     const core = c.funds[0]
@@ -71,11 +77,11 @@ export function decidePortfolio(c: Constitution, positions: GovernedPosition[], 
     if (approved.has(sleeve)) actual.set(sleeve, (actual.get(sleeve) ?? 0) + p.actualPct)
   }
   const hardBreach = c.funds
-    .filter((f) => f.hardCap !== null && (actual.get(f.ticker) ?? 0) > f.hardCap)
+    .filter((f) => f.hardCap !== null && (actual.get(f.ticker) ?? 0) >= f.hardCap)
     .sort((a, b) => ((actual.get(b.ticker) ?? 0) - (b.hardCap ?? 100)) - ((actual.get(a.ticker) ?? 0) - (a.hardCap ?? 100)))[0]
   if (hardBreach) {
     const pct = actual.get(hardBreach.ticker) ?? 0
-    const breached = new Set(c.funds.filter(f => f.hardCap !== null && (actual.get(f.ticker) ?? 0) > f.hardCap).map(f => f.ticker))
+    const breached = new Set(c.funds.filter(f => f.hardCap !== null && (actual.get(f.ticker) ?? 0) >= f.hardCap).map(f => f.ticker))
     const candidates = c.funds.filter(f => !breached.has(f.ticker) && (f.hardCap === null || (actual.get(f.ticker) ?? 0) < f.hardCap))
     const core = c.funds[0]
     const destination = candidates.find(f => f.ticker === core.ticker) ??
@@ -106,7 +112,7 @@ export function decidePortfolio(c: Constitution, positions: GovernedPosition[], 
   // needs remembered state a stateless decision pass doesn't have; the conservative
   // stateless reading (pause strictly above hard) is applied instead and documented here.
   const combinedPct = c.combined?.tickers.reduce((sum, ticker) => sum + (actual.get(ticker) ?? 0), 0) ?? 0
-  if (c.combined && combinedPct > c.combined.hard) {
+  if (c.combined && combinedPct >= c.combined.hard) {
     const excluded = new Set(c.combined.tickers)
     const destination = c.funds
       .filter(f => !excluded.has(f.ticker) && (f.hardCap === null || (actual.get(f.ticker) ?? 0) < f.hardCap))

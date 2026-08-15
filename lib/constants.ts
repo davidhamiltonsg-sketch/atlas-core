@@ -5,7 +5,7 @@ import { GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
  * Atlas Core — Governance Constants
  *
  * The raw source of record for every rule value: allocation targets, position hard caps,
- * drift bands, and the combined EQAC+SMH tech-concentration ceiling (§4.3).
+ * drift bands, and the combined SMH+VFEM growth-satellite ceiling (§4.3).
  *
  * UNITS — IMPORTANT:
  *   Allocation targets, caps, soft/healthy bands and the combined-tech ceilings are
@@ -18,18 +18,17 @@ import { GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
  */
 
 // Target weights (whole-number percent of NAV)
-// Bitcoin sleeve = IBIT plus any temporary GBTC legacy exposure, combined at 5%.
+// Bitcoin sleeve = IBIT plus any temporary GBTC legacy exposure, combined at the spec target (v11: 5.6%).
 // This is an economic grouping only; instrument history and cost basis are never merged.
 // Derived from the single source (lib/portfolio-spec.ts) — SGOV is a buffer, not a target row.
 export const TICKER_TARGETS: Record<string, number> = Object.fromEntries(
   ATLAS_SPEC.funds.filter((f) => f.ticker !== "SGOV").map((f) => [f.ticker, f.target]),
 )
 
-// Hard drift thresholds — whole-number percent. Position hard caps live in Art. VII
-// (VWRA 80%); the drift bands (soft/hard triggers) live in Art. VIII.
+// Hard drift thresholds — whole-number percent. Position hard caps live in Art. II
+// (v11: VWRA 70%, SMH 18%, VFEM 18%, MMLP 8%, BTC cycle-aware, V 6%); drift bands in Art. VIII.
 // BTC has no lower hard trigger — underweight is soft-alert only (it's a held
 // conviction asset: accumulate on weakness toward target, never sold at a loss).
-// SMH hard cap 10% (Art. VII). BTC hard cap 8%.
 // amberHigh?: if set, the amber/soft zone is (amberHigh, high]; healthy zone is (hardLow, amberHigh].
 // Derived from the single source (lib/portfolio-spec.ts). Key order (low, high, amberHigh) is
 // preserved so the JSON-compare contract checks stay byte-identical. SGOV (cap null) is excluded.
@@ -115,8 +114,8 @@ export const BITCOIN_RUNOFF_TICKER     = "BTC"   // transitioning out like-for-l
 export const BITCOIN_ACCUMULATION_TICKER = "IBIT" // accumulation vehicle
 
 /**
- * Apply the Bitcoin-sleeve transition model: BTC's effective target = its current
- * weight (zero buy/sell pressure); IBIT's effective target = max(0, sleevePct − BTC).
+ * Apply the Bitcoin-sleeve transition model (combined sleeve target from the spec): BTC's
+ * effective target = its current weight (zero buy/sell pressure); IBIT's = the remainder.
  * This routes new Bitcoin money to IBIT while BTC naturally runs off.
  * Only transforms when both are present; otherwise returns positions unchanged.
  */
@@ -175,7 +174,7 @@ export const BEHAVIORAL_RULES = {
 export const DCA_PARAMS = {
   monthlyContribution:  3000,
   annualJanuaryBoost:  20000,
-  currency:            'USD', // Art. XIII: "USD 3,000 per month" + "USD 20,000" January lump sum (reporting is SGD — Art. XXIII)
+  currency:            'USD', // Art. III: USD 3,000 per month + USD 20,000 January lump sum (reporting is SGD)
   brokerageAccount:    'IBKR Singapore',
   horizonYear:         2045,
 } as const
@@ -195,7 +194,7 @@ export const OPERATING_ASSUMPTIONS = {
   baseCurrency: "USD",
   trackingCurrency: "SGD",
   retirementCurrency: "SGD",
-  // Emergency cash held OUTSIDE this portfolio (so SGOV stays available for deployment).
+  // Emergency cash held OUTSIDE this portfolio — Atlas holds no internal cash sleeve (Art. V).
   emergencyReserveMonths: 6,
   // v11 Art. V/X.5: a fixed SGD floor for the external reserve — deliberately flat rather
   // than scaled to contribution size or portfolio value; re-verified at every Quarterly

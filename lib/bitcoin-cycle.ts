@@ -1,8 +1,8 @@
 import { economicSleeveTicker } from "@/lib/instrument-identity"
 
-// Article II — Bitcoin sleeve halving-cycle overlay (v10.7 Atlas / v10.6 SBR amendment).
-// Governs the COMBINED sleeve (IBIT + any remaining GBTC) hard cap only — the 5% target and
-// 3.75–6.25% soft band never change. Phase is set by months since the most recent halving
+// Article II — Bitcoin sleeve halving-cycle overlay (introduced v10.7; retained under Atlas
+// v11.0 / SBR v10.6). Governs the COMBINED sleeve (IBIT + any remaining GBTC) hard cap only —
+// each portfolio's own target/soft band (Atlas 5.6% / SBR 5%) never changes with the cycle. Phase is set by months since the most recent halving
 // (19 Apr 2024) and by drawdown from the post-halving cycle high; where the two disagree,
 // the more conservative (lower) cap applies.
 

@@ -8,9 +8,9 @@ export interface DigestItem { severity:"breach"|"watch"|"info"; title:string; de
 export type { Align, GovCheck }
 export interface GovAlignment{checks:GovCheck[];breaches:number;watches:number;overall:Align}
 interface Pos{ticker:string;actualPct:number;targetPct:number;toleranceBand?:number|null}
-export function evaluateGovernance({positions,lookThrough,usSitedValueUsd,totalValueUsd}:{positions:Pos[];bufferPct:number;lookThrough:LookThroughResult;usSitedValueUsd?:number;totalValueUsd?:number}):GovAlignment{
+export function evaluateGovernance({positions,lookThrough,usSitedValueUsd,totalValueUsd,externalReserveSgd}:{positions:Pos[];bufferPct:number;lookThrough:LookThroughResult;usSitedValueUsd?:number;totalValueUsd?:number;externalReserveSgd?:number|null}):GovAlignment{
  const checks:GovCheck[]=[]
- // Per-fund hard cap / floor / soft-band and the combined EQAC+SMH ceiling are the shared
+ // Per-fund hard cap / floor / soft-band and the combined SMH+VFEM ceiling are the shared
  // engine (lib/governance-engine.ts) — same implementation SBR's evaluateSbrGovernance uses,
  // reading limits straight off ATLAS_CORE.funds instead of a parallel hand-copied threshold
  // map, so a boundary/threshold fix can never need a second edit in sbr-governance.ts.
@@ -37,6 +37,15 @@ export function evaluateGovernance({positions,lookThrough,usSitedValueUsd,totalV
  if(totalValueUsd!==undefined&&totalValueUsd>0){
    const {watchPortfolioValueUsd:watchAt,reviewPortfolioValueUsd:reviewAt}=US_SITUS_PORTFOLIO_TRIGGERS
    checks.push({id:"estate-forward",label:"Estate-tax runway (permanent US-situs weight)",status:totalValueUsd>=reviewAt?"breach":totalValueUsd>=watchAt?"watch":"ok",detail:`Portfolio USD ${Math.round(totalValueUsd).toLocaleString()} vs $${watchAt.toLocaleString()} watch / $${reviewAt.toLocaleString()} review — lines at which the permanent ${OPERATING_ASSUMPTIONS.permanentUsSitusWeightPct}% US-situs slice (Bitcoin sleeve + Visa) meets the Article VII estate-tax triggers`})
+ }
+ // v11 Art. V/X.5 — the fixed SGD 10,000 external-reserve floor. Below it the liquidity
+ // state is Amber regardless of income; unrecorded is a watch of its own (the floor is
+ // re-verified at every Quarterly Review, which needs a recorded figure to verify).
+ if(externalReserveSgd!==undefined){
+   const floor=OPERATING_ASSUMPTIONS.externalReserveSgdMinimum
+   checks.push(externalReserveSgd===null
+     ?{id:"reserve",label:"External SGD reserve",status:"watch",detail:`No reserve figure recorded — record the external reserve (Settings) so the SGD ${floor.toLocaleString()} floor can be verified at the Quarterly Review`}
+     :{id:"reserve",label:"External SGD reserve",status:externalReserveSgd<floor?"watch":"ok",detail:`SGD ${Math.round(externalReserveSgd).toLocaleString()} recorded vs the fixed SGD ${floor.toLocaleString()} floor${externalReserveSgd<floor?" — Amber state: pause optional increases and rebuild liquidity (Article V)":""}`})
  }
  const off=positions.filter(p=>p.actualPct>0&&!isInScope(p.ticker)).map(p=>p.ticker)
  checks.push({id:"scope",label:"Approved or transition holdings",status:off.length?"watch":"ok",detail:off.length?`${off.join(", ")} requires a documented transition or amendment`:"All holdings are governed"})

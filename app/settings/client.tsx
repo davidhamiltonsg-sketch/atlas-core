@@ -13,6 +13,7 @@ interface SettingsClientProps {
   annualLumpSum: number
   contributionGrowthRate: number
   riskFreeRate: number
+  externalReserveSgd: number | null
   portfolioName: string
   canEdit: boolean
 }
@@ -43,7 +44,7 @@ function StatusMessage({ msg }: { msg: { type: "success" | "error"; text: string
   )
 }
 
-export function SettingsClient({ initialName, initialEmail, role, monthlyContribution, annualLumpSum, contributionGrowthRate, riskFreeRate, portfolioName, canEdit }: SettingsClientProps) {
+export function SettingsClient({ initialName, initialEmail, role, monthlyContribution, annualLumpSum, contributionGrowthRate, riskFreeRate, externalReserveSgd, portfolioName, canEdit }: SettingsClientProps) {
   const { toast } = useToast()
 
   // Profile
@@ -184,6 +185,23 @@ export function SettingsClient({ initialName, initialEmail, role, monthlyContrib
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">p.a.</span>
             </div>
             <p className="text-[11px] text-muted-foreground mt-1">e.g. 0.04 = 4% (current MAS T-bill proxy). Drives the Sharpe ratio on the Risk page.</p>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1.5">External SGD Reserve (Article V)</label>
+            <div className="relative">
+              <input
+                name="externalReserveSgd"
+                type="number"
+                step="1"
+                min="0"
+                disabled={!canEdit}
+                defaultValue={externalReserveSgd ?? ""}
+                placeholder="Not recorded"
+                className="w-full rounded-lg border border-border bg-background px-3 pr-12 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
+              />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">SGD</span>
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1">Emergency cash held OUTSIDE the portfolio. The constitutional floor is SGD 10,000 — below it the liquidity state turns Amber (pause optional increases). Re-verify at every Quarterly Review.</p>
           </div>
           <StatusMessage msg={contribMsg} />
           <button

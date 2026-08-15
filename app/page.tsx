@@ -8,7 +8,7 @@ import { AllocationDonut } from "@/components/charts/allocation-donut"
 import { PortfolioHistoryChart } from "@/components/charts/portfolio-history-chart"
 import { GovernanceSeal, type SealDimension } from "@/components/cockpit/governance-seal"
 import { computePortfolioHealth } from "@/lib/health"
-import { HARD_THRESHOLDS, TICKER_TARGETS } from "@/lib/constants"
+import { HARD_THRESHOLDS, TICKER_TARGETS, POSITION_PROFILE } from "@/lib/constants"
 import { computeMarketAwareDca, applyEconomicSleeves, BITCOIN_SLEEVE_TARGET_PCT, type PositionInput } from "@/lib/next-best-move"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
 import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
@@ -393,7 +393,7 @@ async function getDashboardData(userId: string) {
     const ibit = complianceBands.find((b) => b.ticker === "IBIT")
     if (btc && ibit) {
       const sleevePct = btc.actualPct + ibit.actualPct
-      const band = 1  // Art. VIII healthy range 6–8% (target 7 ± 1)
+      const band = POSITION_PROFILE.BTC?.band ?? 1.5  // v11 soft band ~4.1–7.1% (target 5.6 ± 1.5), spec-derived
       // Same disguised-static-cap bug as the consolidation block above — "IBIT" is not a
       // HARD_THRESHOLDS key, so this always silently fell back to the literal 8.
       const cap = getBitcoinSleeveHardCap()
@@ -421,7 +421,7 @@ async function getDashboardData(userId: string) {
     : 0
   const totalValueUsdForGov = usdSgdRate > 0 ? totalValue / usdSgdRate : undefined
   const outOfScopeTickers = positions.filter((p) => p.value > 0 && !isInScope(p.ticker)).map((p) => p.ticker.toUpperCase())
-  const govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough, usSitedValueUsd, totalValueUsd: totalValueUsdForGov })
+  const govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough, usSitedValueUsd, totalValueUsd: totalValueUsdForGov, externalReserveSgd: user?.externalReserveSgd ?? null })
 
   const dealingWindow = dealingWindowStatus(today)
 

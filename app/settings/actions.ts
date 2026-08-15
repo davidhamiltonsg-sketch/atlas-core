@@ -43,19 +43,24 @@ export async function updateContributionSettingsAction(formData: FormData) {
   const annual = parseFloat(formData.get("annualLumpSum") as string)
   const growth = parseFloat(formData.get("contributionGrowthRate") as string)
   const rfr = parseFloat(formData.get("riskFreeRate") as string)
+  // v11 Art. V — owner-recorded external SGD reserve; blank leaves it unrecorded (null).
+  const reserveRaw = (formData.get("externalReserveSgd") as string | null)?.trim()
+  const reserve = reserveRaw ? parseFloat(reserveRaw) : null
 
   if (isNaN(monthly) || monthly < 0) return { error: "Invalid monthly contribution." }
   if (isNaN(annual) || annual < 0) return { error: "Invalid annual lump sum." }
   if (isNaN(growth) || growth < 0 || growth > 0.20) return { error: "Contribution growth must be between 0% and 20% a year." }
   if (isNaN(rfr) || rfr < 0 || rfr > 0.15) return { error: "Risk-free rate must be between 0% and 15% a year." }
+  if (reserve !== null && (isNaN(reserve) || reserve < 0)) return { error: "Invalid external reserve amount." }
 
   await db.user.update({
     where: { id: active.owner.id },
-    data: { monthlyContribution: monthly, annualLumpSum: annual, contributionGrowthRate: growth, riskFreeRate: rfr, updatedAt: new Date() },
+    data: { monthlyContribution: monthly, annualLumpSum: annual, contributionGrowthRate: growth, riskFreeRate: rfr, externalReserveSgd: reserve, updatedAt: new Date() },
   })
 
   revalidatePath("/settings")
   revalidatePath("/")
+  revalidatePath("/compliance")
   revalidatePath("/forecast")
   revalidatePath("/risk")
   revalidatePath("/mission-control")

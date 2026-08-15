@@ -26,6 +26,7 @@ export default async function SettingsPage() {
         monthlyContribution={user?.monthlyContribution ?? constitution.monthlyContribution}
         annualLumpSum={user?.annualLumpSum ?? (active.constitutionId === "atlas-core" ? ATLAS_SPEC.annualJanuaryBoost : 0)}
         contributionGrowthRate={user?.contributionGrowthRate ?? 0.05}
+        externalReserveSgd={user?.externalReserveSgd ?? null}
         riskFreeRate={user?.riskFreeRate ?? 0.04}
         portfolioName={constitution.shortName}
         canEdit={session.role === "admin" || session.userId === active.owner.id}

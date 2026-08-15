@@ -185,13 +185,16 @@ async function main() {
     VALUES (?, ?, ?, ?, 'admin', ?, ?)
   `).run(adminId, adminEmail, adminName, passwordHash, now, now)
 
-  // Atlas Core Constitution v10.4 targets. New databases begin empty; live values arrive from IBKR.
+  // Atlas Core Constitution v11.0 targets — keep in lockstep with lib/portfolio-spec.ts
+  // (ensureCoreHoldings self-heals from the spec at runtime; this seed must not fight it).
+  // New databases begin empty; live values arrive from IBKR.
   const holdings = [
-    { ticker: "VWRA", name: "Vanguard FTSE All-World UCITS ETF Acc", targetPct: 70, hardCapPct: 80, toleranceBand: 5, color: "#6366f1", units: 0, price: 0, value: 0 },
-    { ticker: "EQAC", name: "Invesco EQQQ Nasdaq-100 UCITS ETF Acc", targetPct: 10, hardCapPct: 15, toleranceBand: 2.5, color: "#8b5cf6", units: 0, price: 0, value: 0 },
-    { ticker: "SMH", name: "VanEck Semiconductor UCITS ETF IE00BMC38736", targetPct: 5, hardCapPct: 10, toleranceBand: 1.25, color: "#a78bfa", units: 0, price: 0, value: 0 },
-    { ticker: "BTC", name: "Bitcoin sleeve — IBIT", targetPct: 5, hardCapPct: 8, toleranceBand: 1.25, color: "#f59e0b", units: 0, price: 0, value: 0 },
-    { ticker: "DBMFE", name: "iMGP DBi Managed Futures Fund R EUR UCITS ETF", targetPct: 10, hardCapPct: 15, toleranceBand: 2.5, color: "#10b981", units: 0, price: 0, value: 0 },
+    { ticker: "VWRA", name: "Vanguard FTSE All-World UCITS ETF Acc", targetPct: 60.2, hardCapPct: 70, toleranceBand: 5, color: "#7c3aed", units: 0, price: 0, value: 0 },
+    { ticker: "SMH", name: "VanEck Semiconductor UCITS ETF IE00BMC38736", targetPct: 13.1, hardCapPct: 18, toleranceBand: 3, color: "#c026d3", units: 0, price: 0, value: 0 },
+    { ticker: "VFEM", name: "Vanguard FTSE Emerging Markets UCITS ETF (USD Dist)", targetPct: 12.1, hardCapPct: 18, toleranceBand: 3, color: "#8b5cf6", units: 0, price: 0, value: 0 },
+    { ticker: "MMLP", name: "HANetf Alerian Midstream Energy Dividend UCITS ETF", targetPct: 4, hardCapPct: 8, toleranceBand: 1.5, color: "#0d9488", units: 0, price: 0, value: 0 },
+    { ticker: "BTC", name: "Bitcoin sleeve — IBIT", targetPct: 5.6, hardCapPct: 8, toleranceBand: 1.5, color: "#f59e0b", units: 0, price: 0, value: 0 },
+    { ticker: "V", name: "Visa Inc. Class A", targetPct: 5, hardCapPct: 6, toleranceBand: 1, color: "#db2777", units: 0, price: 0, value: 0 },
   ]
 
   for (const h of holdings) {
@@ -207,12 +210,12 @@ async function main() {
     `).run(sId, hId, h.units, h.price, h.value, now, now)
   }
 
-  // Governance rules derived from Atlas Core Constitution v10.4.
+  // Governance rules derived from Atlas Core Constitution v11.0.
   const rules = [
-    ["Constitutional holdings", "VWRA 70%, EQAC 10%, SMH 5%, Bitcoin through IBIT 5%, DBMFE managed futures 10%.", "Portfolio"],
+    ["Constitutional holdings", "VWRA 60.2%, SMH 13.1%, VFEM 12.1%, MMLP 4%, Bitcoin through IBIT 5.6%, Visa 5%.", "Portfolio"],
     ["Contribution-first rebalancing", "Route settled cash to the furthest-underweight eligible holding; sell only for a hard breach or approved legacy migration.", "Rebalancing"],
     ["Whole-share DCA bank", "Reserve commission, buy whole shares, and carry unused proceeds into the next contribution cycle.", "Rebalancing"],
-    ["Combined growth-satellite limit", "EQAC plus SMH: 18.75% watch and 25% hard review. Look-through limits remain controlling.", "Overlap & Concentration"],
+    ["Combined growth-satellite limit", "SMH plus VFEM: 22% watch and 30% hard review. Look-through limits remain controlling.", "Overlap & Concentration"],
     ["Look-through limits", "Refresh company, sector, industry, asset and country sources quarterly. Look-through limits override ticker-level comfort.", "Overlap & Concentration"],
     ["Rebalancing Priority Order", "Step 1: redirect contributions. Step 2: pause accumulation in overweight. Step 3: selective trimming only at hard thresholds. Step 4: avoid wholesale redesign.", "Rebalancing"],
     ["Review cadence", "Monthly reconciliation and DCA; quarterly source refresh; annual constitutional review.", "Rebalancing"],

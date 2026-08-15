@@ -112,7 +112,7 @@ export const ATLAS_CORE: Constitution = {
     hardCap: f.hardCap, ...(f.hardFloor !== null && f.hardFloor !== undefined ? { floor: f.hardFloor } : {}),
     color: ({ VWRA: "#7c3aed", SMH: "#c026d3", VFEM: "#8b5cf6", MMLP: "#0d9488", BTC: "#f59e0b", V: "#db2777" } as Record<string,string>)[f.ticker] ?? "#64748b",
   })),
-  combined: { tickers: [...ATLAS_SPEC.combinedTech.tickers], warning: ATLAS_SPEC.combinedTech.soft, hard: ATLAS_SPEC.combinedTech.hard, resume: ATLAS_SPEC.combinedTech.soft, label: "Combined SMH + VFEM ceiling" },
+  combined: { tickers: [...ATLAS_SPEC.combinedTech.tickers], warning: ATLAS_SPEC.combinedTech.soft, hard: ATLAS_SPEC.combinedTech.hard, resume: ATLAS_SPEC.combinedTech.hard, label: "Combined SMH + VFEM ceiling" },
   skipAtHighPct: 3,
   decisionLadder: [],
   rules: [

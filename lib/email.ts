@@ -331,9 +331,9 @@ export async function sendAnnualAuditEmail(
 
   const atlasChecklist = isAtlas ? `
     <li>Confirm personal SGD emergency liquidity remains outside Atlas.</li>
-    <li>Review UCITS threshold status (Article VII — Legacy migration) — if US-sited ETF value is approaching USD 100k, confirm migration timeline.</li>
+    <li>Review UCITS threshold status (Article VII — Legacy migration) — confirm US-sited value against the constitutional lines — watch at USD 45k, mandatory review at USD 54k (exemption USD 60k) — and the Article X.2 portfolio-value runway triggers.</li>
     <li>Check look-through data freshness — has any factsheet changed materially in the past year?</li>
-    <li>Review the governed 5% Bitcoin sleeve and its approved vehicle identity.</li>
+    <li>Review the governed 5.6% Bitcoin sleeve and its approved vehicle identity.</li>
     <li>Confirm broker (IBKR Singapore) and custodian risk is acceptable.</li>` : `
     <li>Confirm SBR still has no fixed spending date or mandatory target value.</li>
     <li>Review VWRA 65%, EQAC 10%, SMH 5%, Bitcoin 5%, DBMFE 10% and A35 5% against Dami's circumstances.</li>

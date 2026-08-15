@@ -98,6 +98,7 @@ export default async function CompliancePage() {
       annualLumpSum: true,
       contributionGrowthRate: true,
       riskFreeRate: true,
+      externalReserveSgd: true,
     }
   })
 
@@ -144,7 +145,7 @@ export default async function CompliancePage() {
     }))
     const refreshedLt = await refreshedLookThroughData()
     const lookThrough = computeLookThrough(positions, new Date(), refreshedLt.updatedAt, refreshedLt.weights)
-    govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough })
+    govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough, externalReserveSgd: user?.externalReserveSgd ?? null })
     concentrationPct = Math.max(lookThrough.companies[0]?.pct ?? 0, lookThrough.sectors[0]?.pct ?? 0) / 100
   }
   const overallAlign = govAlignment.overall
@@ -312,7 +313,7 @@ export default async function CompliancePage() {
           <section className="governance-allocation">
             <header>
               <p>APPROVED ARCHITECTURE</p>
-              <h2>Five sleeves. Explicit bands. No hidden sixth idea.</h2>
+              <h2>Six sleeves — including one deliberate, hard-bounded single-stock exception. Explicit bands. No hidden seventh idea.</h2>
               <span>The target is the destination; the soft band routes contributions; the hard boundary forces review.</span>
             </header>
             <div>{c.funds.map(f => <article key={f.ticker}><div><b>{f.ticker}</b><span>{f.role}</span></div><strong>{f.target}%</strong><div className="band-track"><i style={{ left: `${Math.max(0, f.rangeLow)}%`, width: `${Math.max(1, f.rangeHigh - f.rangeLow)}%` }} /><em style={{ left: `${f.target}%` }} /></div><small>Soft {f.rangeLow}–{f.rangeHigh}% · hard {f.floor ?? 0}–{f.hardCap ?? "—"}%</small></article>)}</div>

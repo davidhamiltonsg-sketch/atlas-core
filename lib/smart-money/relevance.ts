@@ -1,17 +1,23 @@
-export const ATLAS_TICKERS = ["VWRA", "EQAC", "SMH", "BTC", "IBIT", "DBMFE"] as const
+export const ATLAS_TICKERS = ["VWRA", "SMH", "VFEM", "MMLP", "BTC", "IBIT", "V"] as const
 export type AtlasTicker = typeof ATLAS_TICKERS[number]
 export interface FundRelevance { atlasTicker: AtlasTicker; approximateWt: number; reason: string }
 
 // Indicative relevance is used only to rank research stories. Governance uses the separately
 // sourced look-through dataset and its freshness controls, never these editorial estimates.
 export const COMPANY_RELEVANCE: Record<string, FundRelevance[]> = {
-  NVDA: [{ atlasTicker: "SMH", approximateWt: 0.20, reason: "Major semiconductor holding" }, { atlasTicker: "EQAC", approximateWt: 0.09, reason: "Major Nasdaq-100 holding" }],
-  TSM: [{ atlasTicker: "SMH", approximateWt: 0.13, reason: "Major semiconductor holding" }],
-  AVGO: [{ atlasTicker: "SMH", approximateWt: 0.08, reason: "Semiconductor holding" }, { atlasTicker: "EQAC", approximateWt: 0.05, reason: "Nasdaq-100 holding" }],
-  AAPL: [{ atlasTicker: "EQAC", approximateWt: 0.09, reason: "Major Nasdaq-100 holding" }, { atlasTicker: "VWRA", approximateWt: 0.03, reason: "Global-market holding" }],
-  MSFT: [{ atlasTicker: "EQAC", approximateWt: 0.09, reason: "Major Nasdaq-100 holding" }, { atlasTicker: "VWRA", approximateWt: 0.03, reason: "Global-market holding" }],
-  META: [{ atlasTicker: "EQAC", approximateWt: 0.06, reason: "Nasdaq-100 holding" }],
-  AMZN: [{ atlasTicker: "EQAC", approximateWt: 0.06, reason: "Nasdaq-100 holding" }],
+  // v11 book: VWRA core, SMH semis, VFEM emerging (TSMC-heavy), MMLP midstream, BTC/IBIT, V direct.
+  NVDA: [{ atlasTicker: "SMH", approximateWt: 0.19, reason: "Major semiconductor holding" }, { atlasTicker: "VWRA", approximateWt: 0.05, reason: "Global-market holding" }],
+  TSM: [{ atlasTicker: "SMH", approximateWt: 0.09, reason: "Major semiconductor holding" }, { atlasTicker: "VFEM", approximateWt: 0.095, reason: "Largest FTSE Emerging constituent" }],
+  AVGO: [{ atlasTicker: "SMH", approximateWt: 0.06, reason: "Semiconductor holding" }, { atlasTicker: "VWRA", approximateWt: 0.015, reason: "Global-market holding" }],
+  ASML: [{ atlasTicker: "SMH", approximateWt: 0.07, reason: "Semiconductor holding" }],
+  AAPL: [{ atlasTicker: "VWRA", approximateWt: 0.043, reason: "Global-market holding" }],
+  MSFT: [{ atlasTicker: "VWRA", approximateWt: 0.032, reason: "Global-market holding" }],
+  META: [{ atlasTicker: "VWRA", approximateWt: 0.015, reason: "Global-market holding" }],
+  AMZN: [{ atlasTicker: "VWRA", approximateWt: 0.025, reason: "Global-market holding" }],
+  V: [{ atlasTicker: "V", approximateWt: 1.0, reason: "Direct single-stock position — the portfolio's only individual holding" }],
+  MA: [{ atlasTicker: "V", approximateWt: 0.0, reason: "Visa's closest comparable — thesis-relevant, not held" }],
+  BABA: [{ atlasTicker: "VFEM", approximateWt: 0.025, reason: "FTSE Emerging constituent" }],
+  PDD: [{ atlasTicker: "VFEM", approximateWt: 0.01, reason: "FTSE Emerging constituent" }],
 }
 
 export function enrichWithOverlap(symbol: string) {

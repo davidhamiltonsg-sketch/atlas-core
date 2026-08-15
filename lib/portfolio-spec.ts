@@ -88,11 +88,13 @@ export const ATLAS_SPEC = {
   // synchronized weekly closes — the highest pair in the book), successor to EQAC + SMH.
   combinedTech: { tickers: ["SMH", "VFEM"], soft: 22, hard: 30 },
   // §4 look-through sector caps (soft, hard).
+  // v11 Article IV governs exactly four measures (company, IT, semis, US) plus the
+  // unclassified/staleness gates. The former "ai" cap had no constitutional basis and
+  // duplicated the IT thresholds — retired; the underlying data column remains available.
   lookThroughSectors: {
     semiconductor: { soft: 25, hard: 30 },
     digital:       { soft: 45, hard: 50 },
     us:            { soft: 70, hard: 75 },
-    ai:            { soft: 45, hard: 50 },
   },
 } as const
 

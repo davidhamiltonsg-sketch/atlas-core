@@ -48,10 +48,10 @@ export function withDynamicBtcCap(positions: PositionInput[]): PositionInput[] {
 const governed = new Set(ATLAS_SPEC.funds.map((f) => f.ticker))
 const core = "VWRA"
 // Hard floors (constitution priority 3): a sleeve below its floor receives all new money
-// until the floor is restored — EQAC and DBMFE both carry a 5% hard floor.
+// until the floor is restored — v11 floors: VWRA 55%, SMH 8%, VFEM 6%, BTC 2%.
 const floors = new Map(ATLAS_SPEC.funds.filter((f) => f.hardFloor != null).map((f) => [f.ticker, f.hardFloor as number]))
 // A governed position's ECONOMIC exposure — its own weight plus every alternate line of
-// the same instrument (EQAC + EQQQ, SMH + SEMI, BTC + IBIT + GBTC). Floors, caps and the
+// the same instrument (SMH + SEMI, BTC + IBIT + GBTC; EQAC + EQQQ while legacy rows persist). Floors, caps and the
 // combined ceiling judge this, not the single row, so a second exchange line of the same
 // ISIN can never read as "underweight" or "over target" on its own.
 function sleevePct(positions: PositionInput[], governedTicker: string) {
@@ -79,6 +79,15 @@ function selectedHolding(positions: PositionInput[]) {
   // Floor routing outranks the combined-ceiling pause in the constitution's priority order.
   const floorFund = belowFloor(positions)
   if (floorFund) return { selected: floorFund, techPaused, combined, floorRouted: true }
+  // Article VII (v11): VWO's settled proceeds route to VFEM before any other deficit, to keep
+  // the EM sleeve's time-out-of-market short. Statelessly approximated: while a VWO row still
+  // holds value (exit pending) and VFEM sits below target, VFEM takes contribution priority.
+  // Once VWO is fully sold, VFEM's 6% hard floor (handled above) carries the same intent.
+  const vwoPending = positions.some((p) => p.ticker.toUpperCase() === "VWO" && p.value > 0)
+  if (vwoPending) {
+    const vfem = positions.find((p) => p.ticker === "VFEM" && governed.has("VFEM") && sleevePct(positions, "VFEM") < p.targetPct)
+    if (vfem) return { selected: vfem, techPaused, combined, floorRouted: false }
+  }
   const eligible = positions
     .filter((p) => governed.has(p.ticker) && p.targetPct > 0 && p.ticker !== BITCOIN_RUNOFF_TICKER)
     .filter((p) => !(techPaused && (COMBINED_TECH_RULE.tickers as readonly string[]).includes(p.ticker)))
@@ -113,7 +122,7 @@ export function computeNextBestMove(raw: PositionInput[], _monthlyAmount: number
   // Constitution priority order: 1) sleeve hard caps, 2) look-through hard limits,
   // 3) hard-floor routing, 4) combined satellite ceiling, then standard routing.
   // Caps judge the economic sleeve (row + alternate lines of the same instrument).
-  const hard = positions.filter((p) => p.hardCapPct !== null && exposurePct(positions, p) > p.hardCapPct).sort((a,b)=>(exposurePct(positions,b)-(b.hardCapPct??100))-(exposurePct(positions,a)-(a.hardCapPct??100)))[0]
+  const hard = positions.filter((p) => p.hardCapPct !== null && exposurePct(positions, p) >= p.hardCapPct).sort((a,b)=>(exposurePct(positions,b)-(b.hardCapPct??100))-(exposurePct(positions,a)-(a.hardCapPct??100)))[0]
   if (hard) return { severity:"critical",ticker:hard.ticker,action:`Pause ${hard.ticker}`,what:`${hard.ticker} is ${exposurePct(positions, hard).toFixed(1)}%, above its ${hard.hardCapPct}% hard cap.`,why:"Hard caps require a documented correction; no automatic market order is created.",when:"At the next permitted review.",color:hard.color }
   if (opts.lookThroughBreach) {
     const b=opts.lookThroughBreach, ticker=b.trimTicker ?? "SMH"

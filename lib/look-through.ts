@@ -49,7 +49,6 @@ export const LOOKTHROUGH_SECTOR_CAPS: Record<string, { label: string; soft: numb
   semiconductor: { label: "Semiconductor", soft: 25, hard: 30 },
   digital: { label: "Technology", soft: 45, hard: 50 },
   us: { label: "US Market", soft: 70, hard: 75 },
-  ai: { label: SECTOR_LABELS.ai, soft: 45, hard: 50 },
 }
 
 export type CapStatus = "ok" | "watch" | "breach"
