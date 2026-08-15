@@ -197,6 +197,10 @@ export const OPERATING_ASSUMPTIONS = {
   retirementCurrency: "SGD",
   // Emergency cash held OUTSIDE this portfolio (so SGOV stays available for deployment).
   emergencyReserveMonths: 6,
+  // v11 Art. V/X.5: a fixed SGD floor for the external reserve — deliberately flat rather
+  // than scaled to contribution size or portfolio value; re-verified at every Quarterly
+  // Review. Falling below it is itself an Amber-state trigger, independent of income.
+  externalReserveSgdMinimum: 10_000,
   // The nonresident-alien US estate-tax exemption is a fixed USD 60k in aggregate — above it,
   // the ENTIRE US-sited estate is taxable, not just the excess. v10.7 amendment: the watch/
   // review thresholds sit below the exemption itself (75%/90%) so a review is triggered and
