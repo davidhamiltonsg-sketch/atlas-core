@@ -83,7 +83,8 @@ function selectedHolding(positions: PositionInput[]) {
   // the EM sleeve's time-out-of-market short. Statelessly approximated: while a VWO row still
   // holds value (exit pending) and VFEM sits below target, VFEM takes contribution priority.
   // Once VWO is fully sold, VFEM's 6% hard floor (handled above) carries the same intent.
-  const vwoPending = positions.some((p) => p.ticker.toUpperCase() === "VWO" && p.value > 0)
+  // Never in tension with Article II: the hard-ceiling pause outranks the VFEM-first rule.
+  const vwoPending = !techPaused && positions.some((p) => p.ticker.toUpperCase() === "VWO" && p.value > 0)
   if (vwoPending) {
     const vfem = positions.find((p) => p.ticker === "VFEM" && governed.has("VFEM") && sleevePct(positions, "VFEM") < p.targetPct)
     if (vfem) return { selected: vfem, techPaused, combined, floorRouted: false }

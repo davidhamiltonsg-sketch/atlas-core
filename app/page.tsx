@@ -167,7 +167,7 @@ async function getDashboardData(userId: string) {
       const ibitBand = ibitPos.toleranceBand ?? 1
       ibitPos.targetPct = ibitTarget
       ibitPos.driftPct = ibitPos.actualPct - ibitTarget
-      ibitPos.status = sleevePct > sleeveCap ? "hard" : Math.abs(ibitPos.driftPct) > ibitBand ? "soft" : "healthy"
+      ibitPos.status = sleevePct >= sleeveCap ? "hard" : Math.abs(ibitPos.driftPct) > ibitBand ? "soft" : "healthy"
     }
   }
 
@@ -405,7 +405,7 @@ async function getDashboardData(userId: string) {
         softHigh: BITCOIN_SLEEVE_TARGET_PCT + band,
         hardLow: undefined,
         hardHigh: cap,
-        status: sleevePct > cap ? "hard" : Math.abs(sleevePct - BITCOIN_SLEEVE_TARGET_PCT) > band ? "soft" : "healthy",
+        status: sleevePct >= cap ? "hard" : Math.abs(sleevePct - BITCOIN_SLEEVE_TARGET_PCT) > band ? "soft" : "healthy",
       }
       const rest = complianceBands.filter((b) => b.ticker !== "BTC" && b.ticker !== "IBIT")
       rest.push(sleeve)

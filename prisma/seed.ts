@@ -56,11 +56,11 @@ if (!url) throw new Error("DATABASE_URL is not set")
 const adapter = new PrismaLibSql({ url, authToken })
 const prisma = new PrismaClient({ adapter })
 
-// Holdings (§1/§2/§3) and the 40-rule register (§11) live in ./governance-data — the single
-// source of truth shared with prisma/update-governance-v6_7.ts so they never drift apart.
+// Holdings (§1/§2/§3) and the governed rule register live in ./governance-data — the single
+// source of truth shared with prisma/governance-data.ts so they never drift apart.
 
 async function main() {
-  console.log("Seeding Atlas Core v6.7...")
+  console.log("Seeding Atlas Core v11.0...")
 
   // Clear all data
   await prisma.snapshot.deleteMany()
