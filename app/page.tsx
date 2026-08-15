@@ -419,8 +419,9 @@ async function getDashboardData(userId: string) {
   const usSitedValueUsd = usdSgdRate > 0
     ? positions.filter(p => isActuallyUsSited(p.ticker)).reduce((s, p) => s + p.value / usdSgdRate, 0)
     : 0
+  const totalValueUsdForGov = usdSgdRate > 0 ? totalValue / usdSgdRate : undefined
   const outOfScopeTickers = positions.filter((p) => p.value > 0 && !isInScope(p.ticker)).map((p) => p.ticker.toUpperCase())
-  const govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough, usSitedValueUsd })
+  const govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough, usSitedValueUsd, totalValueUsd: totalValueUsdForGov })
 
   const dealingWindow = dealingWindowStatus(today)
 

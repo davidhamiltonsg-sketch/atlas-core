@@ -1,3 +1,4 @@
+import { drawdownTier } from "@/lib/drawdown-protocol"
 import {db} from "@/lib/db"
 import {computeLookThrough} from "@/lib/look-through"
 import {evaluateGovernance,type DigestItem} from "@/lib/governance-status"
@@ -47,7 +48,10 @@ export async function buildGovernanceDigest(userId:string):Promise<GovernanceDig
    const syncAgeDays=lastSync?Math.floor((Date.now()-lastSync.syncedAt.getTime())/86400000):null
    if(syncAgeDays===null||syncAgeDays>SYNC_STALE_DAYS)items.push({severity:"watch",title:"IBKR sync may be broken — regenerate the Flex token",detail:syncAgeDays===null?"IBKR Flex is configured but no successful sync has ever been recorded.":`The last successful IBKR sync was ${syncAgeDays} days ago (syncs run daily). Flex tokens expire — regenerate the token in IBKR Client Portal and update the environment variable.`})}}
  const {drawdownPct,previousDrawdownPct}=await computeDrawdown(userId,totalValue)
- if(drawdownPct!==null&&drawdownPct<=DRAWDOWN_WATCH_PCT)items.push({severity:drawdownPct<=CRASH_DRAWDOWN_TRIGGER_PCT?"breach":"watch",title:"Portfolio drawdown",detail:`Portfolio is ${Math.abs(drawdownPct).toFixed(1)}% below its all-time high. ${drawdownPct<=CRASH_DRAWDOWN_TRIGGER_PCT?"Crash discipline applies: continue contributions, sell nothing, log the event.":"Glide-path or discretionary changes should wait until the drawdown clears 20%."}`})
+ if(drawdownPct!==null&&drawdownPct<=DRAWDOWN_WATCH_PCT){
+   const tier=drawdownTier(drawdownPct)
+   items.push({severity:drawdownPct<=CRASH_DRAWDOWN_TRIGGER_PCT?"breach":"watch",title:"Portfolio drawdown",detail:`Portfolio is ${Math.abs(drawdownPct).toFixed(1)}% below its all-time high. ${tier?`Article V mandate (${tier.label}): ${tier.mandate}`:drawdownPct<=CRASH_DRAWDOWN_TRIGGER_PCT?"Crash discipline applies: continue contributions, sell nothing, log the event.":"Glide-path or discretionary changes should wait until the drawdown clears 20%."}`})
+ }
  const crashNewlyTriggered=drawdownPct!==null&&drawdownPct<=CRASH_DRAWDOWN_TRIGGER_PCT&&(previousDrawdownPct===null||previousDrawdownPct>CRASH_DRAWDOWN_TRIGGER_PCT)
  return{user:{id:user.id,name:user.name,email:user.email},totalValue,snapshotAgeDays:age,items,actionable:items.length>0,drawdownPct,crashNewlyTriggered}
 }
