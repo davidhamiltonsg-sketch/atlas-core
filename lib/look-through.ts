@@ -35,6 +35,9 @@ export function lookThroughWeightsAge(now: Date, staleAfterDays = LOOKTHROUGH_ST
 export const LOOKTHROUGH_COMPANY_CAPS: Record<string, { soft: number; hard: number }> = {
   Nvidia:{soft:7,hard:9},Microsoft:{soft:7,hard:9},Apple:{soft:7,hard:9},Amazon:{soft:7,hard:9},
   Meta:{soft:7,hard:9},Alphabet:{soft:7,hard:9},Broadcom:{soft:7,hard:9},TSMC:{soft:7,hard:9},
+  // v11: Visa's entire 5% target counts directly toward single-company concentration — the
+  // largest such contribution by construction, watched under the same 7/9 caps (Art. X.1).
+  Visa:{soft:7,hard:9},
 }
 
 // Cross-portfolio look-through review/hard limits. These classify estimated exposure;
@@ -110,7 +113,9 @@ export function computeLookThrough(
     else if (ticker === "BTC" || ticker === "IBIT") cryptoPct += p.actualPct
     else if (!ETF_SECTOR_WEIGHTS[ticker]) unclassifiedPct += p.actualPct
     const supplied = sourceUpdatedAt?.[ticker]
-    if (p.actualPct > 0 && ticker !== "BTC" && ticker !== "IBIT" && ticker !== "DBMFE") {
+    // V (single stock) is exempt from source-freshness like BTC/DBMFE: its classification
+    // is itself, permanently — there is no fund composition to go stale (v11 Art. X.1).
+    if (p.actualPct > 0 && ticker !== "BTC" && ticker !== "IBIT" && ticker !== "DBMFE" && ticker !== "V") {
       // When a DB freshness map is supplied, a missing required fund is not silently
       // replaced with today's/static estimate: it makes the set stale until refreshed.
       const d = supplied ? new Date(supplied) : sourceUpdatedAt ? new Date(0) : new Date(ETF_WEIGHTS_AS_OF)
@@ -146,7 +151,7 @@ export function computeLookThrough(
   }).sort((a, b) => b.pct - a.pct)
   const geoLabels:Record<string,string>={us:"United States",intlDev:"International developed",emerging:"Emerging markets",crypto:"Global / Bitcoin"}
   const geographies=Object.keys(geoLabels).map(key=>({key,label:geoLabels[key],pct:geoTotals[key]??0,soft:key==="us"?70:100,hard:key==="us"?75:100,status:statusFor(geoTotals[key]??0,key==="us"?70:100,key==="us"?75:100),contributors:geoContributors[key]??[]})).sort((a,b)=>b.pct-a.pct)
-  const assetDefs=[{key:"equity",label:"Equity",tickers:new Set(["VWRA","EQAC","EQQQ","SMH","SEMI"])},{key:"managed",label:"Managed futures",tickers:new Set(["DBMFE"])},{key:"crypto",label:"Bitcoin",tickers:new Set(["BTC","IBIT"])},{key:"unclassified",label:"Unclassified",tickers:new Set<string>()}]
+  const assetDefs=[{key:"equity",label:"Equity",tickers:new Set(["VWRA","EQAC","EQQQ","SMH","SEMI","VFEM","MMLP","V"])},{key:"managed",label:"Managed futures",tickers:new Set(["DBMFE"])},{key:"crypto",label:"Bitcoin",tickers:new Set(["BTC","IBIT"])},{key:"unclassified",label:"Unclassified",tickers:new Set<string>()}]
   const assets=assetDefs.map(def=>{const rows=positions.filter(p=>def.key==="unclassified"?!assetDefs.slice(0,3).some(x=>x.tickers.has(p.ticker.toUpperCase())):def.tickers.has(p.ticker.toUpperCase())).map(p=>({ticker:p.ticker.toUpperCase(),portfolioWeightPct:p.actualPct,underlyingWeightPct:100,contributionPct:p.actualPct}));const pct=rows.reduce((s,r)=>s+r.contributionPct,0);return {key:def.key,label:def.label,pct,soft:100,hard:100,status:"ok" as CapStatus,contributors:rows}})
 
   const oldest = requiredDates.length ? new Date(Math.min(...requiredDates.map(d => d.getTime()))) : now
