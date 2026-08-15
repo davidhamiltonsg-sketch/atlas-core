@@ -10,15 +10,15 @@ const EMPTY_LT: LookThroughResult = {
 }
 
 function positions(overrides: Partial<Record<string, number>>) {
-  const base = { VWRA: 70, EQAC: 10, SMH: 5, BTC: 5, DBMFE: 10 }
+  const base = { VWRA: 60.2, SMH: 13.1, VFEM: 12.1, MMLP: 4, BTC: 5.6, V: 5 }
   const merged = { ...base, ...overrides }
   return Object.entries(merged).map(([ticker, actualPct]) => ({ ticker, actualPct, targetPct: base[ticker as keyof typeof base] }))
 }
 
 describe("evaluateGovernance — hard-cap boundary", () => {
   it("treats a sleeve sitting exactly on its hard cap as a breach, not a pass", () => {
-    // SMH hard cap is 10 (see lib/constants.ts HARD_THRESHOLDS.SMH)
-    const result = evaluateGovernance({ positions: positions({ SMH: 10, VWRA: 65 }), bufferPct: 0, lookThrough: EMPTY_LT })
+    // SMH hard cap is 18 under v11 (see lib/portfolio-spec.ts)
+    const result = evaluateGovernance({ positions: positions({ SMH: 18, VWRA: 55.3 }), bufferPct: 0, lookThrough: EMPTY_LT })
     const drift = result.checks.find(c => c.id === "drift")
     expect(drift?.status).toBe("breach")
   })
@@ -32,12 +32,12 @@ describe("evaluateGovernance — hard-cap boundary", () => {
 
 describe("evaluateGovernance — Bitcoin sleeve threshold", () => {
   it("breaches exactly at the 8% hard cap", () => {
-    const result = evaluateGovernance({ positions: positions({ BTC: 8, VWRA: 67 }), bufferPct: 0, lookThrough: EMPTY_LT })
+    const result = evaluateGovernance({ positions: positions({ BTC: 8, VWRA: 57.8 }), bufferPct: 0, lookThrough: EMPTY_LT })
     expect(result.checks.find(c => c.id === "bitcoin")?.status).toBe("breach")
   })
 
-  it("watches between target+band (6.25%) and the hard cap", () => {
-    const result = evaluateGovernance({ positions: positions({ BTC: 7, VWRA: 68 }), bufferPct: 0, lookThrough: EMPTY_LT })
+  it("watches between target+band (7.1%) and the hard cap", () => {
+    const result = evaluateGovernance({ positions: positions({ BTC: 7.5, VWRA: 58.3 }), bufferPct: 0, lookThrough: EMPTY_LT })
     expect(result.checks.find(c => c.id === "bitcoin")?.status).toBe("watch")
   })
 

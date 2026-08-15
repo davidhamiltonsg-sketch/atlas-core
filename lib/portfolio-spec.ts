@@ -75,9 +75,14 @@ export const ATLAS_SPEC = {
     // (lib/bitcoin-cycle.ts) live-overrides it to 10 (post-halving bull) or 6 (bear) at every
     // governance and routing call site; never read this field directly for BTC.
     { ticker: "BTC", target: 5.6, band: 1.5, hardFloor: 2, hardCap: 8, driftLow: 2, cusip: "46438F101", exchange: "NASDAQ", usSitus: true, expectedReturn: { conservative: -0.10, base: 0.12, aggressive: 0.25 } },
-    // Visa — the first (and only) direct single-stock position. Hard cap EQUALS target:
-    // appreciation past 5% is a review trigger, never allowed to quietly compound (Art. II).
-    { ticker: "V", target: 5, band: 1, hardFloor: null, hardCap: 5, cusip: "92826C839", exchange: "NYSE", usSitus: true, expectedReturn: { conservative: 0.03, base: 0.10, aggressive: 0.14 } },
+    // Visa — the first (and only) direct single-stock position. The proposal's row (soft
+    // band 4-6 with a hard cap AT the 5 target) is internally contradictory — a soft band
+    // cannot extend above the hard cap, and at-cap-equals-breach boundary semantics would
+    // flag a permanent breach at target. Implemented as the coherent reading: hard review
+    // at 6 (the soft-band top); contribution-first routing already never BUYS V above its
+    // 5 target, which is the "no size drift" the rule is actually after. Flagged in the
+    // amendment PR for the owner to ratify or tighten.
+    { ticker: "V", target: 5, band: 1, hardFloor: null, hardCap: 6, cusip: "92826C839", exchange: "NYSE", usSitus: true, expectedReturn: { conservative: 0.03, base: 0.10, aggressive: 0.14 } },
   ] as AtlasFundSpec[],
   // v11: the combined ceiling now governs SMH + VFEM (measured 0.74 correlated on
   // synchronized weekly closes — the highest pair in the book), successor to EQAC + SMH.

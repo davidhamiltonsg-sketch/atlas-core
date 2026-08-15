@@ -100,13 +100,18 @@ export function decidePortfolio(c: Constitution, positions: GovernedPosition[], 
     }
   }
 
+  // v11 semantics: the warning level is a WATCH (the combined TARGET itself sits above it
+  // by design — SMH 13.1 + VFEM 12.1 = 25.2% vs a 22% watch line), so routing is blocked
+  // only above the hard cap. The written rule's "until back at or below 22%" hysteresis
+  // needs remembered state a stateless decision pass doesn't have; the conservative
+  // stateless reading (pause strictly above hard) is applied instead and documented here.
   const combinedPct = c.combined?.tickers.reduce((sum, ticker) => sum + (actual.get(ticker) ?? 0), 0) ?? 0
-  if (c.combined && combinedPct >= c.combined.warning) {
+  if (c.combined && combinedPct > c.combined.hard) {
     const excluded = new Set(c.combined.tickers)
     const destination = c.funds
       .filter(f => !excluded.has(f.ticker) && (f.hardCap === null || (actual.get(f.ticker) ?? 0) < f.hardCap))
       .sort((a,b) => ((actual.get(a.ticker) ?? 0)-a.target)-((actual.get(b.ticker) ?? 0)-b.target))[0] ?? null
-    const severity = combinedPct > c.combined.hard ? "critical" : "medium"
+    const severity = "critical"
     return {
       state: "invested", legacyTickers: [],
       move: move(severity, destination?.ticker ?? null, `Pause ${c.combined.tickers.join(" and ")} purchases`, `${c.combined.tickers.join(" plus ")} is ${combinedPct.toFixed(1)}%.`, `The combined watch/hard levels are ${c.combined.warning}%/${c.combined.hard}%; route new cash away from both sleeves.`, destination?.color),

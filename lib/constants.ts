@@ -100,7 +100,7 @@ export const COMBINED_TECH_RULE = {
   label:       'Combined Growth-Satellite Concentration',
   rationale:   `${ATLAS_SPEC.combinedTech.tickers.join("+")} combined exposure. Their measured correlation means individual caps understate concentration risk.`,
   action: {
-    soft: `Flag for review. No new ${COMBINED_TICKERS} buys until combined falls below the ${ATLAS_SPEC.combinedTech.soft}% watch level.`,
+    soft: `Watch. Combined exposure past ${ATLAS_SPEC.combinedTech.soft}% is monitored at every review; no routing change below the hard cap (the combined target itself sits above this line by design).`,
     hard: `Halt all ${COMBINED_TICKERS} contributions until combined falls below the ${ATLAS_SPEC.combinedTech.hard}% cap. Review at next monthly cycle.`,
   },
 } as const

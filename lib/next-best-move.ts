@@ -73,7 +73,9 @@ function belowFloor(positions: PositionInput[]) {
 }
 function selectedHolding(positions: PositionInput[]) {
   const combined = techPct(positions)
-  const techPaused = combined >= COMBINED_TECH_RULE.softCeiling
+  // v11: pausing at the soft/watch level would deadlock routing (combined target 25.2%
+  // exceeds the 22% watch line by design) — additions pause only at the hard ceiling.
+  const techPaused = combined >= COMBINED_TECH_RULE.hardCeiling
   // Floor routing outranks the combined-ceiling pause in the constitution's priority order.
   const floorFund = belowFloor(positions)
   if (floorFund) return { selected: floorFund, techPaused, combined, floorRouted: true }
@@ -101,7 +103,7 @@ export function computeMarketAwareDca(raw: PositionInput[], monthlyAmount: numbe
     allocations,
     headline: selected ? `Route this contribution to ${selected.ticker}` : "Hold contribution in the DCA cash bank",
     marketOverlayActive: techPaused,
-    overlayNote: techPaused ? `${COMBINED_TECH_RULE.tickers.join(" and ")} additions are paused at the ${COMBINED_TECH_RULE.softCeiling}% combined watch level.` : "Contribution-first rebalancing; no price forecast used.",
+    overlayNote: techPaused ? `${COMBINED_TECH_RULE.tickers.join(" and ")} additions are paused at the ${COMBINED_TECH_RULE.hardCeiling}% combined hard ceiling.` : "Contribution-first rebalancing; no price forecast used.",
   }
 }
 
@@ -129,5 +131,5 @@ export function computeNextBestMove(raw: PositionInput[], _monthlyAmount: number
   const {selected,techPaused}=selectedHolding(positions)
   if (!selected) return { severity:"none",ticker:null,action:"Hold course",what:"No eligible contribution route is available.",why:"The DCA cash bank carries forward until a constitutional route opens.",when:"Review next month.",color:"#64748b" }
   const gap=selected.actualPct-selected.targetPct
-  return { severity:gap < -selected.toleranceBand ? "medium" : "none",ticker:selected.ticker,action:`Route cash to ${selected.ticker}`,what:`Direct the next contribution to ${selected.ticker}.`,why:`${selected.ticker} is ${selected.actualPct.toFixed(1)}% versus its ${selected.targetPct.toFixed(1)}% target.${techPaused?` ${COMBINED_TECH_RULE.tickers.join(" and ")} are paused by their combined watch level.`:""}`,when:"At the next permitted dealing window.",color:selected.color }
+  return { severity:gap < -selected.toleranceBand ? "medium" : "none",ticker:selected.ticker,action:`Route cash to ${selected.ticker}`,what:`Direct the next contribution to ${selected.ticker}.`,why:`${selected.ticker} is ${selected.actualPct.toFixed(1)}% versus its ${selected.targetPct.toFixed(1)}% target.${techPaused?` ${COMBINED_TECH_RULE.tickers.join(" and ")} are paused by their combined hard ceiling.`:""}`,when:"At the next permitted dealing window.",color:selected.color }
 }

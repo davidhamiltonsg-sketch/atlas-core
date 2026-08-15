@@ -17,11 +17,12 @@ function p(ticker: string, pct: number): GovernedPosition {
 
 console.log("Portfolio v2 — constitutional routing checks\n")
 
-eq("Atlas target weights sum to 100", ATLAS_SPEC.funds.reduce((s, f) => s + f.target, 0), 100)
+eq("Atlas target weights sum to 100", Math.round(ATLAS_SPEC.funds.reduce((s, f) => s + f.target, 0) * 1e6) / 1e6, 100)
 eq("SBR target weights sum to 100", SBR_SPEC.funds.reduce((s, f) => s + f.target, 0), 100)
-eq("Atlas approved tickers", ATLAS_SPEC.funds.map(f => f.ticker), ["VWRA", "EQAC", "SMH", "BTC", "DBMFE"])
+eq("Atlas approved tickers", ATLAS_SPEC.funds.map(f => f.ticker), ["VWRA", "SMH", "VFEM", "MMLP", "BTC", "V"])
 eq("SBR approved tickers", SBR_SPEC.funds.map(f => f.ticker), ["VWRA", "EQAC", "SMH", "BTC", "DBMFE", "A35"])
-eq("UCITS identities", ATLAS_SPEC.funds.filter(f => f.ticker !== "BTC").map(f => f.isin), ["IE00BK5BQT80", "IE00BFZXGZ54", "IE00BMC38736", "LU2951555403"])
+eq("UCITS identities", ATLAS_SPEC.funds.filter(f => f.isin).map(f => f.isin), ["IE00BK5BQT80", "IE00BMC38736", "IE00B3VVMM84", "IE00BKPTXQ89"])
+eq("US-sited identities", ATLAS_SPEC.funds.filter(f => f.cusip).map(f => [f.ticker, f.cusip]), [["BTC", "46438F101"], ["V", "92826C839"]])
 eq("SBR has no fixed value target", [SBR_SPEC.hasFixedTarget, SBR_SPEC.phases.map(p => p.key)], [false, ["GROWTH"]])
 
 let d = decidePortfolio(SILICON_BRICK_ROAD, [])
@@ -41,16 +42,16 @@ eq("SBR capped core cannot receive contribution", [d.move.severity, d.move.ticke
 d = decidePortfolio(ATLAS_CORE, [p("VT", 40), p("QQQM", 30), p("VWO", 15), p("SMH_US", 10), p("BTC", 5)])
 eq("Atlas legacy holdings enter transition", [d.state, d.legacyTickers], ["transition", ["VT", "QQQM", "VWO", "SMH_US"]])
 
-d = decidePortfolio(ATLAS_CORE, [p("VWRA", 70), p("EQAC", 10), p("SMH", 5), p("BTC", 5), p("DBMFE", 10)])
+d = decidePortfolio(ATLAS_CORE, [p("VWRA", 60.2), p("SMH", 13.1), p("VFEM", 12.1), p("MMLP", 4), p("BTC", 5.6), p("V", 5)])
 eq("Atlas target state remains contribution-first", [d.state, d.move.severity, d.move.ticker], ["invested", "none", "VWRA"])
 
-d = decidePortfolio(ATLAS_CORE, [p("VWRA", 60), p("EQAC", 24), p("SMH", 5), p("BTC", 5), p("DBMFE", 6)])
-eq("Atlas hard cap pauses EQAC and routes core", [d.move.severity, d.move.ticker, d.contribution.allocations.find(a => a.amount > 0)?.ticker], ["critical", "EQAC", "VWRA"])
+d = decidePortfolio(ATLAS_CORE, [p("VWRA", 52), p("SMH", 20), p("VFEM", 12.1), p("MMLP", 4), p("BTC", 5.6), p("V", 5)])
+eq("Atlas hard cap pauses SMH and routes core", [d.move.severity, d.move.ticker, d.contribution.allocations.find(a => a.amount > 0)?.ticker], ["critical", "SMH", "VWRA"])
 
-d = decidePortfolio(ATLAS_CORE, [p("VWRA", 73), p("EQAC", 14), p("SMH", 6), p("BTC", 5), p("DBMFE", 2)])
-eq("Atlas DBMFE floor takes contribution priority", [d.move.severity, d.move.ticker, d.contribution.allocations.find(a => a.amount > 0)?.ticker], ["high", "DBMFE", "DBMFE"])
+d = decidePortfolio(ATLAS_CORE, [p("VWRA", 64), p("SMH", 5), p("VFEM", 15.4), p("MMLP", 4), p("BTC", 5.6), p("V", 5)])
+eq("Atlas SMH floor takes contribution priority", [d.move.severity, d.move.ticker, d.contribution.allocations.find(a => a.amount > 0)?.ticker], ["high", "SMH", "SMH"])
 
-const whole = planWholeSharePurchases(d.contribution, [{ ticker: "DBMFE", price: 100, fxToBank: 1.5, commission: 5 }], 120, 3000)
+const whole = planWholeSharePurchases(d.contribution, [{ ticker: "SMH", price: 100, fxToBank: 1.5, commission: 5 }], 120, 3000)
 eq("whole-share bank reserves commission and carries remainder", [whole.instructions[0]?.units, whole.closingBank], [20, 115])
 
 const tooSmall = planWholeSharePurchases(d.contribution, [{ ticker: "DBMFE", price: 1000, fxToBank: 1.5, commission: 5 }], 20, 100)

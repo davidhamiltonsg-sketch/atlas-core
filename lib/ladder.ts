@@ -49,7 +49,9 @@ export function computeLadder(positions: PositionInput[], _totalValue: number, o
   // An alternate exchange line of a governed instrument (EQQQ/SEMI — same ISIN as EQAC/SMH)
   // is governed exposure inside its sleeve, never a migration item — mirrors the same
   // exclusion next-best-move.ts's computeNextBestMove applies (lib/next-best-move.ts:116).
-  const legacy = positions.some((p) => p.value > 0 && !GOVERNED_OR_VEHICLE.has(p.ticker) && !GOVERNED_LINE_ALIASES[p.ticker])
+  // An alias row is only exempt while its governed line is itself still governed —
+  // with EQAC retired under v11, EQQQ (its alternate exchange line) is legacy exposure too.
+  const legacy = positions.some((p) => p.value > 0 && !GOVERNED_OR_VEHICLE.has(p.ticker) && !(GOVERNED_LINE_ALIASES[p.ticker] && GOVERNED_OR_VEHICLE.has(GOVERNED_LINE_ALIASES[p.ticker])))
   const firedStep = move.severity === "critical" ? 1 : legacy ? 2 : move.ticker ? 3 : 4
   const steps = labels.map<LadderStep>((label, index) => {
     const step = index + 1
