@@ -353,7 +353,12 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
       const steps: Array<{ level: Level; msg: string }> = []
       steps.push({ level: "info", msg: `Evaluating caps across ${positions.length} positions` })
 
-      for (const check of govAlignment.checks.slice(0, 4)) {
+      // Severity-ordered, not insertion-ordered: a bare slice(0,4) could silently drop a
+      // BREACH off the end of the Governance Sentinel — the one panel whose job is to
+      // surface exactly that. Breaches and watches now always print first.
+      const sentinelRank = (s: string) => (s === "breach" ? 0 : s === "watch" ? 1 : 2)
+      const sentinelChecks = [...govAlignment.checks].sort((a, b) => sentinelRank(a.status) - sentinelRank(b.status))
+      for (const check of sentinelChecks) {
         const lvl: Level = check.status === "breach" ? "err" : check.status === "watch" ? "warn" : "data"
         steps.push({ level: lvl, msg: `${check.label}: ${check.detail}` })
       }
