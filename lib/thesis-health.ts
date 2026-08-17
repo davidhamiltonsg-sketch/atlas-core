@@ -36,7 +36,7 @@ export function thesisHealthChecklists(now = new Date()): ThesisChecklist[] {
         {
           id: "btc-correlation",
           question: "Has correlation to the growth cluster (SMH, VWRA) moved meaningfully since the last review — is the \"uncorrelated asset\" thesis still true?",
-          measured: "Article IX baseline (Aug 2026, synchronized weekly): BTC–VWRA 0.44, BTC–SMH 0.43 — already behaving as a risk-on macro asset, the standing concern this checklist exists to track.",
+          measured: "Article IX baseline (2-year synchronized weekly, Aug 2026): BTC–VWRA 0.44. Full-cycle (Appendix A.2, 2020–2026): BTC–VWRA 0.34, BTC–SMH 0.29. Already behaving as a risk-on macro asset, the standing concern this checklist exists to track.",
         },
         { id: "btc-protocol", question: "Any protocol-level vulnerability disclosed, and its remediation status?" },
         { id: "btc-regulatory", question: "Any multi-sovereign coordinated regulatory shift, versus single-jurisdiction noise?" },

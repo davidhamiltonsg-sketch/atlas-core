@@ -85,7 +85,7 @@ export const ATLAS_SPEC = {
     { ticker: "V", target: 5, band: 1, hardFloor: null, hardCap: 6, cusip: "92826C839", exchange: "NYSE", usSitus: true, expectedReturn: { conservative: 0.03, base: 0.10, aggressive: 0.14 } },
   ] as AtlasFundSpec[],
   // v11: the combined ceiling now governs SMH + VFEM (measured 0.74 correlated on
-  // synchronized weekly closes — the highest pair in the book), successor to EQAC + SMH.
+  // synchronized weekly closes — the highest satellite pair in the book), successor to EQAC + SMH.
   combinedTech: { tickers: ["SMH", "VFEM"], soft: 22, hard: 30 },
   // §4 look-through sector caps (soft, hard).
   // v11 Article IV governs exactly four measures (company, IT, semis, US) plus the

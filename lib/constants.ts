@@ -58,7 +58,7 @@ export const POSITION_PROFILE: Record<string, { band: number; classification: st
 
 // ─── §4.3 — COMBINED GROWTH-SATELLITE CONCENTRATION RULE ─────────────────────
 // v11: SMH + VFEM combined exposure (0.74 measured correlation on synchronized weekly
-// closes — the highest pair in the book; successor to the retired EQAC + SMH rule).
+// closes — the highest satellite pair in the book; successor to the retired EQAC + SMH rule).
 const COMBINED_TICKERS = ATLAS_SPEC.combinedTech.tickers.join(" and ")
 export const COMBINED_TECH_RULE = {
   tickers:     ATLAS_SPEC.combinedTech.tickers,  // derived from lib/portfolio-spec.ts
