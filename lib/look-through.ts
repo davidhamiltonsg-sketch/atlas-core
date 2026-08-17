@@ -42,9 +42,9 @@ export const LOOKTHROUGH_COMPANY_CAPS: Record<string, { soft: number; hard: numb
 
 // Cross-portfolio look-through review/hard limits. These classify estimated exposure;
 // they do not authorise an automatic sale (see hardSignalsActionable below).
-const SECTOR_LABELS: Record<string, string> = {
-  semiconductor: "Semiconductor", digital: "Digital Economy", us: "US Market", ai: "AI Infrastructure",
-}
+// Exactly the four measures Article IV governs (company caps live above). The former
+// "ai" row was retired with v11 — it had no constitutional basis and duplicated the
+// technology thresholds; the underlying sector datum is still collected below.
 export const LOOKTHROUGH_SECTOR_CAPS: Record<string, { label: string; soft: number; hard: number }> = {
   semiconductor: { label: "Semiconductor", soft: 25, hard: 30 },
   digital: { label: "Technology", soft: 45, hard: 50 },
