@@ -36,7 +36,7 @@ const dimBadgeColor = (status: SealDimension["status"]) => ({
 
 /** Circular governance score ring with dimension breakdown. Works for Atlas Core and SBR. */
 export function GovernanceSeal({ overall, overallLabel, dimensions, constitutionLabel, narrative,
-  lowScoreWarning = "⛔ No new discretionary trade until breach resolved and logged · Art. XXII", href, hrefLabel = "View rules →" }: Props) {
+  lowScoreWarning = "⛔ No new discretionary trade until breach resolved and logged · Art. VI", href, hrefLabel = "View rules →" }: Props) {
   const r = 45
   const circ = 2 * Math.PI * r
   const offset = circ * (1 - overall / 100)
@@ -75,7 +75,7 @@ export function GovernanceSeal({ overall, overallLabel, dimensions, constitution
                 counting the instant the ring finishes its sweep — one staged reveal, not two
                 animations racing independently. */}
             <span className={`text-2xl font-display font-black tabular-nums ${scoreColor}`}><AnimatedNumber value={overall} delay={550} duration={1500} /></span>
-            <span className="block text-[9px] font-data font-semibold uppercase tracking-widest text-muted-foreground mt-0.5">Score</span>
+            <span className="block text-[11px] font-data font-semibold uppercase tracking-widest text-muted-foreground mt-0.5">Score</span>
           </div>
         </div>
       </div>
@@ -83,7 +83,7 @@ export function GovernanceSeal({ overall, overallLabel, dimensions, constitution
       {/* Meta */}
       <div className="flex-1 min-w-0">
         {constitutionLabel && (
-          <p className="font-data text-[10px] font-bold uppercase tracking-widest text-primary mb-1">{constitutionLabel}</p>
+          <p className="font-data text-[11px] font-bold uppercase tracking-widest text-primary mb-1">{constitutionLabel}</p>
         )}
         <h2 className="font-display text-base font-bold mb-1">{overallLabel}</h2>
         {narrative && (
@@ -93,7 +93,7 @@ export function GovernanceSeal({ overall, overallLabel, dimensions, constitution
           {dimensions.map((dim) => (
             <span
               key={dim.label}
-              className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-md border", dimBadgeColor(dim.status))}
+              className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-md border", dimBadgeColor(dim.status))}
               title={dim.citation}
             >
               {dim.label.toUpperCase()} <AnimatedNumber value={dim.score} />/{dim.maxScore}
@@ -102,7 +102,7 @@ export function GovernanceSeal({ overall, overallLabel, dimensions, constitution
           ))}
         </div>
         {overall < 65 && (
-          <p className="font-data mt-2 text-[10px] font-bold text-danger leading-snug">
+          <p className="font-data mt-2 text-[11px] font-bold text-danger leading-snug">
             {lowScoreWarning}
           </p>
         )}

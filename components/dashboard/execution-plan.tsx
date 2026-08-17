@@ -250,7 +250,7 @@ export function ExecutionPlan({
                   <div className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: p.color, boxShadow: `0 0 6px ${p.color}80` }} />
                   <span className={`text-sm font-extrabold tracking-tight ${iconCls}`}>{p.ticker}</span>
                   <span className="text-xs text-muted-foreground hidden sm:inline">{p.name}</span>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold cursor-help ${badgeCls}`} title={badgeTip}>{badgeLabel}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold cursor-help ${badgeCls}`} title={badgeTip}>{badgeLabel}</span>
                 </div>
                 <p className={`text-xs leading-relaxed mb-2.5 ${isHard || isSoft ? "text-foreground/70" : "text-muted-foreground"}`}>
                   {p.instruction}
@@ -259,42 +259,42 @@ export function ExecutionPlan({
                 {/* Before / after allocation bars */}
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-muted-foreground w-14 shrink-0">Now</span>
+                    <span className="text-[11px] text-muted-foreground w-14 shrink-0">Now</span>
                     <div className="relative flex-1 h-2 rounded-full bg-muted overflow-hidden">
                       <div className="h-full rounded-full bar-fill" style={{ width: `${currentBarW}%`, backgroundColor: p.color, opacity: 0.6 }} />
                       <div className="absolute inset-y-0 w-0.5 bg-foreground/30" style={{ left: `${targetBarW}%` }} />
                     </div>
-                    <span className="text-[10px] tabular-nums font-semibold w-10 text-right">{p.actualPct.toFixed(1)}%</span>
+                    <span className="text-[11px] tabular-nums font-semibold w-10 text-right">{p.actualPct.toFixed(1)}%</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-muted-foreground w-14 shrink-0">After</span>
+                    <span className="text-[11px] text-muted-foreground w-14 shrink-0">After</span>
                     <div className="relative flex-1 h-2 rounded-full bg-muted overflow-hidden">
                       <div className="h-full rounded-full bar-fill transition-all" style={{ width: `${projBarW}%`, backgroundColor: p.color, opacity: 0.9 }} />
                       <div className="absolute inset-y-0 w-0.5 bg-foreground/30" style={{ left: `${targetBarW}%` }} />
                     </div>
-                    <span className="text-[10px] tabular-nums font-bold w-10 text-right">{p.projectedPct.toFixed(1)}%</span>
+                    <span className="text-[11px] tabular-nums font-bold w-10 text-right">{p.projectedPct.toFixed(1)}%</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-muted-foreground w-14 shrink-0">Target</span>
+                    <span className="text-[11px] text-muted-foreground w-14 shrink-0">Target</span>
                     <div className="relative flex-1 h-1 rounded-full bg-muted overflow-hidden">
                       <div className="h-full rounded-full opacity-30" style={{ width: `${targetBarW}%`, backgroundColor: p.color }} />
                       <div className="absolute inset-y-0 w-0.5 bg-foreground/50" style={{ left: `${targetBarW}%` }} />
                     </div>
-                    <span className="text-[10px] tabular-nums text-muted-foreground w-10 text-right">{p.targetPct.toFixed(1)}%</span>
+                    <span className="text-[11px] tabular-nums text-muted-foreground w-10 text-right">{p.targetPct.toFixed(1)}%</span>
                   </div>
                 </div>
               </div>
               <div className="shrink-0 text-right min-w-[5.5rem] ml-2">
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">Invest</p>
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Invest</p>
                 <p className={`text-base font-black tabular-nums ${amountCls}`}>{amountStr}</p>
-                <p className="text-[10px] text-muted-foreground mb-2">{amountSub}</p>
+                <p className="text-[11px] text-muted-foreground mb-2">{amountSub}</p>
                 {p.suggestedAmount > 0 && (
-                  <div className={`text-[10px] font-bold ${impvCls}`}>
+                  <div className={`text-[11px] font-bold ${impvCls}`}>
                     {impvSign}{Math.abs(p.driftImprovement).toFixed(1)}% to target
                   </div>
                 )}
                 {p.suggestedAmount > 0 && (
-                  <div className="text-[10px] text-muted-foreground">
+                  <div className="text-[11px] text-muted-foreground">
                     {p.driftImprovement > 0.05 ? "closer to target" : p.driftImprovement < -0.05 ? "further from target" : "no change"}
                   </div>
                 )}
@@ -338,7 +338,7 @@ export function ExecutionPlan({
                 const isBoosted = amount > standard
                 return (
                   <div key={ticker} className="flex flex-col items-start">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">{ticker}</span>
+                    <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">{ticker}</span>
                     <span className={`text-base font-black tabular-nums ${
                       isZeroed  ? "text-muted-foreground/50 line-through" :
                       isBoosted ? "text-amber-600 dark:text-amber-400" :
@@ -346,38 +346,38 @@ export function ExecutionPlan({
                     }`}>
                       ${amount.toLocaleString()}
                     </span>
-                    {isBoosted && <span className="text-[9px] text-amber-600 dark:text-amber-500 font-semibold">↑ boosted</span>}
-                    {isZeroed  && <span className="text-[9px] text-muted-foreground font-semibold">paused</span>}
+                    {isBoosted && <span className="text-[11px] text-amber-600 dark:text-amber-500 font-semibold">↑ boosted</span>}
+                    {isZeroed  && <span className="text-[11px] text-muted-foreground font-semibold">paused</span>}
                   </div>
                 )
               })}
             </div>
           </div>
           <div className="shrink-0 text-right pl-4 border-l border-border/50">
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">Deploy</p>
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Deploy</p>
             <p className="text-xl font-black tabular-nums">${contribution.toLocaleString()}</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">this month</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">this month</p>
           </div>
         </div>
 
         {/* Bottom row — impact summary */}
         <div className="px-5 pb-4 pt-3 border-t border-border/40 flex flex-wrap items-center gap-x-6 gap-y-2">
           <div>
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-0.5">Portfolio after</p>
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-0.5">Portfolio after</p>
             <p className="text-sm font-black tabular-nums">
               S${newTotalValue.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </p>
           </div>
           <div className="h-8 w-px bg-border/50 hidden sm:block" />
           <div>
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-0.5">Positions improving</p>
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-0.5">Positions improving</p>
             <p className="text-sm font-black tabular-nums text-green-500">
               {positionsWithAlloc.filter(p => p.driftImprovement > 0.05).length} / {positionsWithAlloc.length}
             </p>
           </div>
           <div className="h-8 w-px bg-border/50 hidden sm:block" />
           <div>
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-0.5">Avg move toward target</p>
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-0.5">Avg move toward target</p>
             <p className="text-sm font-black tabular-nums text-green-500">
               {(() => {
                 const improving = positionsWithAlloc.filter(p => p.suggestedAmount > 0)
@@ -387,7 +387,7 @@ export function ExecutionPlan({
               })()}
             </p>
           </div>
-          <p className="text-[10px] text-muted-foreground ml-auto hidden md:block italic">
+          <p className="text-[11px] text-muted-foreground ml-auto hidden md:block italic">
             Projections assume market prices unchanged
           </p>
         </div>
@@ -414,21 +414,21 @@ export function ExecutionPlan({
                   const isBoosted = amount > standard
                   return (
                     <div key={ticker} className="flex flex-col items-start">
-                      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">{ticker}</span>
+                      <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">{ticker}</span>
                       <span className={`text-sm font-black tabular-nums ${isZeroed ? "text-muted-foreground/50 line-through" : isBoosted ? "text-violet-600 dark:text-violet-400" : "text-foreground"}`}>
                         ${amount.toLocaleString()}
                       </span>
-                      {isBoosted && <span className="text-[9px] text-violet-600 dark:text-violet-500 font-semibold">boosted</span>}
-                      {isZeroed && <span className="text-[9px] text-muted-foreground font-semibold">skip</span>}
+                      {isBoosted && <span className="text-[11px] text-violet-600 dark:text-violet-500 font-semibold">boosted</span>}
+                      {isZeroed && <span className="text-[11px] text-muted-foreground font-semibold">skip</span>}
                     </div>
                   )
                 })}
               </div>
             </div>
             <div className="shrink-0 text-right pl-4 border-l border-border/50">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">Deploy</p>
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Deploy</p>
               <p className="text-xl font-black tabular-nums">${annualLumpSum.toLocaleString()}</p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">once a year</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">once a year</p>
             </div>
           </div>
         </div>

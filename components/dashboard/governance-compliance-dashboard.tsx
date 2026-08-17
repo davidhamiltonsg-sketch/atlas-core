@@ -57,10 +57,30 @@ const statusIcons = {
   critical: AlertTriangle,
 }
 
+// Text tone is portfolio-aware for the same reason the panel is: this map was shared, so an
+// SBR panel rendered cyan/yellow/orange borders around green/amber/red text — the same
+// severity stated in two different hues inside one card. SBR keeps its own palette
+// deliberately (portfolio isolation outranks palette tidiness); it just has to be internally
+// consistent with the panel it sits in.
 const statusTextColors = {
-  compliant: 'text-green-500',
-  caution: 'text-amber-500',
-  critical: 'text-red-500',
+  atlas: {
+    compliant: 'text-green-500',
+    caution: 'text-amber-500',
+    critical: 'text-red-500',
+  },
+  sbr: {
+    compliant: 'text-cyan-500',
+    caution: 'text-yellow-500',
+    critical: 'text-orange-500',
+  },
+}
+
+/** Neutral inside the band, warning at the watch line, danger past the hard limit. A number
+ *  that is fine must not be painted as an alarm. */
+function metricTone(valuePct: number, watch: number, hard: number): string {
+  if (valuePct >= hard) return "text-red-500"
+  if (valuePct >= watch) return "text-amber-500"
+  return "text-foreground"
 }
 
 export function GovernanceComplianceDashboard({
@@ -70,7 +90,8 @@ export function GovernanceComplianceDashboard({
   riskMetrics,
   nextActions,
 }: GovernanceComplianceDashboardProps) {
-  const palette = portfolio === 'atlas-core' ? statusColors.atlas : statusColors.sbr
+  const paletteKey = portfolio === 'atlas-core' ? 'atlas' as const : 'sbr' as const
+  const palette = statusColors[paletteKey]
   const portfolioName = portfolio === 'atlas-core' ? 'Atlas Core' : 'Silicon Brick Road'
 
   const criticalCount = nextActions.filter(a => a.priority === 'critical').length
@@ -90,7 +111,7 @@ export function GovernanceComplianceDashboard({
             </p>
           </div>
           <div className="text-right">
-            <div className={`text-3xl font-black capitalize ${statusTextColors[overallStatus]}`}>
+            <div className={`text-3xl font-black capitalize ${statusTextColors[paletteKey][overallStatus]}`}>
               {overallStatus === 'compliant' ? '✓ Compliant' :
                overallStatus === 'caution' ? '⚠ Review' : '🚨 Action'}
             </div>
@@ -113,7 +134,7 @@ export function GovernanceComplianceDashboard({
             >
               <div className="flex items-start justify-between mb-2">
                 <h3 className="text-sm font-semibold">{indicator.label}</h3>
-                <Icon className={`h-4 w-4 ${statusTextColors[indicator.status]}`} />
+                <Icon className={`h-4 w-4 ${statusTextColors[paletteKey][indicator.status]}`} />
               </div>
               <p className="text-2xl font-black tabular-nums mb-1">{indicator.value}</p>
               <p className="text-xs text-muted-foreground mb-2">{indicator.detail}</p>
@@ -130,26 +151,32 @@ export function GovernanceComplianceDashboard({
         <div className="rounded-xl border border-border bg-card p-5">
           <h3 className="text-sm font-bold mb-4">Risk Metrics</h3>
           <div className="grid grid-cols-3 gap-4">
+            {/* Colour by VALUE, not by metric. These were hardcoded red/amber/orange, so a
+                perfectly healthy figure still rendered as an alarm — on a page whose whole
+                job is telling the owner whether anything needs attention. Captions were also
+                factually wrong: the drawdown is measured over the snapshot history, not a
+                20-year period, and concentration is the largest single company or sector,
+                not the top 3 holdings. */}
             <div>
               <p className="text-xs text-muted-foreground mb-1">Maximum Drawdown</p>
-              <p className="text-lg font-black tabular-nums text-red-500">
+              <p className={`text-lg font-black tabular-nums ${metricTone(riskMetrics.maxDrawdown * 100, 20, 30)}`}>
                 {(riskMetrics.maxDrawdown * 100).toFixed(1)}%
               </p>
-              <p className="text-[11px] text-muted-foreground mt-1">20-year period</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Worst peak-to-trough in snapshot history</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Annualized Volatility</p>
-              <p className="text-lg font-black tabular-nums text-amber-500">
+              <p className={`text-lg font-black tabular-nums ${metricTone(riskMetrics.volatility * 100, 20, 25)}`}>
                 {(riskMetrics.volatility * 100).toFixed(1)}%
               </p>
-              <p className="text-[11px] text-muted-foreground mt-1">Historical estimate</p>
+              <p className="text-[11px] text-muted-foreground mt-1">From snapshot history</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Concentration Risk</p>
-              <p className="text-lg font-black tabular-nums text-orange-500">
+              <p className={`text-lg font-black tabular-nums ${metricTone(riskMetrics.concentration * 100, 25, 30)}`}>
                 {(riskMetrics.concentration * 100).toFixed(1)}%
               </p>
-              <p className="text-[11px] text-muted-foreground mt-1">Top 3 holdings</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Largest single company or sector</p>
             </div>
           </div>
         </div>

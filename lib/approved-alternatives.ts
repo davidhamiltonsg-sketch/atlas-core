@@ -7,7 +7,7 @@
 // If you hold the alternative in IBKR, it inherits all the core position's rules.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
+import { GOVERNED_LINE_ALIASES, economicSleeveTicker } from "@/lib/instrument-identity"
 
 export interface AltVehicle {
   /** Pre-approved alternative tickers for this exposure. */
@@ -25,17 +25,26 @@ export const APPROVED_ALTERNATIVES: Record<string, AltVehicle> = {
 // Irish-UCITS alternatives (NOT US-sited → outside US estate tax). IBIT is excluded:
 // it is a US-domiciled ETF, so it still counts toward US-sited estate-tax exposure.
 // EQAC/DBMFE stay listed: they remain governed UCITS lines in SBR and legacy Atlas rows.
-export const UCITS_TICKERS = ["VWRA", "EQAC", "SMH", "DBMFE", "CNDX", "VFEM", "MMLP"] as const
+// SEMI and EQQQ are listed explicitly as well as being folded through the sleeve map below:
+// they are the SAME Irish-domiciled funds as SMH and EQAC on another exchange line, so
+// treating them as US-sited would inflate the Article VII estate-tax base with assets that
+// carry no US estate exposure at all — and the doc comment beneath already claimed they
+// were handled.
+export const UCITS_TICKERS = ["VWRA", "EQAC", "SMH", "DBMFE", "CNDX", "VFEM", "MMLP", "SEMI", "EQQQ"] as const
 
 /** Is this ticker a US-sited asset (relevant to US estate-tax exposure)? */
 export function isUsSited(ticker: string): boolean {
-  return !(UCITS_TICKERS as readonly string[]).includes(ticker.toUpperCase())
+  // Resolve the alternate exchange line to its governed sleeve BEFORE the lookup, so a
+  // future alias cannot default into the estate-tax base just by not being enumerated.
+  const sleeve = economicSleeveTicker(ticker)
+  return !(UCITS_TICKERS as readonly string[]).includes(sleeve)
 }
 
 /**
  * Is this ticker actually US-sited for estate-tax purposes?
- * UCITS ETFs (VWRA, VFEA, EQQQ, CNDX, SEMI) are Irish-domiciled — not US-sited.
- * BTC, IBIT, and SGOV are US-sited.
+ * The Irish-domiciled UCITS lines (VWRA, SMH/SEMI, EQAC/EQQQ, CNDX, VFEM, MMLP, DBMFE) are
+ * not US-sited. BTC and IBIT are (US-domiciled ETF / US-situs asset), as is Visa, and both
+ * are marked `usSitus: true` in ATLAS_SPEC.
  */
 export function isActuallyUsSited(exposureId: string): boolean {
   return isUsSited(exposureId)

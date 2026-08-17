@@ -5,6 +5,8 @@ import {computeLookThrough} from "@/lib/look-through"
 import {evaluateGovernance,type DigestItem} from "@/lib/governance-status"
 import {refreshedLookThroughData} from "@/lib/look-through-data"
 import {ibkrCredentialsFor} from "@/lib/ibkr-config"
+import {isActuallyUsSited} from "@/lib/approved-alternatives"
+import {getCachedUsdSgdRate} from "@/lib/fx-cache"
 
 const SYNC_STALE_DAYS=3
 export type {DigestItem}
@@ -36,7 +38,12 @@ export async function buildGovernanceDigest(userId:string):Promise<GovernanceDig
  const user=await db.user.findUnique({where:{id:userId}});if(!user)return null
  const holdings=await db.holding.findMany({where:{userId},include:{snapshots:{orderBy:{date:"desc"},take:2}}})
  const totalValue=holdings.reduce((s,h)=>s+(h.snapshots[0]?.value??0),0);const positions=holdings.map(h=>({ticker:h.ticker,actualPct:totalValue>0?(h.snapshots[0]?.value??0)/totalValue*100:0,targetPct:h.targetPct,toleranceBand:h.toleranceBand}))
- const refreshed=await refreshedLookThroughData(),lookThrough=computeLookThrough(positions,new Date(),refreshed.updatedAt,refreshed.weights),alignment=evaluateGovernance({positions,bufferPct:0,lookThrough,externalReserveSgd:user.externalReserveSgd??null})
+ // Article VII's US-situs estate checks only materialise when the value arguments are
+ // supplied. The daily digest is the only UNPROMPTED surface, so it is the one place the
+ // "portfolio has crossed an estate-tax watch line" alert genuinely has to fire.
+ const usdSgdRate=await getCachedUsdSgdRate()
+ const usSitedValueUsd=usdSgdRate>0?holdings.filter(h=>isActuallyUsSited(h.ticker)).reduce((s,h)=>s+(h.snapshots[0]?.value??0)/usdSgdRate,0):0
+ const refreshed=await refreshedLookThroughData(),lookThrough=computeLookThrough(positions,new Date(),refreshed.updatedAt,refreshed.weights),alignment=evaluateGovernance({positions,bufferPct:0,lookThrough,usSitedValueUsd,totalValueUsd:usdSgdRate>0?totalValue/usdSgdRate:undefined,externalReserveSgd:user.externalReserveSgd??null})
  const latest=holdings.reduce<Date|null>((x,h)=>h.snapshots[0]?.date&&(h.snapshots[0]?.value??0)>0&&(!x||h.snapshots[0].date<x)?h.snapshots[0].date:x,null);const age=latest?Math.floor((Date.now()-latest.getTime())/86400000):null
  const items:DigestItem[]=alignment.checks.filter(c=>c.status!=="ok").map(c=>({severity:c.status==="breach"?"breach":"watch",title:c.label,detail:c.detail}));if(age===null||age>7)items.push({severity:age===null||age>35?"breach":"watch",title:"IBKR data freshness",detail:age===null?"No position snapshot is available.":`Latest snapshot is ${age} days old.`})
  // Sync-failure watch: IBKR Flex is configured but the last recorded successful sync is older

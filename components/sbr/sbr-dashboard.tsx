@@ -384,8 +384,8 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
           {/* Portfolio-level look-through — actual holdings only, never target weights. */}
           <div className="rounded-2xl card-lux p-5">
             <div className="flex items-start justify-between gap-3 mb-4">
-              <div><p className="text-[10px] font-bold uppercase tracking-widest text-sky-400">Risk look-through</p><h3 className="text-base font-semibold mt-1">What SBR owns underneath</h3></div>
-              <span className={`text-[10px] rounded-full border px-2.5 py-1 ${d.lookThrough.stale ? "border-red-500/40 text-red-400" : "border-green-500/40 text-green-400"}`}>{d.lookThrough.stale ? "STALE" : `${d.lookThrough.ageDays}D OLD`}</span>
+              <div><p className="text-[11px] font-bold uppercase tracking-widest text-sky-400">Risk look-through</p><h3 className="text-base font-semibold mt-1">What SBR owns underneath</h3></div>
+              <span className={`text-[11px] rounded-full border px-2.5 py-1 ${d.lookThrough.stale ? "border-red-500/40 text-red-400" : "border-green-500/40 text-green-400"}`}>{d.lookThrough.stale ? "STALE" : `${d.lookThrough.ageDays}D OLD`}</span>
             </div>
             {!hasBalance ? <p className="text-xs text-muted-foreground">No securities are held, so company, country and industry exposure is not applicable. Targets are not substituted for actual holdings.</p> : <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -394,9 +394,9 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
                   ["Largest country", `${d.lookThrough.topCountry.name} ${d.lookThrough.topCountry.pct.toFixed(1)}%`],
                   ["Largest industry", `${d.lookThrough.topIndustry.name} ${d.lookThrough.topIndustry.pct.toFixed(1)}%`],
                   ["Equity assets", `${(d.lookThrough.assets.find(x => x.name === "Equity")?.pct ?? 0).toFixed(1)}%`],
-                ].map(([label, value]) => <div key={label} className="rounded-xl border border-border bg-muted/20 p-3"><p className="text-[10px] text-muted-foreground">{label}</p><p className="text-sm font-bold mt-1">{value}</p></div>)}
+                ].map(([label, value]) => <div key={label} className="rounded-xl border border-border bg-muted/20 p-3"><p className="text-[11px] text-muted-foreground">{label}</p><p className="text-sm font-bold mt-1">{value}</p></div>)}
               </div>
-              {d.lookThrough.warnings.length > 0 && <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-3"><p className="text-[10px] font-bold uppercase tracking-widest text-amber-400 mb-1">Review queue</p>{d.lookThrough.warnings.map(w => <p key={w} className="text-xs text-muted-foreground">• {w}</p>)}</div>}
+              {d.lookThrough.warnings.length > 0 && <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-3"><p className="text-[11px] font-bold uppercase tracking-widest text-amber-400 mb-1">Review queue</p>{d.lookThrough.warnings.map(w => <p key={w} className="text-xs text-muted-foreground">• {w}</p>)}</div>}
             </>}
           </div>
 
@@ -405,7 +405,7 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-sky-400">Flexible growth mode — active</span>
+                  <span className="text-[11px] font-bold uppercase tracking-widest text-sky-400">Flexible growth mode — active</span>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">There is no automatic value phase or spending deadline. De-risk only after Dami records a real SGD use, amount and date. Stale look-through data blocks concentration-led trades until refreshed.</p>
               </div>
@@ -465,13 +465,13 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
             <div className="flex items-end justify-between mb-2">
               <div>
                 <p className="text-xl font-black tabular-nums">{d.usdSgdRate.toFixed(4)}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">1 USD = {d.usdSgdRate.toFixed(4)} SGD</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">1 USD = {d.usdSgdRate.toFixed(4)} SGD</p>
               </div>
               <div className="text-right">
                 <p className={`text-sm font-bold tabular-nums ${d.fxOutOfBand ? "text-amber-500" : "text-green-500"}`}>
                   {d.fxDeviation >= 0 ? "+" : ""}{d.fxDeviation.toFixed(1)}%
                 </p>
-                <p className="text-[10px] text-muted-foreground">vs {FX_REFERENCE_USDSGD} ref</p>
+                <p className="text-[11px] text-muted-foreground">vs {FX_REFERENCE_USDSGD} ref</p>
               </div>
             </div>
             {/* ±5% band bar */}
@@ -483,11 +483,11 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
                   width: `${Math.min(50, Math.abs(d.fxDeviation) * 5)}%`,
                 }} />
             </div>
-            <div className="flex justify-between text-[9px] text-muted-foreground/40">
+            <div className="flex justify-between text-[11px] text-muted-foreground/40">
               <span>−5%</span><span>ref {FX_REFERENCE_USDSGD}</span><span>+5%</span>
             </div>
             {d.fxOutOfBand && (
-              <p className="mt-2 text-[10px] text-amber-500 leading-relaxed">
+              <p className="mt-2 text-[11px] text-amber-500 leading-relaxed">
                 Rate is outside the ±5% band. De-risk sale proceeds should still convert to SGD promptly per the FX policy — do not wait for a &quot;better rate&quot;.
               </p>
             )}
@@ -512,7 +512,7 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-[11px] text-muted-foreground">{label}</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] text-muted-foreground/50">{weight}</span>
+                      <span className="text-[11px] text-muted-foreground/50">{weight}</span>
                       <span className={`text-[11px] font-bold tabular-nums ${value >= 80 ? "text-green-500" : value >= 60 ? "text-amber-500" : "text-red-500"}`}>{value}</span>
                     </div>
                   </div>

@@ -69,28 +69,28 @@ export function CommitteeMinuteForm({ defaultArticle }: Props) {
       </p>
 
       <div>
-        <label className="text-[11px] font-semibold text-muted-foreground block mb-1">Article / rule triggered</label>
+        <label htmlFor="article-rule-triggered" className="text-[11px] font-semibold text-muted-foreground block mb-1">Article / rule triggered</label>
         <select
           value={article}
           onChange={(e) => setArticle(e.target.value)}
           className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-sky-500"
-        >
+         id="article-rule-triggered">
           {SBR_ARTICLES.map((a) => <option key={a} value={a}>{a}</option>)}
         </select>
       </div>
 
       <div>
-        <label className="text-[11px] font-semibold text-muted-foreground block mb-1">Decision (what was agreed)</label>
+        <label htmlFor="decision-what-was-agreed" className="text-[11px] font-semibold text-muted-foreground block mb-1">Decision (what was agreed)</label>
         <textarea
           value={decision}
           onChange={(e) => setDecision(e.target.value)}
           rows={3}
           placeholder="e.g. Agreed to hold all positions — drawdown is within normal volatility for the plan. No sells this month."
           className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-sky-500 resize-none"
-        />
+         id="decision-what-was-agreed"/>
       </div>
 
-      <label className="flex items-start gap-2.5 cursor-pointer">
+      <span className="flex items-start gap-2.5 cursor-pointer">
         <input
           type="checkbox"
           checked={confirmed}
@@ -100,7 +100,7 @@ export function CommitteeMinuteForm({ defaultArticle }: Props) {
         <span className="text-[11px] text-muted-foreground leading-relaxed">
           Both David and Dami have discussed and agreed to the above. This minute is filed under the Silicon Brick Road constitution.
         </span>
-      </label>
+      </span>
 
       {error && <p className="text-[11px] text-red-400">{error}</p>}
 

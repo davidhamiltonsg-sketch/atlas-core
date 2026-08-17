@@ -19,7 +19,7 @@ export async function updateProfileAction(formData: FormData) {
 
   // Check email not taken by another user
   if (email !== session.email) {
-    const existing = await db.user.findUnique({ where: { email } })
+    const existing = await db.user.findUnique({ where: { email }, select: { id: true } })
     if (existing) return { error: "That email is already in use." }
   }
 
@@ -82,7 +82,7 @@ export async function changePasswordAction(formData: FormData) {
   if (newPwd.length < 8) return { error: "New password must be at least 8 characters." }
   if (newPwd !== confirm) return { error: "Passwords do not match." }
 
-  const user = await db.user.findUnique({ where: { id: session.userId } })
+  const user = await db.user.findUnique({ where: { id: session.userId }, select: { id: true, passwordHash: true } })
   if (!user) return { error: "User not found." }
 
   const valid = await bcrypt.compare(current, user.passwordHash)

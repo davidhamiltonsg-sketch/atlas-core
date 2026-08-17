@@ -1,5 +1,6 @@
-export const CONSTITUTION_VERSION="3.1" as const
-export const CONSTITUTION_UPDATED="2026-07" as const
+// Version lives in exactly one place: ATLAS_CORE.version (lib/constitutions.ts), asserted
+// by scripts/check-current-runtime.ts. A second hand-maintained copy here read "3.1" while
+// the app served v11.0.
 export * from "@/lib/constants"
 export function isBusinessDay(date:Date){const d=date.getDay();return d!==0&&d!==6}
 export function nthBusinessDayAfter(from:Date,n:number){const d=new Date(from);let count=0;while(count<n){d.setDate(d.getDate()+1);if(isBusinessDay(d))count++}return d}

@@ -17,7 +17,6 @@ import {
   CalendarCheck,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { ThemeToggle } from "./theme-toggle"
 import { BrandMark } from "./brand/brand-mark"
 import type { ConstitutionId } from "@/lib/constitutions"
 
@@ -109,7 +108,7 @@ function NavLink({ href, label, icon: Icon, onClick, constitutionId = "atlas-cor
 function NavGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-0.5">
-      <p className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60">{label}</p>
+      <p className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60">{label}</p>
       {children}
     </div>
   )
@@ -142,7 +141,7 @@ export function Sidebar({ open, onClose, isAdmin = false, constitutionId = "atla
             <BrandMark constitutionId={constitutionId} className="h-9 w-9 shrink-0 drop-shadow-md transition-transform duration-300 hover:scale-110 hover:-rotate-2 motion-reduce:transform-none" />
             <div>
               <p className="text-sm font-bold tracking-tight leading-none">{brand.name}</p>
-              <p className="text-[10px] text-muted-foreground mt-0.5 leading-none">{brand.version}</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5 leading-none">{brand.version}</p>
             </div>
           </div>
           <button
@@ -176,7 +175,6 @@ export function Sidebar({ open, onClose, isAdmin = false, constitutionId = "atla
         {/* Footer */}
         <div className="border-t border-[hsl(var(--sidebar-border))] p-3 flex items-center justify-between">
           <span className="text-[11px] text-muted-foreground/70">{brand.name} · {brand.version}</span>
-          <ThemeToggle />
         </div>
       </aside>
     </>

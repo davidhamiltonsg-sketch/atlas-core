@@ -108,14 +108,14 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
         {h.sparklineValues && h.sparklineValues.length >= 2 ? (
           <Sparkline data={[...h.sparklineValues].reverse()} color={h.color} />
         ) : (
-          <span className="text-[10px] text-muted-foreground/40">—</span>
+          <span className="text-[11px] text-muted-foreground/40">—</span>
         )}
       </div>
 
       {/* Value — editable when in edit mode */}
       {editing ? (
         <div className="hidden md:flex flex-col gap-1">
-          <label className="text-[9px] text-muted-foreground uppercase tracking-wider">Preview (fund currency)</label>
+          <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Preview (fund currency)</span>
           <span className="text-xs font-semibold tabular-nums text-primary">
             {liveValue > 0 ? liveValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
           </span>
@@ -126,7 +126,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
             S${h.value.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
           {h.unrealisedSgd !== null && h.unrealisedSgd !== undefined && (
-            <span className={`text-[10px] font-semibold tabular-nums ${h.unrealisedSgd >= 0 ? "text-success" : "text-danger"}`}>
+            <span className={`text-[11px] font-semibold tabular-nums ${h.unrealisedSgd >= 0 ? "text-success" : "text-danger"}`}>
               {h.unrealisedSgd >= 0 ? "+" : ""}S${Math.abs(h.unrealisedSgd).toLocaleString("en-SG", { maximumFractionDigits: 0 })}
               {h.unrealisedPct !== null && h.unrealisedPct !== undefined && ` (${h.unrealisedPct >= 0 ? "+" : ""}${h.unrealisedPct.toFixed(1)}%)`}
             </span>
@@ -142,7 +142,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
               ? `avg S$${avgSgd.toFixed(2)} · `
               : h.avgCostUsd !== null && h.avgCostUsd !== undefined ? `avg ${h.avgCostUsd.toFixed(2)} (fund ccy) · ` : ""
             return (
-              <span className="text-[9px] text-muted-foreground tabular-nums">
+              <span className="text-[11px] text-muted-foreground tabular-nums">
                 {avgLabel}now S${nowSgd.toFixed(2)}
               </span>
             )
@@ -163,7 +163,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
         <div className="hidden md:flex flex-col gap-1 col-span-2">
           <div className="flex gap-1.5">
             <div className="flex flex-col gap-0.5">
-              <label className="text-[9px] text-muted-foreground uppercase tracking-wider">Units</label>
+              <label htmlFor="units" className="text-[11px] text-muted-foreground uppercase tracking-wider">Units</label>
               <input
                 type="number"
                 value={units}
@@ -172,10 +172,10 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
                 step="0.01"
                 min="0"
                 autoFocus
-              />
+               id="units"/>
             </div>
             <div className="flex flex-col gap-0.5">
-              <label className="text-[9px] text-muted-foreground uppercase tracking-wider">Price (fund ccy)</label>
+              <label htmlFor="price-fund-ccy" className="text-[11px] text-muted-foreground uppercase tracking-wider">Price (fund ccy)</label>
               <input
                 type="number"
                 value={price}
@@ -183,7 +183,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
                 className="w-24 rounded border border-border bg-card px-2 py-1 text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-primary"
                 step="0.01"
                 min="0"
-              />
+               id="price-fund-ccy"/>
             </div>
           </div>
         </div>
@@ -196,7 +196,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
               <>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {h.targetPct.toFixed(1)}%
-                  {h.hardCapPct && <span className="text-[10px] ml-1 opacity-50">/{h.hardCapPct}%</span>}
+                  {h.hardCapPct && <span className="text-[11px] ml-1 opacity-50">/{h.hardCapPct}%</span>}
                 </span>
                 <div className="w-full h-1 rounded-full bg-muted overflow-hidden">
                   <div className="h-full rounded-full opacity-40" style={{ width: `${Math.min(100, h.targetPct / 0.7)}%`, backgroundColor: h.color }} />
@@ -207,12 +207,12 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
 
           {/* Drift — meaningless for a legacy row without a governed target */}
           {h.legacy ? (
-            <div className="hidden md:flex items-center justify-end text-[10px] text-muted-foreground">awaiting sale</div>
+            <div className="hidden md:flex items-center justify-end text-[11px] text-muted-foreground">awaiting sale</div>
           ) : (
             <div className={`hidden md:flex items-center gap-1 justify-end text-xs font-bold tabular-nums ${driftColor}`}>
               <DriftIcon className="h-3 w-3 shrink-0" />
               {h.drift >= 0 ? "+" : ""}{h.drift.toFixed(1)}%
-              {h.overCap && <span className="ml-1 rounded bg-danger/15 px-1 text-[9px] font-bold text-danger">CAP</span>}
+              {h.overCap && <span className="ml-1 rounded bg-danger/15 px-1 text-[11px] font-bold text-danger">CAP</span>}
             </div>
           )}
         </>
@@ -278,9 +278,9 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
 
       {/* Mobile row */}
       <div className="col-span-2 grid grid-cols-2 gap-2 md:hidden text-xs mt-2">
-        <div><span className="block text-[10px] uppercase tracking-wider text-muted-foreground">Market value</span><strong>S${h.value.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>
-        <div><span className="block text-[10px] uppercase tracking-wider text-muted-foreground">Units · price</span><strong>{h.latestSnapshot?.units?.toLocaleString("en-SG") ?? "—"} · {(() => { const p = sgdUnitPrice(h.latestSnapshot?.units, h.value); return p !== null ? `S$${p.toFixed(2)}` : h.latestSnapshot?.price ? `${h.latestSnapshot.price.toFixed(2)} (fund ccy)` : "—" })()}</strong></div>
-        <div><span className="block text-[10px] uppercase tracking-wider text-muted-foreground">Target</span><strong>{h.legacy ? "—" : `${h.targetPct.toFixed(1)}%`}</strong></div>
+        <div><span className="block text-[11px] uppercase tracking-wider text-muted-foreground">Market value</span><strong>S${h.value.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>
+        <div><span className="block text-[11px] uppercase tracking-wider text-muted-foreground">Units · price</span><strong>{h.latestSnapshot?.units?.toLocaleString("en-SG") ?? "—"} · {(() => { const p = sgdUnitPrice(h.latestSnapshot?.units, h.value); return p !== null ? `S$${p.toFixed(2)}` : h.latestSnapshot?.price ? `${h.latestSnapshot.price.toFixed(2)} (fund ccy)` : "—" })()}</strong></div>
+        <div><span className="block text-[11px] uppercase tracking-wider text-muted-foreground">Target</span><strong>{h.legacy ? "—" : `${h.targetPct.toFixed(1)}%`}</strong></div>
         <div className="flex items-center justify-between gap-2">
           <span className={`font-bold ${h.legacy ? "text-muted-foreground" : driftColor}`}>
             {h.actualPct.toFixed(1)}%{h.legacy ? " · awaiting sale" : ` · ${h.drift >= 0 ? "+" : ""}${h.drift.toFixed(1)}% drift`}
@@ -296,16 +296,16 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
         <div className="col-span-2 mt-2 md:hidden">
           <div className="flex gap-2 flex-wrap">
             <div className="flex flex-col gap-0.5">
-              <label className="text-[9px] text-muted-foreground uppercase tracking-wider">Units</label>
+              <label htmlFor="units-2" className="text-[11px] text-muted-foreground uppercase tracking-wider">Units</label>
               <input type="number" value={units} onChange={e => setUnits(e.target.value)}
                 className="h-11 w-28 rounded border border-border bg-card px-2 text-base tabular-nums"
-                step="0.01" min="0" />
+                step="0.01" min="0"  id="units-2"/>
             </div>
             <div className="flex flex-col gap-0.5">
-              <label className="text-[9px] text-muted-foreground uppercase tracking-wider">Price (fund ccy)</label>
+              <label htmlFor="price-fund-ccy-2" className="text-[11px] text-muted-foreground uppercase tracking-wider">Price (fund ccy)</label>
               <input type="number" value={price} onChange={e => setPrice(e.target.value)}
                 className="h-11 w-32 rounded border border-border bg-card px-2 text-base tabular-nums"
-                step="0.01" min="0" />
+                step="0.01" min="0"  id="price-fund-ccy-2"/>
             </div>
             <div className="flex items-end gap-1">
               <button onClick={handleSave} disabled={isPending}

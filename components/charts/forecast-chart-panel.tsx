@@ -86,7 +86,7 @@ function ScenarioTooltip({ active, payload, label, inflated, baseRate }: {
     <div className="chart-tooltip min-w-[200px]">
       <div className="flex items-center justify-between mb-2">
         <p className="font-bold text-foreground text-xs">{label}</p>
-        {inflated && <span className="text-[10px] text-muted-foreground">Real (2.5% CPI)</span>}
+        {inflated && <span className="text-[11px] text-muted-foreground">Real (2.5% CPI)</span>}
       </div>
       {sorted.map((p) => (
         <div key={p.name} className="flex items-center justify-between gap-4 text-[11px] mb-0.5">
@@ -118,7 +118,7 @@ function ConeTooltip({ active, payload, label, inflated }: {
     <div className="chart-tooltip min-w-[200px]">
       <div className="flex items-center justify-between mb-2">
         <p className="font-bold text-foreground text-xs">{label}</p>
-        {inflated && <span className="text-[10px] text-muted-foreground">Real (2.5% CPI)</span>}
+        {inflated && <span className="text-[11px] text-muted-foreground">Real (2.5% CPI)</span>}
       </div>
       <div className="space-y-1 text-[11px]">
         <div className="flex justify-between gap-4">
@@ -142,7 +142,7 @@ function ConeTooltip({ active, payload, label, inflated }: {
           </div>
           <span className="font-semibold text-foreground tabular-nums">{fmtShort(p10)}</span>
         </div>
-        <p className="text-[10px] text-muted-foreground pt-1 border-t border-border mt-1">
+        <p className="text-[11px] text-muted-foreground pt-1 border-t border-border mt-1">
           80% probability interval · 15% annual vol
         </p>
       </div>
@@ -300,7 +300,7 @@ function ConeChart({ data, currentValue, inflated, baseRate }: {
           <span>Base case ({(baseRate*100).toFixed(1)}% p.a.)</span>
         </div>
         <div className="flex items-center gap-1.5 ml-auto">
-          <span className="text-[10px]">Model: log-normal · σ = 15% annual vol</span>
+          <span className="text-[11px]">Model: log-normal · σ = 15% annual vol</span>
         </div>
       </div>
     </div>
@@ -362,7 +362,7 @@ function ContribChart({ data, currentValue, monthlyContribution, baseRate }: {
           <div className="h-0.5 w-6 rounded bg-amber-500" />
           <span>−20% (${Math.round(monthlyContribution * 0.8).toLocaleString()}/mo)</span>
         </div>
-        <div className="flex items-center gap-1.5 ml-auto text-[10px]">
+        <div className="flex items-center gap-1.5 ml-auto text-[11px]">
           All at {(baseRate*100).toFixed(1)}% p.a. CAGR
         </div>
       </div>

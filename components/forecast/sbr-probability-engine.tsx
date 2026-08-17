@@ -137,7 +137,7 @@ export function SbrProbabilityEngine({
       {/* Controls */}
       <div className="px-5 py-4 border-b border-border grid gap-4 sm:grid-cols-2 lg:grid-cols-5 bg-muted/20">
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
+          <label htmlFor="starting-value-sgd" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
             Starting value (SGD)
           </label>
           <div className="flex items-center gap-2">
@@ -145,7 +145,7 @@ export function SbrProbabilityEngine({
               type="range" min={0} max={500000} step={5000} value={sv}
               onChange={e => setSv(+e.target.value)}
               className="flex-1 h-1 accent-cyan-400"
-            />
+             id="starting-value-sgd"/>
             <span className="text-sm font-bold tabular-nums w-20 text-right">
               S${(sv / 1000).toFixed(0)}K
             </span>
@@ -153,15 +153,15 @@ export function SbrProbabilityEngine({
         </div>
 
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
             Horizon
-          </label>
+          </span>
           <div className="flex gap-1 flex-wrap">
             {[5, 10, 15].map(y => (
               <button
                 key={y}
                 onClick={() => setHorizon(y)}
-                className={`text-[10px] font-bold px-2 py-1 rounded border transition-colors ${
+                className={`text-[11px] font-bold px-2 py-1 rounded border transition-colors ${
                   horizon === y
                     ? 'bg-cyan-400/20 text-cyan-400 border-cyan-400/50'
                     : 'bg-transparent border-border text-muted-foreground hover:border-cyan-400/30'
@@ -174,15 +174,15 @@ export function SbrProbabilityEngine({
         </div>
 
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
             Monthly (SGD)
-          </label>
+          </span>
           <div className="flex gap-1 flex-wrap">
             {[1000, 2000, 3000].map(v => (
               <button
                 key={v}
                 onClick={() => setDca(v)}
-                className={`text-[10px] font-bold px-1.5 py-0.5 rounded border text-xs transition-colors ${
+                className={`text-[11px] font-bold px-1.5 py-0.5 rounded border text-xs transition-colors ${
                   dca === v
                     ? 'bg-cyan-400/20 text-cyan-400 border-cyan-400/50'
                     : 'bg-transparent border-border text-muted-foreground hover:border-cyan-400/30'
@@ -195,14 +195,14 @@ export function SbrProbabilityEngine({
         </div>
 
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
+          <label htmlFor="annual-bonus" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
             Annual Bonus
           </label>
           <select
             value={scenario}
             onChange={e => setScenario(+e.target.value)}
             className="w-full rounded border border-border bg-background text-sm px-2 py-1"
-          >
+           id="annual-bonus">
             {SCENARIOS.map((s, i) => (
               <option key={i} value={i}>{s.label}</option>
             ))}
@@ -210,14 +210,14 @@ export function SbrProbabilityEngine({
         </div>
 
         <div className="flex flex-col gap-2">
-          <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block">
+          <label htmlFor="simulation-paths" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground block">
             Simulation Paths
           </label>
           <select
             value={nPaths}
             onChange={e => setNPaths(+e.target.value)}
             className="w-full rounded border border-border bg-background text-sm px-2 py-1"
-          >
+           id="simulation-paths">
             <option value={1000}>1,000 paths</option>
             <option value={2000}>2,000 paths</option>
             <option value={5000}>5,000 paths</option>
@@ -227,7 +227,7 @@ export function SbrProbabilityEngine({
 
       {/* Fan chart */}
       <div className="px-5 py-4 border-b border-border">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3">
+        <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-3">
           Growth Scenarios · {horizon}-Year Percentile Fan
         </p>
         {!hasRun ? (
@@ -242,7 +242,7 @@ export function SbrProbabilityEngine({
           />
         )}
         {result && (
-          <div className="mt-3 flex flex-wrap gap-4 text-[10px] text-muted-foreground">
+          <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <span className="inline-block w-4 h-1.5 rounded" style={{ background: '#06b6d4', opacity: 0.15 }} />
               P10–P90 range
@@ -268,7 +268,7 @@ export function SbrProbabilityEngine({
             const colors = ['text-muted-foreground', 'text-amber-400', 'text-cyan-400', 'text-green-400', 'text-green-400', 'text-cyan-400']
             return (
               <div key={lbl} className="px-3 py-2.5">
-                <p className="text-[9px] uppercase tracking-wider text-muted-foreground">{lbl}</p>
+                <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{lbl}</p>
                 <p className={`text-sm font-black tabular-nums mt-0.5 ${colors[i]}`}>{formatFanValue(vals[i], 'S$')}</p>
               </div>
             )
@@ -281,7 +281,7 @@ export function SbrProbabilityEngine({
         <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border border-b border-border">
           {/* Drawdown table */}
           <div className="p-5 min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
               Drawdown Risk · Watch/Pause/Resume Tiers
             </p>
             <p className="text-[11px] text-muted-foreground mb-3 leading-relaxed">
@@ -290,8 +290,8 @@ export function SbrProbabilityEngine({
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="text-left pb-1.5 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">Tier</th>
-                  <th className="text-right pb-1.5 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">Prob %</th>
+                  <th className="text-left pb-1.5 text-[11px] uppercase tracking-wide text-muted-foreground font-medium">Tier</th>
+                  <th className="text-right pb-1.5 text-[11px] uppercase tracking-wide text-muted-foreground font-medium">Prob %</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -299,7 +299,7 @@ export function SbrProbabilityEngine({
                   <tr key={i}>
                     <td className={`py-2 font-semibold ${DD_CLRS[i]}`}>
                       {DD_LBLS[i]}
-                      <span className="block font-normal text-[10px] text-muted-foreground normal-case mt-0.5">{DD_GOV[i]}</span>
+                      <span className="block font-normal text-[11px] text-muted-foreground normal-case mt-0.5">{DD_GOV[i]}</span>
                     </td>
                     <td className="py-2 text-right align-top">
                       <div className="flex items-center justify-end gap-2">
@@ -323,7 +323,7 @@ export function SbrProbabilityEngine({
 
           {/* Milestone heatmap */}
           <div className="p-5 min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
               Milestone Probability · First-Passage
             </p>
             <p className="text-[11px] text-muted-foreground mb-3 leading-relaxed">
@@ -333,9 +333,9 @@ export function SbrProbabilityEngine({
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-border">
-                    <th className="text-left pb-1.5 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">Target</th>
+                    <th className="text-left pb-1.5 text-[11px] uppercase tracking-wide text-muted-foreground font-medium">Target</th>
                     {MSY.map(y => (
-                      <th key={y} className="text-center pb-1.5 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">
+                      <th key={y} className="text-center pb-1.5 text-[11px] uppercase tracking-wide text-muted-foreground font-medium">
                         Yr {y}
                       </th>
                     ))}
@@ -368,7 +368,7 @@ export function SbrProbabilityEngine({
 
       {/* Methodology footnote */}
       <div className="px-5 py-3 bg-muted/20">
-        <p className="text-[10px] text-muted-foreground leading-relaxed">
+        <p className="text-[11px] text-muted-foreground leading-relaxed">
           <strong>Methodology:</strong> GBM with Itô-corrected drift, monthly steps, Cholesky correlation. Asset weights
           and expected returns are sourced from the SBR constitution&apos;s fund registry; volatility and correlation are
           separate planning assumptions, not constitution requirements. A35 is the SGD anchor.

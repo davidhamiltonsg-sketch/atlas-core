@@ -16,12 +16,15 @@ import { GovernanceComplianceDashboard } from "@/components/dashboard/governance
 import { blendedGrowthRates, projectPortfolio } from "@/lib/forecast"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { formatCurrency } from "@/lib/utils"
-import { buildPortfolioTimeline, annualisedVolatility, maxDrawdown } from "@/lib/portfolio-metrics"
+import { buildPortfolioTimeline, annualisedVolatility, maxDrawdown, currentDrawdown } from "@/lib/portfolio-metrics"
+import { isActuallyUsSited } from "@/lib/approved-alternatives"
+import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { SBR_SPEC } from "@/lib/portfolio-spec"
 import { applyEconomicSleeves } from "@/lib/next-best-move"
 import { computeLookThrough } from "@/lib/look-through"
 import { refreshedLookThroughData } from "@/lib/look-through-data"
 import { evaluateGovernance, type Align } from "@/lib/governance-status"
+import { withDynamicBitcoinCap } from "@/lib/governance-engine"
 import { computeSbrLookThrough } from "@/lib/sbr-look-through"
 import { evaluateSbrGovernance } from "@/lib/sbr-governance"
 import type { SbrPosition } from "@/lib/sbr-engine"
@@ -78,7 +81,12 @@ export default async function CompliancePage() {
     }
   }
 
-  const gaugeRows: ThresholdGaugeRow[] = c.funds.map(f => ({
+  // Bitcoin's hard cap is cycle-aware (Article II halving overlay: 10 post-halving bull,
+  // 6 bear, 8 normal). Building the gauges and the architecture table off the static spec
+  // value made this page display a cap the engine was not enforcing.
+  const resolvedFunds = sbr ? c.funds : withDynamicBitcoinCap(c.funds)
+
+  const gaugeRows: ThresholdGaugeRow[] = resolvedFunds.map(f => ({
     ticker: f.ticker,
     color: f.color,
     classification: f.role.replace(/\.$/, ""),
@@ -115,7 +123,11 @@ export default async function CompliancePage() {
   const timeline = buildPortfolioTimeline(holdings)
   const realVol = annualisedVolatility(timeline)
   const coneVol = realVol === null ? CONE_VOL_DEFAULT : Math.min(0.30, Math.max(0.08, realVol))
+  // Two different quantities, deliberately kept apart: the Risk Metrics tile wants the
+  // historical worst, while Article V's tiers are defined on drawdown from the all-time
+  // high and must relax as the portfolio recovers.
   const drawdown = maxDrawdown(timeline)
+  const drawdownNow = currentDrawdown(timeline)
 
   // Real governance alignment — was previously hardcoded to "compliant"/"pass" everywhere on
   // this page regardless of actual drift/look-through state, so the top banner could read
@@ -147,7 +159,18 @@ export default async function CompliancePage() {
     }))
     const refreshedLt = await refreshedLookThroughData()
     const lookThrough = computeLookThrough(positions, new Date(), refreshedLt.updatedAt, refreshedLt.weights)
-    govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough, externalReserveSgd: user?.externalReserveSgd ?? null })
+    // Supply the US-situs values so Article VII's estate checks materialise here too —
+    // this is the page that now renders the check list.
+    const usdSgdRateForGov = await getCachedUsdSgdRate()
+    const usSitedValueUsd = usdSgdRateForGov > 0
+      ? holdings.filter((h) => isActuallyUsSited(h.ticker)).reduce((s, h) => s + (h.snapshots[0]?.value ?? 0) / usdSgdRateForGov, 0)
+      : 0
+    govAlignment = evaluateGovernance({
+      positions, bufferPct: 0, lookThrough,
+      usSitedValueUsd,
+      totalValueUsd: usdSgdRateForGov > 0 ? totalValue / usdSgdRateForGov : undefined,
+      externalReserveSgd: user?.externalReserveSgd ?? null,
+    })
     concentrationPct = Math.max(lookThrough.companies[0]?.pct ?? 0, lookThrough.sectors[0]?.pct ?? 0) / 100
   }
   const overallAlign = govAlignment.overall
@@ -198,7 +221,10 @@ export default async function CompliancePage() {
             {
               label: "Portfolio Status",
               status: alignToIndicator[overallAlign],
-              value: totalValue > 0 ? "On Track" : "No holdings",
+              // Derived, not literal: this read a hardcoded "On Track" beside its own detail
+              // line saying "2 checks outside a hard limit", so the headline contradicted the
+              // evidence directly under it.
+              value: totalValue === 0 ? "No holdings" : overallAlign === "breach" ? "Action required" : overallAlign === "watch" ? "Monitor" : "On Track",
               detail: totalValue > 0 ? govDetail : "No holdings yet",
             },
             {
@@ -318,7 +344,29 @@ export default async function CompliancePage() {
               <h2>Six sleeves — including one deliberate, hard-bounded single-stock exception. Explicit bands. No hidden seventh idea.</h2>
               <span>The target is the destination; the soft band routes contributions; the hard boundary forces review.</span>
             </header>
-            <div>{c.funds.map(f => <article key={f.ticker}><div><b>{f.ticker}</b><span>{f.role}</span></div><strong>{f.target}%</strong><div className="band-track"><i style={{ left: `${Math.max(0, f.rangeLow)}%`, width: `${Math.max(1, f.rangeHigh - f.rangeLow)}%` }} /><em style={{ left: `${f.target}%` }} /></div><small>Soft {f.rangeLow}–{f.rangeHigh}% · hard {f.floor ?? 0}–{f.hardCap ?? "—"}%</small></article>)}</div>
+            <div>{resolvedFunds.map(f => <article key={f.ticker}><div><b>{f.ticker}</b><span>{f.role}</span></div><strong>{f.target}%</strong><div className="band-track"><i style={{ left: `${Math.max(0, f.rangeLow)}%`, width: `${Math.max(1, f.rangeHigh - f.rangeLow)}%` }} /><em style={{ left: `${f.target}%` }} /></div><small>Soft {f.rangeLow}–{f.rangeHigh}% · hard {f.floor ?? 0}–{f.hardCap ?? "—"}%</small></article>)}</div>
+          </section>
+
+          {/* The page computed every governance check and rendered none of them, while its own
+              summary line pointed the reader at "checks below". This is that list. */}
+          <section className="rule-register" aria-labelledby="live-checks-title">
+            <header>
+              <div>
+                <p>LIVE STATUS</p>
+                <h2 id="live-checks-title">Live governance checks</h2>
+                <span>Evaluated on this request against the live portfolio, not a cached summary.</span>
+              </div>
+              <span>{govAlignment.breaches ? `${govAlignment.breaches} outside a hard limit` : govAlignment.watches ? `${govAlignment.watches} approaching a soft band` : "All checks satisfied"}</span>
+            </header>
+            <div className="rule-grid">
+              {govAlignment.checks.map((check) => (
+                <article key={check.id}>
+                  <span>{check.status === "ok" ? "OK" : check.status === "watch" ? "WATCH" : "BREACH"}</span>
+                  <h4>{check.label}</h4>
+                  <dl><div><dt>Status</dt><dd>{check.detail}</dd></div></dl>
+                </article>
+              ))}
+            </div>
           </section>
 
           <section className="rule-register">
@@ -333,16 +381,29 @@ export default async function CompliancePage() {
             <div>{categories.map((category, categoryIndex) => <section key={category}><div className="rule-category"><i>{String(categoryIndex + 1).padStart(2, "0")}</i><h3>{category}</h3><span>{rules.filter(r => r.category === category).length} rule{rules.filter(r => r.category === category).length === 1 ? "" : "s"}</span></div><div className="rule-grid">{rules.filter(r => r.category === category).map((r, i) => <article key={r.id} id={`rule-${r.id}`}><span>{String(categoryIndex + 1).padStart(2, "0")}.{String(i + 1).padStart(2, "0")}</span><h4>{r.title}</h4><dl><div><dt>Rule</dt><dd>{r.rule}</dd></div><div><dt>Why</dt><dd>{r.why}</dd></div><div><dt>Application response</dt><dd>{r.appAction}</dd></div></dl></article>)}</div></section>)}</div>
           </section>
 
-          {!sbr && (() => { const activeTier = drawdownTier(drawdown === null ? null : -drawdown * 100); return <>
+          {!sbr && (() => { const activeTier = drawdownTier(drawdownNow === null ? null : -drawdownNow * 100); return <>
           <section className="rule-register" aria-labelledby="drawdown-protocol-title">
-            <div className="rule-category"><i>V</i><h3 id="drawdown-protocol-title">Drawdown behaviour protocol (Article V)</h3><span>{activeTier ? `Active: ${activeTier.label}` : "No tier active — drawdown inside 10%"}</span></div>
+            <header>
+              <div>
+                <p>ARTICLE V</p>
+                <h2 id="drawdown-protocol-title">Drawdown behaviour protocol</h2>
+                <span>Depth mandates behaviour, never a sale.</span>
+              </div>
+              <span>{activeTier ? `Active: ${activeTier.label}` : "No tier active — drawdown inside 10%"}</span>
+            </header>
             <div className="rule-grid">{DRAWDOWN_TIERS.map((t) => <article key={t.thresholdPct} style={activeTier?.thresholdPct === t.thresholdPct ? { outline: "2px solid hsl(var(--primary))" } : undefined}><span>{t.thresholdPct}%</span><h4>{t.label}</h4><dl><div><dt>Mandate</dt><dd>{t.mandate}</dd></div></dl></article>)}</div>
-            <p style={{ fontSize: 12, opacity: 0.75, marginTop: 10 }}>Depth mandates behaviour, never a sale. Calibration: a replayed 2022-style shock lands at ~−30% and a COVID-style crash at ~−33% for this target on real weekly closes (Article IX).</p>
+            <p className="rule-note">Calibration: a replayed 2022-style shock lands at ~−30% and a COVID-style crash at ~−33% for this target on real weekly closes (Article IX).</p>
           </section>
           <section className="rule-register" aria-labelledby="thesis-health-title">
-            <div className="rule-category"><i>X.6</i><h3 id="thesis-health-title">Thesis health score — Bitcoin &amp; Visa</h3><span>Annual Review checklist · runnable ad-hoc</span></div>
-            <div>{thesisHealthChecklists().map((cl) => <section key={cl.ticker}><h4 style={{ margin: "14px 0 4px" }}>{cl.position}</h4><p style={{ fontSize: 12, opacity: 0.75, margin: "0 0 8px" }}>{cl.standard}</p><div className="rule-grid">{cl.items.map((item, i) => <article key={item.id}><span>{cl.ticker}.{i + 1}</span><h4>{item.question}</h4>{item.measured && <dl><div><dt>App-measured</dt><dd>{item.measured}</dd></div></dl>}</article>)}</div></section>)}</div>
-            <p style={{ fontSize: 12, opacity: 0.75, marginTop: 10 }}>The app pre-fills what it can measure; the owner answers and logs the outcome. Re-underwrite, not just re-price (Article VI).</p>
+            <header>
+              <div>
+                <p>ARTICLE X.6</p>
+                <h2 id="thesis-health-title">Thesis health — Bitcoin &amp; Visa</h2>
+                <span>Annual Review checklist, runnable ad-hoc.</span>
+              </div>
+            </header>
+            <div>{thesisHealthChecklists().map((cl) => <section key={cl.ticker}><h3 className="rule-subhead">{cl.position}</h3><p className="rule-note">{cl.standard}</p><div className="rule-grid">{cl.items.map((item, i) => <article key={item.id}><span>{cl.ticker}.{i + 1}</span><p className="rule-question">{item.question}</p>{item.measured && <dl><div><dt>App-measured</dt><dd>{item.measured}</dd></div></dl>}</article>)}</div></section>)}</div>
+            <p className="rule-note">The app pre-fills what it can measure; the owner answers and logs the outcome. Re-underwrite, not just re-price (Article VI).</p>
           </section>
           </> })()}
           <section className="review-rhythm">{[["Monthly", "Reconcile", "Holdings, executions, cash, dividends, fees, FX and residual cash bank."], ["Quarterly", "Look underneath", "Refresh official sources and review bands, overlap and classification."], ["Annually", "Check the destination", "Review purpose, liquidity, instruments, beneficiaries, tax and legal changes."]].map(([when, title, text]) => <article key={when}><span>{when}</span><h2>{title}</h2><p>{text}</p></article>)}</section>

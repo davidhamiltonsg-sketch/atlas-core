@@ -1,56 +1,57 @@
-Check that Atlas Core and Silicon Brick Road (SBR) remain completely isolated. No Atlas Core tickers, thresholds, or logic should appear in SBR code paths, and vice versa.
+Check that Atlas Core and Silicon Brick Road (SBR) remain isolated. Atlas-only thresholds and logic must not reach SBR code paths, and vice versa.
+
+Note the rosters OVERLAP by design — both books hold VWRA, SMH and BTC. Isolation is therefore about which SPEC and which ENGINE a code path reads, never about a ticker string appearing in a file. Do not report a shared ticker as contamination.
+
+Current rosters (authoritative source is `lib/portfolio-spec.ts` — read it rather than trusting this list):
+- Atlas Core v11.0: VWRA, SMH, VFEM, MMLP, BTC (accumulating via IBIT), V
+- SBR v10.6: VWRA, EQAC, SMH, BTC, DBMFE, A35
 
 ## What to verify
 
-### 1. Constitution routing guards — every page that contains Atlas Core-specific content must redirect SBR users
+### 1. Constitution branching on shared pages
 
-Check that these pages call `constitutionIdForEmail(session.email) === "silicon-brick-road"` and redirect to "/" if true:
-- app/forecast/page.tsx
+Every page serving both books must branch on `active.constitutionId` (from `activePortfolioContext`), not on a hardcoded assumption. Check that each of these either branches or is Atlas-only by redirect:
+- app/forecast/page.tsx — branches to `SbrForecast`
 - app/reports/page.tsx
-- app/calendar/page.tsx
-- app/command-centre/page.tsx
-- app/rebalance/page.tsx (or has isSbr branching)
+- app/risk/page.tsx
+- app/portfolio/page.tsx
+- app/next/page.tsx — `isSbr` branch selecting `computeSbrNextMove`/`computeSbrDca`
+- app/compliance/page.tsx — `sbr` branch selecting `evaluateSbrGovernance`
+- app/mission-control/page.tsx
 
-And that the governance page routes SBR users to SbrConstitution, NOT the Atlas Core engine.
+Confirm the compliance page routes SBR to the SBR constitution and governance engine, never the Atlas engine.
 
-### 2. Atlas Core tickers must never appear in SBR data paths
+### 2. Engine separation
 
-SBR_FUND_TICKERS should be exactly: ["VWRA", "EQQQ", "SEMI", "A35"]
-Atlas Core tickers (VT, VWO, BTC, IBIT, SGOV) must not appear in:
-- components/sbr/*.tsx
-- lib/sbr-engine.ts
-- lib/sbr-market.ts (if it exists)
+The Atlas engines (`lib/next-best-move.ts`, `lib/ladder.ts`, `lib/governance-status.ts`, `lib/look-through.ts`, `lib/health.ts`) must read `ATLAS_SPEC` only. The SBR engines (`lib/sbr-engine.ts`, `lib/sbr-governance.ts`, `lib/sbr-look-through.ts`, `lib/sbr-forecast.ts`, `lib/sbr-market.ts`) must read `SBR_SPEC` only. Grep each side for the opposing spec import — that, not a ticker string, is the real contamination signal.
 
-### 3. SBR tickers must not contaminate Atlas Core paths
+### 3. Atlas-only concepts must not reach SBR paths
 
-SBR tickers (VWRA, A35) must not appear in:
-- lib/constants.ts (HARD_THRESHOLDS, GOVERNANCE_BAND_ROWS, etc.)
-- lib/next-best-move.ts
-- lib/health.ts
-- lib/look-through.ts (if it exists)
-- app/page.tsx (the Atlas Core dashboard)
+These exist only in Atlas and must not appear in `lib/sbr-*.ts` or `components/sbr/*`:
+- the Bitcoin sleeve model (BTC run-off / IBIT accumulation, `applyBitcoinSleeve`)
+- the combined tech ceiling (`COMBINED_TECH_RULE`)
+- US-situs estate logic (`isActuallyUsSited`, `lib/us-estate-tax.ts`)
+- the Article V drawdown tiers (`lib/drawdown-protocol.ts`)
+- `VFEM`, `MMLP`, `V` — genuinely Atlas-only tickers
 
 ### 4. ensureCoreHoldings guard
 
-Read lib/holdings-sync.ts — the ensureCoreHoldings function must check `constitutionIdForEmail(user.email) !== "atlas-core"` before proceeding, so it never creates Atlas Core tickers for SBR users.
+`lib/holdings-sync.ts` — `ensureCoreHoldings` must confirm the user is an Atlas owner before creating Atlas tickers, so it never seeds an SBR user with the Atlas book.
 
 ### 5. Admin user creation
 
-Read app/admin/users/actions.ts — new user creation must determine constitution from the new user's email, not copy from admin. SBR users must get SBR tickers; Atlas Core users must get Atlas Core tickers.
+`app/admin/users/actions.ts` — a new user's constitution must be derived from that user's own email, never copied from the admin creating them.
 
-### 6. Behaviour page branching
+### 6. SBR is frozen at v10.6
 
-Read app/behaviour/page.tsx — verify `isSbr` is derived from `constitutionIdForEmail(session.email)` and used to show different prohibited actions and section headings for SBR vs Atlas Core.
+SBR is deliberately NOT on v11.0 and still governs EQAC and DBMFE, which Atlas retired. An SBR path referencing EQAC or DBMFE is correct, not stale — do not "fix" it.
 
 ## How to check
 
-For each item above, read the relevant file and confirm the guard/branching is present. Use Grep to search for cross-contamination (e.g., grep "VWRA" in lib/constants.ts, grep "VT" in lib/sbr-engine.ts).
+Read the file and confirm the branch or guard is present. For contamination, grep for the opposing SPEC import and for the Atlas-only concepts in §3 — never for a bare shared ticker.
 
 ## Output format
 
-For each check, report:
-- **PASS** — guard is present and correct
-- **FAIL** — missing or incorrect (show the file and line)
-- **WARNING** — something looks suspicious but might be intentional
+Per check: **PASS** (guard present and correct), **FAIL** (missing or wrong — give file and line), or **WARNING** (suspicious but possibly intentional).
 
-End with a verdict: "Portfolios are fully isolated" or list what needs fixing.
+End with: "Portfolios are isolated" or a list of what needs fixing.

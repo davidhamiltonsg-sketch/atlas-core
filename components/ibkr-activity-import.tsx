@@ -285,12 +285,12 @@ export function IBKRActivityImport({ onClose, onImported }: IBKRActivityImportPr
                     Trades ({executions.length})
                   </h3>
                   {newTrades.length > 0 && (
-                    <span className="text-[10px] text-violet-500 font-semibold">{newTrades.length} new</span>
+                    <span className="text-[11px] text-violet-500 font-semibold">{newTrades.length} new</span>
                   )}
                 </div>
                 {executions.length === 0 ? (
                   <p className="text-xs text-muted-foreground py-2">
-                    No executions found. Your FLEX query may not include an <strong>Executions</strong> section — add it in IBKR → Reports → Flex Queries, or set <code className="text-[10px] bg-muted px-1 rounded">IBKR_FLEX_QUERY_ID_ACTIVITY</code> in your .env.
+                    No executions found. Your FLEX query may not include an <strong>Executions</strong> section — add it in IBKR → Reports → Flex Queries, or set <code className="text-[11px] bg-muted px-1 rounded">IBKR_FLEX_QUERY_ID_ACTIVITY</code> in your .env.
                   </p>
                 ) : (
                   <div className="space-y-1.5">
@@ -298,7 +298,7 @@ export function IBKRActivityImport({ onClose, onImported }: IBKRActivityImportPr
                       const isSelected = selectedTrades.has(e.tradeID)
                       const canSelect = !e.alreadyImported
                       return (
-                        <label
+                        <span
                           key={e.tradeID}
                           className={`flex items-center gap-3 rounded-lg px-3 py-2.5 border transition-colors ${
                             e.alreadyImported
@@ -328,20 +328,20 @@ export function IBKRActivityImport({ onClose, onImported }: IBKRActivityImportPr
                               <span className={`text-xs font-bold ${e.buySell === "BUY" ? "text-green-500" : "text-red-500"}`}>{e.buySell}</span>
                               <span className="text-xs font-semibold">{e.symbol}</span>
                               <span className="text-[11px] text-muted-foreground">{e.quantity} × ${e.price.toFixed(2)}</span>
-                              {!e.holdingKnown && <span className="text-[10px] text-violet-400 italic">new — will be added</span>}
-                              {!isInScope(e.symbol) && <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">not in plan</span>}
+                              {!e.holdingKnown && <span className="text-[11px] text-violet-400 italic">new — will be added</span>}
+                              {!isInScope(e.symbol) && <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">not in plan</span>}
                             </div>
                           </div>
                           <div className="text-right shrink-0">
                             <div className="text-[11px] tabular-nums font-semibold">
                               S${(e.quantity * e.price * e.fxRate).toLocaleString("en-SG", { maximumFractionDigits: 0 })}
                             </div>
-                            <div className="text-[10px] text-muted-foreground">{formatFlexDate(e.tradeDate)}</div>
+                            <div className="text-[11px] text-muted-foreground">{formatFlexDate(e.tradeDate)}</div>
                           </div>
                           {e.alreadyImported && (
-                            <span className="text-[10px] text-muted-foreground italic shrink-0">imported</span>
+                            <span className="text-[11px] text-muted-foreground italic shrink-0">imported</span>
                           )}
-                        </label>
+                        </span>
                       )
                     })}
                   </div>
@@ -355,7 +355,7 @@ export function IBKRActivityImport({ onClose, onImported }: IBKRActivityImportPr
                     Dividends ({dividends.length})
                   </h3>
                   {newDivs.length > 0 && (
-                    <span className="text-[10px] text-violet-500 font-semibold">{newDivs.length} new</span>
+                    <span className="text-[11px] text-violet-500 font-semibold">{newDivs.length} new</span>
                   )}
                 </div>
                 {dividends.length === 0 ? (
@@ -368,7 +368,7 @@ export function IBKRActivityImport({ onClose, onImported }: IBKRActivityImportPr
                       const isSelected = selectedDivs.has(d.transactionID)
                       const canSelect = !d.alreadyImported
                       return (
-                        <label
+                        <span
                           key={d.transactionID}
                           className={`flex items-center gap-3 rounded-lg px-3 py-2.5 border transition-colors ${
                             d.alreadyImported
@@ -397,20 +397,20 @@ export function IBKRActivityImport({ onClose, onImported }: IBKRActivityImportPr
                             <div className="flex items-center gap-1.5">
                               <span className="text-xs font-semibold">{d.symbol}</span>
                               <span className="text-[11px] text-muted-foreground truncate">{d.description}</span>
-                              {!d.holdingKnown && <span className="text-[10px] text-violet-400 italic">new — will be added</span>}
-                              {!isInScope(d.symbol) && <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">not in plan</span>}
+                              {!d.holdingKnown && <span className="text-[11px] text-violet-400 italic">new — will be added</span>}
+                              {!isInScope(d.symbol) && <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">not in plan</span>}
                             </div>
                           </div>
                           <div className="text-right shrink-0">
                             <div className="text-[11px] tabular-nums font-semibold text-green-500">
                               +S${d.amount.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
-                            <div className="text-[10px] text-muted-foreground">{formatFlexDate(d.payDate)}</div>
+                            <div className="text-[11px] text-muted-foreground">{formatFlexDate(d.payDate)}</div>
                           </div>
                           {d.alreadyImported && (
-                            <span className="text-[10px] text-muted-foreground italic shrink-0">imported</span>
+                            <span className="text-[11px] text-muted-foreground italic shrink-0">imported</span>
                           )}
-                        </label>
+                        </span>
                       )
                     })}
                   </div>
@@ -423,7 +423,7 @@ export function IBKRActivityImport({ onClose, onImported }: IBKRActivityImportPr
                   <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
                     Cash &amp; adjustments ({ledger.length})
                   </h3>
-                  {ledger.length > 0 && <span className="text-[10px] text-violet-500 font-semibold">deduplicated automatically</span>}
+                  {ledger.length > 0 && <span className="text-[11px] text-violet-500 font-semibold">deduplicated automatically</span>}
                 </div>
                 {ledger.length === 0 ? (
                   <p className="text-xs text-muted-foreground py-2">No deposits, withdrawals, fees, taxes, interest or corporate actions were returned. Include Cash Transactions and Corporate Actions in the Flex query.</p>
@@ -431,10 +431,10 @@ export function IBKRActivityImport({ onClose, onImported }: IBKRActivityImportPr
                   <div className="space-y-1.5">
                     {ledger.map(entry => (
                       <div key={entry.externalId} className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
-                        <span className="rounded-full border border-border px-2 py-0.5 text-[9px] font-bold text-muted-foreground">{entry.category.replaceAll("_", " ")}</span>
+                        <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-bold text-muted-foreground">{entry.category.replaceAll("_", " ")}</span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[11px] font-medium">{entry.description || entry.rawType}</p>
-                          <p className="text-[10px] text-muted-foreground">{entry.symbol || entry.currency} · {formatFlexDate(entry.date)}</p>
+                          <p className="text-[11px] text-muted-foreground">{entry.symbol || entry.currency} · {formatFlexDate(entry.date)}</p>
                         </div>
                         <span className={`text-[11px] font-semibold tabular-nums ${entry.amount >= 0 ? "text-green-500" : "text-red-500"}`}>
                           {entry.amount >= 0 ? "+" : ""}{entry.amount.toLocaleString("en-SG", { maximumFractionDigits: 2 })} {entry.currency}
@@ -471,7 +471,7 @@ export function IBKRActivityImport({ onClose, onImported }: IBKRActivityImportPr
 
             {/* Behaviour log gate — required acknowledgment for SELL trades */}
             {hasSells && (
-              <label className="flex items-start gap-3 rounded-lg border border-amber-400/40 bg-amber-400/5 px-4 py-3 cursor-pointer">
+              <span className="flex items-start gap-3 rounded-lg border border-amber-400/40 bg-amber-400/5 px-4 py-3 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={behaviourAcknowledged}
@@ -484,7 +484,7 @@ export function IBKRActivityImport({ onClose, onImported }: IBKRActivityImportPr
                     <span className="font-semibold">Governance gate:</span> I confirm this sale was reviewed against the investment policy (v6.7 §2–3), justified by the Behaviour Log, and does not constitute panic selling or speculation.
                   </p>
                 </div>
-              </label>
+              </span>
             )}
             </div>
           )}

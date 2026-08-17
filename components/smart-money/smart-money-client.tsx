@@ -214,7 +214,7 @@ function TradeTable({ trades }: { trades: SmartMoneyTrade[] }) {
     <div className="rounded-xl border border-border bg-card overflow-hidden">
       <div className="hidden md:grid grid-cols-[1.6fr_1fr_0.9fr_1.1fr_1.4fr] gap-3 px-4 py-2.5 bg-muted/30 border-b border-border">
         {["Actor", "Ticker / Action", "Value", "Dates", "Atlas overlap"].map(h => (
-          <span key={h} className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{h}</span>
+          <span key={h} className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{h}</span>
         ))}
       </div>
       <div className="divide-y divide-border">
@@ -236,12 +236,12 @@ function TradeTable({ trades }: { trades: SmartMoneyTrade[] }) {
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold">{t.ticker}</span>
-                <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ring-1", actionCls)}>
+                <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ring-1", actionCls)}>
                   {t.action.replace("_", " ")}
                 </span>
               </div>
               <div className="flex md:block items-center gap-2">
-                <span className="md:hidden text-[10px] text-muted-foreground uppercase">Value</span>
+                <span className="md:hidden text-[11px] text-muted-foreground uppercase">Value</span>
                 <span className="text-sm font-semibold tabular-nums">{t.valueEstimate}</span>
               </div>
               <div className="text-[11px] text-muted-foreground leading-tight">

@@ -201,7 +201,7 @@ async function getDashboardData(userId: string) {
   const sectorHardBreaches  = lookThrough.sectors.filter(s => s.status === "breach").length
   const health = computePortfolioHealth({ hardBreaches, softBreaches, maxDrift, companyHardBreaches, sectorHardBreaches, activeRules, totalRules, snapshotAgeDays })
 
-  // Owner plan settings are USD (Art. XIII: US$3,000/month + US$20,000 January; reporting is SGD).
+  // Owner plan settings are USD (Art. III: US$3,000/month + US$20,000 January; reporting is SGD).
   const monthlyContribution = user?.monthlyContribution ?? DEFAULT_MONTHLY
   const annualLumpSum = user?.annualLumpSum ?? DEFAULT_ANNUAL_LUMP_SUM
   const contributionGrowthRate = user?.contributionGrowthRate ?? DEFAULT_GROWTH_RATE
@@ -317,10 +317,11 @@ async function getDashboardData(userId: string) {
     ? { label: ltApproach.label, pct: ltApproach.pct, soft: ltApproach.soft }
     : undefined
 
-  // Art. XIII: Decision Ladder
+  // Art. III: Decision Ladder
   const ladder = computeLadder(moveInputs, totalValue, {
     market: marketSnapshot.positions,
     lookThroughHardBreach: lookThroughBreach,
+    lookThroughEvaluated: true,
     lookThroughSoftWarning,
     portfolioDrawdownPct,
   })
@@ -508,7 +509,7 @@ export default async function Dashboard() {
         <StatusChip status="good" label={`DEALING WINDOW OPEN · CLOSES ${d.dealingWindow.windowClosesLabel}`} className="px-3 py-1.5 font-bold" />
       )}
       {!d.dealingWindow.isOpen && d.dealingWindow.daysUntilOpen !== null && (
-        <span className="inline-flex items-center text-[10px] font-semibold px-3 py-1.5 rounded-full border border-border text-muted-foreground">
+        <span className="inline-flex items-center text-[11px] font-semibold px-3 py-1.5 rounded-full border border-border text-muted-foreground">
           WINDOW OPENS IN {d.dealingWindow.daysUntilOpen}d
         </span>
       )}
@@ -569,7 +570,7 @@ export default async function Dashboard() {
           <p className="atlas-kicker">TOTAL PORTFOLIO VALUE</p>
           <strong className="atlas-total"><AnimatedNumber value={d.totalValue} currency="SGD" /></strong>
           <div className="atlas-value-stats">
-            <div><span>Cost basis</span><b>{valuationComplete && totalCostBasis > 0 ? formatCurrency(totalCostBasis, "SGD") : <Link href="/portfolio" className="underline decoration-dotted underline-offset-2">Needs reconciliation</Link>}</b>{valuationComplete && costBasisStale && <em className="block text-[10px] font-normal not-italic text-muted-foreground mt-0.5">Not confirmed via IBKR in {COST_BASIS_STALE_DAYS}+ days — <Link href="/portfolio" className="underline decoration-dotted underline-offset-2">reconcile</Link></em>}</div>
+            <div><span>Cost basis</span><b>{valuationComplete && totalCostBasis > 0 ? formatCurrency(totalCostBasis, "SGD") : <Link href="/portfolio" className="underline decoration-dotted underline-offset-2">Needs reconciliation</Link>}</b>{valuationComplete && costBasisStale && <em className="block text-[11px] font-normal not-italic text-muted-foreground mt-0.5">Not confirmed via IBKR in {COST_BASIS_STALE_DAYS}+ days — <Link href="/portfolio" className="underline decoration-dotted underline-offset-2">reconcile</Link></em>}</div>
             <div><span>Unrealised P&amp;L</span><b className={totalUnrealised !== null && totalUnrealised < 0 ? "down" : "up"}>{totalUnrealised === null ? "—" : `${totalUnrealised >= 0 ? "+" : "−"}${formatCurrency(Math.abs(totalUnrealised), "SGD")}`}</b></div>
             <div><span>Unrealised return</span><b className={totalReturnPct !== null && totalReturnPct < 0 ? "down" : "up"}>{totalReturnPct === null ? <Link href="/portfolio" className="underline decoration-dotted underline-offset-2">Needs reconciliation</Link> : `${totalReturnPct >= 0 ? "+" : ""}${totalReturnPct.toFixed(1)}%`}</b></div>
           </div>
@@ -592,7 +593,7 @@ export default async function Dashboard() {
       </div>
 
       <div className="atlas-flightdeck-foot">
-        {/* Art. XIII plan figures are USD (owner setting is stored in USD); reporting stays SGD,
+        {/* Art. III plan figures are USD (owner setting is stored in USD); reporting stays SGD,
             so the SGD equivalent at the live rate rides along via the one convert() boundary. */}
         <div><span>Next contribution</span><b>{d.nextContributionLabel} · {formatCurrency(d.monthlyContribution, "USD")} ≈ {formatCurrency(convert(money(d.monthlyContribution, "USD"), "SGD", d.usdSgdRate).amount, "SGD")}</b></div>
         <div><span>DCA cash bank</span><b>{formatCurrency(d.cashBankBalance, "SGD")}</b></div>
@@ -623,8 +624,11 @@ export default async function Dashboard() {
           hrefLabel="View full status →"
         />
 
-        {/* 1. Decision Ladder — the single instruction (Art. XIII), first on the page */}
-        <section className="atlas-command-band"><div><span>WHAT TO DO</span><h2>{d.ladder.headline}</h2><p>{d.ladder.instruction}</p></div><Link href="/mission-control?portfolio=atlas-core">Review & Adjust →</Link></section>
+        {/* 1. Where the instruction stands. The headline and instruction already appear in the
+            flight-deck command line above, beside the total value where the eye lands — this
+            band repeated them byte-identically under a different eyebrow. It now carries what
+            the reader does NOT already have: which rung fired and how urgent it is. */}
+        <section className="atlas-command-band"><div><span>WHERE IT STANDS</span><h2>Step {d.ladder.firedStep} of 4 — {d.ladder.steps[d.ladder.firedStep - 1]?.label ?? "Contribution-first rebalancing"}</h2><p>{d.ladder.severity === "none" ? "No action outstanding; the contribution engine carries the plan." : `Severity ${d.ladder.severity}. ${d.ladder.when}`}</p></div><Link href="/mission-control?portfolio=atlas-core">Review & Adjust →</Link></section>
 
         {/* 2. Governance Rationale */}
         <section className="atlas-command-band"><div><span>WHY</span><h2>{d.ladder.rationale}</h2><p>Governance {d.health.overall}/100 · oldest portfolio snapshot {d.snapshotAgeDays <= 1 ? "current" : `${d.snapshotAgeDays} days old`}.</p></div><Link href="/compliance">Read rules and constraints →</Link></section>

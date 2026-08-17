@@ -92,3 +92,21 @@ export function maxDrawdown(timeline: TimelinePoint[], minPoints = 3): number | 
   }
   return worst
 }
+
+/**
+ * CURRENT drawdown from the all-time high — the last point measured against the running
+ * peak, as a positive fraction (0.12 = 12% below the high; 0 = at a fresh high).
+ *
+ * This is NOT maxDrawdown. Article V's -10/-20/-30/-40 tiers are defined on drawdown from
+ * the all-time high, so driving them from the historical worst leaves a mandate showing as
+ * "active" forever after one bad quarter, even at a new high. Timeline [100,120,78,150]
+ * has a max drawdown of 35% and a current drawdown of 0%.
+ */
+export function currentDrawdown(timeline: TimelinePoint[], minPoints = 3): number | null {
+  if (timeline.length < minPoints) return null
+  let peak = timeline[0].value
+  for (const point of timeline) if (point.value > peak) peak = point.value
+  const last = timeline[timeline.length - 1].value
+  if (!(peak > 0)) return null
+  return Math.max(0, (peak - last) / peak)
+}

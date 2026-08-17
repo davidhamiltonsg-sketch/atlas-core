@@ -177,7 +177,7 @@ export function ExposureBarChart({ data, unit = "%" }: Props) {
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-      <p className="mt-1 text-[10px] text-muted-foreground">
+      <p className="mt-1 text-[11px] text-muted-foreground">
         Bar length = share of each row&apos;s own hard limit in use · amber tick = that row&apos;s warning cap · 100% = hard cap. Hover for actual weights.
       </p>
     </div>

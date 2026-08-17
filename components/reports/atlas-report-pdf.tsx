@@ -59,7 +59,7 @@ export function AtlasReportPdf({ data }: { data: AtlasReportData }) {
           <BodyText>Not enough price history yet to compare against this period — check back after the next snapshot.</BodyText>
         )}
 
-        <SectionHeading theme={theme} title="What Needs to Be Done" subtitle={`Art. XIII Decision Ladder — ${data.nextMove.citation}`} />
+        <SectionHeading theme={theme} title="What Needs to Be Done" subtitle={`Art. III Decision Ladder — ${data.nextMove.citation}`} />
         <Callout tone={data.nextMove.severity === "critical" || data.nextMove.severity === "high" ? "critical" : data.nextMove.severity === "medium" ? "warning" : "good"}>
           {data.nextMove.headline}. {data.nextMove.instruction}
         </Callout>

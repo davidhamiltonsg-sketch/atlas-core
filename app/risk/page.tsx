@@ -348,8 +348,9 @@ export default async function RiskPage() {
 
   return (
     <Shell title="Risk Metrics" subtitle="Volatility, drawdown, and concentration analysis" userName={session.name} isAdmin={session.role === "admin"}>
+      {/* .risk-deck's own grid gap supplies the rhythm this wrapper was duplicating; with a
+          single child the hero-card recipe was also wrapping the entire page. */}
       <div className="risk-deck">
-      <div className="space-y-5">
 
         {/* Data quality notice */}
         {!hasSufficientData && (
@@ -402,7 +403,7 @@ export default async function RiskPage() {
                   {data.sharpe.toFixed(2)}
                 </p>
                 <p className={`text-[11px] font-semibold mt-0.5 ${sharpeInfo?.color}`}>{sharpeInfo?.label}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">Rf = {(data.riskFree * 100).toFixed(2)}% (Settings)</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">Rf = {(data.riskFree * 100).toFixed(2)}% (Settings)</p>
               </>
             ) : (
               <p className="text-2xl font-black text-muted-foreground">—</p>
@@ -435,7 +436,7 @@ export default async function RiskPage() {
               {data.hhiScore.toFixed(3)}
             </p>
             <p className={`text-[11px] font-semibold mt-0.5 ${hhiInfo.color}`}>{hhiInfo.label}</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">Target: {targetHhi.toFixed(3)}</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">Target: {targetHhi.toFixed(3)}</p>
           </div>
         </div>
 
@@ -737,7 +738,6 @@ export default async function RiskPage() {
           </div>
         </div>
 
-      </div>
       </div>
     </Shell>
   )

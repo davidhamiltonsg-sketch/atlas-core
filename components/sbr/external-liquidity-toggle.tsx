@@ -43,7 +43,7 @@ export function ExternalLiquidityToggle({ verified, canEdit }: ExternalLiquidity
           could reach within days — should live somewhere else, like a savings account. Confirm that here
           so your plan&apos;s health score can reflect it.
         </p>
-        <label className={`flex items-start gap-3 rounded-lg border border-border p-3 ${canEdit ? "cursor-pointer hover:bg-accent/40" : "opacity-70"} transition-colors`}>
+        <span className={`flex items-start gap-3 rounded-lg border border-border p-3 ${canEdit ? "cursor-pointer hover:bg-accent/40" : "opacity-70"} transition-colors`}>
           <input
             type="checkbox"
             checked={checked}
@@ -58,7 +58,7 @@ export function ExternalLiquidityToggle({ verified, canEdit }: ExternalLiquidity
             </span>
           </span>
           {pending && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground shrink-0 mt-0.5" />}
-        </label>
+        </span>
         {msg && (
           <div className={`flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs ${
             msg.type === "success"

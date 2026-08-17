@@ -37,7 +37,7 @@ const stepNodeStyle: Record<SbrLadderStepStatus, string> = {
   not_reached:   "bg-muted text-muted-foreground/60",
 }
 
-/** SBR's six-step decision ladder — same rail language as Atlas's Art. XIII card, driven by
+/** SBR's six-step decision ladder — same rail language as Atlas's Art. III card, driven by
     the constitution's own decisionLadder text. Statuses come from sbrLadderStatuses
     (lib/sbr-engine.ts), which mirrors sbrRoute's real control flow — steps 3 and 4 are
     never marked "passed" because the routing engine never actually checks them. */
@@ -46,7 +46,7 @@ export function SbrDecisionLadderCard({ steps, statuses, severity, reason, const
   return (
     <div className="rounded-2xl ring-hero overflow-hidden">
       <div className="px-5 py-3.5 border-b border-border">
-        <p className="font-data text-[10px] font-bold uppercase tracking-widest text-primary">Decision Ladder</p>
+        <p className="font-data text-[11px] font-bold uppercase tracking-widest text-primary">Decision Ladder</p>
         <p className="font-display text-sm font-bold mt-0.5">This month&apos;s routing rule</p>
       </div>
 
@@ -65,17 +65,17 @@ export function SbrDecisionLadderCard({ steps, statuses, severity, reason, const
               {step.n < steps.length && (
                 <span aria-hidden className={`absolute left-[29px] top-1/2 bottom-0 w-0.5 ${!isActive && status !== "not_reached" ? "bg-seal/40" : "bg-border"}`} />
               )}
-              <span className={`font-data relative z-10 shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${stepNodeStyle[status]}`}>
+              <span className={`font-data relative z-10 shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${stepNodeStyle[status]}`}>
                 {step.n}
               </span>
               <div className="flex-1 min-w-0">
                 <p className={`text-xs font-medium ${status === "not_reached" ? "text-muted-foreground/50" : ""}`}>{step.title}</p>
-                <p className="text-[10px] text-muted-foreground truncate">{isActive ? reason : step.detail}</p>
+                <p className="text-[11px] text-muted-foreground truncate">{isActive ? reason : step.detail}</p>
                 {status === "not_evaluated" && (
-                  <p className="text-[9px] text-muted-foreground/60 italic mt-0.5">Not checked by this month&apos;s routing — reviewed separately on Compliance.</p>
+                  <p className="text-[11px] text-muted-foreground/60 italic mt-0.5">Not checked by this month&apos;s routing — reviewed separately on Compliance.</p>
                 )}
               </div>
-              <span className={`shrink-0 text-[10px] tabular-nums ${stepStatusColor[status]}`}>
+              <span className={`shrink-0 text-[11px] tabular-nums ${stepStatusColor[status]}`}>
                 {stepStatusLabel[status]}
               </span>
             </div>
@@ -84,7 +84,7 @@ export function SbrDecisionLadderCard({ steps, statuses, severity, reason, const
       </div>
 
       <div className={`m-4 rounded-lg border p-4 ${SEVERITY_STYLES[severity]}`}>
-        <p className="text-[10px] font-bold uppercase tracking-wider opacity-70 mb-1">Silicon Brick Road {constitutionVersion}{activeStep ? ` · Step ${activeStep.n}` : ""}</p>
+        <p className="text-[11px] font-bold uppercase tracking-wider opacity-70 mb-1">Silicon Brick Road {constitutionVersion}{activeStep ? ` · Step ${activeStep.n}` : ""}</p>
         <p className="text-xs opacity-80 leading-relaxed">{reason}</p>
       </div>
     </div>

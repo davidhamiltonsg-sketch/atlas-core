@@ -6,12 +6,13 @@
  * different growth-rate assumption for the same portfolio — the same class of bug fixed
  * for the tech-concentration pause (both engines must agree on the same underlying gate).
  *
- * The point of this page/tile is not prediction (Art. XXV: the engine never trades on a
+ * The point of this page/tile is not prediction (Art. V: the engine never trades on a
  * forecast). Conservative/Base/Aggressive are declared planning scenarios that bracket a
  * reasonable range of long-run outcomes — informing patience, not decisions.
  */
 
 import { ATLAS_SPEC, type ReturnAssumption } from "@/lib/portfolio-spec"
+import { economicSleeveTicker } from "@/lib/instrument-identity"
 
 export type { ReturnAssumption }
 export type AssetReturnAssumption = ReturnAssumption
@@ -68,7 +69,11 @@ export function blendedGrowthRates(allocPct: Record<string, number>, riskFreeRat
       base += w * riskFreeRate
       aggressive += w * riskFreeRate
     } else {
-      const a = ASSET_EXPECTED_RETURNS[ticker]
+      // Resolve through the economic sleeve so accumulation/alternate lines inherit their
+      // sleeve's assumption. Without this IBIT (the Bitcoin accumulation vehicle) matches no
+      // key, the whole sleeve is dropped, and the surviving weight is renormalised — which
+      // silently DELETES Bitcoin's -10% conservative case and lifts the downside forecast.
+      const a = ASSET_EXPECTED_RETURNS[ticker] ?? ASSET_EXPECTED_RETURNS[economicSleeveTicker(ticker)]
       if (!a) {
         excludedTickers.push(ticker)
         continue

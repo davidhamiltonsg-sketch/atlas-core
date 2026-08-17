@@ -116,7 +116,7 @@ export function SettingsClient({ initialName, initialEmail, role, monthlyContrib
         <form onSubmit={handleContrib} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Monthly contribution (SGD)</label>
+              <label htmlFor="monthlyContribution" className="block text-xs font-medium text-muted-foreground mb-1.5">Monthly contribution (SGD)</label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
                 <input
@@ -128,12 +128,12 @@ export function SettingsClient({ initialName, initialEmail, role, monthlyContrib
                   disabled={!canEdit}
                   defaultValue={monthlyContribution}
                   className="w-full rounded-lg border border-border bg-background pl-7 pr-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
-                />
+                 id="monthlyContribution"/>
               </div>
               <p className="text-[11px] text-muted-foreground mt-1">Used in the execution plan and forecast.</p>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Annual lump sum (SGD)</label>
+              <label htmlFor="annualLumpSum" className="block text-xs font-medium text-muted-foreground mb-1.5">Annual lump sum (SGD)</label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
                 <input
@@ -145,13 +145,13 @@ export function SettingsClient({ initialName, initialEmail, role, monthlyContrib
                   disabled={!canEdit}
                   defaultValue={annualLumpSum}
                   className="w-full rounded-lg border border-border bg-background pl-7 pr-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
-                />
+                 id="annualLumpSum"/>
               </div>
               <p className="text-[11px] text-muted-foreground mt-1">Yearly bonus contribution for the forecast.</p>
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">Contribution Growth Rate (per year)</label>
+            <label htmlFor="contributionGrowthRate" className="block text-xs font-medium text-muted-foreground mb-1.5">Contribution Growth Rate (per year)</label>
             <div className="relative">
               <input
                 name="contributionGrowthRate"
@@ -163,13 +163,13 @@ export function SettingsClient({ initialName, initialEmail, role, monthlyContrib
                 disabled={!canEdit}
                 defaultValue={contributionGrowthRate}
                 className="w-full rounded-lg border border-border bg-background px-3 pr-8 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
-              />
+               id="contributionGrowthRate"/>
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">× p.a.</span>
             </div>
             <p className="text-[11px] text-muted-foreground mt-1">e.g. 0.05 = 5% annual growth in contributions. Used in the forecast model.</p>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">Risk-Free Rate (Sharpe baseline)</label>
+            <label htmlFor="riskFreeRate" className="block text-xs font-medium text-muted-foreground mb-1.5">Risk-Free Rate (Sharpe baseline)</label>
             <div className="relative">
               <input
                 name="riskFreeRate"
@@ -181,13 +181,13 @@ export function SettingsClient({ initialName, initialEmail, role, monthlyContrib
                 disabled={!canEdit}
                 defaultValue={riskFreeRate}
                 className="w-full rounded-lg border border-border bg-background px-3 pr-8 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
-              />
+               id="riskFreeRate"/>
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">p.a.</span>
             </div>
             <p className="text-[11px] text-muted-foreground mt-1">e.g. 0.04 = 4% (current MAS T-bill proxy). Drives the Sharpe ratio on the Risk page.</p>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">External SGD Reserve (Article V)</label>
+            <label htmlFor="externalReserveSgd" className="block text-xs font-medium text-muted-foreground mb-1.5">External SGD Reserve (Article V)</label>
             <div className="relative">
               <input
                 name="externalReserveSgd"
@@ -198,7 +198,7 @@ export function SettingsClient({ initialName, initialEmail, role, monthlyContrib
                 defaultValue={externalReserveSgd ?? ""}
                 placeholder="Not recorded"
                 className="w-full rounded-lg border border-border bg-background px-3 pr-12 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
-              />
+               id="externalReserveSgd"/>
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">SGD</span>
             </div>
             <p className="text-[11px] text-muted-foreground mt-1">Emergency cash held OUTSIDE the portfolio. The constitutional floor is SGD 10,000 — below it the liquidity state turns Amber (pause optional increases). Re-verify at every Quarterly Review.</p>
@@ -219,17 +219,17 @@ export function SettingsClient({ initialName, initialEmail, role, monthlyContrib
       <Section title="Profile" icon={User}>
         <form onSubmit={handleProfile} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">Display Name</label>
+            <label htmlFor="name" className="block text-xs font-medium text-muted-foreground mb-1.5">Display Name</label>
             <input
               name="name"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
-            />
+             id="name"/>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">Email Address</label>
+            <label htmlFor="email" className="block text-xs font-medium text-muted-foreground mb-1.5">Email Address</label>
             <input
               name="email"
               type="email"
@@ -237,7 +237,7 @@ export function SettingsClient({ initialName, initialEmail, role, monthlyContrib
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
-            />
+             id="email"/>
             <p className="text-[11px] text-muted-foreground mt-1">Used for password reset emails.</p>
           </div>
           <StatusMessage msg={profileMsg} />
@@ -256,7 +256,7 @@ export function SettingsClient({ initialName, initialEmail, role, monthlyContrib
       <Section title="Change Password" icon={Lock}>
         <form onSubmit={handlePassword} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">Current Password</label>
+            <label htmlFor="current" className="block text-xs font-medium text-muted-foreground mb-1.5">Current Password</label>
             <div className="relative">
               <input
                 name="current"
@@ -265,7 +265,7 @@ export function SettingsClient({ initialName, initialEmail, role, monthlyContrib
                 autoComplete="current-password"
                 className="w-full rounded-lg border border-border bg-background px-3 py-2.5 pr-10 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
                 placeholder="••••••••"
-              />
+               id="current"/>
               <button
                 type="button"
                 onClick={() => setShowPwd(!showPwd)}
@@ -276,7 +276,7 @@ export function SettingsClient({ initialName, initialEmail, role, monthlyContrib
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">New Password</label>
+            <label htmlFor="new" className="block text-xs font-medium text-muted-foreground mb-1.5">New Password</label>
             <input
               name="new"
               type={showPwd ? "text" : "password"}
@@ -285,10 +285,10 @@ export function SettingsClient({ initialName, initialEmail, role, monthlyContrib
               autoComplete="new-password"
               className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
               placeholder="Min. 8 characters"
-            />
+             id="new"/>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">Confirm New Password</label>
+            <label htmlFor="confirm" className="block text-xs font-medium text-muted-foreground mb-1.5">Confirm New Password</label>
             <input
               name="confirm"
               type={showPwd ? "text" : "password"}
@@ -296,7 +296,7 @@ export function SettingsClient({ initialName, initialEmail, role, monthlyContrib
               autoComplete="new-password"
               className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
               placeholder="Repeat new password"
-            />
+             id="confirm"/>
           </div>
           <StatusMessage msg={pwdMsg} />
           <button

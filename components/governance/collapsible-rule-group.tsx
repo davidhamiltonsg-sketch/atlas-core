@@ -61,7 +61,7 @@ export function CollapsibleRuleGroup({ category, rules, defaultOpen = false }: C
         </div>
         <div className="flex items-center gap-2.5 shrink-0">
           {/* Active pill */}
-          <span className="rounded-full bg-green-500/10 text-green-500 text-[10px] font-semibold px-2 py-0.5 ring-1 ring-green-500/20">
+          <span className="rounded-full bg-green-500/10 text-green-500 text-[11px] font-semibold px-2 py-0.5 ring-1 ring-green-500/20">
             {activeCount} active
           </span>
           <ChevronDown
@@ -82,7 +82,7 @@ export function CollapsibleRuleGroup({ category, rules, defaultOpen = false }: C
                 <p className="text-sm font-medium">{title}</p>
                 <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{description}</p>
               </div>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${active ? "bg-green-500/10 text-green-500" : "bg-muted text-muted-foreground"}`}>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${active ? "bg-green-500/10 text-green-500" : "bg-muted text-muted-foreground"}`}>
                 {active ? "Active" : "Off"}
               </span>
             </div>

@@ -25,7 +25,7 @@ export function ScheduledEvents({ events, stale, note }: { events: ScheduledEven
           <p className="text-[11px] text-muted-foreground">Known dates ahead — context, not signals. Nothing here recommends a trade.</p>
         </div>
         {stale && (
-          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[9px] font-bold">
+          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-bold">
             <AlertTriangle className="h-2.5 w-2.5" /> STALE
           </span>
         )}
@@ -48,7 +48,7 @@ export function ScheduledEvents({ events, stale, note }: { events: ScheduledEven
             return (
               <li key={`${e.date}-${e.title}-${i}`} className="flex items-center gap-3 px-5 py-3">
                 <div className="w-20 shrink-0 text-[11px] font-semibold text-foreground/80">{fmt(e.date)}</div>
-                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${meta.cls}`}>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${meta.cls}`}>
                   <Icon className="h-3 w-3" />{meta.label}
                 </span>
                 <div className="flex-1 min-w-0">
@@ -62,7 +62,7 @@ export function ScheduledEvents({ events, stale, note }: { events: ScheduledEven
       )}
 
       <div className="px-5 py-2.5 border-t border-border bg-muted/20">
-        <p className="text-[10px] text-muted-foreground italic">
+        <p className="text-[11px] text-muted-foreground italic">
           The purpose of this list is to avoid being surprised by scheduled events — not to trade around them.
           Per the governance rules, scheduled events are held through, not traded.
         </p>

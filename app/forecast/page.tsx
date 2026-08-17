@@ -13,6 +13,10 @@ import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { sbrBlendedGrowthRate } from "@/lib/sbr-forecast"
 import { SBR_SPEC } from "@/lib/portfolio-spec"
 import { activePortfolioContext } from "@/lib/active-portfolio"
+import { applyEconomicSleeves } from "@/lib/next-best-move"
+import { computeLookThrough } from "@/lib/look-through"
+import { refreshedLookThroughData } from "@/lib/look-through-data"
+import { evaluateGovernance } from "@/lib/governance-status"
 import { SBR_ASSET_EXPECTED_RETURNS } from "@/lib/spec-derived"
 import { AnimatedNumber } from "@/components/animated-number"
 import { ProbabilityEngine } from "@/components/forecast/probability-engine"
@@ -57,7 +61,43 @@ async function getForecastData(userId: string) {
   // clamped to a sane band; fall back to the long-run equity default when history is thin.
   const realVol = annualisedVolatility(buildPortfolioTimeline(holdings))
   const coneVol = realVol === null ? CONE_VOL_DEFAULT : Math.min(0.30, Math.max(0.08, realVol))
-  return { currentValue, allocMap, coneVol, volIsReal: realVol !== null, lastUpdated }
+
+  // Real governance state. Both compliance banners on this page were hardcoded green with
+  // literal "All governance rules satisfied" copy and no state that could ever change them —
+  // the exact defect the compliance page documents as fixed in its own header comment.
+  const positions = applyEconomicSleeves(holdings.map((h) => {
+    const value = h.snapshots[h.snapshots.length - 1]?.value ?? 0
+    return {
+      ticker: h.ticker,
+      actualPct: currentValue > 0 ? (value / currentValue) * 100 : 0,
+      targetPct: h.targetPct,
+      toleranceBand: h.toleranceBand ?? 2.5,
+    }
+  }))
+  const refreshedLt = await refreshedLookThroughData()
+  const lookThrough = computeLookThrough(positions, new Date(), refreshedLt.updatedAt, refreshedLt.weights)
+  const govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough })
+
+  return { currentValue, allocMap, coneVol, volIsReal: realVol !== null, lastUpdated, govAlignment }
+}
+
+/** Banner presentation derived from real governance state — never a literal. */
+function complianceBanner(gov: { overall: "ok" | "watch" | "breach"; breaches: number; watches: number }) {
+  if (gov.overall === "breach") return {
+    ring: "border-red-500/30 bg-red-500/5 dark:bg-red-500/[0.07] hover:border-red-500/50 hover:bg-red-500/10",
+    chip: "bg-red-500/20", icon: "text-red-600 dark:text-red-400", hover: "group-hover:text-red-600 dark:group-hover:text-red-400",
+    summary: `${gov.breaches} check${gov.breaches !== 1 ? "s" : ""} outside a hard limit`,
+  }
+  if (gov.overall === "watch") return {
+    ring: "border-amber-500/30 bg-amber-500/5 dark:bg-amber-500/[0.07] hover:border-amber-500/50 hover:bg-amber-500/10",
+    chip: "bg-amber-500/20", icon: "text-amber-600 dark:text-amber-400", hover: "group-hover:text-amber-600 dark:group-hover:text-amber-400",
+    summary: `${gov.watches} check${gov.watches !== 1 ? "s" : ""} approaching a soft band`,
+  }
+  return {
+    ring: "border-green-500/30 bg-green-500/5 dark:bg-green-500/[0.07] hover:border-green-500/50 hover:bg-green-500/10",
+    chip: "bg-green-500/20", icon: "text-green-600 dark:text-green-400", hover: "group-hover:text-green-600 dark:group-hover:text-green-400",
+    summary: "All governance rules satisfied",
+  }
 }
 
 // ── SBR forecast helpers ──────────────────────────────────────────────────────
@@ -135,7 +175,7 @@ async function SbrForecast({ userId, userName, isAdmin }: { userId: string; user
 
       {/* Growth assumptions */}
       <div className="rounded-xl border border-border bg-card/50 p-5">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3">Growth rate assumptions</p>
+        <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-3">Growth rate assumptions</p>
         <p className="text-[11px] text-muted-foreground mb-4 leading-relaxed">
           Blended from your actual current holdings (not target weights) &mdash; a drifted portfolio&apos;s projection reflects what you really hold.
         </p>
@@ -146,14 +186,14 @@ async function SbrForecast({ userId, userName, isAdmin }: { userId: string; user
             { label: "Aggressive", rate: d.growthRates.aggressive, color: "text-green-400" },
           ].map(({ label, rate, color }) => (
             <div key={label} className="rounded-lg bg-muted/30 p-3 text-center">
-              <p className="text-[10px] text-muted-foreground mb-1">{label}</p>
+              <p className="text-[11px] text-muted-foreground mb-1">{label}</p>
               <p className={`text-lg font-black tabular-nums ${color}`}>{(rate * 100).toFixed(1)}%</p>
-              <p className="text-[10px] text-muted-foreground">p.a.</p>
+              <p className="text-[11px] text-muted-foreground">p.a.</p>
             </div>
           ))}
         </div>
         <div className="mt-4 pt-3 border-t border-border">
-          <p className="text-[10px] text-muted-foreground leading-relaxed">
+          <p className="text-[11px] text-muted-foreground leading-relaxed">
             Per-fund assumptions: {SBR_FUND_TICKERS.map(t => {
               const r = SBR_ASSET_EXPECTED_RETURNS[t]
               return r ? `${t} ${(r.conservative * 100).toFixed(0)}–${(r.aggressive * 100).toFixed(0)}%` : t
@@ -203,7 +243,8 @@ export default async function Forecast() {
     getForecastData(active.owner.id),
     db.user.findUnique({ where: { id: active.owner.id } }),
   ])
-  const { currentValue, allocMap, coneVol, volIsReal, lastUpdated } = forecast
+  const { currentValue, allocMap, coneVol, volIsReal, lastUpdated, govAlignment } = forecast
+  const banner = complianceBanner(govAlignment)
 
   const MONTHLY_CONTRIBUTION = user?.monthlyContribution ?? 3000
   const ANNUAL_LUMP_SUM = user?.annualLumpSum ?? 20000
@@ -323,15 +364,15 @@ export default async function Forecast() {
       </div>
 
       {/* Compliance status — link to dedicated compliance page */}
-      <Link href="/compliance" className="group flex items-start gap-4 rounded-xl border border-green-500/30 bg-green-500/5 dark:bg-green-500/[0.07] px-5 py-4 mb-6 hover:border-green-500/50 hover:bg-green-500/10 transition-colors">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-500/20 shrink-0 mt-0.5">
-          <ShieldCheck className="h-4 w-4 text-green-600 dark:text-green-400" />
+      <Link href="/compliance" className={`group flex items-start gap-4 rounded-xl border px-5 py-4 mb-6 transition-colors ${banner.ring}`}>
+        <div className={`flex h-8 w-8 items-center justify-center rounded-lg shrink-0 mt-0.5 ${banner.chip}`}>
+          <ShieldCheck className={`h-4 w-4 ${banner.icon}`} />
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-foreground">Portfolio Compliance Status</p>
-          <p className="text-xs text-muted-foreground mt-0.5">All governance rules satisfied · {(rates.base * 100).toFixed(1)}% base growth assumption · {(coneVol * 100).toFixed(0)}% volatility</p>
+          <p className="text-xs text-muted-foreground mt-0.5">{banner.summary} · {(rates.base * 100).toFixed(1)}% base growth assumption · {(coneVol * 100).toFixed(0)}% volatility</p>
         </div>
-        <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-green-600 dark:group-hover:text-green-400 transition-colors shrink-0">View full status →</span>
+        <span className={`text-xs font-semibold text-muted-foreground/60 transition-colors shrink-0 ${banner.hover}`}>View full status →</span>
       </Link>
 
       <ForecastGuide />
@@ -612,17 +653,7 @@ export default async function Forecast() {
         </p>
       </div>
 
-      {/* Compliance status — link to dedicated compliance page */}
-      <Link href="/compliance" className="group flex items-start gap-4 rounded-xl border border-green-500/30 bg-green-500/5 dark:bg-green-500/[0.07] px-5 py-4 mb-6 hover:border-green-500/50 hover:bg-green-500/10 transition-colors">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-500/20 shrink-0 mt-0.5">
-          <ShieldCheck className="h-4 w-4 text-green-600 dark:text-green-400" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-foreground">Portfolio Compliance Status</p>
-          <p className="text-xs text-muted-foreground mt-0.5">All governance rules satisfied · 2045 target {fmtM(base2045)} base case · {(rates.base * 100).toFixed(1)}% p.a. growth assumption</p>
-        </div>
-        <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-green-600 dark:group-hover:text-green-400 transition-colors shrink-0">View full status →</span>
-      </Link>
+      {/* Second identical compliance banner removed — one per page is enough. */}
 
       <ProbabilityEngine
         startValue={currentValue}

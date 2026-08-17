@@ -6,6 +6,9 @@ import { computeLookThrough, worstLookThroughBreach, worstLookThroughApproach, t
 import { refreshedLookThroughData } from "@/lib/look-through-data"
 import { computePortfolioHealth, type PortfolioHealth } from "@/lib/health"
 import { evaluateGovernance, type GovAlignment } from "@/lib/governance-status"
+import { economicSleeveTicker } from "@/lib/instrument-identity"
+import { isActuallyUsSited } from "@/lib/approved-alternatives"
+import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { CORE_DEFAULTS } from "@/lib/core-holdings"
 import { PERIOD_MONTHS, PERIOD_LABEL, formatPeriodLabel, formatGeneratedOn, type ReportPeriod } from "@/lib/reports/pdf-theme"
 import { buildPortfolioTimeline } from "@/lib/portfolio-metrics"
@@ -77,12 +80,26 @@ export async function getAtlasReportData(userId: string, period: ReportPeriod): 
   })
   const sleeved = withDynamicBtcCap(applyEconomicSleeves(rawPositions))
 
+  // Thresholds judge the ECONOMIC SLEEVE, not the single row — mirroring app/page.tsx:116-137.
+  // Judging rows would flag a permanent phantom HARD breach on the empty BTC run-off line,
+  // whose sleeve model deliberately drives target = actual = 0 while its floor is 2%, and
+  // that phantom then feeds driftAlerts and deducts 25 points from portfolio health.
+  const sleeveActualPct = new Map<string, number>()
+  for (const p of sleeved) {
+    const key = economicSleeveTicker(p.ticker)
+    sleeveActualPct.set(key, (sleeveActualPct.get(key) ?? 0) + p.actualPct)
+  }
+
   const positions: AtlasReportPosition[] = sleeved.map((p) => {
-    const ht = HARD_THRESHOLDS[p.ticker]
+    const sleeveKey = economicSleeveTicker(p.ticker)
+    // Only the sleeve's canonical row carries the thresholds; alias/vehicle rows are counted
+    // in the sleeve total above and must not be judged a second time on their own.
+    const ht = p.ticker === sleeveKey ? HARD_THRESHOLDS[p.ticker] : undefined
+    const sleeveNow = sleeveActualPct.get(sleeveKey) ?? p.actualPct
     const drift = p.actualPct - p.targetPct
     // Inclusive (>=/<=) — matches evaluateGovernance/evaluateFundLimits (lib/governance-engine.ts).
-    const overCap = p.hardCapPct !== null && p.actualPct >= p.hardCapPct
-    const isHard = hasBalance && (overCap || (ht?.low !== undefined && p.actualPct <= ht.low) || (ht !== undefined && p.actualPct >= ht.high))
+    const overCap = p.ticker === sleeveKey && p.hardCapPct !== null && sleeveNow >= p.hardCapPct
+    const isHard = hasBalance && (overCap || (ht?.low !== undefined && sleeveNow <= ht.low) || (ht !== undefined && sleeveNow >= ht.high))
     const isSoft = hasBalance && !isHard && Math.abs(drift) > p.toleranceBand
     return {
       ticker: p.ticker, name: p.name, color: p.color, value: p.value,
@@ -147,10 +164,23 @@ export async function getAtlasReportData(userId: string, period: ReportPeriod): 
     activeRules, totalRules, snapshotAgeDays,
   })
 
+  // Article VII's two US-situs estate checks and the external-reserve check only exist when
+  // these arguments are supplied. Previously only the dashboard supplied them — and the
+  // dashboard is the one surface that never renders the check list — so a monitoring alert
+  // the constitution mandates was computed nowhere anyone could see it. The PDF already maps
+  // governance.checks, so passing them here surfaces the rows with no component change.
+  const usdSgdRate = await getCachedUsdSgdRate()
+  const usSitedValueUsd = usdSgdRate > 0
+    ? positions.filter((p) => isActuallyUsSited(p.ticker)).reduce((s, p) => s + p.value / usdSgdRate, 0)
+    : 0
+  const reserveOwner = await db.user.findUnique({ where: { id: userId }, select: { externalReserveSgd: true } })
   const governance = evaluateGovernance({
     positions,
     bufferPct: 0,
     lookThrough,
+    usSitedValueUsd,
+    totalValueUsd: usdSgdRate > 0 ? totalValue / usdSgdRate : undefined,
+    externalReserveSgd: reserveOwner?.externalReserveSgd ?? null,
   })
 
   const ladderInput: PositionInput[] = sleeved.map((p) => ({ ...p }))
@@ -158,6 +188,7 @@ export async function getAtlasReportData(userId: string, period: ReportPeriod): 
     lookThroughHardBreach,
     lookThroughSoftWarning,
     portfolioDrawdownPct,
+    lookThroughEvaluated: true,
   })
 
   const now = new Date()

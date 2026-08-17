@@ -11,7 +11,7 @@ export interface DimensionScore {
   score: number
   label: string
   description: string
-  citation: string    // Art. XXII: cite the governing article for each dimension
+  citation: string    // Art. VI: cite the governing article for each dimension
   status: "excellent" | "good" | "caution" | "critical"
 }
 
@@ -50,7 +50,7 @@ export function computePortfolioHealth({
   activeRules: number
   totalRules: number
   snapshotAgeDays: number
-  // Art. XXII: count of GovernanceLog EXCEPTION_LOGGED entries without a
+  // Art. VI: count of GovernanceLog EXCEPTION_LOGGED entries without a
   // subsequent corrective action for the same ruleId. When provided, this
   // replaces the activeRules/totalRules fallback for the behavioural score.
   uncorrectedViolations?: number
@@ -61,7 +61,7 @@ export function computePortfolioHealth({
     100 - hardBreaches * 20 - softBreaches * 8 - maxDrift * 1.2
   ))
 
-  // ── Behavioural (Art. XII–XIV): only uncorrected violations score ────────
+  // ── Behavioural (Art. V): only uncorrected violations score ────────
   // When uncorrectedViolations is provided (from GovernanceLog), each open
   // exception deducts 20 points. Falls back to activeRules ratio otherwise.
   const behavioural = uncorrectedViolations !== undefined
@@ -76,7 +76,7 @@ export function computePortfolioHealth({
     100 - companyHardBreaches * 15 - sectorHardBreaches * 12 - hardBreaches * 5
   ))
 
-  // ── Freshness (Art. XXII): data freshness / snapshot discipline ──────────
+  // ── Freshness (Art. VI): data freshness / snapshot discipline ──────────
   const execution =
     snapshotAgeDays <= 3  ? 100 :
     snapshotAgeDays <= 7  ? 95  :
@@ -84,7 +84,7 @@ export function computePortfolioHealth({
     snapshotAgeDays <= 30 ? 70  :
     snapshotAgeDays <= 60 ? 45  : 20
 
-  // ── Overall: weighted composite (weights per Art. XXII) ──────────────────
+  // ── Overall: weighted composite (weights per Art. VI) ──────────────────
   const overall = Math.round(
     structural    * 0.40 +
     behavioural   * 0.25 +
@@ -111,7 +111,7 @@ export function computePortfolioHealth({
       score: behavioural,
       label: "Behavioural",
       description: "Governance compliance",
-      citation: "Art. XII–XIV",
+      citation: "Art. V",
       status: dimStatus(behavioural),
     },
     concentration: {
@@ -125,7 +125,7 @@ export function computePortfolioHealth({
       score: execution,
       label: "Freshness",
       description: "Data freshness",
-      citation: "Art. XXII",
+      citation: "Art. VI",
       status: dimStatus(execution),
     },
   }

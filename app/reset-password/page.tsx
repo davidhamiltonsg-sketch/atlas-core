@@ -40,7 +40,7 @@ function ResetPasswordForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="block text-xs font-medium text-muted-foreground mb-1.5">New Password</label>
+        <label htmlFor="password" className="block text-xs font-medium text-muted-foreground mb-1.5">New Password</label>
         <div className="relative">
           <input
             type={showPwd ? "text" : "password"}
@@ -50,7 +50,7 @@ function ResetPasswordForm() {
             autoComplete="new-password"
             className="w-full rounded-lg border border-border bg-background px-3 py-2.5 pr-10 text-sm outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 transition-all"
             placeholder="Min. 8 characters"
-          />
+           id="password"/>
           <button
             type="button"
             onClick={() => setShowPwd(!showPwd)}
@@ -62,7 +62,7 @@ function ResetPasswordForm() {
       </div>
 
       <div>
-        <label className="block text-xs font-medium text-muted-foreground mb-1.5">Confirm New Password</label>
+        <label htmlFor="confirm" className="block text-xs font-medium text-muted-foreground mb-1.5">Confirm New Password</label>
         <input
           type={showPwd ? "text" : "password"}
           name="confirm"
@@ -70,7 +70,7 @@ function ResetPasswordForm() {
           autoComplete="new-password"
           className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 transition-all"
           placeholder="Repeat password"
-        />
+         id="confirm"/>
       </div>
 
       {error && (

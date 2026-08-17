@@ -121,26 +121,26 @@ export function AdminUsersClient({ users: initialUsers, currentUserId }: AdminUs
             <p className="text-xs font-semibold mb-4">Create New User</p>
             <div className="grid sm:grid-cols-2 gap-3 mb-3">
               <div>
-                <label className="block text-[11px] font-medium text-muted-foreground mb-1">Full Name</label>
+                <label htmlFor="name" className="block text-[11px] font-medium text-muted-foreground mb-1">Full Name</label>
                 <input
                   name="name"
                   required
                   className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 transition-all"
                   placeholder="Jane Smith"
-                />
+                 id="name"/>
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-muted-foreground mb-1">Email</label>
+                <label htmlFor="email" className="block text-[11px] font-medium text-muted-foreground mb-1">Email</label>
                 <input
                   name="email"
                   type="email"
                   required
                   className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 transition-all"
                   placeholder="jane@example.com"
-                />
+                 id="email"/>
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-muted-foreground mb-1">Password</label>
+                <label htmlFor="password" className="block text-[11px] font-medium text-muted-foreground mb-1">Password</label>
                 <input
                   name="password"
                   type="password"
@@ -148,14 +148,14 @@ export function AdminUsersClient({ users: initialUsers, currentUserId }: AdminUs
                   minLength={8}
                   className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 transition-all"
                   placeholder="Min. 8 characters"
-                />
+                 id="password"/>
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-muted-foreground mb-1">Role</label>
+                <label htmlFor="role" className="block text-[11px] font-medium text-muted-foreground mb-1">Role</label>
                 <select
                   name="role"
                   className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 transition-all"
-                >
+                 id="role">
                   <option value="user">Standard User</option>
                   <option value="admin">Admin</option>
                 </select>
@@ -204,7 +204,7 @@ export function AdminUsersClient({ users: initialUsers, currentUserId }: AdminUs
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-medium truncate">{u.name}</p>
                     {u.id === currentUserId && (
-                      <span className="text-[10px] bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400 px-1.5 py-0.5 rounded-full font-medium">you</span>
+                      <span className="text-[11px] bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400 px-1.5 py-0.5 rounded-full font-medium">you</span>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground truncate">{u.email}</p>

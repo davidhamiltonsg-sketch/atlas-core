@@ -128,7 +128,12 @@ export async function GET(req: Request) {
 
       // Crash discipline: send the dedicated urgent email once, when the −25% threshold
       // is freshly crossed (the digest keeps reporting it daily while it stays breached).
-      if (digest.drawdownPct !== null && digest.crashNewlyTriggered && emailConfigured()) {
+      // Gated on a LIVE feed. crashNewlyTriggered compares the two most recent snapshot
+      // days; once the feed stalls those two stop advancing, the "freshly crossed" test
+      // stays true, and the urgent crash email re-sends every single day. A stale feed
+      // makes the comparison meaningless anyway — the digest still reports the drawdown.
+      const feedIsLive = digest.snapshotAgeDays !== null && digest.snapshotAgeDays <= 1
+      if (digest.drawdownPct !== null && digest.crashNewlyTriggered && feedIsLive && emailConfigured()) {
         try {
           await sendCrashProtocolEmail(digest.user.email, digest.user.name, digest.drawdownPct)
           emailed = true

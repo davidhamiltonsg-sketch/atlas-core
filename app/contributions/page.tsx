@@ -47,7 +47,7 @@ async function getContributionData(userId: string, constitutionId: string) {
     db.user.findUnique({ where: { id: userId }, select: { monthlyContribution: true } }),
   ])
 
-  // The plan. Atlas: the owner setting is USD (Art. XIII — US$3,000/month + US$20,000 in
+  // The plan. Atlas: the owner setting is USD (Art. III — US$3,000/month + US$20,000 in
   // January; reporting is SGD), converted once at the declared money boundary so it can be
   // compared with the SGD-settled actuals. SBR: the plan is SGD natively — no conversion.
   const planMonthly = owner?.monthlyContribution ?? (isSbr ? SBR_SPEC.monthlyContribution : ATLAS_SPEC.monthlyContribution)
@@ -182,13 +182,13 @@ export default async function ContributionsPage() {
               <CalendarClock className="h-4 w-4 text-muted-foreground" />
               <p className="text-xs text-muted-foreground">Monthly plan</p>
             </div>
-            {/* Atlas plan is USD (Art. XIII); the SGD equivalent uses today's live rate. */}
+            {/* Atlas plan is USD (Art. III); the SGD equivalent uses today's live rate. */}
             <p className="text-2xl font-black tabular-nums">{formatCurrency(d.planMonthly, isSbr ? "SGD" : "USD")}</p>
             {!isSbr && (
-              <p className="text-[10px] text-muted-foreground mt-0.5 tabular-nums">≈ {formatCurrency(d.planMonthlySgd, "SGD")} at {d.usdSgdRate.toFixed(4)}</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">≈ {formatCurrency(d.planMonthlySgd, "SGD")} at {d.usdSgdRate.toFixed(4)}</p>
             )}
             {d.januaryBoost > 0 && (
-              <p className="text-[10px] text-muted-foreground mt-0.5">+ {formatCurrency(d.januaryBoost, "USD")} January boost</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">+ {formatCurrency(d.januaryBoost, "USD")} January boost</p>
             )}
           </div>
           <div className="rounded-xl border border-border bg-card p-4 card-elevated">

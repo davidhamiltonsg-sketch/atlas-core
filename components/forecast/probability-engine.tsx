@@ -139,7 +139,7 @@ export function ProbabilityEngine({
       {/* Controls */}
       <div className="px-5 py-4 border-b border-border grid gap-4 sm:grid-cols-2 lg:grid-cols-4 bg-muted/20">
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
+          <label htmlFor="starting-value-sgd" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
             Starting value (SGD)
           </label>
           <div className="flex items-center gap-2">
@@ -147,7 +147,7 @@ export function ProbabilityEngine({
               type="range" min={0} max={500000} step={5000} value={sv}
               onChange={e => setSv(+e.target.value)}
               className="flex-1 h-1 accent-primary"
-            />
+             id="starting-value-sgd"/>
             <span className="text-sm font-bold tabular-nums w-20 text-right">
               ${(sv / 1000).toFixed(0)}K
             </span>
@@ -155,7 +155,7 @@ export function ProbabilityEngine({
         </div>
 
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
+          <label htmlFor="monthly-contribution-sgd" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
             Monthly contribution (SGD)
           </label>
           <div className="flex gap-1.5 flex-wrap">
@@ -163,7 +163,7 @@ export function ProbabilityEngine({
               <button
                 key={v}
                 onClick={() => setDca(v)}
-                className={`text-[10px] font-bold px-2 py-1 rounded border transition-colors ${
+                className={`text-[11px] font-bold px-2 py-1 rounded border transition-colors ${
                   dca === v
                     ? 'bg-primary text-primary-foreground border-primary'
                     : 'bg-transparent border-border text-muted-foreground hover:border-primary/50'
@@ -177,11 +177,11 @@ export function ProbabilityEngine({
             type="number" value={dca} step={100} min={0}
             onChange={e => setDca(Math.max(0, +e.target.value))}
             className="mt-1.5 w-full rounded border border-border bg-background text-sm px-2 py-1 tabular-nums"
-          />
+           id="monthly-contribution-sgd"/>
         </div>
 
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
+          <label htmlFor="annual-lump-sum-sgd" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
             Annual lump sum (SGD)
           </label>
           <div className="flex gap-1.5 flex-wrap">
@@ -189,7 +189,7 @@ export function ProbabilityEngine({
               <button
                 key={v}
                 onClick={() => setBonus(v)}
-                className={`text-[10px] font-bold px-2 py-1 rounded border transition-colors ${
+                className={`text-[11px] font-bold px-2 py-1 rounded border transition-colors ${
                   bonus === v
                     ? 'bg-primary text-primary-foreground border-primary'
                     : 'bg-transparent border-border text-muted-foreground hover:border-primary/50'
@@ -203,33 +203,33 @@ export function ProbabilityEngine({
             type="number" value={bonus} step={1000} min={0}
             onChange={e => setBonus(Math.max(0, +e.target.value))}
             className="mt-1.5 w-full rounded border border-border bg-background text-sm px-2 py-1 tabular-nums"
-          />
+           id="annual-lump-sum-sgd"/>
         </div>
 
         <div className="flex flex-col gap-2">
           <div>
-            <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
+            <label htmlFor="return-scenario" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
               Return Scenario
             </label>
             <select
               value={scenario}
               onChange={e => setScenario(+e.target.value)}
               className="w-full rounded border border-border bg-background text-sm px-2 py-1"
-            >
+             id="return-scenario">
               {SCENARIOS.map((s, i) => (
                 <option key={i} value={i}>{s.label}</option>
               ))}
             </select>
           </div>
           <div>
-            <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
+            <label htmlFor="simulation-paths" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
               Simulation Paths
             </label>
             <select
               value={nPaths}
               onChange={e => setNPaths(+e.target.value)}
               className="w-full rounded border border-border bg-background text-sm px-2 py-1"
-            >
+             id="simulation-paths">
               <option value={1000}>1,000 (fast preview)</option>
               <option value={3000}>3,000 (default)</option>
               <option value={5000}>5,000 (precise)</option>
@@ -241,7 +241,7 @@ export function ProbabilityEngine({
 
       {/* Fan chart */}
       <div className="px-5 py-4 border-b border-border">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3">
+        <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-3">
           Terminal Wealth Distribution · {NY}-Year Percentile Fan
         </p>
         {!hasRun ? (
@@ -256,7 +256,7 @@ export function ProbabilityEngine({
           />
         )}
         {result && (
-          <div className="mt-3 flex flex-wrap gap-4 text-[10px] text-muted-foreground">
+          <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <span className="inline-block w-4 h-1.5 rounded" style={{ background: '#00d68f', opacity: 0.15 }} />
               P10–P90 range
@@ -282,7 +282,7 @@ export function ProbabilityEngine({
             const colors = ['text-muted-foreground', 'text-amber-400', 'text-blue-400', 'text-green-400', 'text-green-400', 'text-blue-400']
             return (
               <div key={lbl} className="px-3 py-2.5">
-                <p className="text-[9px] uppercase tracking-wider text-muted-foreground">{lbl} · yr 19</p>
+                <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{lbl} · yr 19</p>
                 <p className={`text-sm font-black tabular-nums mt-0.5 ${colors[i]}`}>{formatFanValue(vals[i])}</p>
               </div>
             )
@@ -295,17 +295,21 @@ export function ProbabilityEngine({
         <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border border-b border-border">
           {/* Drawdown table */}
           <div className="p-5 min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
               Maximum Drawdown Risk · Over {NY} Years
             </p>
             <p className="text-[11px] text-muted-foreground mb-3 leading-relaxed">
               P(any peak-to-trough decline exceeds threshold at any point over {NY} years). DCA continues at all tiers per governance.
             </p>
+            {/* Mobile: the blanket 650px min-width below 640px would otherwise clip this
+                table inside the card's overflow-hidden, with no scrollbar — the sibling
+                milestone table already carries this guard. */}
+            <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="text-left pb-1.5 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">Severity</th>
-                  <th className="text-right pb-1.5 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">Probability</th>
+                  <th className="text-left pb-1.5 text-[11px] uppercase tracking-wide text-muted-foreground font-medium">Severity</th>
+                  <th className="text-right pb-1.5 text-[11px] uppercase tracking-wide text-muted-foreground font-medium">Probability</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -313,7 +317,7 @@ export function ProbabilityEngine({
                   <tr key={i}>
                     <td className={`py-2 font-semibold ${DD_CLRS[i]}`}>
                       {DD_LBLS[i]}
-                      <span className="block font-normal text-[10px] text-muted-foreground normal-case mt-0.5">{DD_GOV[i]}</span>
+                      <span className="block font-normal text-[11px] text-muted-foreground normal-case mt-0.5">{DD_GOV[i]}</span>
                     </td>
                     <td className="py-2 text-right align-top">
                       <div className="flex items-center justify-end gap-2">
@@ -333,11 +337,12 @@ export function ProbabilityEngine({
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
 
           {/* Milestone heatmap */}
           <div className="p-5 min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
               Milestone Probability · First-Passage
             </p>
             <p className="text-[11px] text-muted-foreground mb-3 leading-relaxed">
@@ -347,9 +352,9 @@ export function ProbabilityEngine({
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-border">
-                    <th className="text-left pb-1.5 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">Target</th>
+                    <th className="text-left pb-1.5 text-[11px] uppercase tracking-wide text-muted-foreground font-medium">Target</th>
                     {MSY.map(y => (
-                      <th key={y} className="text-center pb-1.5 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">
+                      <th key={y} className="text-center pb-1.5 text-[11px] uppercase tracking-wide text-muted-foreground font-medium">
                         Yr {y}
                       </th>
                     ))}
@@ -382,7 +387,7 @@ export function ProbabilityEngine({
 
       {/* Methodology footnote */}
       <div className="px-5 py-3 bg-muted/20">
-        <p className="text-[10px] text-muted-foreground leading-relaxed">
+        <p className="text-[11px] text-muted-foreground leading-relaxed">
           <strong>Methodology:</strong> GBM with Itô-corrected drift — S(t+Δt) = S(t)·exp[(μ−σ²/2)Δt + σ√Δt·Z], monthly steps.
           Correlated normals via Cholesky decomposition of a planning correlation matrix. Asset weights and expected
           returns are sourced from the Atlas Core constitution&apos;s fund registry; volatility and correlation are separate

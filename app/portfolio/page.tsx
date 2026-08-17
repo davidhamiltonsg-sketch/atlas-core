@@ -503,7 +503,7 @@ export default async function Portfolio() {
           {/* Column headers */}
           <div className="hidden md:grid grid-cols-[44px_1fr_80px_110px_90px_90px_90px_44px] gap-3 px-5 py-2.5 border-b border-border bg-muted/30">
             {["", "Name", "Trend", "Value / P&L", "Actual", "Target", "Drift", ""].map((h, i) => (
-              <span key={i} className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{h}</span>
+              <span key={i} className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{h}</span>
             ))}
           </div>
 
@@ -569,7 +569,7 @@ export default async function Portfolio() {
             </div>
             {/* Actual bar */}
             <div className="mb-1">
-              <span className="text-[10px] text-muted-foreground">Actual</span>
+              <span className="text-[11px] text-muted-foreground">Actual</span>
               <div className="flex h-3 rounded-lg overflow-hidden gap-px bg-muted mt-0.5">
                 {displaySlots.map((h) => (
                   <div
@@ -583,7 +583,7 @@ export default async function Portfolio() {
             </div>
             {/* Target bar */}
             <div className="mb-3">
-              <span className="text-[10px] text-muted-foreground">Target</span>
+              <span className="text-[11px] text-muted-foreground">Target</span>
               <div className="flex h-2 rounded-lg overflow-hidden gap-px bg-muted mt-0.5">
                 {displaySlots.map((h) => (
                   <div
