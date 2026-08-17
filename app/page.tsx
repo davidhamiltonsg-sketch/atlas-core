@@ -321,6 +321,7 @@ async function getDashboardData(userId: string) {
   const ladder = computeLadder(moveInputs, totalValue, {
     market: marketSnapshot.positions,
     lookThroughHardBreach: lookThroughBreach,
+    lookThroughEvaluated: true,
     lookThroughSoftWarning,
     portfolioDrawdownPct,
   })

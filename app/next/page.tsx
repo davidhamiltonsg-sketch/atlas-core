@@ -6,6 +6,8 @@ import { activePortfolioContext } from "@/lib/active-portfolio"
 import { computeNextBestMove, computeMarketAwareDca, type PositionInput, type NextMove, type DcaPlan } from "@/lib/next-best-move"
 import { computeSbrNextMove, computeSbrDca, sbrRoute, sbrLadderStatuses, type SbrPosition, type SbrLadderStepStatus } from "@/lib/sbr-engine"
 import { computeLadder, type LadderInstruction } from "@/lib/ladder"
+import { computeLookThrough, worstLookThroughBreach, worstLookThroughApproach, largestContributor } from "@/lib/look-through"
+import { refreshedLookThroughData } from "@/lib/look-through-data"
 import { SILICON_BRICK_ROAD as SBR } from "@/lib/constitutions"
 import { ATLAS_SPEC, SBR_SPEC } from "@/lib/portfolio-spec"
 import { planWholeSharePurchases, type DcaPrice } from "@/lib/dca-cash-bank"
@@ -90,10 +92,35 @@ async function getNextData(userId: string, constitutionId: string) {
         latestPrice: h.snapshots[0]?.price ?? 0,
       }
     })
-    move = computeNextBestMove(moveInputs, planAmount)
-    dca = computeMarketAwareDca(moveInputs, amountSgd)
+    // Look-through must be evaluated HERE, not just on the dashboard: this is the only
+    // surface that prints every ladder rung, and it hosts the execution-logging button.
+    // Without it, step 1 ("Hard limits and look-through") rendered CLEAR during a live §4
+    // hard breach, because the breach branch in computeNextBestMove was unreachable.
+    const refreshedLt = await refreshedLookThroughData()
+    const lookThrough = computeLookThrough(
+      moveInputs.map((p) => ({ ticker: p.ticker, actualPct: p.actualPct })),
+      new Date(), refreshedLt.updatedAt, refreshedLt.weights,
+    )
+    const ltBreach = worstLookThroughBreach(lookThrough)
+    const lookThroughBreach = ltBreach
+      ? {
+          label: ltBreach.label, pct: ltBreach.pct, hard: ltBreach.hard,
+          trimTicker: largestContributor(
+            ltBreach.key,
+            lookThrough.companies.some((c) => c.key === ltBreach.key) ? "company" : "sector",
+            moveInputs,
+          ),
+        }
+      : undefined
+    const ltApproach = worstLookThroughApproach(lookThrough)
+    const lookThroughSoftWarning = ltApproach
+      ? { label: ltApproach.label, pct: ltApproach.pct, soft: ltApproach.soft }
+      : undefined
+
+    move = computeNextBestMove(moveInputs, planAmount, { lookThroughBreach })
+    dca = computeMarketAwareDca(moveInputs, amountSgd, { lookThroughBreach })
     // Same ladder build as the monthly reminder cron — allocation/drift view, no market overlay.
-    ladder = computeLadder(moveInputs, totalValue, {})
+    ladder = computeLadder(moveInputs, totalValue, { lookThroughHardBreach: lookThroughBreach, lookThroughSoftWarning, lookThroughEvaluated: true })
   }
 
   // Whole-share plan: bank + this month's cash against SGD prices. Snapshot prices are

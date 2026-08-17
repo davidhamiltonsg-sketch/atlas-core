@@ -17,6 +17,14 @@ export interface LadderOptions {
   lookThroughSoftWarning?: { label: string; pct: number; soft: number }
   portfolioDrawdownPct?: number
   drawdownDays?: number
+  /**
+   * Whether the caller actually evaluated §4 look-through. An absent `lookThroughHardBreach`
+   * is ambiguous on its own — it means both "evaluated, no breach" and "never evaluated" —
+   * and rendering the second as CLEAR is how a live hard breach came to display as passing
+   * on /next. Callers that ran computeLookThrough set this; everyone else gets an honest
+   * "not evaluated" rung instead of a green one.
+   */
+  lookThroughEvaluated?: boolean
 }
 export interface LadderInstruction {
   firedStep: number
@@ -55,7 +63,14 @@ export function computeLadder(positions: PositionInput[], _totalValue: number, o
   const firedStep = move.severity === "critical" ? 1 : legacy ? 2 : move.ticker ? 3 : 4
   const steps = labels.map<LadderStep>((label, index) => {
     const step = index + 1
-    if (step < firedStep) return { step, label, status: "passed", reason: "No trigger." }
+    if (step < firedStep) {
+      // Step 1 is only genuinely CLEAR if look-through was actually run. A step that was
+      // never evaluated must never render as passed.
+      if (step === 1 && !opts.lookThroughEvaluated) {
+        return { step, label, status: "not_reached", reason: "Look-through was not evaluated for this view; hard limits shown from ticker-level caps only." }
+      }
+      return { step, label, status: "passed", reason: "No trigger." }
+    }
     if (step === firedStep) return { step, label, status: "fired", reason: move.why }
     return { step, label, status: "not_reached" }
   })

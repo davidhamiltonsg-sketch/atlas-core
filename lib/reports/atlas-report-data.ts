@@ -7,6 +7,8 @@ import { refreshedLookThroughData } from "@/lib/look-through-data"
 import { computePortfolioHealth, type PortfolioHealth } from "@/lib/health"
 import { evaluateGovernance, type GovAlignment } from "@/lib/governance-status"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
+import { isActuallyUsSited } from "@/lib/approved-alternatives"
+import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { CORE_DEFAULTS } from "@/lib/core-holdings"
 import { PERIOD_MONTHS, PERIOD_LABEL, formatPeriodLabel, formatGeneratedOn, type ReportPeriod } from "@/lib/reports/pdf-theme"
 import { buildPortfolioTimeline } from "@/lib/portfolio-metrics"
@@ -162,10 +164,23 @@ export async function getAtlasReportData(userId: string, period: ReportPeriod): 
     activeRules, totalRules, snapshotAgeDays,
   })
 
+  // Article VII's two US-situs estate checks and the external-reserve check only exist when
+  // these arguments are supplied. Previously only the dashboard supplied them — and the
+  // dashboard is the one surface that never renders the check list — so a monitoring alert
+  // the constitution mandates was computed nowhere anyone could see it. The PDF already maps
+  // governance.checks, so passing them here surfaces the rows with no component change.
+  const usdSgdRate = await getCachedUsdSgdRate()
+  const usSitedValueUsd = usdSgdRate > 0
+    ? positions.filter((p) => isActuallyUsSited(p.ticker)).reduce((s, p) => s + p.value / usdSgdRate, 0)
+    : 0
+  const reserveOwner = await db.user.findUnique({ where: { id: userId }, select: { externalReserveSgd: true } })
   const governance = evaluateGovernance({
     positions,
     bufferPct: 0,
     lookThrough,
+    usSitedValueUsd,
+    totalValueUsd: usdSgdRate > 0 ? totalValue / usdSgdRate : undefined,
+    externalReserveSgd: reserveOwner?.externalReserveSgd ?? null,
   })
 
   const ladderInput: PositionInput[] = sleeved.map((p) => ({ ...p }))
@@ -173,6 +188,7 @@ export async function getAtlasReportData(userId: string, period: ReportPeriod): 
     lookThroughHardBreach,
     lookThroughSoftWarning,
     portfolioDrawdownPct,
+    lookThroughEvaluated: true,
   })
 
   const now = new Date()

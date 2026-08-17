@@ -87,7 +87,7 @@ describe("forecast resolves accumulation lines to their sleeve's return assumpti
 })
 
 describe("Article V tiers track CURRENT drawdown, not the historical worst", () => {
-  const tl = (vals: number[]) => vals.map((v, i) => ({ date: new Date(2020, 0, i + 1), value: v }))
+  const tl = (vals: number[]) => vals.map((v, i) => ({ date: `2020-01-${String(i + 1).padStart(2, "0")}`, value: v }))
 
   it("reports no active tier at a fresh high after a deep past drawdown", () => {
     const t = tl([100, 120, 78, 150])

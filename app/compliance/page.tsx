@@ -17,6 +17,8 @@ import { blendedGrowthRates, projectPortfolio } from "@/lib/forecast"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { formatCurrency } from "@/lib/utils"
 import { buildPortfolioTimeline, annualisedVolatility, maxDrawdown, currentDrawdown } from "@/lib/portfolio-metrics"
+import { isActuallyUsSited } from "@/lib/approved-alternatives"
+import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { SBR_SPEC } from "@/lib/portfolio-spec"
 import { applyEconomicSleeves } from "@/lib/next-best-move"
 import { computeLookThrough } from "@/lib/look-through"
@@ -151,7 +153,18 @@ export default async function CompliancePage() {
     }))
     const refreshedLt = await refreshedLookThroughData()
     const lookThrough = computeLookThrough(positions, new Date(), refreshedLt.updatedAt, refreshedLt.weights)
-    govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough, externalReserveSgd: user?.externalReserveSgd ?? null })
+    // Supply the US-situs values so Article VII's estate checks materialise here too —
+    // this is the page that now renders the check list.
+    const usdSgdRateForGov = await getCachedUsdSgdRate()
+    const usSitedValueUsd = usdSgdRateForGov > 0
+      ? holdings.filter((h) => isActuallyUsSited(h.ticker)).reduce((s, h) => s + (h.snapshots[0]?.value ?? 0) / usdSgdRateForGov, 0)
+      : 0
+    govAlignment = evaluateGovernance({
+      positions, bufferPct: 0, lookThrough,
+      usSitedValueUsd,
+      totalValueUsd: usdSgdRateForGov > 0 ? totalValue / usdSgdRateForGov : undefined,
+      externalReserveSgd: user?.externalReserveSgd ?? null,
+    })
     concentrationPct = Math.max(lookThrough.companies[0]?.pct ?? 0, lookThrough.sectors[0]?.pct ?? 0) / 100
   }
   const overallAlign = govAlignment.overall
@@ -323,6 +336,25 @@ export default async function CompliancePage() {
               <span>The target is the destination; the soft band routes contributions; the hard boundary forces review.</span>
             </header>
             <div>{c.funds.map(f => <article key={f.ticker}><div><b>{f.ticker}</b><span>{f.role}</span></div><strong>{f.target}%</strong><div className="band-track"><i style={{ left: `${Math.max(0, f.rangeLow)}%`, width: `${Math.max(1, f.rangeHigh - f.rangeLow)}%` }} /><em style={{ left: `${f.target}%` }} /></div><small>Soft {f.rangeLow}–{f.rangeHigh}% · hard {f.floor ?? 0}–{f.hardCap ?? "—"}%</small></article>)}</div>
+          </section>
+
+          {/* The page computed every governance check and rendered none of them, while its own
+              summary line pointed the reader at "checks below". This is that list. */}
+          <section className="rule-register" aria-labelledby="live-checks-title">
+            <div className="rule-category">
+              <i>✓</i>
+              <h3 id="live-checks-title">Live governance checks</h3>
+              <span>{govAlignment.breaches ? `${govAlignment.breaches} outside a hard limit` : govAlignment.watches ? `${govAlignment.watches} approaching a soft band` : "All checks satisfied"}</span>
+            </div>
+            <div className="rule-grid">
+              {govAlignment.checks.map((check) => (
+                <article key={check.id}>
+                  <span>{check.status === "ok" ? "OK" : check.status === "watch" ? "WATCH" : "BREACH"}</span>
+                  <h4>{check.label}</h4>
+                  <dl><div><dt>Status</dt><dd>{check.detail}</dd></div></dl>
+                </article>
+              ))}
+            </div>
           </section>
 
           <section className="rule-register">

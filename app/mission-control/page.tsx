@@ -268,6 +268,7 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
       market: marketPositions,
       lookThroughHardBreach: lookThroughBreach,
       lookThroughSoftWarning,
+      lookThroughEvaluated: true,
     })
 
     // Forecast
