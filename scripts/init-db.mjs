@@ -185,13 +185,16 @@ async function main() {
     VALUES (?, ?, ?, ?, 'admin', ?, ?)
   `).run(adminId, adminEmail, adminName, passwordHash, now, now)
 
-  // Atlas Core Constitution v10.4 targets. New databases begin empty; live values arrive from IBKR.
+  // Atlas Core Constitution v11.0 targets — keep in lockstep with lib/portfolio-spec.ts
+  // (ensureCoreHoldings self-heals from the spec at runtime; this seed must not fight it).
+  // New databases begin empty; live values arrive from IBKR.
   const holdings = [
-    { ticker: "VWRA", name: "Vanguard FTSE All-World UCITS ETF Acc", targetPct: 70, hardCapPct: 80, toleranceBand: 5, color: "#6366f1", units: 0, price: 0, value: 0 },
-    { ticker: "EQAC", name: "Invesco EQQQ Nasdaq-100 UCITS ETF Acc", targetPct: 10, hardCapPct: 15, toleranceBand: 2.5, color: "#8b5cf6", units: 0, price: 0, value: 0 },
-    { ticker: "SMH", name: "VanEck Semiconductor UCITS ETF IE00BMC38736", targetPct: 5, hardCapPct: 10, toleranceBand: 1.25, color: "#a78bfa", units: 0, price: 0, value: 0 },
-    { ticker: "BTC", name: "Bitcoin sleeve — IBIT", targetPct: 5, hardCapPct: 8, toleranceBand: 1.25, color: "#f59e0b", units: 0, price: 0, value: 0 },
-    { ticker: "DBMFE", name: "iMGP DBi Managed Futures Fund R EUR UCITS ETF", targetPct: 10, hardCapPct: 15, toleranceBand: 2.5, color: "#10b981", units: 0, price: 0, value: 0 },
+    { ticker: "VWRA", name: "Vanguard FTSE All-World UCITS ETF Acc", targetPct: 60.2, hardCapPct: 70, toleranceBand: 5, color: "#7c3aed", units: 0, price: 0, value: 0 },
+    { ticker: "SMH", name: "VanEck Semiconductor UCITS ETF IE00BMC38736", targetPct: 13.1, hardCapPct: 18, toleranceBand: 3, color: "#c026d3", units: 0, price: 0, value: 0 },
+    { ticker: "VFEM", name: "Vanguard FTSE Emerging Markets UCITS ETF (USD Dist)", targetPct: 12.1, hardCapPct: 18, toleranceBand: 3, color: "#8b5cf6", units: 0, price: 0, value: 0 },
+    { ticker: "MMLP", name: "HANetf Alerian Midstream Energy Dividend UCITS ETF", targetPct: 4, hardCapPct: 8, toleranceBand: 1.5, color: "#0d9488", units: 0, price: 0, value: 0 },
+    { ticker: "BTC", name: "Bitcoin sleeve — IBIT", targetPct: 5.6, hardCapPct: 8, toleranceBand: 1.5, color: "#f59e0b", units: 0, price: 0, value: 0 },
+    { ticker: "V", name: "Visa Inc. Class A", targetPct: 5, hardCapPct: 6, toleranceBand: 1, color: "#db2777", units: 0, price: 0, value: 0 },
   ]
 
   for (const h of holdings) {
@@ -207,20 +210,20 @@ async function main() {
     `).run(sId, hId, h.units, h.price, h.value, now, now)
   }
 
-  // Governance rules derived from Atlas Core Constitution v10.4.
+  // Governance rules derived from Atlas Core Constitution v11.0.
   const rules = [
-    ["Constitutional holdings", "VWRA 70%, EQAC 10%, SMH 5%, Bitcoin through IBIT 5%, DBMFE managed futures 10%.", "Portfolio"],
+    ["Constitutional holdings", "VWRA 60.2%, SMH 13.1%, VFEM 12.1%, MMLP 4%, Bitcoin through IBIT 5.6%, Visa 5%.", "Portfolio"],
     ["Contribution-first rebalancing", "Route settled cash to the furthest-underweight eligible holding; sell only for a hard breach or approved legacy migration.", "Rebalancing"],
     ["Whole-share DCA bank", "Reserve commission, buy whole shares, and carry unused proceeds into the next contribution cycle.", "Rebalancing"],
-    ["Combined growth-satellite limit", "EQAC plus SMH: 18.75% watch and 25% hard review. Look-through limits remain controlling.", "Overlap & Concentration"],
+    ["Combined growth-satellite limit", "SMH plus VFEM: 22% watch and 30% hard review. Look-through limits remain controlling.", "Overlap & Concentration"],
     ["Look-through limits", "Refresh company, sector, industry, asset and country sources quarterly. Look-through limits override ticker-level comfort.", "Overlap & Concentration"],
     ["Rebalancing Priority Order", "Step 1: redirect contributions. Step 2: pause accumulation in overweight. Step 3: selective trimming only at hard thresholds. Step 4: avoid wholesale redesign.", "Rebalancing"],
     ["Review cadence", "Monthly reconciliation and DCA; quarterly source refresh; annual constitutional review.", "Rebalancing"],
     ["Market Timing Ban", "No tactical allocation shifts based on headlines, elections, macro predictions, or short-term underperformance.", "Behavioural Guards"],
-    ["Panic Selling Prohibition", "No sells during drawdowns without a 48-hour cooling-off period and a rule-based justification.", "Behavioural Guards"],
+    ["Panic Selling Prohibition", "No sells during drawdowns without a 72-hour cooling-off period and a rule-based justification.", "Behavioural Guards"],
     ["Redesign Moratorium", "No structural portfolio changes within 90 days of the last structural change.", "Behavioural Guards"],
     ["Approved Reasons for Strategy Changes", "Allowed: major life changes, retirement horizon changes, liquidity requirements. NOT allowed: headlines, boredom, temporary underperformance.", "Behavioural Guards"],
-    ["Market Crash Protocol", "Drawdown >10%: normal, continue. >25%: maintain schedule; check monthly only. >40%: do not open portfolio more than monthly; do not sell.", "Behavioural Guards"],
+    ["Market Crash Protocol", ">10%: normal, continue the contribution engine. >20%: reinforce, don't react — re-read Article II.I; no discretionary sales. >30%: reduce checks to monthly; the deficit-routing rule is doing the buying. >40%: monthly checks only; no sale is authorised absent a documented broken-thesis finding.", "Behavioural Guards"],
     ["Manual Execution Only", "All trades require manual execution within approved dealing windows and employer pre-approval where required by firm policy.", "Compliance"],
     ["Monthly Execution Cadence", "Monthly workflow: confirm window, review allocation, check concentration, generate contribution plan, execute manually, log transaction.", "Compliance"],
     ["Emergency Reserve Rule", "Maintain adequate emergency reserves outside the investment portfolio at all times. No withdrawals before 2045 except in documented extraordinary circumstances.", "Compliance"],

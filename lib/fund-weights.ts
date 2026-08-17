@@ -28,6 +28,14 @@ export const FUND_COMPANY_WEIGHTS: Record<string, Record<string, number>> = {
   BTC:  {},
   DBMFE: {},
   IBIT: {},
+  // v11 additions. VFEM: no governed mega-cap overlap (TSMC sits in its index family via
+  // Taiwan — reflected below). MMLP: ~19 midstream names, none in the governed mega-cap
+  // list; its capped largest holding contributes <0.6% of NAV at the 4% target (Art. IV,
+  // look-through gap closed). V: a single stock — it IS its own 100% "holding"; tracked
+  // through the dedicated Visa company cap in lib/look-through.ts, not the mega-cap rows.
+  VFEM: { Nvidia: 0.0, Microsoft: 0.0, Apple: 0.0, Amazon: 0.0, Meta: 0.0, Alphabet: 0.0, Broadcom: 0.0, TSMC: 9.5 },
+  MMLP: {},
+  V:    { Visa: 100 },
 }
 
 // Approximate sector / geography make-up of each ETF (% of the ETF). "digital" is
@@ -42,6 +50,14 @@ export const FUND_SECTOR_WEIGHTS: Record<string, { semiconductor: number; digita
   BTC:  { semiconductor: 0,   digital: 0,    us: 0,   ai: 0 },
   DBMFE:{ semiconductor: 0,   digital: 0,    us: 0,   ai: 0 },
   IBIT: { semiconductor: 0,   digital: 0,    us: 0,   ai: 0 },
+  // VFEM: FTSE Emerging index — technology ~24% (TSMC-heavy), semis ~11%, zero US.
+  // MMLP: energy infrastructure — contributes ZERO to IT/semiconductor buckets (Art. IV);
+  // its US weight reflects the fund's US/Canada midstream split (~85% US).
+  // V: GICS Financials (Transaction & Payment Processing) — NOT information technology,
+  // despite the payments-technology narrative (Art. IV, v11).
+  VFEM: { semiconductor: 11,  digital: 24,   us: 0,   ai: 8 },
+  MMLP: { semiconductor: 0,   digital: 0,    us: 85,  ai: 0 },
+  V:    { semiconductor: 0,   digital: 0,    us: 100, ai: 0 },
 }
 
 // Geographic make-up of each ETF (% of the ETF): US / Intl-Developed / Emerging / Crypto.
@@ -54,4 +70,7 @@ export const FUND_GEO_WEIGHTS: Record<string, { us: number; intlDev: number; eme
   BTC:  { us: 0,   intlDev: 0,  emerging: 0,   crypto: 100 },
   DBMFE:{ us: 0,   intlDev: 0,  emerging: 0,   crypto: 0 },
   IBIT: { us: 0,   intlDev: 0,  emerging: 0,   crypto: 100 },
+  VFEM: { us: 0,   intlDev: 0,  emerging: 100, crypto: 0 },
+  MMLP: { us: 85,  intlDev: 15, emerging: 0,   crypto: 0 },
+  V:    { us: 100, intlDev: 0,  emerging: 0,   crypto: 0 },
 }

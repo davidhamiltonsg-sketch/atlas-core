@@ -3,10 +3,13 @@ import { redirect } from "next/navigation"
 import { ArrowDown, Download, ShieldCheck } from "lucide-react"
 import { Shell } from "@/components/shell"
 import { db } from "@/lib/db"
+import { ensureRuntimeSchema } from "@/lib/db-schema-guard"
 import { getSession } from "@/lib/session"
 import { getConstitution } from "@/lib/constitutions"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { governanceRules } from "@/lib/governance-rules"
+import { DRAWDOWN_TIERS, drawdownTier } from "@/lib/drawdown-protocol"
+import { thesisHealthChecklists } from "@/lib/thesis-health"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
 import { ThresholdGauge, type ThresholdGaugeRow } from "@/components/governance/threshold-gauge"
 import { GovernanceComplianceDashboard } from "@/components/dashboard/governance-compliance-dashboard"
@@ -89,6 +92,7 @@ export default async function CompliancePage() {
   }))
 
   // Compliance indicators based on actual portfolio data
+  await ensureRuntimeSchema()
   const user = await db.user.findUnique({
     where: { id: active.owner.id },
     select: {
@@ -96,6 +100,7 @@ export default async function CompliancePage() {
       annualLumpSum: true,
       contributionGrowthRate: true,
       riskFreeRate: true,
+      externalReserveSgd: true,
     }
   })
 
@@ -142,7 +147,7 @@ export default async function CompliancePage() {
     }))
     const refreshedLt = await refreshedLookThroughData()
     const lookThrough = computeLookThrough(positions, new Date(), refreshedLt.updatedAt, refreshedLt.weights)
-    govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough })
+    govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough, externalReserveSgd: user?.externalReserveSgd ?? null })
     concentrationPct = Math.max(lookThrough.companies[0]?.pct ?? 0, lookThrough.sectors[0]?.pct ?? 0) / 100
   }
   const overallAlign = govAlignment.overall
@@ -310,7 +315,7 @@ export default async function CompliancePage() {
           <section className="governance-allocation">
             <header>
               <p>APPROVED ARCHITECTURE</p>
-              <h2>Five sleeves. Explicit bands. No hidden sixth idea.</h2>
+              <h2>Six sleeves — including one deliberate, hard-bounded single-stock exception. Explicit bands. No hidden seventh idea.</h2>
               <span>The target is the destination; the soft band routes contributions; the hard boundary forces review.</span>
             </header>
             <div>{c.funds.map(f => <article key={f.ticker}><div><b>{f.ticker}</b><span>{f.role}</span></div><strong>{f.target}%</strong><div className="band-track"><i style={{ left: `${Math.max(0, f.rangeLow)}%`, width: `${Math.max(1, f.rangeHigh - f.rangeLow)}%` }} /><em style={{ left: `${f.target}%` }} /></div><small>Soft {f.rangeLow}–{f.rangeHigh}% · hard {f.floor ?? 0}–{f.hardCap ?? "—"}%</small></article>)}</div>
@@ -328,6 +333,18 @@ export default async function CompliancePage() {
             <div>{categories.map((category, categoryIndex) => <section key={category}><div className="rule-category"><i>{String(categoryIndex + 1).padStart(2, "0")}</i><h3>{category}</h3><span>{rules.filter(r => r.category === category).length} rule{rules.filter(r => r.category === category).length === 1 ? "" : "s"}</span></div><div className="rule-grid">{rules.filter(r => r.category === category).map((r, i) => <article key={r.id} id={`rule-${r.id}`}><span>{String(categoryIndex + 1).padStart(2, "0")}.{String(i + 1).padStart(2, "0")}</span><h4>{r.title}</h4><dl><div><dt>Rule</dt><dd>{r.rule}</dd></div><div><dt>Why</dt><dd>{r.why}</dd></div><div><dt>Application response</dt><dd>{r.appAction}</dd></div></dl></article>)}</div></section>)}</div>
           </section>
 
+          {!sbr && (() => { const activeTier = drawdownTier(drawdown === null ? null : -drawdown * 100); return <>
+          <section className="rule-register" aria-labelledby="drawdown-protocol-title">
+            <div className="rule-category"><i>V</i><h3 id="drawdown-protocol-title">Drawdown behaviour protocol (Article V)</h3><span>{activeTier ? `Active: ${activeTier.label}` : "No tier active — drawdown inside 10%"}</span></div>
+            <div className="rule-grid">{DRAWDOWN_TIERS.map((t) => <article key={t.thresholdPct} style={activeTier?.thresholdPct === t.thresholdPct ? { outline: "2px solid hsl(var(--primary))" } : undefined}><span>{t.thresholdPct}%</span><h4>{t.label}</h4><dl><div><dt>Mandate</dt><dd>{t.mandate}</dd></div></dl></article>)}</div>
+            <p style={{ fontSize: 12, opacity: 0.75, marginTop: 10 }}>Depth mandates behaviour, never a sale. Calibration: a replayed 2022-style shock lands at ~−30% and a COVID-style crash at ~−33% for this target on real weekly closes (Article IX).</p>
+          </section>
+          <section className="rule-register" aria-labelledby="thesis-health-title">
+            <div className="rule-category"><i>X.6</i><h3 id="thesis-health-title">Thesis health score — Bitcoin &amp; Visa</h3><span>Annual Review checklist · runnable ad-hoc</span></div>
+            <div>{thesisHealthChecklists().map((cl) => <section key={cl.ticker}><h4 style={{ margin: "14px 0 4px" }}>{cl.position}</h4><p style={{ fontSize: 12, opacity: 0.75, margin: "0 0 8px" }}>{cl.standard}</p><div className="rule-grid">{cl.items.map((item, i) => <article key={item.id}><span>{cl.ticker}.{i + 1}</span><h4>{item.question}</h4>{item.measured && <dl><div><dt>App-measured</dt><dd>{item.measured}</dd></div></dl>}</article>)}</div></section>)}</div>
+            <p style={{ fontSize: 12, opacity: 0.75, marginTop: 10 }}>The app pre-fills what it can measure; the owner answers and logs the outcome. Re-underwrite, not just re-price (Article VI).</p>
+          </section>
+          </> })()}
           <section className="review-rhythm">{[["Monthly", "Reconcile", "Holdings, executions, cash, dividends, fees, FX and residual cash bank."], ["Quarterly", "Look underneath", "Refresh official sources and review bands, overlap and classification."], ["Annually", "Check the destination", "Review purpose, liquidity, instruments, beneficiaries, tax and legal changes."]].map(([when, title, text]) => <article key={when}><span>{when}</span><h2>{title}</h2><p>{text}</p></article>)}</section>
 
           <section className="rule-register">

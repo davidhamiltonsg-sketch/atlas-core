@@ -31,6 +31,9 @@ export interface AtlasFundSpec {
   isin?: string
   cusip?: string
   exchange?: string
+  /** Permanently US-sited for estate-tax purposes (v11 Art. VII) — no UCITS wrapper exists
+   *  for this exposure, so it is a standing, accepted exception rather than a migration item. */
+  usSitus?: boolean
 }
 
 export interface SbrFundSpec {
@@ -54,24 +57,44 @@ export const ATLAS_SPEC = {
   annualJanuaryBoost: 20000,
   horizonYear: 2045,
   forecastBenchmarksAsOf: "Jun 2026",
+  // v11.0 (2026-08 amendment): EQAC and DBMFE retired; VFEM, MMLP and Visa admitted.
+  // Soft bands in the constitution are mildly asymmetric (e.g. MMLP 3–6 around a 4 target);
+  // the engine's `band` is a symmetric ± tolerance, so each band below is the closest
+  // symmetric fit to the written soft band — the hard floor/cap pairs are exact.
   funds: [
-    { ticker: "VWRA", target: 70, band: 5, hardFloor: null, hardCap: 80, isin: "IE00BK5BQT80", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.085, aggressive: 0.12 } },
-    { ticker: "EQAC", target: 10, band: 2.5, hardFloor: 5, hardCap: 15, driftLow: 5, isin: "IE00BFZXGZ54", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.105, aggressive: 0.15 } },
-    { ticker: "SMH", target: 5, band: 1.25, hardFloor: 2, hardCap: 10, driftLow: 2, isin: "IE00BMC38736", exchange: "LSE", expectedReturn: { conservative: 0.04, base: 0.115, aggressive: 0.18 } },
+    { ticker: "VWRA", target: 60.2, band: 5, hardFloor: 55, hardCap: 70, driftLow: 55, isin: "IE00BK5BQT80", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.085, aggressive: 0.12 } },
+    { ticker: "SMH", target: 13.1, band: 3, hardFloor: 8, hardCap: 18, driftLow: 8, isin: "IE00BMC38736", exchange: "LSE", expectedReturn: { conservative: 0.04, base: 0.115, aggressive: 0.18 } },
+    // VFEM is the Irish-domiciled successor to legacy VWO (same Vanguard FTSE EM index
+    // family) — reinstated as a permanent EM satellite, not a migration remnant (Art. VII).
+    { ticker: "VFEM", target: 12.1, band: 3, hardFloor: 6, hardCap: 18, driftLow: 6, isin: "IE00B3VVMM84", exchange: "LSE", expectedReturn: { conservative: 0.02, base: 0.09, aggressive: 0.14 } },
+    // MMLP (HANetf Alerian Midstream Energy Dividend UCITS) inherits DBMFE's diversifier
+    // role — deliberately small: the midstream sector's real 2020 drawdown was ~-54% weekly
+    // (-70% daily) despite its low calm-market correlation (Art. IX).
+    { ticker: "MMLP", target: 4, band: 1.5, hardFloor: null, hardCap: 8, isin: "IE00BKPTXQ89", exchange: "LSE", expectedReturn: { conservative: 0.01, base: 0.07, aggressive: 0.11 } },
     // hardCap here is the "normal"-phase baseline only — Article II's halving-cycle overlay
     // (lib/bitcoin-cycle.ts) live-overrides it to 10 (post-halving bull) or 6 (bear) at every
     // governance and routing call site; never read this field directly for BTC.
-    { ticker: "BTC", target: 5, band: 1.25, hardFloor: 2, hardCap: 8, driftLow: 2, cusip: "46438F101", exchange: "NASDAQ", expectedReturn: { conservative: -0.10, base: 0.12, aggressive: 0.25 } },
-    { ticker: "DBMFE", target: 10, band: 2.5, hardFloor: 5, hardCap: 15, driftLow: 5, isin: "LU2951555403", exchange: "EURONEXT PARIS", expectedReturn: { conservative: 0.00, base: 0.06, aggressive: 0.10 } },
+    { ticker: "BTC", target: 5.6, band: 1.5, hardFloor: 2, hardCap: 8, driftLow: 2, cusip: "46438F101", exchange: "NASDAQ", usSitus: true, expectedReturn: { conservative: -0.10, base: 0.12, aggressive: 0.25 } },
+    // Visa — the first (and only) direct single-stock position. The proposal's row (soft
+    // band 4-6 with a hard cap AT the 5 target) is internally contradictory — a soft band
+    // cannot extend above the hard cap, and at-cap-equals-breach boundary semantics would
+    // flag a permanent breach at target. Implemented as the coherent reading: hard review
+    // at 6 (the soft-band top); contribution-first routing already never BUYS V above its
+    // 5 target, which is the "no size drift" the rule is actually after. Flagged in the
+    // amendment PR for the owner to ratify or tighten.
+    { ticker: "V", target: 5, band: 1, hardFloor: null, hardCap: 6, cusip: "92826C839", exchange: "NYSE", usSitus: true, expectedReturn: { conservative: 0.03, base: 0.10, aggressive: 0.14 } },
   ] as AtlasFundSpec[],
-  combinedTech: { tickers: ["EQAC", "SMH"], soft: 18.75, hard: 25 },
-  combinedSatellites: { tickers: ["EQAC", "SMH", "BTC"], hard: 28 },
+  // v11: the combined ceiling now governs SMH + VFEM (measured 0.74 correlated on
+  // synchronized weekly closes — the highest pair in the book), successor to EQAC + SMH.
+  combinedTech: { tickers: ["SMH", "VFEM"], soft: 22, hard: 30 },
   // §4 look-through sector caps (soft, hard).
+  // v11 Article IV governs exactly four measures (company, IT, semis, US) plus the
+  // unclassified/staleness gates. The former "ai" cap had no constitutional basis and
+  // duplicated the IT thresholds — retired; the underlying data column remains available.
   lookThroughSectors: {
     semiconductor: { soft: 25, hard: 30 },
     digital:       { soft: 45, hard: 50 },
     us:            { soft: 70, hard: 75 },
-    ai:            { soft: 45, hard: 50 },
   },
 } as const
 

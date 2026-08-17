@@ -8,7 +8,8 @@
 //   • app/api/cron/daily      — automatic daily refresh, so §4 concentration
 //     estimates track the funds' real rebalances instead of hand-typed tables
 //
-// Only GOVERNED funds are refreshed (Atlas: VWRA/EQAC/SMH/BTC/DBMFE; SBR adds
+// Only GOVERNED funds are refreshed (Atlas v11: VWRA/SMH/VFEM/MMLP/BTC/V, plus
+// the retiring EQAC/DBMFE while SBR still governs them; SBR adds
 // A35). Retired tickers (IMID, IWQU, IB01…) are deliberately absent: their DB
 // rows go stale and the freshness logic correctly ignores funds nobody holds.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -290,6 +291,12 @@ const SOURCES = [
   { ticker: "VWRA", yahoo: "VWRA.L", source: "https://www.vanguard.co.uk/professional/product/etf/equity/9679/ftse-all-world-ucits-etf-usd-accumulating", preset: null },
   { ticker: "EQAC", yahoo: "EQAC.L", source: "https://www.invesco.com/uk/en/financial-products/etfs/invesco-eqqq-nasdaq-100-ucits-etf-acc.html", preset: null },
   { ticker: "SMH", yahoo: "SMH.L", source: "https://www.vaneck.com/uk/en/semiconductor-etf", preset: null },
+  // v11 additions. VFEM/MMLP refresh from their LSE Yahoo lines like the other UCITS funds.
+  { ticker: "VFEM", yahoo: "VFEM.L", source: "https://www.vanguard.co.uk/professional/product/etf/equity/9507/ftse-emerging-markets-ucits-etf-usd-distributing", preset: null },
+  { ticker: "MMLP", yahoo: "MMLP.L", source: "https://hanetf.com/fund/mmlp-midstream-energy-etf/", preset: null },
+  // Visa is a single stock: its composition is itself, permanently — GICS Financials
+  // (Transaction & Payment Processing), NOT information technology (v11 Art. IV/X.1).
+  { ticker: "V", yahoo: null, source: "https://investor.visa.com", preset: "single_stock_financials" },
   { ticker: "BTC", yahoo: null, source: "https://bitcoin.org/bitcoin.pdf", preset: "crypto" },
   { ticker: "DBMFE", yahoo: null, source: "https://imgp.com/product/imgp-dbi-managed-futures-fund-r-eur-hedged/", preset: "managed_futures" },
   // SBR-only SGD bond anchor. iBoxx ABF Singapore Bond Index: SGD government and
@@ -328,6 +335,12 @@ export async function refreshEtfLookThrough(): Promise<LookThroughRefreshResult>
           companyWeights: {},
           sectorWeights: { semiconductor: 0, digital: 0, us: 0, ai: 0 },
           geoWeights: { us: 0, intlDev: 0, emerging: 0, crypto: 0 },
+        }
+      } else if (preset === "single_stock_financials") {
+        data = {
+          companyWeights: { Visa: 100 },
+          sectorWeights: { semiconductor: 0, digital: 0, us: 100, ai: 0 },
+          geoWeights: { us: 100, intlDev: 0, emerging: 0, crypto: 0 },
         }
       } else if (preset === "sgd_bonds") {
         data = {

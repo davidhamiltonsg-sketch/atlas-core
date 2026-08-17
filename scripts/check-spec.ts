@@ -14,6 +14,8 @@ import { TICKER_TARGETS, HARD_THRESHOLDS, COMBINED_TECH_RULE, DCA_PARAMS } from 
 import { LOOKTHROUGH_SECTOR_CAPS } from "../lib/look-through"
 import { CORE_DEFAULTS } from "../lib/core-holdings"
 import { SILICON_BRICK_ROAD as SBR, ATLAS_CORE } from "../lib/constitutions"
+import { grossEstateTax, nraEstateTax, NRA_UNIFIED_CREDIT_USD } from "../lib/us-estate-tax"
+import { OPERATING_ASSUMPTIONS } from "../lib/constants"
 
 let failures = 0
 let passes = 0
@@ -43,7 +45,10 @@ eq("Atlas registry tickers", ATLAS_CORE.funds.map(f => f.ticker), ATLAS_SPEC.fun
 for (const f of ATLAS_SPEC.funds) {
   const r = ATLAS_CORE.funds.find(x => x.ticker === f.ticker)
   eq(`Atlas ${f.ticker} registry`, [r?.target, r?.rangeLow, r?.rangeHigh, r?.hardCap, r?.floor ?? null], [f.target, f.target-f.band, f.target+f.band, f.hardCap, f.hardFloor ?? null])
-  eq(`Atlas ${f.ticker} identity`, [f.isin ?? null, f.cusip ?? null], [f.ticker === "BTC" ? null : ({VWRA:"IE00BK5BQT80",EQAC:"IE00BFZXGZ54",SMH:"IE00BMC38736",DBMFE:"LU2951555403"} as Record<string,string>)[f.ticker], f.ticker === "BTC" ? "46438F101" : null])
+  eq(`Atlas ${f.ticker} identity`, [f.isin ?? null, f.cusip ?? null], [
+    ({VWRA:"IE00BK5BQT80",SMH:"IE00BMC38736",VFEM:"IE00B3VVMM84",MMLP:"IE00BKPTXQ89"} as Record<string,string>)[f.ticker] ?? null,
+    ({BTC:"46438F101",V:"92826C839"} as Record<string,string>)[f.ticker] ?? null,
+  ])
 }
 eq("combined tech soft", COMBINED_TECH_RULE.softCeiling, ATLAS_SPEC.combinedTech.soft)
 eq("combined tech hard", COMBINED_TECH_RULE.hardCeiling, ATLAS_SPEC.combinedTech.hard)
@@ -55,6 +60,16 @@ eq("Atlas horizon", DCA_PARAMS.horizonYear, ATLAS_SPEC.horizonYear)
 for (const [k, v] of Object.entries(ATLAS_SPEC.lookThroughSectors)) {
   eq(`look-through ${k}`, [LOOKTHROUGH_SECTOR_CAPS[k]?.soft, LOOKTHROUGH_SECTOR_CAPS[k]?.hard], [v.soft, v.hard])
 }
+
+// ── Article VII: the estate-tax table must stay self-consistent ───────────────
+// The exemption equivalent is a DERIVED property of the §2001(c) table plus the credit,
+// never an independent number: gross tax on exactly $60,000 must equal the $13,000 credit,
+// so tax payable at the exemption is exactly zero. If either drifts, this fails.
+console.log("\nArticle VII — US estate tax table")
+eq("gross tax at the exemption equals the credit", grossEstateTax(OPERATING_ASSUMPTIONS.usNonresidentAlienExemptionUsd), NRA_UNIFIED_CREDIT_USD)
+eq("tax payable at the exemption is zero", nraEstateTax(OPERATING_ASSUMPTIONS.usNonresidentAlienExemptionUsd), 0)
+eq("tax payable below the exemption is zero", nraEstateTax(OPERATING_ASSUMPTIONS.usEstateTaxTriggerUsd), 0)
+eq("top bracket is 40%", Math.round(nraEstateTax(2_000_000) - nraEstateTax(1_000_000)), 400_000)
 
 // ── Silicon Brick Road: registry pinned to SBR_SPEC ───────────────────────────
 console.log("\nSilicon Brick Road — pinned to SBR_SPEC")

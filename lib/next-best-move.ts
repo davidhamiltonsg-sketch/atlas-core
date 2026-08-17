@@ -48,10 +48,10 @@ export function withDynamicBtcCap(positions: PositionInput[]): PositionInput[] {
 const governed = new Set(ATLAS_SPEC.funds.map((f) => f.ticker))
 const core = "VWRA"
 // Hard floors (constitution priority 3): a sleeve below its floor receives all new money
-// until the floor is restored — EQAC and DBMFE both carry a 5% hard floor.
+// until the floor is restored — v11 floors: VWRA 55%, SMH 8%, VFEM 6%, BTC 2%.
 const floors = new Map(ATLAS_SPEC.funds.filter((f) => f.hardFloor != null).map((f) => [f.ticker, f.hardFloor as number]))
 // A governed position's ECONOMIC exposure — its own weight plus every alternate line of
-// the same instrument (EQAC + EQQQ, SMH + SEMI, BTC + IBIT + GBTC). Floors, caps and the
+// the same instrument (SMH + SEMI, BTC + IBIT + GBTC; EQAC + EQQQ while legacy rows persist). Floors, caps and the
 // combined ceiling judge this, not the single row, so a second exchange line of the same
 // ISIN can never read as "underweight" or "over target" on its own.
 function sleevePct(positions: PositionInput[], governedTicker: string) {
@@ -73,10 +73,22 @@ function belowFloor(positions: PositionInput[]) {
 }
 function selectedHolding(positions: PositionInput[]) {
   const combined = techPct(positions)
-  const techPaused = combined >= COMBINED_TECH_RULE.softCeiling
+  // v11: pausing at the soft/watch level would deadlock routing (combined target 25.2%
+  // exceeds the 22% watch line by design) — additions pause only at the hard ceiling.
+  const techPaused = combined >= COMBINED_TECH_RULE.hardCeiling
   // Floor routing outranks the combined-ceiling pause in the constitution's priority order.
   const floorFund = belowFloor(positions)
   if (floorFund) return { selected: floorFund, techPaused, combined, floorRouted: true }
+  // Article VII (v11): VWO's settled proceeds route to VFEM before any other deficit, to keep
+  // the EM sleeve's time-out-of-market short. Statelessly approximated: while a VWO row still
+  // holds value (exit pending) and VFEM sits below target, VFEM takes contribution priority.
+  // Once VWO is fully sold, VFEM's 6% hard floor (handled above) carries the same intent.
+  // Never in tension with Article II: the hard-ceiling pause outranks the VFEM-first rule.
+  const vwoPending = !techPaused && positions.some((p) => p.ticker.toUpperCase() === "VWO" && p.value > 0)
+  if (vwoPending) {
+    const vfem = positions.find((p) => p.ticker === "VFEM" && governed.has("VFEM") && sleevePct(positions, "VFEM") < p.targetPct)
+    if (vfem) return { selected: vfem, techPaused, combined, floorRouted: false }
+  }
   const eligible = positions
     .filter((p) => governed.has(p.ticker) && p.targetPct > 0 && p.ticker !== BITCOIN_RUNOFF_TICKER)
     .filter((p) => !(techPaused && (COMBINED_TECH_RULE.tickers as readonly string[]).includes(p.ticker)))
@@ -101,7 +113,7 @@ export function computeMarketAwareDca(raw: PositionInput[], monthlyAmount: numbe
     allocations,
     headline: selected ? `Route this contribution to ${selected.ticker}` : "Hold contribution in the DCA cash bank",
     marketOverlayActive: techPaused,
-    overlayNote: techPaused ? `EQAC and SMH additions are paused at the ${COMBINED_TECH_RULE.softCeiling}% combined watch level.` : "Contribution-first rebalancing; no price forecast used.",
+    overlayNote: techPaused ? `${COMBINED_TECH_RULE.tickers.join(" and ")} additions are paused at the ${COMBINED_TECH_RULE.hardCeiling}% combined hard ceiling.` : "Contribution-first rebalancing; no price forecast used.",
   }
 }
 
@@ -111,7 +123,7 @@ export function computeNextBestMove(raw: PositionInput[], _monthlyAmount: number
   // Constitution priority order: 1) sleeve hard caps, 2) look-through hard limits,
   // 3) hard-floor routing, 4) combined satellite ceiling, then standard routing.
   // Caps judge the economic sleeve (row + alternate lines of the same instrument).
-  const hard = positions.filter((p) => p.hardCapPct !== null && exposurePct(positions, p) > p.hardCapPct).sort((a,b)=>(exposurePct(positions,b)-(b.hardCapPct??100))-(exposurePct(positions,a)-(a.hardCapPct??100)))[0]
+  const hard = positions.filter((p) => p.hardCapPct !== null && exposurePct(positions, p) >= p.hardCapPct).sort((a,b)=>(exposurePct(positions,b)-(b.hardCapPct??100))-(exposurePct(positions,a)-(a.hardCapPct??100)))[0]
   if (hard) return { severity:"critical",ticker:hard.ticker,action:`Pause ${hard.ticker}`,what:`${hard.ticker} is ${exposurePct(positions, hard).toFixed(1)}%, above its ${hard.hardCapPct}% hard cap.`,why:"Hard caps require a documented correction; no automatic market order is created.",when:"At the next permitted review.",color:hard.color }
   if (opts.lookThroughBreach) {
     const b=opts.lookThroughBreach, ticker=b.trimTicker ?? "SMH"
@@ -120,7 +132,7 @@ export function computeNextBestMove(raw: PositionInput[], _monthlyAmount: number
   const floorFund = belowFloor(positions)
   if (floorFund) return { severity:"high",ticker:floorFund.ticker,action:`Route all new money to ${floorFund.ticker}`,what:`${floorFund.ticker} is ${sleevePct(positions, floorFund.ticker).toFixed(1)}%, below its ${floors.get(floorFund.ticker)}% hard floor.`,why:"A sleeve below its hard floor takes priority for every new contribution until the floor is restored.",when:"At the next permitted dealing window.",color:floorFund.color }
   const combined=techPct(positions)
-  if (combined >= COMBINED_TECH_RULE.hardCeiling) return { severity:"critical",ticker:"SMH",action:"Pause growth satellites",what:`EQAC plus SMH is ${combined.toFixed(1)}%, above the ${COMBINED_TECH_RULE.hardCeiling}% cap.`,why:"Overlapping technology exposure is governed as one risk.",when:"Route new cash to an eligible core holding.",color:"#ef4444" }
+  if (combined >= COMBINED_TECH_RULE.hardCeiling) return { severity:"critical",ticker:"SMH",action:"Pause growth satellites",what:`${COMBINED_TECH_RULE.tickers.join(" plus ")} is ${combined.toFixed(1)}%, above the ${COMBINED_TECH_RULE.hardCeiling}% cap.`,why:"Overlapping technology exposure is governed as one risk.",when:"Route new cash to an eligible core holding.",color:"#ef4444" }
   // Genuinely-legacy = a DIFFERENT instrument outside the plan (VT, VWO, QQQM, GBTC, …).
   // An alternate exchange line of a governed instrument (EQQQ/SEMI — same ISIN) is
   // governed exposure inside its sleeve, never a migration item.
@@ -129,5 +141,5 @@ export function computeNextBestMove(raw: PositionInput[], _monthlyAmount: number
   const {selected,techPaused}=selectedHolding(positions)
   if (!selected) return { severity:"none",ticker:null,action:"Hold course",what:"No eligible contribution route is available.",why:"The DCA cash bank carries forward until a constitutional route opens.",when:"Review next month.",color:"#64748b" }
   const gap=selected.actualPct-selected.targetPct
-  return { severity:gap < -selected.toleranceBand ? "medium" : "none",ticker:selected.ticker,action:`Route cash to ${selected.ticker}`,what:`Direct the next contribution to ${selected.ticker}.`,why:`${selected.ticker} is ${selected.actualPct.toFixed(1)}% versus its ${selected.targetPct.toFixed(1)}% target.${techPaused?" EQAC and SMH are paused by their combined watch level.":""}`,when:"At the next permitted dealing window.",color:selected.color }
+  return { severity:gap < -selected.toleranceBand ? "medium" : "none",ticker:selected.ticker,action:`Route cash to ${selected.ticker}`,what:`Direct the next contribution to ${selected.ticker}.`,why:`${selected.ticker} is ${selected.actualPct.toFixed(1)}% versus its ${selected.targetPct.toFixed(1)}% target.${techPaused?` ${COMBINED_TECH_RULE.tickers.join(" and ")} are paused by their combined hard ceiling.`:""}`,when:"At the next permitted dealing window.",color:selected.color }
 }

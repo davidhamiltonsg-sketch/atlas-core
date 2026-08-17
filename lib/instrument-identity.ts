@@ -54,8 +54,17 @@ export function instrumentIdentity(input: InstrumentIdentityInput): InstrumentId
   if (symbol === "SMH") {
     ticker = isin === "IE00BMC38736" || exchange?.includes("LSE") ? "SMH" : "SMH.US"
   }
+  // MMLP is ambiguous the same way SMH is: the governed Irish UCITS line (LSE) shares its
+  // visible ticker with Martin Midstream Partners L.P. (NASDAQ) — a completely unrelated
+  // US-listed instrument. Same fail-safe direction: only a positively-confirmed UCITS
+  // identity counts as governed; everything else stays a venue-qualified US line.
+  if (symbol === "MMLP") {
+    ticker = isin === "IE00BKPTXQ89" || exchange?.includes("LSE") ? "MMLP" : "MMLP.US"
+  }
 
   if (isin === "LU2951555403") ticker = "DBMFE"
+  if (isin === "IE00B3VVMM84") ticker = "VFEM"
+  if (isin === "IE00BKPTXQ89") ticker = "MMLP"
   if (cusip === "46438F101") ticker = "IBIT"
 
   return { ticker, displayTicker: symbol, instrumentKey: key, isin, cusip, exchange, ibkrConid: conid }

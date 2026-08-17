@@ -76,13 +76,13 @@ const ATLAS_AGENTS: AgentDef[] = [
     icon: ShieldCheck,
     accent: C.gold,
     script: [
-      { t: 120, level: "info", msg: "Loading Atlas Core Constitution v10.7" },
-      { t: 620, level: "data", msg: "Reconciling five sleeves, soft bands and hard limits" },
+      { t: 120, level: "info", msg: "Loading Atlas Core Constitution v11.0" },
+      { t: 620, level: "data", msg: "Reconciling six sleeves, soft bands and hard limits" },
       { t: 1180, level: "data", msg: "Checking look-through limits and source freshness" },
       { t: 1720, level: "info", msg: "Verifying whole-share and settlement controls" },
       { t: 2280, level: "info", msg: "Compiling the governed action summary" },
     ],
-    result: { status: "done", line: { t: 2700, level: "ok", msg: "Constitution v10.7 controls loaded" } },
+    result: { status: "done", line: { t: 2700, level: "ok", msg: "Constitution v11.0 controls loaded" } },
   },
   {
     id: "governance",
@@ -92,7 +92,7 @@ const ATLAS_AGENTS: AgentDef[] = [
     icon: Gauge,
     accent: C.blue,
     script: [
-      { t: 120, level: "info", msg: "Evaluating hard limits across five approved sleeves" },
+      { t: 120, level: "info", msg: "Evaluating hard limits across six approved sleeves" },
       { t: 640, level: "data", msg: "Checking allocation and look-through concentration limits" },
       { t: 1200, level: "ok", msg: "All caps within tolerance band" },
       { t: 1740, level: "data", msg: "Monthly check window: 4 days remaining" },
@@ -338,11 +338,16 @@ const COMMON_BUILDING_BLOCKS = [
   { fund: "EQAC · Nasdaq-100", us: "~97%", tech: "~60%*", semis: "~30%*", note: "Invesco fund page / index composition", href: "https://www.invesco.com/uk/en/financial-products/etfs/invesco-eqqq-nasdaq-100-ucits-etf-acc.html" },
   { fund: "SMH · Semiconductor UCITS", us: "~65%*", tech: "100%", semis: "100%", note: "VanEck holdings / factsheet", href: "https://www.vaneck.com/uk/en/semiconductor-etf" },
 ] as const
-const ATLAS_BUILDING_BLOCKS = [...COMMON_BUILDING_BLOCKS,
+// v11 Atlas book: EQAC/DBMFE retired; VFEM/MMLP/V admitted (SBR keeps its own list below).
+const ATLAS_BUILDING_BLOCKS = [
+  COMMON_BUILDING_BLOCKS[0], // VWRA
+  COMMON_BUILDING_BLOCKS[2], // SMH
+  { fund: "VFEM · FTSE Emerging Markets", us: "0%", tech: "~24%*", semis: "~11%*", note: "Vanguard fund page / factsheet", href: "https://www.vanguard.co.uk/professional/product/etf/equity/9507/ftse-emerging-markets-ucits-etf-usd-distributing" },
+  { fund: "MMLP · Midstream energy", us: "~85%*", tech: "0%", semis: "0%", note: "HANetf fund page", href: "https://hanetf.com/fund/mmlp-midstream-energy-etf/" },
   { fund: "BTC · Bitcoin sleeve", us: "N/A", tech: "N/A", semis: "N/A", note: "Vehicle / custody source", href: "https://www.ishares.com/us/products/333011/ishares-bitcoin-trust-etf" },
-  { fund: "DBMFE · Managed futures", us: "Strategy", tech: "Strategy", semis: "Strategy", note: "iMGP official fund page", href: "https://www.imgp.com/en/imgpfunds/fund/LU2951555403" },
+  { fund: "V · Visa Inc. (direct)", us: "100%", tech: "0% (GICS Financials)", semis: "0%", note: "Visa investor relations", href: "https://investor.visa.com" },
 ] as const
-const SBR_BUILDING_BLOCKS = [...COMMON_BUILDING_BLOCKS,
+const SBR_BUILDING_BLOCKS = [COMMON_BUILDING_BLOCKS[0], COMMON_BUILDING_BLOCKS[1], COMMON_BUILDING_BLOCKS[2],
   { fund: "BTC · Bitcoin sleeve", us: "N/A", tech: "N/A", semis: "N/A", note: "Vehicle / custody source", href: "https://www.ishares.com/us/products/333011/ishares-bitcoin-trust-etf" },
   { fund: "DBMFE · Managed futures", us: "Strategy", tech: "Strategy", semis: "Strategy", note: "iMGP official fund page", href: "https://www.imgp.com/en/imgpfunds/fund/LU2951555403" },
 ] as const
@@ -359,7 +364,7 @@ function BuildingBlockBasis({ variant, mono, lastUpdated }: { variant: "atlas" |
   return <section className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
     <div className="flex flex-wrap items-start justify-between gap-3 mb-3"><div><SectionLabel mono={mono}>LOOK-THROUGH BASIS</SectionLabel><h2 className="text-sm font-semibold mt-1" style={{ color: C.text }}>Fund building blocks used</h2></div><RefreshLookThroughButton lastUpdated={lastUpdated} compact /></div>
     <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-[11px]"><thead><tr style={{ color: C.dim, borderBottom: `1px solid ${C.line}` }}><th className="py-2">Fund</th><th>US %</th><th>Info-tech %</th><th>Semis %</th><th>Source / note</th></tr></thead><tbody>{buildingBlocks.map(r=><tr key={r.fund} style={{ borderBottom: `1px solid ${C.line}` }}><td className="py-2 font-semibold">{r.fund}</td><td>{r.us}</td><td>{r.tech}</td><td>{r.semis}</td><td><a href={r.href} target="_blank" rel="noreferrer" className="underline underline-offset-2" style={{ color: C.blue }}>{r.note} ↗</a></td></tr>)}</tbody></table></div>
-    <p className="mt-3 text-[10px] leading-relaxed" style={{ color: C.dim }}>The figures in this reference table are benchmark context. Live exposure is calculated from the refreshed database coefficients and reconciled fund-by-fund in Look-through. Stale or missing source data blocks concentration-led trades. DBMFE is not cash or a capital guarantee; Bitcoin is reported separately.</p>
+    <p className="mt-3 text-[10px] leading-relaxed" style={{ color: C.dim }}>The figures in this reference table are benchmark context. Live exposure is calculated from the refreshed database coefficients and reconciled fund-by-fund in Look-through. Stale or missing source data blocks concentration-led trades. {variant === "atlas" ? "MMLP is energy infrastructure, not technology, and never emergency cash; Visa counts wholly as one company under the single-company caps; Bitcoin is reported separately." : "DBMFE is not cash or a capital guarantee; Bitcoin is reported separately."}</p>
     <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{rules.map(([lens,watch,review])=><div key={lens} className="rounded-lg border p-2" style={{ borderColor:C.line, background:C.navy }}><p className="text-[9px]" style={{color:C.dim}}>{lens}</p><p className={`${mono} mt-1 text-[10px]`}>WATCH {watch} · REVIEW {review}</p></div>)}</div>
     <p className="mt-2 text-[9px]" style={{ color: C.dim }}>A review trigger pauses overlapping satellite additions and routes new cash; it is not an automatic sell instruction. Warn when the oldest required source is more than {freshDays} days old; after {staleDays} days, block concentration-led trades until the source is refreshed.</p>
   </section>

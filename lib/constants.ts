@@ -5,7 +5,7 @@ import { GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
  * Atlas Core — Governance Constants
  *
  * The raw source of record for every rule value: allocation targets, position hard caps,
- * drift bands, and the combined EQAC+SMH tech-concentration ceiling (§4.3).
+ * drift bands, and the combined SMH+VFEM growth-satellite ceiling (§4.3).
  *
  * UNITS — IMPORTANT:
  *   Allocation targets, caps, soft/healthy bands and the combined-tech ceilings are
@@ -18,18 +18,17 @@ import { GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
  */
 
 // Target weights (whole-number percent of NAV)
-// Bitcoin sleeve = IBIT plus any temporary GBTC legacy exposure, combined at 5%.
+// Bitcoin sleeve = IBIT plus any temporary GBTC legacy exposure, combined at the spec target (v11: 5.6%).
 // This is an economic grouping only; instrument history and cost basis are never merged.
 // Derived from the single source (lib/portfolio-spec.ts) — SGOV is a buffer, not a target row.
 export const TICKER_TARGETS: Record<string, number> = Object.fromEntries(
   ATLAS_SPEC.funds.filter((f) => f.ticker !== "SGOV").map((f) => [f.ticker, f.target]),
 )
 
-// Hard drift thresholds — whole-number percent. Position hard caps live in Art. VII
-// (VWRA 80%); the drift bands (soft/hard triggers) live in Art. VIII.
+// Hard drift thresholds — whole-number percent. Position hard caps live in Art. II
+// (v11: VWRA 70%, SMH 18%, VFEM 18%, MMLP 8%, BTC cycle-aware, V 6%); drift bands in Art. VIII.
 // BTC has no lower hard trigger — underweight is soft-alert only (it's a held
 // conviction asset: accumulate on weakness toward target, never sold at a loss).
-// SMH hard cap 10% (Art. VII). BTC hard cap 8%.
 // amberHigh?: if set, the amber/soft zone is (amberHigh, high]; healthy zone is (hardLow, amberHigh].
 // Derived from the single source (lib/portfolio-spec.ts). Key order (low, high, amberHigh) is
 // preserved so the JSON-compare contract checks stay byte-identical. SGOV (cap null) is excluded.
@@ -50,11 +49,12 @@ export const HARD_THRESHOLDS: Record<string, { low?: number; high: number; amber
 // TICKER_TARGETS + HARD_THRESHOLDS + this profile — never hand-maintained — so the
 // displayed bands can never disagree with the numbers the engine enforces.
 export const POSITION_PROFILE: Record<string, { band: number; classification: string; color: string }> = {
-  VWRA: { band: 5, classification: "Global Market Core",       color: "#7c3aed" },
-  EQAC: { band: 2.5, classification: "Nasdaq Growth Tilt",     color: "#a78bfa" },
-  SMH:  { band: 1.25, classification: "Semiconductor Satellite", color: "#c026d3" },
-  BTC:  { band: 1.25, classification: "Bitcoin — IBIT",        color: "#f59e0b" },
-  DBMFE:{ band: 2.5, classification: "Managed Futures",        color: "#10b981" },
+  VWRA: { band: 5, classification: "Global Market Core",         color: "#7c3aed" },
+  SMH:  { band: 3, classification: "Semiconductor Satellite",    color: "#c026d3" },
+  VFEM: { band: 3, classification: "Emerging Markets Tilt",      color: "#8b5cf6" },
+  MMLP: { band: 1.5, classification: "Energy Infrastructure",    color: "#0d9488" },
+  BTC:  { band: 1.5, classification: "Bitcoin — IBIT",           color: "#f59e0b" },
+  V:    { band: 1, classification: "Visa — Single-Stock Exception", color: "#db2777" },
 }
 
 export interface GovernanceBandRow {
@@ -85,36 +85,37 @@ export function getGovernanceBandRow(ticker: string): GovernanceBandRow | null {
 }
 
 export const GOVERNANCE_BAND_ROWS: GovernanceBandRow[] =
-  (["VWRA", "EQAC", "SMH", "BTC", "DBMFE"] as const)
-    .map(getGovernanceBandRow)
+  ATLAS_SPEC.funds.map((f) => getGovernanceBandRow(f.ticker))
     .filter((r): r is GovernanceBandRow => r !== null)
 
-// ─── §4.3 — COMBINED TECH CONCENTRATION RULE ─────────────────────────────────
-// Display/governance rule. EQQQ+SEMI combined exposure as a whole-number percent.
+// ─── §4.3 — COMBINED GROWTH-SATELLITE CONCENTRATION RULE ─────────────────────
+// v11: SMH + VFEM combined exposure (0.74 measured correlation on synchronized weekly
+// closes — the highest pair in the book; successor to the retired EQAC + SMH rule).
+const COMBINED_TICKERS = ATLAS_SPEC.combinedTech.tickers.join(" and ")
 export const COMBINED_TECH_RULE = {
-  tickers:     ['EQAC', 'SMH'] as const,
-  softCeiling: ATLAS_SPEC.combinedTech.soft,  // derived from lib/portfolio-spec.ts
+  tickers:     ATLAS_SPEC.combinedTech.tickers,  // derived from lib/portfolio-spec.ts
+  softCeiling: ATLAS_SPEC.combinedTech.soft,
   hardCeiling: ATLAS_SPEC.combinedTech.hard,
-  label:       'Combined Tech Concentration',
-  rationale:   'EQAC+SMH combined exposure. Semiconductor overlap means individual caps understate concentration risk.',
+  label:       'Combined Growth-Satellite Concentration',
+  rationale:   `${ATLAS_SPEC.combinedTech.tickers.join("+")} combined exposure. Their measured correlation means individual caps understate concentration risk.`,
   action: {
-    soft: `Flag for review. No new EQAC or SMH buys until combined falls below the ${ATLAS_SPEC.combinedTech.soft}% watch level.`,
-    hard: `Halt all EQAC and SMH contributions until combined falls below the ${ATLAS_SPEC.combinedTech.hard}% cap. Review at next monthly cycle.`,
+    soft: `Watch. Combined exposure past ${ATLAS_SPEC.combinedTech.soft}% is monitored at every review; no routing change below the hard cap (the combined target itself sits above this line by design).`,
+    hard: `Halt all ${COMBINED_TICKERS} contributions until combined falls below the ${ATLAS_SPEC.combinedTech.hard}% cap. Review at next monthly cycle.`,
   },
 } as const
 
 // ─── Bitcoin sleeve constants (Art. VIII) ────────────────────────────────────
 // BTC and IBIT are ONE economic exposure (Bitcoin). BTC is in run-off (held, not bought);
 // IBIT is the accumulation vehicle. New Bitcoin money always flows to IBIT.
-// Combined sleeve target 5%; the 8% hard cap lives in HARD_THRESHOLDS (from the spec).
+// Sleeve target derives from the spec (v11: 5.6%); the hard cap lives in HARD_THRESHOLDS.
 export const BITCOIN_TICKERS = ["BTC", "IBIT"] as const
-export const BITCOIN_SLEEVE_TARGET_PCT = 5
+export const BITCOIN_SLEEVE_TARGET_PCT = ATLAS_SPEC.funds.find((f) => f.ticker === "BTC")!.target
 export const BITCOIN_RUNOFF_TICKER     = "BTC"   // transitioning out like-for-like
 export const BITCOIN_ACCUMULATION_TICKER = "IBIT" // accumulation vehicle
 
 /**
- * Apply the Bitcoin-sleeve transition model: BTC's effective target = its current
- * weight (zero buy/sell pressure); IBIT's effective target = max(0, sleevePct − BTC).
+ * Apply the Bitcoin-sleeve transition model (combined sleeve target from the spec): BTC's
+ * effective target = its current weight (zero buy/sell pressure); IBIT's = the remainder.
  * This routes new Bitcoin money to IBIT while BTC naturally runs off.
  * Only transforms when both are present; otherwise returns positions unchanged.
  */
@@ -173,7 +174,7 @@ export const BEHAVIORAL_RULES = {
 export const DCA_PARAMS = {
   monthlyContribution:  3000,
   annualJanuaryBoost:  20000,
-  currency:            'USD', // Art. XIII: "USD 3,000 per month" + "USD 20,000" January lump sum (reporting is SGD — Art. XXIII)
+  currency:            'USD', // Art. III: USD 3,000 per month + USD 20,000 January lump sum (reporting is SGD)
   brokerageAccount:    'IBKR Singapore',
   horizonYear:         2045,
 } as const
@@ -193,8 +194,12 @@ export const OPERATING_ASSUMPTIONS = {
   baseCurrency: "USD",
   trackingCurrency: "SGD",
   retirementCurrency: "SGD",
-  // Emergency cash held OUTSIDE this portfolio (so SGOV stays available for deployment).
+  // Emergency cash held OUTSIDE this portfolio — Atlas holds no internal cash sleeve (Art. V).
   emergencyReserveMonths: 6,
+  // v11 Art. V/X.5: a fixed SGD floor for the external reserve — deliberately flat rather
+  // than scaled to contribution size or portfolio value; re-verified at every Quarterly
+  // Review. Falling below it is itself an Amber-state trigger, independent of income.
+  externalReserveSgdMinimum: 10_000,
   // The nonresident-alien US estate-tax exemption is a fixed USD 60k in aggregate — above it,
   // the ENTIRE US-sited estate is taxable, not just the excess. v10.7 amendment: the watch/
   // review thresholds sit below the exemption itself (75%/90%) so a review is triggered and
@@ -206,6 +211,12 @@ export const OPERATING_ASSUMPTIONS = {
   usNonresidentAlienExemptionUsd: 60_000,  // Article VII: the fixed exemption itself, unabridged
   usEstateTaxTriggerUsd:    45_000,   // Article VII: warn — 75% of the exemption
   ucitsMandatoryTriggerUsd: 54_000,   // Article VII: mandatory review — 90% of the exemption
+  // v11 Art. VII/X.2: unlike the legacy migration exposure (which resolves to zero as
+  // VT/VWO/QQQM/GBTC are sold), the Bitcoin sleeve and Visa are PERMANENTLY US-sited —
+  // no UCITS wrapper exists for either exposure. Their combined target weight converts
+  // the $45k/$54k value triggers into total-portfolio-value equivalents below, built as
+  // live thresholds rather than an annual-review footnote. Derived, never hand-edited.
+  permanentUsSitusWeightPct: ATLAS_SPEC.funds.filter((f) => f.usSitus).reduce((s, f) => s + f.target, 0), // 10.6
   broker: "IBKR Singapore",
   // Single-broker exposure is accepted; revisit a second custodian on a regulatory change,
   // sanctions/capital-control risk, or once the balance is a material single-point risk.
@@ -213,6 +224,15 @@ export const OPERATING_ASSUMPTIONS = {
   // Overrides are allowed ONLY at the scheduled January review or a documented emergency,
   // and must be logged with a reason.
   overridePolicy: "overrides only at the annual January review or a documented emergency — logged with reason",
+} as const
+
+// Total-portfolio-value equivalents of the Article VII estate-tax triggers at the target's
+// permanent US-situs weight (v11 X.2): watch ≈ $424,528, mandatory review ≈ $509,434.
+// The live compliance check still measures ACTUAL US-sited value (governance-status.ts) —
+// these portfolio-level lines exist for forward planning and cockpit alerts.
+export const US_SITUS_PORTFOLIO_TRIGGERS = {
+  watchPortfolioValueUsd: Math.round(OPERATING_ASSUMPTIONS.usEstateTaxTriggerUsd / (OPERATING_ASSUMPTIONS.permanentUsSitusWeightPct / 100)),
+  reviewPortfolioValueUsd: Math.round(OPERATING_ASSUMPTIONS.ucitsMandatoryTriggerUsd / (OPERATING_ASSUMPTIONS.permanentUsSitusWeightPct / 100)),
 } as const
 
 export const GOVERNANCE_VERSION = '6.7' as const  // legacy v6.x version string (retained for backward compat)

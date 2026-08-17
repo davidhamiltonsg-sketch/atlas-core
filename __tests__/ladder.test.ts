@@ -10,13 +10,14 @@ function pos(overrides: Partial<PositionInput> & { ticker: string; actualPct: nu
 }
 
 describe("computeLadder — governed alias exclusion from legacy migration", () => {
-  it("does not classify EQQQ (EQAC's alias) as a legacy migration item", () => {
+  it("does not classify SEMI (SMH's alias) as a legacy migration item", () => {
     const positions: PositionInput[] = [
-      pos({ ticker: "VWRA", actualPct: 70 }),
-      pos({ ticker: "EQQQ", actualPct: 10 }), // alternate exchange line of EQAC — governed, not legacy
-      pos({ ticker: "SMH", actualPct: 5 }),
-      pos({ ticker: "BTC", actualPct: 5 }),
-      pos({ ticker: "DBMFE", actualPct: 10 }),
+      pos({ ticker: "VWRA", actualPct: 60.2 }),
+      pos({ ticker: "SEMI", actualPct: 13.1 }), // alternate exchange line of SMH — governed, not legacy
+      pos({ ticker: "VFEM", actualPct: 12.1 }),
+      pos({ ticker: "MMLP", actualPct: 4 }),
+      pos({ ticker: "BTC", actualPct: 5.6 }),
+      pos({ ticker: "V", actualPct: 5 }),
     ]
     const result = computeLadder(positions, 100_000)
     expect(result.steps.find(s => s.label === "Legacy-position migration")?.status).not.toBe("fired")

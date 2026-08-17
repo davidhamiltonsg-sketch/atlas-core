@@ -1,0 +1,62 @@
+/**
+ * Runtime schema guard — the Turso half of scripts/init-db.mjs's idempotent initializer.
+ *
+ * init-db.mjs keeps FILE-backed SQLite databases up to date on every startup (its
+ * ensureColumn helper), but it resolves a local path and therefore never touches the
+ * libsql/Turso database production actually runs on. Prisma migrations in prisma/migrations
+ * are applied to Turso out-of-band, by hand — so between a deploy and that manual step,
+ * code selecting a newly-added column raises "no such column" and takes the page down.
+ * Prisma names every scalar explicitly in its SELECT, so a single missing column breaks
+ * any query against the table, not just the feature that introduced it.
+ *
+ * This closes that window for ADDITIVE, NULLABLE columns: check once per process, add if
+ * absent, never block a request for more than the one PRAGMA. It is deliberately not a
+ * migration runner — anything destructive, or anything needing a backfill, still belongs
+ * in prisma/migrations and still gets applied deliberately.
+ */
+
+import { db } from "@/lib/db"
+
+interface GuardedColumn {
+  table: string
+  column: string
+  /** Must be nullable with no default — this guard never rewrites existing rows. */
+  definition: string
+  migration: string
+}
+
+const GUARDED_COLUMNS: GuardedColumn[] = [
+  {
+    table: "User",
+    column: "externalReserveSgd",
+    definition: "REAL",
+    migration: "20260815190000_external_reserve_sgd",
+  },
+]
+
+let applied: Promise<void> | null = null
+
+async function apply(): Promise<void> {
+  for (const { table, column, definition, migration } of GUARDED_COLUMNS) {
+    try {
+      const rows = await db.$queryRawUnsafe<Array<{ name: string }>>(`PRAGMA table_info(${table})`)
+      // An empty result means the table itself is missing — that is a real migration
+      // problem, not something to paper over by adding a column to nothing.
+      if (!Array.isArray(rows) || rows.length === 0) continue
+      if (rows.some((r) => r.name === column)) continue
+      await db.$executeRawUnsafe(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+      console.warn(`[schema-guard] added ${table}.${column} (${migration} had not been applied)`)
+    } catch (error) {
+      // Never take a page down for the guard itself. A concurrent cold start may have won
+      // the race and added the column already, which surfaces here as a duplicate-column
+      // error; the next call's PRAGMA sees it and returns cleanly.
+      console.warn(`[schema-guard] ${table}.${column} check failed`, error)
+    }
+  }
+}
+
+/** Idempotent, memoized per process. Await before the first query on a guarded table. */
+export function ensureRuntimeSchema(): Promise<void> {
+  if (!applied) applied = apply()
+  return applied
+}

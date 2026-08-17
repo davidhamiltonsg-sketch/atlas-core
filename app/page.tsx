@@ -2,13 +2,14 @@ import Link from "next/link"
 import { Shell } from "@/components/shell"
 import { Activity, AlertTriangle, FileBarChart2 } from "lucide-react"
 import { db } from "@/lib/db"
+import { ensureRuntimeSchema } from "@/lib/db-schema-guard"
 import { formatCurrency } from "@/lib/utils"
 import { getSession } from "@/lib/session"
 import { AllocationDonut } from "@/components/charts/allocation-donut"
 import { PortfolioHistoryChart } from "@/components/charts/portfolio-history-chart"
 import { GovernanceSeal, type SealDimension } from "@/components/cockpit/governance-seal"
 import { computePortfolioHealth } from "@/lib/health"
-import { HARD_THRESHOLDS, TICKER_TARGETS } from "@/lib/constants"
+import { HARD_THRESHOLDS, TICKER_TARGETS, POSITION_PROFILE } from "@/lib/constants"
 import { computeMarketAwareDca, applyEconomicSleeves, BITCOIN_SLEEVE_TARGET_PCT, type PositionInput } from "@/lib/next-best-move"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
 import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
@@ -53,6 +54,7 @@ const DEFAULT_RISK_FREE_RATE = 0.04
 type ActionStatus = "healthy" | "soft" | "hard"
 
 async function getDashboardData(userId: string) {
+  await ensureRuntimeSchema()
   const [user, rawHoldings, usdSgdRate, trades, cashBank] = await Promise.all([
     db.user.findUnique({ where: { id: userId } }),
     db.holding.findMany({
@@ -167,7 +169,7 @@ async function getDashboardData(userId: string) {
       const ibitBand = ibitPos.toleranceBand ?? 1
       ibitPos.targetPct = ibitTarget
       ibitPos.driftPct = ibitPos.actualPct - ibitTarget
-      ibitPos.status = sleevePct > sleeveCap ? "hard" : Math.abs(ibitPos.driftPct) > ibitBand ? "soft" : "healthy"
+      ibitPos.status = sleevePct >= sleeveCap ? "hard" : Math.abs(ibitPos.driftPct) > ibitBand ? "soft" : "healthy"
     }
   }
 
@@ -245,7 +247,7 @@ async function getDashboardData(userId: string) {
   const daysToContribution = Math.ceil((nextContribution.getTime() - todayMidnight.getTime()) / 86_400_000)
   const nextContributionLabel = nextContribution.toLocaleDateString("en-GB", { day: "numeric", month: "short" })
 
-  const donutData = holdings.filter(h=>["VWRA","EQAC","SMH","BTC","IBIT","GBTC","DBMFE","EQQQ","SEMI"].includes(h.ticker)).map((h) => {
+  const donutData = holdings.filter(h=>["VWRA","SMH","VFEM","MMLP","V","BTC","IBIT","GBTC","EQAC","DBMFE","EQQQ","SEMI"].includes(h.ticker)).map((h) => {
     const value = h.snapshots[0]?.value ?? 0
     const actualPct = totalValue > 0 ? (value / totalValue) * 100 : 0
     return { ticker: h.ticker, name: h.name, actualPct, targetPct: h.targetPct, color: CORE_DEFAULTS[h.ticker]?.color ?? h.color, value }
@@ -257,8 +259,8 @@ async function getDashboardData(userId: string) {
   {
     const SLEEVE_SLICES: Record<string, { name: string; target: number }> = {
       BTC:  { name: "Bitcoin sleeve · IBIT target", target: BITCOIN_SLEEVE_TARGET_PCT },
-      EQAC: { name: "EQAC sleeve · EQAC + EQQQ",    target: TICKER_TARGETS["EQAC"] ?? 10 },
-      SMH:  { name: "SMH sleeve · SMH + SEMI",      target: TICKER_TARGETS["SMH"] ?? 5 },
+      EQAC: { name: "EQAC sleeve · EQAC + EQQQ (retiring, v11)", target: TICKER_TARGETS["EQAC"] ?? 0 },
+      SMH:  { name: "SMH sleeve · SMH + SEMI",      target: TICKER_TARGETS["SMH"] ?? 13.1 },
     }
     for (const [key, meta] of Object.entries(SLEEVE_SLICES)) {
       const members = donutData.filter((d) => economicSleeveTicker(d.ticker) === key)
@@ -393,7 +395,7 @@ async function getDashboardData(userId: string) {
     const ibit = complianceBands.find((b) => b.ticker === "IBIT")
     if (btc && ibit) {
       const sleevePct = btc.actualPct + ibit.actualPct
-      const band = 1  // Art. VIII healthy range 6–8% (target 7 ± 1)
+      const band = POSITION_PROFILE.BTC?.band ?? 1.5  // v11 soft band ~4.1–7.1% (target 5.6 ± 1.5), spec-derived
       // Same disguised-static-cap bug as the consolidation block above — "IBIT" is not a
       // HARD_THRESHOLDS key, so this always silently fell back to the literal 8.
       const cap = getBitcoinSleeveHardCap()
@@ -405,7 +407,7 @@ async function getDashboardData(userId: string) {
         softHigh: BITCOIN_SLEEVE_TARGET_PCT + band,
         hardLow: undefined,
         hardHigh: cap,
-        status: sleevePct > cap ? "hard" : Math.abs(sleevePct - BITCOIN_SLEEVE_TARGET_PCT) > band ? "soft" : "healthy",
+        status: sleevePct >= cap ? "hard" : Math.abs(sleevePct - BITCOIN_SLEEVE_TARGET_PCT) > band ? "soft" : "healthy",
       }
       const rest = complianceBands.filter((b) => b.ticker !== "BTC" && b.ticker !== "IBIT")
       rest.push(sleeve)
@@ -419,8 +421,9 @@ async function getDashboardData(userId: string) {
   const usSitedValueUsd = usdSgdRate > 0
     ? positions.filter(p => isActuallyUsSited(p.ticker)).reduce((s, p) => s + p.value / usdSgdRate, 0)
     : 0
+  const totalValueUsdForGov = usdSgdRate > 0 ? totalValue / usdSgdRate : undefined
   const outOfScopeTickers = positions.filter((p) => p.value > 0 && !isInScope(p.ticker)).map((p) => p.ticker.toUpperCase())
-  const govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough, usSitedValueUsd })
+  const govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough, usSitedValueUsd, totalValueUsd: totalValueUsdForGov, externalReserveSgd: user?.externalReserveSgd ?? null })
 
   const dealingWindow = dealingWindowStatus(today)
 
@@ -494,7 +497,7 @@ export default async function Dashboard() {
   const costBasisStale = d.holdingsRows.some(p => p.value > 0 && p.valuationStale)
 
   return (
-  <Shell title="Cockpit" subtitle="Atlas Core — Constitution v10.7" userName={session.name} isAdmin={session.role === "admin"}>
+  <Shell title="Cockpit" subtitle="Atlas Core — Constitution v11.0" userName={session.name} isAdmin={session.role === "admin"}>
 
     {/* Toolbar */}
     <div className="mb-5 flex flex-wrap items-start gap-2">
@@ -627,9 +630,9 @@ export default async function Dashboard() {
         <section className="atlas-command-band"><div><span>WHY</span><h2>{d.ladder.rationale}</h2><p>Governance {d.health.overall}/100 · oldest portfolio snapshot {d.snapshotAgeDays <= 1 ? "current" : `${d.snapshotAgeDays} days old`}.</p></div><Link href="/compliance">Read rules and constraints →</Link></section>
 
         {/* 3. Compliance Board — position bands */}
-        <section className="atlas-command-band"><div><span>WHERE WE ARE GOING</span><h2>2045 disciplined accumulation</h2><p>Target VWRA 70 · EQAC 10 · SMH 5 · IBIT 5 · DBMFE 10. Legacy instruments remain visible until sales settle.</p></div><Link href="/forecast">Open forecast →</Link></section>
+        <section className="atlas-command-band"><div><span>WHERE WE ARE GOING</span><h2>2045 disciplined accumulation</h2><p>Target VWRA 60.2 · SMH 13.1 · VFEM 12.1 · MMLP 4 · IBIT 5.6 · V 5. Legacy instruments remain visible until sales settle.</p></div><Link href="/forecast">Open forecast →</Link></section>
 
-        <section className="deck-ledger" aria-labelledby="atlas-ledger-title"><div className="deck-ledger-head"><div><span>TARGET POSITION LEDGER</span><h2 id="atlas-ledger-title">Current target holdings</h2><p>Closed and migrating instruments remain in Activity, not in this target view.</p></div><Link href="/portfolio">Open history and activity →</Link></div><div className="deck-ledger-scroll"><table><thead><tr><th>Asset</th><th>Allocation</th><th>Units</th><th>Current price</th><th>Market value</th><th>Cost basis</th><th>Unrealised P/L</th></tr></thead><tbody>{d.holdingsRows.filter(row=>["VWRA","EQAC","SMH","BTC","IBIT","DBMFE"].includes(row.ticker)).map(row=>{const basis=row.unrealisedSgd===null?null:row.value-row.unrealisedSgd;return <tr key={row.ticker}><td><b>{row.ticker}</b><small>{row.name}</small></td><td>{row.actualPct.toFixed(1)}%</td><td>{row.aggregate?"—":row.units.toLocaleString("en-SG",{maximumFractionDigits:4})}</td><td>{row.aggregate||!(row.units>0&&row.value>0)?"—":formatCurrency(row.value/row.units,"SGD")}</td><td><b>{formatCurrency(row.value,"SGD")}</b></td><td>{basis===null?"Needs reconciliation":formatCurrency(basis,"SGD")}</td><td className={row.unrealisedSgd!==null&&row.unrealisedSgd<0?"down":"up"}>{row.unrealisedSgd===null?"—":`${row.unrealisedSgd>=0?"+":"−"}${formatCurrency(Math.abs(row.unrealisedSgd),"SGD")}`}</td></tr>})}</tbody></table></div></section>
+        <section className="deck-ledger" aria-labelledby="atlas-ledger-title"><div className="deck-ledger-head"><div><span>TARGET POSITION LEDGER</span><h2 id="atlas-ledger-title">Current target holdings</h2><p>Closed and migrating instruments remain in Activity, not in this target view.</p></div><Link href="/portfolio">Open history and activity →</Link></div><div className="deck-ledger-scroll"><table><thead><tr><th>Asset</th><th>Allocation</th><th>Units</th><th>Current price</th><th>Market value</th><th>Cost basis</th><th>Unrealised P/L</th></tr></thead><tbody>{d.holdingsRows.filter(row=>["VWRA","SMH","VFEM","MMLP","V","BTC","IBIT","EQAC","DBMFE"].includes(row.ticker)).map(row=>{const basis=row.unrealisedSgd===null?null:row.value-row.unrealisedSgd;return <tr key={row.ticker}><td><b>{row.ticker}</b><small>{row.name}</small></td><td>{row.actualPct.toFixed(1)}%</td><td>{row.aggregate?"—":row.units.toLocaleString("en-SG",{maximumFractionDigits:4})}</td><td>{row.aggregate||!(row.units>0&&row.value>0)?"—":formatCurrency(row.value/row.units,"SGD")}</td><td><b>{formatCurrency(row.value,"SGD")}</b></td><td>{basis===null?"Needs reconciliation":formatCurrency(basis,"SGD")}</td><td className={row.unrealisedSgd!==null&&row.unrealisedSgd<0?"down":"up"}>{row.unrealisedSgd===null?"—":`${row.unrealisedSgd>=0?"+":"−"}${formatCurrency(Math.abs(row.unrealisedSgd),"SGD")}`}</td></tr>})}</tbody></table></div></section>
 
         {/* ── WHAT YOU OWN ─────────────────────────────────────────── */}
         <Link href="/reports" className="group flex items-center gap-3 rounded-2xl border border-border bg-card/75 backdrop-blur-md px-5 py-4 card-elevated hover:bg-accent/40 hover:border-violet-500/30 hover:-translate-y-0.5 transition-all">

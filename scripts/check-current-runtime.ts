@@ -5,14 +5,14 @@ import { ATLAS_CORE, SILICON_BRICK_ROAD } from "../lib/constitutions"
 const failures:string[]=[]
 const read=(f:string)=>fs.readFileSync(f,"utf8")
 const expect=(ok:boolean,msg:string)=>{if(!ok)failures.push(msg)}
-expect(ATLAS_CORE.version==="10.7","Atlas runtime version is not 10.7")
+expect(ATLAS_CORE.version==="11.0","Atlas runtime version is not 11.0")
 expect(SILICON_BRICK_ROAD.version==="10.6","SBR runtime version is not 10.6")
-expect(ATLAS_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:70|EQAC:10|SMH:5|BTC:5|DBMFE:10","Atlas canonical weights drifted")
+expect(ATLAS_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:60.2|SMH:13.1|VFEM:12.1|MMLP:4|BTC:5.6|V:5","Atlas canonical weights drifted")
 expect(SBR_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:65|EQAC:10|SMH:5|BTC:5|DBMFE:10|A35:5","SBR canonical weights drifted")
 // Download filenames are derived from the runtime version, matching generate-constitutions.ts.
 const atlasDownload=`public/downloads/atlas-core-constitution-v${ATLAS_CORE.version}.html`
 const sbrDownload=`public/downloads/silicon-brick-road-constitution-v${SILICON_BRICK_ROAD.version}.html`
-for(const [file,version,weights] of [["public/atlas-core-constitution.html",`v${ATLAS_CORE.version}`,"VWRA 70 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10"],[atlasDownload,`v${ATLAS_CORE.version}`,"VWRA 70 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10"],["public/silicon-brick-road.html",`v${SILICON_BRICK_ROAD.version}`,"VWRA 65 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10 · A35 5"],[sbrDownload,`v${SILICON_BRICK_ROAD.version}`,"VWRA 65 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10 · A35 5"]] as const){const t=read(file);expect(t.includes(version),`${file}: wrong version`);expect(t.includes(weights),`${file}: wrong target`);expect(t.includes("LU2951555403")&&t.includes("iMGP DBi Managed Futures"),`${file}: DBMFE identity missing`)}
+for(const [file,version,weights] of [["public/atlas-core-constitution.html",`v${ATLAS_CORE.version}`,"VWRA 60.2 · SMH 13.1 · VFEM 12.1 · MMLP 4 · BTC 5.6 · V 5"],[atlasDownload,`v${ATLAS_CORE.version}`,"VWRA 60.2 · SMH 13.1 · VFEM 12.1 · MMLP 4 · BTC 5.6 · V 5"],["public/silicon-brick-road.html",`v${SILICON_BRICK_ROAD.version}`,"VWRA 65 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10 · A35 5"],[sbrDownload,`v${SILICON_BRICK_ROAD.version}`,"VWRA 65 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10 · A35 5"]] as const){const t=read(file);expect(t.includes(version),`${file}: wrong version`);expect(t.includes(weights),`${file}: wrong target`);if(file.includes("silicon-brick-road")){expect(t.includes("LU2951555403")&&t.includes("iMGP DBi Managed Futures"),`${file}: DBMFE identity missing`)}else{expect(t.includes("IE00B3VVMM84")&&t.includes("IE00BKPTXQ89")&&t.includes("92826C839"),`${file}: v11 identities missing`)}}
 expect(read("public/atlas-core-constitution.html")===read(atlasDownload),"Atlas served/download constitutions differ")
 expect(read("public/silicon-brick-road.html")===read(sbrDownload),"SBR served/download constitutions differ")
 for(const file of ["lib/next-best-move.ts","lib/ladder.ts","lib/sbr-governance.ts","components/sbr/sbr-dashboard.tsx","components/reports/sbr-report-page.tsx","app/api/cron/monthly/route.ts"]){const t=read(file);for(const p of [/Start with IMID/i,/IMID 80%/i,/IB01 5%/i,/Constitution v3\.[12]/i])expect(!p.test(t),`${file}: stale active instruction ${p}`)}

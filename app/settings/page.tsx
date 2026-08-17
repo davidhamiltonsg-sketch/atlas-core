@@ -2,6 +2,7 @@ import { Shell } from "@/components/shell"
 import { getSession } from "@/lib/session"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
+import { ensureRuntimeSchema } from "@/lib/db-schema-guard"
 import { SettingsClient } from "./client"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { getConstitution } from "@/lib/constitutions"
@@ -15,6 +16,7 @@ export default async function SettingsPage() {
 
   const active = await activePortfolioContext(session)
   const constitution = getConstitution(active.constitutionId)
+  await ensureRuntimeSchema()
   const user = await db.user.findUnique({ where: { id: active.owner.id } })
 
   return (
@@ -26,6 +28,7 @@ export default async function SettingsPage() {
         monthlyContribution={user?.monthlyContribution ?? constitution.monthlyContribution}
         annualLumpSum={user?.annualLumpSum ?? (active.constitutionId === "atlas-core" ? ATLAS_SPEC.annualJanuaryBoost : 0)}
         contributionGrowthRate={user?.contributionGrowthRate ?? 0.05}
+        externalReserveSgd={user?.externalReserveSgd ?? null}
         riskFreeRate={user?.riskFreeRate ?? 0.04}
         portfolioName={constitution.shortName}
         canEdit={session.role === "admin" || session.userId === active.owner.id}

@@ -1,4 +1,6 @@
+import { drawdownTier } from "@/lib/drawdown-protocol"
 import {db} from "@/lib/db"
+import { ensureRuntimeSchema } from "@/lib/db-schema-guard"
 import {computeLookThrough} from "@/lib/look-through"
 import {evaluateGovernance,type DigestItem} from "@/lib/governance-status"
 import {refreshedLookThroughData} from "@/lib/look-through-data"
@@ -30,10 +32,11 @@ async function computeDrawdown(userId:string,totalValue:number):Promise<{drawdow
 }
 
 export async function buildGovernanceDigest(userId:string):Promise<GovernanceDigest|null>{
+ await ensureRuntimeSchema()
  const user=await db.user.findUnique({where:{id:userId}});if(!user)return null
  const holdings=await db.holding.findMany({where:{userId},include:{snapshots:{orderBy:{date:"desc"},take:2}}})
  const totalValue=holdings.reduce((s,h)=>s+(h.snapshots[0]?.value??0),0);const positions=holdings.map(h=>({ticker:h.ticker,actualPct:totalValue>0?(h.snapshots[0]?.value??0)/totalValue*100:0,targetPct:h.targetPct,toleranceBand:h.toleranceBand}))
- const refreshed=await refreshedLookThroughData(),lookThrough=computeLookThrough(positions,new Date(),refreshed.updatedAt,refreshed.weights),alignment=evaluateGovernance({positions,bufferPct:0,lookThrough})
+ const refreshed=await refreshedLookThroughData(),lookThrough=computeLookThrough(positions,new Date(),refreshed.updatedAt,refreshed.weights),alignment=evaluateGovernance({positions,bufferPct:0,lookThrough,externalReserveSgd:user.externalReserveSgd??null})
  const latest=holdings.reduce<Date|null>((x,h)=>h.snapshots[0]?.date&&(h.snapshots[0]?.value??0)>0&&(!x||h.snapshots[0].date<x)?h.snapshots[0].date:x,null);const age=latest?Math.floor((Date.now()-latest.getTime())/86400000):null
  const items:DigestItem[]=alignment.checks.filter(c=>c.status!=="ok").map(c=>({severity:c.status==="breach"?"breach":"watch",title:c.label,detail:c.detail}));if(age===null||age>7)items.push({severity:age===null||age>35?"breach":"watch",title:"IBKR data freshness",detail:age===null?"No position snapshot is available.":`Latest snapshot is ${age} days old.`})
  // Sync-failure watch: IBKR Flex is configured but the last recorded successful sync is older
@@ -47,7 +50,10 @@ export async function buildGovernanceDigest(userId:string):Promise<GovernanceDig
    const syncAgeDays=lastSync?Math.floor((Date.now()-lastSync.syncedAt.getTime())/86400000):null
    if(syncAgeDays===null||syncAgeDays>SYNC_STALE_DAYS)items.push({severity:"watch",title:"IBKR sync may be broken — regenerate the Flex token",detail:syncAgeDays===null?"IBKR Flex is configured but no successful sync has ever been recorded.":`The last successful IBKR sync was ${syncAgeDays} days ago (syncs run daily). Flex tokens expire — regenerate the token in IBKR Client Portal and update the environment variable.`})}}
  const {drawdownPct,previousDrawdownPct}=await computeDrawdown(userId,totalValue)
- if(drawdownPct!==null&&drawdownPct<=DRAWDOWN_WATCH_PCT)items.push({severity:drawdownPct<=CRASH_DRAWDOWN_TRIGGER_PCT?"breach":"watch",title:"Portfolio drawdown",detail:`Portfolio is ${Math.abs(drawdownPct).toFixed(1)}% below its all-time high. ${drawdownPct<=CRASH_DRAWDOWN_TRIGGER_PCT?"Crash discipline applies: continue contributions, sell nothing, log the event.":"Glide-path or discretionary changes should wait until the drawdown clears 20%."}`})
+ if(drawdownPct!==null&&drawdownPct<=DRAWDOWN_WATCH_PCT){
+   const tier=drawdownTier(drawdownPct)
+   items.push({severity:drawdownPct<=CRASH_DRAWDOWN_TRIGGER_PCT?"breach":"watch",title:"Portfolio drawdown",detail:`Portfolio is ${Math.abs(drawdownPct).toFixed(1)}% below its all-time high. ${tier?`Article V mandate (${tier.label}): ${tier.mandate}`:drawdownPct<=CRASH_DRAWDOWN_TRIGGER_PCT?"Crash discipline applies: continue contributions, sell nothing, log the event.":"Glide-path or discretionary changes should wait until the drawdown clears 20%."}`})
+ }
  const crashNewlyTriggered=drawdownPct!==null&&drawdownPct<=CRASH_DRAWDOWN_TRIGGER_PCT&&(previousDrawdownPct===null||previousDrawdownPct>CRASH_DRAWDOWN_TRIGGER_PCT)
  return{user:{id:user.id,name:user.name,email:user.email},totalValue,snapshotAgeDays:age,items,actionable:items.length>0,drawdownPct,crashNewlyTriggered}
 }
