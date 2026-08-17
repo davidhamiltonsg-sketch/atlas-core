@@ -201,7 +201,7 @@ async function getDashboardData(userId: string) {
   const sectorHardBreaches  = lookThrough.sectors.filter(s => s.status === "breach").length
   const health = computePortfolioHealth({ hardBreaches, softBreaches, maxDrift, companyHardBreaches, sectorHardBreaches, activeRules, totalRules, snapshotAgeDays })
 
-  // Owner plan settings are USD (Art. XIII: US$3,000/month + US$20,000 January; reporting is SGD).
+  // Owner plan settings are USD (Art. III: US$3,000/month + US$20,000 January; reporting is SGD).
   const monthlyContribution = user?.monthlyContribution ?? DEFAULT_MONTHLY
   const annualLumpSum = user?.annualLumpSum ?? DEFAULT_ANNUAL_LUMP_SUM
   const contributionGrowthRate = user?.contributionGrowthRate ?? DEFAULT_GROWTH_RATE
@@ -317,7 +317,7 @@ async function getDashboardData(userId: string) {
     ? { label: ltApproach.label, pct: ltApproach.pct, soft: ltApproach.soft }
     : undefined
 
-  // Art. XIII: Decision Ladder
+  // Art. III: Decision Ladder
   const ladder = computeLadder(moveInputs, totalValue, {
     market: marketSnapshot.positions,
     lookThroughHardBreach: lookThroughBreach,
@@ -593,7 +593,7 @@ export default async function Dashboard() {
       </div>
 
       <div className="atlas-flightdeck-foot">
-        {/* Art. XIII plan figures are USD (owner setting is stored in USD); reporting stays SGD,
+        {/* Art. III plan figures are USD (owner setting is stored in USD); reporting stays SGD,
             so the SGD equivalent at the live rate rides along via the one convert() boundary. */}
         <div><span>Next contribution</span><b>{d.nextContributionLabel} · {formatCurrency(d.monthlyContribution, "USD")} ≈ {formatCurrency(convert(money(d.monthlyContribution, "USD"), "SGD", d.usdSgdRate).amount, "SGD")}</b></div>
         <div><span>DCA cash bank</span><b>{formatCurrency(d.cashBankBalance, "SGD")}</b></div>
@@ -624,7 +624,7 @@ export default async function Dashboard() {
           hrefLabel="View full status →"
         />
 
-        {/* 1. Decision Ladder — the single instruction (Art. XIII), first on the page */}
+        {/* 1. Decision Ladder — the single instruction (Art. III), first on the page */}
         <section className="atlas-command-band"><div><span>WHAT TO DO</span><h2>{d.ladder.headline}</h2><p>{d.ladder.instruction}</p></div><Link href="/mission-control?portfolio=atlas-core">Review & Adjust →</Link></section>
 
         {/* 2. Governance Rationale */}

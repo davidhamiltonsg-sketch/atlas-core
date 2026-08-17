@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs"
 import "dotenv/config"
 import { HOLDINGS_SEED as holdings, GOVERNANCE_RULES as governanceRules } from "./governance-data"
 
-// ── Art. XX–XXI Risk Register seed data ──────────────────────────────────────
+// ── Art. IX Risk Register seed data ──────────────────────────────────────
 const RISK_REGISTER_ITEMS = [
   {
     key:   "ucits-migration",
@@ -33,7 +33,7 @@ const RISK_REGISTER_ITEMS = [
     title: "SGD Depreciation vs USD",
     level: "low",
     description:
-      "Portfolio base currency is SGD but the majority of assets are priced in USD. " +
+      "Atlas's base currency is USD while the retirement liability is denominated in SGD. " +
       "Structural FX mismatch: USD weakness (or SGD strength) reduces portfolio NAV in SGD terms. " +
       "Mitigated by VWRA's diversified global exposure and the portfolio's long 20-year horizon. " +
       "No active hedging — currency drag is accepted as the cost of global diversification.",

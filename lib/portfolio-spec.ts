@@ -80,8 +80,8 @@ export const ATLAS_SPEC = {
     // cannot extend above the hard cap, and at-cap-equals-breach boundary semantics would
     // flag a permanent breach at target. Implemented as the coherent reading: hard review
     // at 6 (the soft-band top); contribution-first routing already never BUYS V above its
-    // 5 target, which is the "no size drift" the rule is actually after. Flagged in the
-    // amendment PR for the owner to ratify or tighten.
+    // 5 target, which is the "no size drift" the rule is actually after. Ratified on this
+    // reading with v11.0 (adopted 17 Aug 2026): the cap is 6, deliberately above the 5 target.
     { ticker: "V", target: 5, band: 1, hardFloor: null, hardCap: 6, cusip: "92826C839", exchange: "NYSE", usSitus: true, expectedReturn: { conservative: 0.03, base: 0.10, aggressive: 0.14 } },
   ] as AtlasFundSpec[],
   // v11: the combined ceiling now governs SMH + VFEM (measured 0.74 correlated on

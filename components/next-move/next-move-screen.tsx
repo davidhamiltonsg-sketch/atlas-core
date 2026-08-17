@@ -4,7 +4,7 @@ export interface NextMoveScreenProps {
   action: string             // headline instruction, e.g. "Route cash to VWRA"
   what: string               // one plain sentence of detail
   ticker: string | null
-  amountPrimary: string      // plan-currency figure: "US$3,000" (Atlas, Art. XIII) / "S$1,000" (SBR)
+  amountPrimary: string      // plan-currency figure: "US$3,000" (Atlas, Art. III) / "S$1,000" (SBR)
   amountSecondary: string | null // SGD reporting equivalent for Atlas, e.g. "≈ S$4,065 at 1.3550"
   shares: number | null      // whole shares the planner funds (cash bank + this month)
   sgdPrice: number | null    // SGD price per share the planner used

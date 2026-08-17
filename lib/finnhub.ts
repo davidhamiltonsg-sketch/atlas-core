@@ -13,7 +13,7 @@
  */
 
 import type { EngineMarket } from "@/lib/next-best-move"
-import { SGOV_YIELD } from "@/lib/constants"
+
 
 const BASE = "https://finnhub.io/api/v1"
 
@@ -117,26 +117,6 @@ export async function getLiveMarketPositions(
 
 function num(v: number | null | undefined): number {
   return typeof v === "number" && isFinite(v) && v > 0 ? v : 0
-}
-
-// ─── SGOV yield (for the buffer indicator) ───────────────────────────────────
-
-export interface SgovYield { dividendYieldPct: number; secYieldPct: number; stale: boolean; asOf: string }
-
-export async function getSgovYield(): Promise<SgovYield> {
-  const asOf = new Date().toISOString()
-  const metric = await fhGet<FinnhubMetricResp>(`/stock/metric?symbol=SGOV&metric=all`, TTL_METRIC)
-  const live = num(metric?.metric?.["dividendYieldIndicatedAnnual"])
-  if (live > 0) {
-    return { dividendYieldPct: live, secYieldPct: SGOV_YIELD.thirtyDaySec * 100, stale: false, asOf }
-  }
-  // Fallback to the verified constant (marked stale).
-  return {
-    dividendYieldPct: SGOV_YIELD.dividendYield * 100,
-    secYieldPct: SGOV_YIELD.thirtyDaySec * 100,
-    stale: true,
-    asOf,
-  }
 }
 
 // ─── Scheduled-events calendar (read-only; context, NOT signals) ─────────────

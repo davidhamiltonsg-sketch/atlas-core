@@ -22,8 +22,10 @@ type TestHolding = {
 describe("position-calculator", () => {
   describe("calculateAllocationPercentages", () => {
     it("should calculate percentages correctly for simple holdings", () => {
-      // A portfolio exactly on the current Atlas targets (lib/portfolio-spec.ts):
-      // VWRA 70%, EQAC 10%, SMH 5%, BTC 5%, DBMFE 10%
+      // An arbitrary five-position fixture — this test checks percentage arithmetic only,
+      // not any live constitution. (It previously claimed to be "the current Atlas targets";
+      // that book was retired by v11.0, and restating the v11 weights here would be churn
+      // with no added coverage — scripts/check-spec.ts is what pins the real numbers.)
       const holdings: TestHolding[] = [
         { ticker: "VWRA", name: "VWRA", value: 7000 },
         { ticker: "EQAC", name: "EQAC", value: 1000 },

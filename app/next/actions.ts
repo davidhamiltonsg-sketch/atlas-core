@@ -9,7 +9,7 @@ import { sgtMonthKey } from "@/lib/sgt-date"
 
 /**
  * One-tap execution log from the "This month" screen. Appends a GovernanceLog
- * TRADE_EXECUTED entry (Art. XXII append-only ledger) plus the existing behaviour-log
+ * TRADE_EXECUTED entry (Art. VI append-only ledger) plus the existing behaviour-log
  * "execution" note so the cockpit's "Last done" strip updates too.
  *
  * Idempotent per calendar month (SGT): the entry carries a [this-month:YYYY-MM] marker

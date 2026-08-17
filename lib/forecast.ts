@@ -6,7 +6,7 @@
  * different growth-rate assumption for the same portfolio — the same class of bug fixed
  * for the tech-concentration pause (both engines must agree on the same underlying gate).
  *
- * The point of this page/tile is not prediction (Art. XXV: the engine never trades on a
+ * The point of this page/tile is not prediction (Art. V: the engine never trades on a
  * forecast). Conservative/Base/Aggressive are declared planning scenarios that bracket a
  * reasonable range of long-run outcomes — informing patience, not decisions.
  */

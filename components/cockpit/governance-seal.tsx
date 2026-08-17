@@ -36,7 +36,7 @@ const dimBadgeColor = (status: SealDimension["status"]) => ({
 
 /** Circular governance score ring with dimension breakdown. Works for Atlas Core and SBR. */
 export function GovernanceSeal({ overall, overallLabel, dimensions, constitutionLabel, narrative,
-  lowScoreWarning = "⛔ No new discretionary trade until breach resolved and logged · Art. XXII", href, hrefLabel = "View rules →" }: Props) {
+  lowScoreWarning = "⛔ No new discretionary trade until breach resolved and logged · Art. VI", href, hrefLabel = "View rules →" }: Props) {
   const r = 45
   const circ = 2 * Math.PI * r
   const offset = circ * (1 - overall / 100)

@@ -44,10 +44,9 @@ export const HARD_THRESHOLDS: Record<string, { low?: number; high: number; amber
     ]),
   )
 
-// ─── GOVERNANCE BAND ROWS (single source of truth for the §2/§3 gauge table) ──
-// The governance page's "Where Each Holding Stands" gauges are DERIVED from
-// TICKER_TARGETS + HARD_THRESHOLDS + this profile — never hand-maintained — so the
-// displayed bands can never disagree with the numbers the engine enforces.
+// ─── POSITION PROFILE (display band, classification and colour per sleeve) ────
+// Consumed with TICKER_TARGETS + HARD_THRESHOLDS by the compliance threshold gauge, so
+// the displayed bands can never disagree with the numbers the engine enforces.
 export const POSITION_PROFILE: Record<string, { band: number; classification: string; color: string }> = {
   VWRA: { band: 5, classification: "Global Market Core",         color: "#7c3aed" },
   SMH:  { band: 3, classification: "Semiconductor Satellite",    color: "#c026d3" },
@@ -56,37 +55,6 @@ export const POSITION_PROFILE: Record<string, { band: number; classification: st
   BTC:  { band: 1.5, classification: "Bitcoin — IBIT",           color: "#f59e0b" },
   V:    { band: 1, classification: "Visa — Single-Stock Exception", color: "#db2777" },
 }
-
-export interface GovernanceBandRow {
-  ticker: string
-  target: number
-  classification: string
-  color: string
-  healthyLow: number; healthyHigh: number   // soft-drift band (target ± tolerance, clamped to hard)
-  softLow: number;    softHigh: number       // outside healthy but inside hard (= hard bounds)
-  hardLow: number;    hardHigh: number       // §3 hard-drift triggers
-}
-
-/** Build the governance gauge row for a ticker straight from the canonical constants. */
-export function getGovernanceBandRow(ticker: string): GovernanceBandRow | null {
-  const target  = TICKER_TARGETS[ticker]
-  const hard    = HARD_THRESHOLDS[ticker]
-  const profile = POSITION_PROFILE[ticker]
-  if (target === undefined || !hard || !profile) return null
-  const hardLow  = hard.low ?? 0
-  const hardHigh = hard.high
-  return {
-    ticker, target, classification: profile.classification, color: profile.color,
-    healthyLow:  Math.max(hardLow, target - profile.band),
-    healthyHigh: Math.min(hard.amberHigh ?? hardHigh, target + profile.band),
-    softLow: hardLow, softHigh: hardHigh,
-    hardLow, hardHigh,
-  }
-}
-
-export const GOVERNANCE_BAND_ROWS: GovernanceBandRow[] =
-  ATLAS_SPEC.funds.map((f) => getGovernanceBandRow(f.ticker))
-    .filter((r): r is GovernanceBandRow => r !== null)
 
 // ─── §4.3 — COMBINED GROWTH-SATELLITE CONCENTRATION RULE ─────────────────────
 // v11: SMH + VFEM combined exposure (0.74 measured correlation on synchronized weekly
@@ -163,27 +131,12 @@ export function applyEconomicSleeves<T extends { ticker: string; actualPct: numb
   return out
 }
 
-export const BEHAVIORAL_RULES = {
-  holdPeriodDays:        90,
-  contributionLagMonths: 3,
-  dipTranches: { first: 0.30, second: 0.40, third: 0.30 }, // proportions of intended capital
-  nearHighThreshold:     0.03, // ratio: within 3% of 52w high
-  sgovHighSkip:          true,
-} as const
-
 export const DCA_PARAMS = {
   monthlyContribution:  3000,
   annualJanuaryBoost:  20000,
   currency:            'USD', // Art. III: USD 3,000 per month + USD 20,000 January lump sum (reporting is SGD)
   brokerageAccount:    'IBKR Singapore',
   horizonYear:         2045,
-} as const
-
-// SGOV yield — ILLUSTRATIVE; update annually if rates move more than 1% (last verified Jun 2026)
-export const SGOV_YIELD = {
-  thirtyDaySec:  0.0355,
-  dividendYield: 0.0385,
-  lastVerified:  '2026-06',
 } as const
 
 // ─── OPERATING ASSUMPTIONS & SAFEGUARDS ──────────────────────────────────────
@@ -235,5 +188,3 @@ export const US_SITUS_PORTFOLIO_TRIGGERS = {
   reviewPortfolioValueUsd: Math.round(OPERATING_ASSUMPTIONS.ucitsMandatoryTriggerUsd / (OPERATING_ASSUMPTIONS.permanentUsSitusWeightPct / 100)),
 } as const
 
-export const GOVERNANCE_VERSION = '6.7' as const  // legacy v6.x version string (retained for backward compat)
-export const GOVERNANCE_UPDATED = '2026-07' as const

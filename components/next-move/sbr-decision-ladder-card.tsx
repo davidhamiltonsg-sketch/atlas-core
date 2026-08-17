@@ -37,7 +37,7 @@ const stepNodeStyle: Record<SbrLadderStepStatus, string> = {
   not_reached:   "bg-muted text-muted-foreground/60",
 }
 
-/** SBR's six-step decision ladder — same rail language as Atlas's Art. XIII card, driven by
+/** SBR's six-step decision ladder — same rail language as Atlas's Art. III card, driven by
     the constitution's own decisionLadder text. Statuses come from sbrLadderStatuses
     (lib/sbr-engine.ts), which mirrors sbrRoute's real control flow — steps 3 and 4 are
     never marked "passed" because the routing engine never actually checks them. */

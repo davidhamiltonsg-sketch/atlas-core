@@ -62,7 +62,7 @@ export function calculateFreshness(
     displayText = `${daysOld}d ago`
   }
 
-  // Status levels (conservative thresholds per Art. XXII)
+  // Status levels (conservative thresholds per Art. VI)
   let status: "fresh" | "warn" | "stale"
   if (daysOld >= 75) {
     status = "stale"

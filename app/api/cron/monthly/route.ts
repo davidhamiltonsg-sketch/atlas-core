@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic"
 // Atlas Core dealing window opens. Sends each user a plain-English "what to
 // buy this month" email derived from their constitution's routing engine.
 //
-// Atlas Core: walks the Art. XIII ladder and sends the fired step's instruction.
+// Atlas Core: walks the Art. III ladder and sends the fired step's instruction.
 // SBR:        runs computeSbrNextMove and sends the resulting action.
 //
 // Auth: Bearer CRON_SECRET header.

@@ -22,7 +22,7 @@ const stepStatusLabel: Record<StepStatus, string> = {
   not_reached: "—",
 }
 
-// Art. XXII cockpit palette: --pass step CLEAR · --fire step FIRED · --drift warning.
+// Art. VI cockpit palette: --pass step CLEAR · --fire step FIRED · --drift warning.
 const stepStatusColor: Record<StepStatus, string> = {
   fired:       "text-fire font-bold",
   passed:      "text-pass",
@@ -40,14 +40,14 @@ const stepNodeStyle: Record<StepStatus, string> = {
   not_reached: "bg-muted text-muted-foreground/60",
 }
 
-/** Art. XIII Decision Ladder — 8-step display with instruction block. */
+/** Art. III Decision Ladder — 8-step display with instruction block. */
 export function DecisionLadderCard({ ladder, monthlyContribution, daysToWindow, windowClosesLabel }: Props) {
   return (
     <div className="rounded-2xl ring-hero overflow-hidden">
       {/* Header */}
       <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-3">
         <div>
-          <p className="font-data text-[10px] font-bold uppercase tracking-widest text-primary">Art. XIII · Decision Ladder</p>
+          <p className="font-data text-[10px] font-bold uppercase tracking-widest text-primary">Art. III · Decision Ladder</p>
           <p className="font-display text-sm font-bold mt-0.5">{ladder.headline}</p>
         </div>
         {daysToWindow !== null ? (

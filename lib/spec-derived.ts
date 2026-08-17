@@ -1,7 +1,5 @@
-import { ATLAS_SPEC, SBR_SPEC } from "@/lib/portfolio-spec"
-import { blendedGrowthRates } from "@/lib/forecast"
-import { sbrBlendedGrowthRate, SBR_ASSET_EXPECTED_RETURNS } from "@/lib/sbr-forecast"
-import { formatCurrency } from "@/lib/utils"
+import { ATLAS_SPEC } from "@/lib/portfolio-spec"
+import { SBR_ASSET_EXPECTED_RETURNS } from "@/lib/sbr-forecast"
 
 // ── Atlas Core derived constants ────────────────────────────────────────────
 
@@ -11,7 +9,6 @@ export const ATLAS_TARGET_HHI = atlasFundsWithTarget.reduce(
   (s, f) => s + (f.target / 100) ** 2, 0,
 )
 export const ATLAS_TARGET_HHI_PCT = ATLAS_TARGET_HHI * 100
-export const ATLAS_TARGET_EFF_N = ATLAS_TARGET_HHI_PCT > 0 ? 100 / ATLAS_TARGET_HHI_PCT : 0
 
 export const ATLAS_HHI_THRESHOLDS = {
   onTarget: ATLAS_TARGET_HHI + 0.04,
@@ -26,39 +23,6 @@ export function atlasConcentrationLabel(hhi: number): "On Target" | "Drifting" |
   return "Concentrated"
 }
 
-export function atlasConcentrationLabelPct(hhiPct: number): "On Target" | "Drifting" | "Concentrated" {
-  if (hhiPct < ATLAS_HHI_THRESHOLDS.onTargetPct) return "On Target"
-  if (hhiPct < ATLAS_HHI_THRESHOLDS.driftingPct) return "Drifting"
-  return "Concentrated"
-}
-
-export const ATLAS_EFF_N_THRESHOLDS = {
-  near: ATLAS_TARGET_EFF_N - 0.3,
-  below: ATLAS_TARGET_EFF_N - 0.8,
-} as const
-
-const atlasTargetAlloc = Object.fromEntries(
-  atlasFundsWithTarget.map(f => [f.ticker, f.target]),
-)
-export const ATLAS_TARGET_BLEND = blendedGrowthRates(atlasTargetAlloc, 0)
-export const ATLAS_TARGET_RATES = ATLAS_TARGET_BLEND.rates
-
 // ── SBR derived constants ───────────────────────────────────────────────────
-
-const sbrFundsWithTarget = SBR_SPEC.funds.filter(f => f.target > 0)
-
-const sbrTargetAlloc = Object.fromEntries(
-  sbrFundsWithTarget.map(f => [f.ticker, f.target]),
-)
-export const SBR_TARGET_RATES = sbrBlendedGrowthRate(sbrTargetAlloc)
-
-export const SBR_FUND_RATE_STRINGS: Record<string, string> = Object.fromEntries(
-  SBR_SPEC.funds
-    .filter(f => f.expectedReturn)
-    .map(f => [
-      f.ticker,
-      `${(f.expectedReturn!.conservative * 100).toFixed(0)}–${(f.expectedReturn!.aggressive * 100).toFixed(0)}%`,
-    ]),
-)
 
 export { SBR_ASSET_EXPECTED_RETURNS }
