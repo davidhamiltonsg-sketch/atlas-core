@@ -37,6 +37,7 @@ const GUARDED_COLUMNS: GuardedColumn[] = [
 let applied: Promise<void> | null = null
 
 async function apply(): Promise<void> {
+  let allSettled = true
   for (const { table, column, definition, migration } of GUARDED_COLUMNS) {
     try {
       const rows = await db.$queryRawUnsafe<Array<{ name: string }>>(`PRAGMA table_info(${table})`)
@@ -50,13 +51,23 @@ async function apply(): Promise<void> {
       // Never take a page down for the guard itself. A concurrent cold start may have won
       // the race and added the column already, which surfaces here as a duplicate-column
       // error; the next call's PRAGMA sees it and returns cleanly.
+      allSettled = false
       console.warn(`[schema-guard] ${table}.${column} check failed`, error)
     }
   }
+  // Memoising a FAILED run would disable the guard for the whole process lifetime after a
+  // single transient error — exactly when it is most needed. Clear the cache so the next
+  // caller retries; a run in which every column was confirmed or added stays memoised.
+  if (!allSettled) applied = null
 }
 
-/** Idempotent, memoized per process. Await before the first query on a guarded table. */
+/** Idempotent. Memoised only on a fully successful run. Await before the first query on a guarded table. */
 export function ensureRuntimeSchema(): Promise<void> {
-  if (!applied) applied = apply()
+  if (!applied) {
+    applied = apply().catch((error) => {
+      applied = null
+      console.warn("[schema-guard] guard run failed", error)
+    })
+  }
   return applied
 }

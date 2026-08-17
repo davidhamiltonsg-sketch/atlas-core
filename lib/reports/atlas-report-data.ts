@@ -6,6 +6,7 @@ import { computeLookThrough, worstLookThroughBreach, worstLookThroughApproach, t
 import { refreshedLookThroughData } from "@/lib/look-through-data"
 import { computePortfolioHealth, type PortfolioHealth } from "@/lib/health"
 import { evaluateGovernance, type GovAlignment } from "@/lib/governance-status"
+import { economicSleeveTicker } from "@/lib/instrument-identity"
 import { CORE_DEFAULTS } from "@/lib/core-holdings"
 import { PERIOD_MONTHS, PERIOD_LABEL, formatPeriodLabel, formatGeneratedOn, type ReportPeriod } from "@/lib/reports/pdf-theme"
 import { buildPortfolioTimeline } from "@/lib/portfolio-metrics"
@@ -77,12 +78,26 @@ export async function getAtlasReportData(userId: string, period: ReportPeriod): 
   })
   const sleeved = withDynamicBtcCap(applyEconomicSleeves(rawPositions))
 
+  // Thresholds judge the ECONOMIC SLEEVE, not the single row — mirroring app/page.tsx:116-137.
+  // Judging rows would flag a permanent phantom HARD breach on the empty BTC run-off line,
+  // whose sleeve model deliberately drives target = actual = 0 while its floor is 2%, and
+  // that phantom then feeds driftAlerts and deducts 25 points from portfolio health.
+  const sleeveActualPct = new Map<string, number>()
+  for (const p of sleeved) {
+    const key = economicSleeveTicker(p.ticker)
+    sleeveActualPct.set(key, (sleeveActualPct.get(key) ?? 0) + p.actualPct)
+  }
+
   const positions: AtlasReportPosition[] = sleeved.map((p) => {
-    const ht = HARD_THRESHOLDS[p.ticker]
+    const sleeveKey = economicSleeveTicker(p.ticker)
+    // Only the sleeve's canonical row carries the thresholds; alias/vehicle rows are counted
+    // in the sleeve total above and must not be judged a second time on their own.
+    const ht = p.ticker === sleeveKey ? HARD_THRESHOLDS[p.ticker] : undefined
+    const sleeveNow = sleeveActualPct.get(sleeveKey) ?? p.actualPct
     const drift = p.actualPct - p.targetPct
     // Inclusive (>=/<=) — matches evaluateGovernance/evaluateFundLimits (lib/governance-engine.ts).
-    const overCap = p.hardCapPct !== null && p.actualPct >= p.hardCapPct
-    const isHard = hasBalance && (overCap || (ht?.low !== undefined && p.actualPct <= ht.low) || (ht !== undefined && p.actualPct >= ht.high))
+    const overCap = p.ticker === sleeveKey && p.hardCapPct !== null && sleeveNow >= p.hardCapPct
+    const isHard = hasBalance && (overCap || (ht?.low !== undefined && sleeveNow <= ht.low) || (ht !== undefined && sleeveNow >= ht.high))
     const isSoft = hasBalance && !isHard && Math.abs(drift) > p.toleranceBand
     return {
       ticker: p.ticker, name: p.name, color: p.color, value: p.value,

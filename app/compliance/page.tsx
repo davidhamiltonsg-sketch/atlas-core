@@ -16,7 +16,7 @@ import { GovernanceComplianceDashboard } from "@/components/dashboard/governance
 import { blendedGrowthRates, projectPortfolio } from "@/lib/forecast"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { formatCurrency } from "@/lib/utils"
-import { buildPortfolioTimeline, annualisedVolatility, maxDrawdown } from "@/lib/portfolio-metrics"
+import { buildPortfolioTimeline, annualisedVolatility, maxDrawdown, currentDrawdown } from "@/lib/portfolio-metrics"
 import { SBR_SPEC } from "@/lib/portfolio-spec"
 import { applyEconomicSleeves } from "@/lib/next-best-move"
 import { computeLookThrough } from "@/lib/look-through"
@@ -115,7 +115,11 @@ export default async function CompliancePage() {
   const timeline = buildPortfolioTimeline(holdings)
   const realVol = annualisedVolatility(timeline)
   const coneVol = realVol === null ? CONE_VOL_DEFAULT : Math.min(0.30, Math.max(0.08, realVol))
+  // Two different quantities, deliberately kept apart: the Risk Metrics tile wants the
+  // historical worst, while Article V's tiers are defined on drawdown from the all-time
+  // high and must relax as the portfolio recovers.
   const drawdown = maxDrawdown(timeline)
+  const drawdownNow = currentDrawdown(timeline)
 
   // Real governance alignment — was previously hardcoded to "compliant"/"pass" everywhere on
   // this page regardless of actual drift/look-through state, so the top banner could read
@@ -333,7 +337,7 @@ export default async function CompliancePage() {
             <div>{categories.map((category, categoryIndex) => <section key={category}><div className="rule-category"><i>{String(categoryIndex + 1).padStart(2, "0")}</i><h3>{category}</h3><span>{rules.filter(r => r.category === category).length} rule{rules.filter(r => r.category === category).length === 1 ? "" : "s"}</span></div><div className="rule-grid">{rules.filter(r => r.category === category).map((r, i) => <article key={r.id} id={`rule-${r.id}`}><span>{String(categoryIndex + 1).padStart(2, "0")}.{String(i + 1).padStart(2, "0")}</span><h4>{r.title}</h4><dl><div><dt>Rule</dt><dd>{r.rule}</dd></div><div><dt>Why</dt><dd>{r.why}</dd></div><div><dt>Application response</dt><dd>{r.appAction}</dd></div></dl></article>)}</div></section>)}</div>
           </section>
 
-          {!sbr && (() => { const activeTier = drawdownTier(drawdown === null ? null : -drawdown * 100); return <>
+          {!sbr && (() => { const activeTier = drawdownTier(drawdownNow === null ? null : -drawdownNow * 100); return <>
           <section className="rule-register" aria-labelledby="drawdown-protocol-title">
             <div className="rule-category"><i>V</i><h3 id="drawdown-protocol-title">Drawdown behaviour protocol (Article V)</h3><span>{activeTier ? `Active: ${activeTier.label}` : "No tier active — drawdown inside 10%"}</span></div>
             <div className="rule-grid">{DRAWDOWN_TIERS.map((t) => <article key={t.thresholdPct} style={activeTier?.thresholdPct === t.thresholdPct ? { outline: "2px solid hsl(var(--primary))" } : undefined}><span>{t.thresholdPct}%</span><h4>{t.label}</h4><dl><div><dt>Mandate</dt><dd>{t.mandate}</dd></div></dl></article>)}</div>

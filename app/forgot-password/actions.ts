@@ -40,7 +40,9 @@ export async function forgotPasswordAction(formData: FormData) {
 
   if (!email) return { error: "Email is required." }
 
-  const user = await db.user.findUnique({ where: { email } })
+  // Scoped for the same reason as the login read — the reset flow must not depend on the
+  // live database's migration state.
+  const user = await db.user.findUnique({ where: { email }, select: { id: true, email: true, name: true } })
 
   // Always return success to avoid email enumeration
   if (!user) return { success: true }

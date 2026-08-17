@@ -63,7 +63,14 @@ export async function loginAction(formData: FormData) {
     return { error: "Email and password are required." }
   }
 
-  const user = await db.user.findUnique({ where: { email } })
+  // Scoped to the columns the login flow uses. An unscoped read makes Prisma name every
+  // scalar, so a column present in schema.prisma but not yet migrated into the live Turso
+  // database takes down LOGIN ITSELF — and an unloginable app puts every other runtime
+  // schema guard out of reach.
+  const user = await db.user.findUnique({
+    where: { email },
+    select: { id: true, email: true, name: true, role: true, passwordHash: true },
+  })
   if (!user) {
     recordFailure(ip)
     return { error: "Invalid email or password." }

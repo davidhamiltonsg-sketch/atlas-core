@@ -12,6 +12,7 @@
  */
 
 import { ATLAS_SPEC, type ReturnAssumption } from "@/lib/portfolio-spec"
+import { economicSleeveTicker } from "@/lib/instrument-identity"
 
 export type { ReturnAssumption }
 export type AssetReturnAssumption = ReturnAssumption
@@ -68,7 +69,11 @@ export function blendedGrowthRates(allocPct: Record<string, number>, riskFreeRat
       base += w * riskFreeRate
       aggressive += w * riskFreeRate
     } else {
-      const a = ASSET_EXPECTED_RETURNS[ticker]
+      // Resolve through the economic sleeve so accumulation/alternate lines inherit their
+      // sleeve's assumption. Without this IBIT (the Bitcoin accumulation vehicle) matches no
+      // key, the whole sleeve is dropped, and the surviving weight is renormalised — which
+      // silently DELETES Bitcoin's -10% conservative case and lifts the downside forecast.
+      const a = ASSET_EXPECTED_RETURNS[ticker] ?? ASSET_EXPECTED_RETURNS[economicSleeveTicker(ticker)]
       if (!a) {
         excludedTickers.push(ticker)
         continue
