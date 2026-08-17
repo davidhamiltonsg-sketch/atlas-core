@@ -17,6 +17,10 @@
   --type-display: clamp(2.125rem,4vw,3.875rem);
   --type-h1: clamp(1.75rem,3vw,2.75rem);
   --type-h2: clamp(1.25rem,2vw,1.625rem);
+  /* Card/section title. The scale previously jumped straight from 15px body to 20-26px h2,
+     so every card heading in the app was written as <h2 className="text-sm"> — a utility
+     fighting the scale instead of a step in it. This is that missing step. */
+  --type-h3: 1.0625rem;
   --type-body: 0.9375rem;
   --type-small: 0.8125rem;
   --type-label: 0.6875rem;
@@ -1170,6 +1174,13 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
    .font-display on the governance seal. */
 .command-shell :where(h1) { font-size:var(--type-h1); line-height:1.08; font-weight:750; font-family:var(--font-geist-sans); letter-spacing:-.035em; }
 .command-shell :where(h2) { font-size:var(--type-h2); line-height:1.15; font-weight:720; font-family:var(--font-geist-sans); letter-spacing:-.025em; }
+.command-shell :where(h3) { font-size:var(--type-h3); line-height:1.25; font-weight:700; font-family:var(--font-geist-sans); letter-spacing:-.015em; }
+.command-shell :where(h4) { font-size:var(--type-body); line-height:1.35; font-weight:650; font-family:var(--font-geist-sans); letter-spacing:-.005em; }
+/* Rule-register support classes — replace per-element inline styles that used off-scale
+   px sizes and opacity dimming (which fails contrast) with scale-bound tokens. */
+.rule-note { margin-top:10px; color:var(--deck-soft); font-size:var(--type-small); line-height:1.5; }
+.rule-subhead { margin:16px 0 4px; font-size:var(--type-h3); }
+.rule-question { margin:0; font-size:var(--type-body); font-weight:650; line-height:1.35; color:var(--deck-text); }
 .command-shell p,.command-shell li { font-size:var(--type-body); }
 .command-shell small,.command-shell .text-xs { font-size:var(--type-small) !important; line-height:1.45; }
 .command-shell .font-data,.command-shell .tabular-nums,.command-shell table { font-family:var(--font-ibm-plex-mono); font-variant-numeric:tabular-nums; }

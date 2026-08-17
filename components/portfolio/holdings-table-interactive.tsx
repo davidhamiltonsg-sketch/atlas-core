@@ -117,7 +117,7 @@ export function HoldingsTableInteractive({ sleeveGroups, legacyRows, sleeveActua
               <div key={g.key} className="divide-y divide-border">
                 <div className="px-5 py-2 bg-muted/20 flex items-center gap-2">
                   <div className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: g.members[0].color }} />
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {g.label} — combined target {g.target}%
                     {hasBalance && (
                       <span className="ml-2 normal-case font-normal">
@@ -134,11 +134,11 @@ export function HoldingsTableInteractive({ sleeveGroups, legacyRows, sleeveActua
                 <div className="px-5 py-2 bg-muted/20">
                   <div className="flex items-center gap-2">
                     <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground/60" />
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       Legacy — awaiting sale
                     </span>
                   </div>
-                  <p className="text-[10px] text-muted-foreground/80 mt-0.5 ml-3.5">
+                  <p className="text-[11px] text-muted-foreground/80 mt-0.5 ml-3.5">
                     Sell proceeds settle into the cash bank before replacement buys — Art. VII. Value and history stay attached to the original instrument.
                   </p>
                 </div>

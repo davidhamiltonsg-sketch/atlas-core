@@ -175,7 +175,7 @@ async function SbrForecast({ userId, userName, isAdmin }: { userId: string; user
 
       {/* Growth assumptions */}
       <div className="rounded-xl border border-border bg-card/50 p-5">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3">Growth rate assumptions</p>
+        <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-3">Growth rate assumptions</p>
         <p className="text-[11px] text-muted-foreground mb-4 leading-relaxed">
           Blended from your actual current holdings (not target weights) &mdash; a drifted portfolio&apos;s projection reflects what you really hold.
         </p>
@@ -186,14 +186,14 @@ async function SbrForecast({ userId, userName, isAdmin }: { userId: string; user
             { label: "Aggressive", rate: d.growthRates.aggressive, color: "text-green-400" },
           ].map(({ label, rate, color }) => (
             <div key={label} className="rounded-lg bg-muted/30 p-3 text-center">
-              <p className="text-[10px] text-muted-foreground mb-1">{label}</p>
+              <p className="text-[11px] text-muted-foreground mb-1">{label}</p>
               <p className={`text-lg font-black tabular-nums ${color}`}>{(rate * 100).toFixed(1)}%</p>
-              <p className="text-[10px] text-muted-foreground">p.a.</p>
+              <p className="text-[11px] text-muted-foreground">p.a.</p>
             </div>
           ))}
         </div>
         <div className="mt-4 pt-3 border-t border-border">
-          <p className="text-[10px] text-muted-foreground leading-relaxed">
+          <p className="text-[11px] text-muted-foreground leading-relaxed">
             Per-fund assumptions: {SBR_FUND_TICKERS.map(t => {
               const r = SBR_ASSET_EXPECTED_RETURNS[t]
               return r ? `${t} ${(r.conservative * 100).toFixed(0)}–${(r.aggressive * 100).toFixed(0)}%` : t

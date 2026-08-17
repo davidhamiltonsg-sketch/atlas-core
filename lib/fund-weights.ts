@@ -17,14 +17,17 @@
 // The daily cron's Yahoo refresh (lib/look-through-refresh.ts) supersedes these at
 // runtime for the equity funds.
 export const FUND_WEIGHTS_AS_OF = "2026-07-19"
+// Visa inside VWRA: 0.55% as of 2026-06-30 (holdings position #22). Sourced, not estimated —
+// without it the look-through company cap saw only the direct Visa sleeve and under-counted
+// total exposure to the one company Atlas holds both directly and through the core.
 
 // Approximate % of each ETF made up by each mega-cap (fund fact-sheet level).
 export const FUND_COMPANY_WEIGHTS: Record<string, Record<string, number>> = {
-  VWRA: { Nvidia: 4.7, Microsoft: 3.2, Apple: 4.3, Amazon: 2.5, Meta: 1.5, Alphabet: 2.1, Broadcom: 1.5, TSMC: 1.2 },
-  EQAC: { Nvidia: 8.6, Microsoft: 5.4, Apple: 7.4, Amazon: 5.0, Meta: 3.4, Alphabet: 4.8, Broadcom: 4.6, TSMC: 0.0 },
-  EQQQ: { Nvidia: 8.6, Microsoft: 5.4, Apple: 7.4, Amazon: 5.0, Meta: 3.4, Alphabet: 4.8, Broadcom: 4.6, TSMC: 0.0 },
-  SMH:  { Nvidia: 19.0, Microsoft: 0.0, Apple: 0.0, Amazon: 0.0, Meta: 0.0, Alphabet: 0.0, Broadcom: 5.6, TSMC: 9.4, ASML: 7.0, AMD: 5.6 },
-  SEMI: { Nvidia: 19.0, Microsoft: 0.0, Apple: 0.0, Amazon: 0.0, Meta: 0.0, Alphabet: 0.0, Broadcom: 5.6, TSMC: 9.4, ASML: 7.0, AMD: 5.6 },
+  VWRA: { Nvidia: 4.7, Microsoft: 3.2, Apple: 4.3, Amazon: 2.5, Meta: 1.5, Alphabet: 2.1, Broadcom: 1.5, TSMC: 1.2, Visa: 0.55 },
+  EQAC: { Nvidia: 8.6, Microsoft: 5.4, Apple: 7.4, Amazon: 5.0, Meta: 3.4, Alphabet: 4.8, Broadcom: 4.6, TSMC: 0.0, Visa: 0 },
+  EQQQ: { Nvidia: 8.6, Microsoft: 5.4, Apple: 7.4, Amazon: 5.0, Meta: 3.4, Alphabet: 4.8, Broadcom: 4.6, TSMC: 0.0, Visa: 0 },
+  SMH:  { Nvidia: 19.0, Microsoft: 0.0, Apple: 0.0, Amazon: 0.0, Meta: 0.0, Alphabet: 0.0, Broadcom: 5.6, TSMC: 9.4, ASML: 7.0, AMD: 5.6, Visa: 0 },
+  SEMI: { Nvidia: 19.0, Microsoft: 0.0, Apple: 0.0, Amazon: 0.0, Meta: 0.0, Alphabet: 0.0, Broadcom: 5.6, TSMC: 9.4, ASML: 7.0, AMD: 5.6, Visa: 0 },
   BTC:  {},
   DBMFE: {},
   IBIT: {},

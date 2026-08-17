@@ -25,7 +25,7 @@ export function StatusChip({ status, label, className, title }: StatusChipProps)
     <span
       title={title}
       className={cn(
-        "inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1",
+        "inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1",
         CHIP_STYLES[status],
         className
       )}

@@ -60,7 +60,7 @@ function LoginForm() {
         <div className="rounded-2xl card-lux p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+              <label htmlFor="email" className="block text-xs font-medium text-muted-foreground mb-1.5">
                 Email
               </label>
               <input
@@ -70,11 +70,11 @@ function LoginForm() {
                 autoComplete="email"
                 className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
                 placeholder={meta.placeholder}
-              />
+               id="email"/>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+              <label htmlFor="password" className="block text-xs font-medium text-muted-foreground mb-1.5">
                 Password
               </label>
               <input
@@ -84,7 +84,7 @@ function LoginForm() {
                 autoComplete="current-password"
                 className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
                 placeholder="••••••••"
-              />
+               id="password"/>
             </div>
 
             {error && (

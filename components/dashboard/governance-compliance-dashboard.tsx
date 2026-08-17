@@ -57,10 +57,22 @@ const statusIcons = {
   critical: AlertTriangle,
 }
 
+// Text tone is portfolio-aware for the same reason the panel is: this map was shared, so an
+// SBR panel rendered cyan/yellow/orange borders around green/amber/red text — the same
+// severity stated in two different hues inside one card. SBR keeps its own palette
+// deliberately (portfolio isolation outranks palette tidiness); it just has to be internally
+// consistent with the panel it sits in.
 const statusTextColors = {
-  compliant: 'text-green-500',
-  caution: 'text-amber-500',
-  critical: 'text-red-500',
+  atlas: {
+    compliant: 'text-green-500',
+    caution: 'text-amber-500',
+    critical: 'text-red-500',
+  },
+  sbr: {
+    compliant: 'text-cyan-500',
+    caution: 'text-yellow-500',
+    critical: 'text-orange-500',
+  },
 }
 
 /** Neutral inside the band, warning at the watch line, danger past the hard limit. A number
@@ -78,7 +90,8 @@ export function GovernanceComplianceDashboard({
   riskMetrics,
   nextActions,
 }: GovernanceComplianceDashboardProps) {
-  const palette = portfolio === 'atlas-core' ? statusColors.atlas : statusColors.sbr
+  const paletteKey = portfolio === 'atlas-core' ? 'atlas' as const : 'sbr' as const
+  const palette = statusColors[paletteKey]
   const portfolioName = portfolio === 'atlas-core' ? 'Atlas Core' : 'Silicon Brick Road'
 
   const criticalCount = nextActions.filter(a => a.priority === 'critical').length
@@ -98,7 +111,7 @@ export function GovernanceComplianceDashboard({
             </p>
           </div>
           <div className="text-right">
-            <div className={`text-3xl font-black capitalize ${statusTextColors[overallStatus]}`}>
+            <div className={`text-3xl font-black capitalize ${statusTextColors[paletteKey][overallStatus]}`}>
               {overallStatus === 'compliant' ? '✓ Compliant' :
                overallStatus === 'caution' ? '⚠ Review' : '🚨 Action'}
             </div>
@@ -121,7 +134,7 @@ export function GovernanceComplianceDashboard({
             >
               <div className="flex items-start justify-between mb-2">
                 <h3 className="text-sm font-semibold">{indicator.label}</h3>
-                <Icon className={`h-4 w-4 ${statusTextColors[indicator.status]}`} />
+                <Icon className={`h-4 w-4 ${statusTextColors[paletteKey][indicator.status]}`} />
               </div>
               <p className="text-2xl font-black tabular-nums mb-1">{indicator.value}</p>
               <p className="text-xs text-muted-foreground mb-2">{indicator.detail}</p>

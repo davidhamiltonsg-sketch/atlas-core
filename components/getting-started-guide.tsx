@@ -37,20 +37,20 @@ export function GettingStartedGuide() {
         </div>
       </div>
       <div className="mt-4 pt-4 border-t border-border/50">
-        <p className="text-[10px] text-muted-foreground/60 mb-3">TYPICAL WORKFLOW</p>
+        <p className="text-[11px] text-muted-foreground/60 mb-3">TYPICAL WORKFLOW</p>
         <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20 text-primary text-[10px] font-bold">1</span>
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20 text-primary text-[11px] font-bold">1</span>
             <span>Check compliance</span>
           </span>
           <ChevronRight className="h-3 w-3" />
           <span className="flex items-center gap-1.5">
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20 text-primary text-[10px] font-bold">2</span>
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20 text-primary text-[11px] font-bold">2</span>
             <span>Review forecast</span>
           </span>
           <ChevronRight className="h-3 w-3" />
           <span className="flex items-center gap-1.5">
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20 text-primary text-[10px] font-bold">3</span>
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20 text-primary text-[11px] font-bold">3</span>
             <span>Execute actions</span>
           </span>
         </div>

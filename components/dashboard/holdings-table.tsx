@@ -64,7 +64,7 @@ function BandBar({ actualPct, targetPct, toleranceBand, hardCapPct, status }: {
         {/* current-weight dot */}
         <div className="absolute top-1/2 h-2 w-2 rounded-full -translate-x-1/2 -translate-y-1/2 ring-1 ring-background marker-land" style={{ left: pct(actualPct), background: dot }} />
       </div>
-      <div className="mt-0.5 flex justify-between text-[9px] tabular-nums text-muted-foreground">
+      <div className="mt-0.5 flex justify-between text-[11px] tabular-nums text-muted-foreground">
         <span className="font-semibold text-foreground">{actualPct.toFixed(1)}%</span>
         <span>target {targetPct}%</span>
       </div>
@@ -85,7 +85,7 @@ function ThisMonth({ tm, currency }: { tm: HoldingRow["thisMonth"]; currency: st
     return (
       <div>
         <div className="font-bold tabular-nums text-success">+{formatCurrency(tm.amount, currency)}</div>
-        <div className="text-[10px] text-muted-foreground capitalize">{tm.tag === "dip-buy" ? "buy the dip" : tm.tag}</div>
+        <div className="text-[11px] text-muted-foreground capitalize">{tm.tag === "dip-buy" ? "buy the dip" : tm.tag}</div>
       </div>
     )
   }
@@ -118,7 +118,7 @@ export function HoldingsTable({ positions, totalValue, priceStale = false, contr
       <div className="overflow-x-auto">
         <table className="w-full text-xs min-w-[920px] sm:min-w-[1000px]">
           <thead>
-            <tr className="text-left text-[10px] uppercase tracking-wider text-muted-foreground border-b border-border bg-muted/30">
+            <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground border-b border-border bg-muted/30">
               <th className="px-5 py-2.5 font-semibold">Holding</th>
               <th className="hidden sm:table-cell px-3 py-2.5 font-semibold">Trend</th>
               <th className="px-3 py-2.5 font-semibold text-right">Shares</th>
@@ -142,15 +142,15 @@ export function HoldingsTable({ positions, totalValue, priceStale = false, contr
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="h-2 w-2 rounded-full shrink-0" style={{ background: p.color }} />
                       <span className="font-bold">{p.ticker}</span>
-                      {alt && <span className="rounded-full bg-violet-500/10 text-violet-500 dark:text-violet-400 ring-1 ring-violet-500/20 px-1.5 py-0.5 text-[9px] font-semibold">{alt}</span>}
-                      {offScope && <StatusChip status="warn" label="not in plan — review" className="px-1.5 text-[9px]" />}
+                      {alt && <span className="rounded-full bg-violet-500/10 text-violet-500 dark:text-violet-400 ring-1 ring-violet-500/20 px-1.5 py-0.5 text-[11px] font-semibold">{alt}</span>}
+                      {offScope && <StatusChip status="warn" label="not in plan — review" className="px-1.5 text-[11px]" />}
                     </div>
                     <span className="text-[11px] text-muted-foreground">{p.name}</span>
                   </td>
                   <td className="hidden sm:table-cell px-3 py-3">
                     {p.priceHistory.length >= 2
                       ? <Sparkline data={p.priceHistory} />
-                      : <span className="text-[10px] text-muted-foreground/40">—</span>}
+                      : <span className="text-[11px] text-muted-foreground/40">—</span>}
                   </td>
                   <td className="px-3 py-3 text-right tabular-nums">
                     {p.aggregate ? <span className="text-muted-foreground">—</span>
@@ -168,12 +168,12 @@ export function HoldingsTable({ positions, totalValue, priceStale = false, contr
                           {nowSgd !== null
                             ? <div className="font-medium">S${nowSgd.toFixed(2)}</div>
                             : p.latestPrice > 0
-                            ? <div className="font-medium text-muted-foreground">{p.latestPrice.toFixed(2)} <span className="text-[9px]">(fund ccy)</span></div>
+                            ? <div className="font-medium text-muted-foreground">{p.latestPrice.toFixed(2)} <span className="text-[11px]">(fund ccy)</span></div>
                             : <span className="text-muted-foreground">—</span>}
                           {avgSgd !== null && nowSgd !== null ? (
-                            <div className={`text-[10px] tabular-nums ${nowSgd >= avgSgd ? "text-success" : "text-danger"}`}>avg S${avgSgd.toFixed(2)}</div>
+                            <div className={`text-[11px] tabular-nums ${nowSgd >= avgSgd ? "text-success" : "text-danger"}`}>avg S${avgSgd.toFixed(2)}</div>
                           ) : p.avgCostUsd != null ? (
-                            <div className="text-[10px] tabular-nums text-muted-foreground">avg {p.avgCostUsd.toFixed(2)} (fund ccy)</div>
+                            <div className="text-[11px] tabular-nums text-muted-foreground">avg {p.avgCostUsd.toFixed(2)} (fund ccy)</div>
                           ) : null}
                         </>
                       )
@@ -189,7 +189,7 @@ export function HoldingsTable({ positions, totalValue, priceStale = false, contr
                           {p.unrealisedSgd >= 0 ? "+" : ""}{formatCurrency(p.unrealisedSgd, "SGD")}
                         </div>
                         {p.unrealisedPct !== null && (
-                          <div className={`text-[10px] tabular-nums ${gainCls}`}>{p.unrealisedPct >= 0 ? "+" : ""}{p.unrealisedPct.toFixed(1)}%</div>
+                          <div className={`text-[11px] tabular-nums ${gainCls}`}>{p.unrealisedPct >= 0 ? "+" : ""}{p.unrealisedPct.toFixed(1)}%</div>
                         )}
                       </>
                     ) : <span className="text-muted-foreground">—</span>}

@@ -185,10 +185,10 @@ export default async function ContributionsPage() {
             {/* Atlas plan is USD (Art. III); the SGD equivalent uses today's live rate. */}
             <p className="text-2xl font-black tabular-nums">{formatCurrency(d.planMonthly, isSbr ? "SGD" : "USD")}</p>
             {!isSbr && (
-              <p className="text-[10px] text-muted-foreground mt-0.5 tabular-nums">≈ {formatCurrency(d.planMonthlySgd, "SGD")} at {d.usdSgdRate.toFixed(4)}</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">≈ {formatCurrency(d.planMonthlySgd, "SGD")} at {d.usdSgdRate.toFixed(4)}</p>
             )}
             {d.januaryBoost > 0 && (
-              <p className="text-[10px] text-muted-foreground mt-0.5">+ {formatCurrency(d.januaryBoost, "USD")} January boost</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">+ {formatCurrency(d.januaryBoost, "USD")} January boost</p>
             )}
           </div>
           <div className="rounded-xl border border-border bg-card p-4 card-elevated">

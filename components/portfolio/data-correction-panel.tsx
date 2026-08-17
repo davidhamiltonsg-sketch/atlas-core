@@ -114,7 +114,7 @@ export function DataCorrectionPanel({ rows, plainEnglish = false, duplicates = [
         <Wrench className="h-4 w-4 text-warning shrink-0" />
         <span className="text-sm font-semibold">{L.title}</span>
         {duplicates.length > 0 && !mergeDone && (
-          <span className="rounded-full bg-danger/10 text-danger ring-1 ring-danger/20 px-2 py-0.5 text-[10px] font-bold">
+          <span className="rounded-full bg-danger/10 text-danger ring-1 ring-danger/20 px-2 py-0.5 text-[11px] font-bold">
             {duplicates.length} duplicate{duplicates.length === 1 ? "" : "s"} detected
           </span>
         )}
@@ -160,7 +160,7 @@ export function DataCorrectionPanel({ rows, plainEnglish = false, duplicates = [
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-b border-border text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <tr className="border-b border-border text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                     <th className="py-2 pr-3 font-semibold">Holding</th>
                     <th className="py-2 pr-3 font-semibold text-right">Now in app</th>
                     <th className="py-2 pr-3 font-semibold text-right">True units</th>

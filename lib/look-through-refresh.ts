@@ -123,6 +123,7 @@ const SYMBOL_TO_COMPANY: Record<string, string> = {
   AVGO:     "Broadcom",
   TSM:      "TSMC",
   "2330.TW":"TSMC",   // Taiwan Stock Exchange listing
+  V:        "Visa",
 }
 
 // GICS sector keys Yahoo Finance uses → maps to our "digital economy" bucket
@@ -187,7 +188,7 @@ function deriveCompanyWeights(
 ): CompanyWeights {
   const weights: CompanyWeights = {
     Nvidia: 0, Microsoft: 0, Apple: 0, Amazon: 0,
-    Meta: 0, Alphabet: 0, Broadcom: 0, TSMC: 0,
+    Meta: 0, Alphabet: 0, Broadcom: 0, TSMC: 0, Visa: 0,
   }
   const alphabetSymbolsSeen = new Set<string>()
 

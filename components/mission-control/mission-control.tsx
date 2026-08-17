@@ -364,9 +364,9 @@ function BuildingBlockBasis({ variant, mono, lastUpdated }: { variant: "atlas" |
   return <section className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
     <div className="flex flex-wrap items-start justify-between gap-3 mb-3"><div><SectionLabel mono={mono}>LOOK-THROUGH BASIS</SectionLabel><h2 className="text-sm font-semibold mt-1" style={{ color: C.text }}>Fund building blocks used</h2></div><RefreshLookThroughButton lastUpdated={lastUpdated} compact /></div>
     <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-[11px]"><thead><tr style={{ color: C.dim, borderBottom: `1px solid ${C.line}` }}><th className="py-2">Fund</th><th>US %</th><th>Info-tech %</th><th>Semis %</th><th>Source / note</th></tr></thead><tbody>{buildingBlocks.map(r=><tr key={r.fund} style={{ borderBottom: `1px solid ${C.line}` }}><td className="py-2 font-semibold">{r.fund}</td><td>{r.us}</td><td>{r.tech}</td><td>{r.semis}</td><td><a href={r.href} target="_blank" rel="noreferrer" className="underline underline-offset-2" style={{ color: C.blue }}>{r.note} ↗</a></td></tr>)}</tbody></table></div>
-    <p className="mt-3 text-[10px] leading-relaxed" style={{ color: C.dim }}>The figures in this reference table are benchmark context. Live exposure is calculated from the refreshed database coefficients and reconciled fund-by-fund in Look-through. Stale or missing source data blocks concentration-led trades. {variant === "atlas" ? "MMLP is energy infrastructure, not technology, and never emergency cash; Visa counts wholly as one company under the single-company caps; Bitcoin is reported separately." : "DBMFE is not cash or a capital guarantee; Bitcoin is reported separately."}</p>
-    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{rules.map(([lens,watch,review])=><div key={lens} className="rounded-lg border p-2" style={{ borderColor:C.line, background:C.navy }}><p className="text-[9px]" style={{color:C.dim}}>{lens}</p><p className={`${mono} mt-1 text-[10px]`}>WATCH {watch} · REVIEW {review}</p></div>)}</div>
-    <p className="mt-2 text-[9px]" style={{ color: C.dim }}>A review trigger pauses overlapping satellite additions and routes new cash; it is not an automatic sell instruction. Warn when the oldest required source is more than {freshDays} days old; after {staleDays} days, block concentration-led trades until the source is refreshed.</p>
+    <p className="mt-3 text-[11px] leading-relaxed" style={{ color: C.dim }}>The figures in this reference table are benchmark context. Live exposure is calculated from the refreshed database coefficients and reconciled fund-by-fund in Look-through. Stale or missing source data blocks concentration-led trades. {variant === "atlas" ? "MMLP is energy infrastructure, not technology, and never emergency cash; Visa counts wholly as one company under the single-company caps; Bitcoin is reported separately." : "DBMFE is not cash or a capital guarantee; Bitcoin is reported separately."}</p>
+    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{rules.map(([lens,watch,review])=><div key={lens} className="rounded-lg border p-2" style={{ borderColor:C.line, background:C.navy }}><p className="text-[11px]" style={{color:C.dim}}>{lens}</p><p className={`${mono} mt-1 text-[11px]`}>WATCH {watch} · REVIEW {review}</p></div>)}</div>
+    <p className="mt-2 text-[11px]" style={{ color: C.dim }}>A review trigger pauses overlapping satellite additions and routes new cash; it is not an automatic sell instruction. Warn when the oldest required source is more than {freshDays} days old; after {staleDays} days, block concentration-led trades until the source is refreshed.</p>
   </section>
 }
 
@@ -503,7 +503,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
               <h1 className={`${spaceGrotesk} text-sm font-bold tracking-wide`} style={{ color: C.bright }}>
                 {context.variant === "sbr" ? "SILICON BRICK ROAD" : "ATLAS MISSION CONTROL"}
               </h1>
-              <p className={`${mono} text-[10px] tracking-wider`} style={{ color: C.dim }}>
+              <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>
                 {copy.subtitle} · {context.label.toUpperCase()}
               </p>
             </div>
@@ -522,7 +522,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
         <aside className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <SectionLabel mono={mono}>{copy.roster}</SectionLabel>
-            <span className={`${mono} text-[10px]`} style={{ color: C.dim }}>{AGENTS.length}</span>
+            <span className={`${mono} text-[11px]`} style={{ color: C.dim }}>{AGENTS.length}</span>
           </div>
           <div className="flex flex-col gap-2">
             {AGENTS.map(agent => {
@@ -552,7 +552,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
                       <span className="truncate text-[13px] font-semibold" style={{ color: C.label }}>{agent.name}</span>
                       <StatusDot status={st} />
                     </span>
-                    <span className={`${mono} mt-0.5 block truncate text-[10px] tracking-wide`} style={{ color: C.dim }}>
+                    <span className={`${mono} mt-0.5 block truncate text-[11px] tracking-wide`} style={{ color: C.dim }}>
                       {agent.codename}
                     </span>
                     {st === "active" && (
@@ -628,7 +628,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-2">
                           <span className="text-[13px] font-semibold" style={{ color: C.label }}>{a.name}</span>
-                          <span className={`${mono} shrink-0 text-[10px]`} style={{ color: C.dim }}>{a.codename}</span>
+                          <span className={`${mono} shrink-0 text-[11px]`} style={{ color: C.dim }}>{a.codename}</span>
                         </span>
                         <span className="mt-0.5 block text-xs leading-snug" style={{ color: C.text }}>{a.msg}</span>
                       </span>
@@ -646,7 +646,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
                 <Activity className="h-3.5 w-3.5" style={{ color: C.green }} />
                 <span className={`${mono} text-[11px] font-semibold tracking-widest`} style={{ color: C.text }}>{copy.log}</span>
               </div>
-              <button onClick={resetAll} className={`${mono} flex items-center gap-1 text-[10px] transition-colors hover:opacity-80`} style={{ color: C.dim }}>
+              <button onClick={resetAll} className={`${mono} flex items-center gap-1 text-[11px] transition-colors hover:opacity-80`} style={{ color: C.dim }}>
                 <Square className="h-3 w-3" /> CLEAR
               </button>
             </div>
@@ -674,7 +674,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
           <SectionLabel mono={mono}>{copy.ctx}</SectionLabel>
 
           <div className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
-            <p className={`${mono} text-[10px] tracking-wider`} style={{ color: C.dim }}>TOTAL VALUE</p>
+            <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>TOTAL VALUE</p>
             <p className={`${spaceGrotesk} mt-1 text-2xl font-bold tabular-nums`} style={{ color: C.bright }}>
               {fmtMoney(context.totalValue, context.currency)}
             </p>
@@ -685,16 +685,16 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
                 </span>
               )}
               {!context.live && (
-                <span className={`${mono} rounded px-1.5 py-0.5 text-[9px]`} style={{ background: "rgba(201,168,76,0.12)", color: C.gold }}>SAMPLE</span>
+                <span className={`${mono} rounded px-1.5 py-0.5 text-[11px]`} style={{ background: "rgba(201,168,76,0.12)", color: C.gold }}>SAMPLE</span>
               )}
             </div>
           </div>
 
           <div className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
             <div className="flex items-center justify-between">
-              <p className={`${mono} text-[10px] tracking-wider`} style={{ color: C.dim }}>{copy.alloc}</p>
+              <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>{copy.alloc}</p>
               {context.driftAlerts > 0 && (
-                <span className={`${mono} flex items-center gap-1 text-[10px]`} style={{ color: C.gold }}>
+                <span className={`${mono} flex items-center gap-1 text-[11px]`} style={{ color: C.gold }}>
                   <CircleDot className="h-3 w-3" /> {copy.driftText(context.driftAlerts)}
                 </span>
               )}
@@ -721,19 +721,19 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
               cash buffer (its floor is the SGD 46k capital goal), so hide it there. */}
           {copy.showCash && (
             <div className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
-              <p className={`${mono} text-[10px] tracking-wider`} style={{ color: C.dim }}>CASH BUFFER</p>
+              <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>CASH BUFFER</p>
               <div className="mt-2 flex items-end justify-between">
                 <p className={`${spaceGrotesk} text-lg font-bold tabular-nums`} style={{ color: C.green }}>
                   {context.cashPct != null ? `${context.cashPct.toFixed(1)}%` : "—"}
                 </p>
-                <p className={`${mono} text-[10px]`} style={{ color: C.dim }}>floor 2.0%</p>
+                <p className={`${mono} text-[11px]`} style={{ color: C.dim }}>floor 2.0%</p>
               </div>
             </div>
           )}
 
           {/* Sweep history — a record of each full run and exactly what it flagged */}
           <div className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
-            <p className={`${mono} text-[10px] tracking-wider`} style={{ color: C.dim }}>{copy.historyTitle}</p>
+            <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>{copy.historyTitle}</p>
             {sweeps.length === 0 ? (
               <p className="mt-2 text-xs" style={{ color: C.dim }}>{copy.noSweeps}</p>
             ) : (
@@ -742,7 +742,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
                   <li key={sw.id}>
                     <div className="flex items-center justify-between gap-2">
                       <span className={`${mono} text-[11px] tabular-nums`} style={{ color: C.text }}>{sw.time}</span>
-                      <span className={`${mono} text-[10px]`} style={{ color: sw.alerts.length ? C.gold : C.green }}>
+                      <span className={`${mono} text-[11px]`} style={{ color: sw.alerts.length ? C.gold : C.green }}>
                         {sw.total} {copy.unit} · {sw.alerts.length} {copy.flaggedWord}
                       </span>
                     </div>
@@ -784,20 +784,20 @@ function StatusDot({ status }: { status: AgentStatus }) {
 function StatChip({ label, value, color, mono }: { label: string; value: string; color: string; mono: string }) {
   return (
     <span className="flex items-center gap-1.5 rounded-lg border px-2 py-1" style={{ borderColor: C.line }}>
-      <span className={`${mono} text-[9px] tracking-wider`} style={{ color: C.dim }}>{label}</span>
+      <span className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>{label}</span>
       <span className={`${mono} text-xs font-bold tabular-nums`} style={{ color }}>{value}</span>
     </span>
   )
 }
 
 function SectionLabel({ children, mono }: { children: React.ReactNode; mono: string }) {
-  return <p className={`${mono} text-[10px] font-semibold tracking-widest`} style={{ color: C.dim }}>{children}</p>
+  return <p className={`${mono} text-[11px] font-semibold tracking-widest`} style={{ color: C.dim }}>{children}</p>
 }
 
 function Telemetry({ label, value, color, mono }: { label: string; value: string; color: string; mono: string }) {
   return (
     <div className="rounded-lg border px-3 py-2" style={{ borderColor: C.line, background: "rgba(255,255,255,0.02)" }}>
-      <p className={`${mono} text-[9px] tracking-wider`} style={{ color: C.dim }}>{label}</p>
+      <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>{label}</p>
       <p className={`${mono} mt-0.5 truncate text-xs font-bold`} style={{ color }}>{value}</p>
     </div>
   )

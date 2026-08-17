@@ -47,15 +47,15 @@ export function DecisionLadderCard({ ladder, monthlyContribution, daysToWindow, 
       {/* Header */}
       <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-3">
         <div>
-          <p className="font-data text-[10px] font-bold uppercase tracking-widest text-primary">Art. III · Decision Ladder</p>
+          <p className="font-data text-[11px] font-bold uppercase tracking-widest text-primary">Art. III · Decision Ladder</p>
           <p className="font-display text-sm font-bold mt-0.5">{ladder.headline}</p>
         </div>
         {daysToWindow !== null ? (
-          <span className="shrink-0 text-[10px] font-semibold px-2.5 py-1 rounded-full border border-muted-foreground/30 text-muted-foreground">
+          <span className="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full border border-muted-foreground/30 text-muted-foreground">
             WINDOW IN {daysToWindow}d
           </span>
         ) : windowClosesLabel ? (
-          <span className="shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-full border border-green-500/40 bg-green-500/10 text-green-600 dark:text-green-400">
+          <span className="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full border border-green-500/40 bg-green-500/10 text-green-600 dark:text-green-400">
             WINDOW OPEN · CLOSES {windowClosesLabel}
           </span>
         ) : null}
@@ -79,14 +79,14 @@ export function DecisionLadderCard({ ladder, monthlyContribution, daysToWindow, 
               {i < ladder.steps.length - 1 && (
                 <span aria-hidden className={`absolute left-[29px] top-1/2 bottom-0 w-0.5 ${i < deepest ? "bg-seal/40" : "bg-border"}`} />
               )}
-              <span className={`font-data relative z-10 shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${stepNodeStyle[step.status]}`}>
+              <span className={`font-data relative z-10 shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${stepNodeStyle[step.status]}`}>
                 {step.step}
               </span>
               <div className="flex-1 min-w-0">
                 <p className={`text-xs font-medium ${step.status === "not_reached" ? "text-muted-foreground/50" : ""}`}>{step.label}</p>
-                {step.reason && <p className="text-[10px] text-muted-foreground truncate">{step.reason}</p>}
+                {step.reason && <p className="text-[11px] text-muted-foreground truncate">{step.reason}</p>}
               </div>
-              <span className={`shrink-0 text-[10px] tabular-nums ${stepStatusColor[step.status]}`}>
+              <span className={`shrink-0 text-[11px] tabular-nums ${stepStatusColor[step.status]}`}>
                 {stepStatusLabel[step.status]}
               </span>
             </div>
@@ -98,7 +98,7 @@ export function DecisionLadderCard({ ladder, monthlyContribution, daysToWindow, 
       <div className={`m-4 rounded-lg border p-4 ${SEVERITY_STYLES[ladder.severity]}`}>
         <div className="flex items-start gap-3">
           <div className="flex-1 min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-wider opacity-70 mb-1">{ladder.citation}</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider opacity-70 mb-1">{ladder.citation}</p>
             <p className="text-sm font-semibold leading-snug mb-1.5">{ladder.instruction}</p>
             <p className="text-xs opacity-80 leading-relaxed">{ladder.rationale}</p>
           </div>
@@ -106,7 +106,7 @@ export function DecisionLadderCard({ ladder, monthlyContribution, daysToWindow, 
         <div className="mt-3 pt-3 border-t border-current/20 flex items-center justify-between gap-3">
           <p className="font-data text-[11px] opacity-70">{ladder.when}</p>
           {ladder.ticker && (
-            <span className="font-data shrink-0 text-[10px] font-bold px-2 py-0.5 rounded bg-current/10 tabular-nums">
+            <span className="font-data shrink-0 text-[11px] font-bold px-2 py-0.5 rounded bg-current/10 tabular-nums">
               {ladder.ticker}
             </span>
           )}
@@ -116,7 +116,7 @@ export function DecisionLadderCard({ ladder, monthlyContribution, daysToWindow, 
       {/* Exceptions */}
       {ladder.exceptions.length > 0 && (
         <div className="mx-4 mb-4 rounded-lg border border-amber-500/30 bg-amber-500/[0.06] p-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-1.5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-1.5">
             {ladder.exceptions.length} Exception{ladder.exceptions.length > 1 ? "s" : ""} logged
           </p>
           <ul className="space-y-1">
