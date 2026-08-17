@@ -63,6 +63,14 @@ const statusTextColors = {
   critical: 'text-red-500',
 }
 
+/** Neutral inside the band, warning at the watch line, danger past the hard limit. A number
+ *  that is fine must not be painted as an alarm. */
+function metricTone(valuePct: number, watch: number, hard: number): string {
+  if (valuePct >= hard) return "text-red-500"
+  if (valuePct >= watch) return "text-amber-500"
+  return "text-foreground"
+}
+
 export function GovernanceComplianceDashboard({
   portfolio,
   indicators,
@@ -130,26 +138,32 @@ export function GovernanceComplianceDashboard({
         <div className="rounded-xl border border-border bg-card p-5">
           <h3 className="text-sm font-bold mb-4">Risk Metrics</h3>
           <div className="grid grid-cols-3 gap-4">
+            {/* Colour by VALUE, not by metric. These were hardcoded red/amber/orange, so a
+                perfectly healthy figure still rendered as an alarm — on a page whose whole
+                job is telling the owner whether anything needs attention. Captions were also
+                factually wrong: the drawdown is measured over the snapshot history, not a
+                20-year period, and concentration is the largest single company or sector,
+                not the top 3 holdings. */}
             <div>
               <p className="text-xs text-muted-foreground mb-1">Maximum Drawdown</p>
-              <p className="text-lg font-black tabular-nums text-red-500">
+              <p className={`text-lg font-black tabular-nums ${metricTone(riskMetrics.maxDrawdown * 100, 20, 30)}`}>
                 {(riskMetrics.maxDrawdown * 100).toFixed(1)}%
               </p>
-              <p className="text-[11px] text-muted-foreground mt-1">20-year period</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Worst peak-to-trough in snapshot history</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Annualized Volatility</p>
-              <p className="text-lg font-black tabular-nums text-amber-500">
+              <p className={`text-lg font-black tabular-nums ${metricTone(riskMetrics.volatility * 100, 20, 25)}`}>
                 {(riskMetrics.volatility * 100).toFixed(1)}%
               </p>
-              <p className="text-[11px] text-muted-foreground mt-1">Historical estimate</p>
+              <p className="text-[11px] text-muted-foreground mt-1">From snapshot history</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Concentration Risk</p>
-              <p className="text-lg font-black tabular-nums text-orange-500">
+              <p className={`text-lg font-black tabular-nums ${metricTone(riskMetrics.concentration * 100, 25, 30)}`}>
                 {(riskMetrics.concentration * 100).toFixed(1)}%
               </p>
-              <p className="text-[11px] text-muted-foreground mt-1">Top 3 holdings</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Largest single company or sector</p>
             </div>
           </div>
         </div>

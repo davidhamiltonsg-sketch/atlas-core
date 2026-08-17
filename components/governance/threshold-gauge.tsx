@@ -97,22 +97,33 @@ export function ThresholdGauge({ rows, allocMap }: { rows: ThresholdGaugeRow[]; 
             {/* Scale labels */}
             <div className="relative mt-1 h-3">
               {t.hardLow > 0 && (
-                <span className="absolute text-[9px] text-danger/70" style={{ left: pct(t.hardLow) }}>
+                <span className="absolute text-[11px] text-danger/80" style={{ left: pct(t.hardLow) }}>
                   {t.hardLow}%
                 </span>
               )}
-              <span className="absolute text-[9px] text-warning/70" style={{ left: pct(t.healthyLow) }}>
+              <span className="absolute text-[11px] text-warning/80" style={{ left: pct(t.healthyLow) }}>
                 {t.healthyLow}%
               </span>
-              <span className="absolute text-[9px] text-foreground/40 -translate-x-1/2" style={{ left: pct(t.target) }}>
+              <span className="absolute text-[11px] text-foreground/60 -translate-x-1/2" style={{ left: pct(t.target) }}>
                 {t.target}%
               </span>
-              <span className="absolute text-[9px] text-warning/70 -translate-x-full" style={{ left: pct(t.healthyHigh) }}>
-                {t.healthyHigh}%
-              </span>
-              <span className="absolute text-[9px] text-danger/70 -translate-x-full" style={{ left: pct(t.hardHigh) }}>
-                {t.hardHigh}%
-              </span>
+              {/* When the soft band's top IS the hard cap — Visa: band 4-6, cap 6 — two labels
+                  land on the same pixel and read as a rendering fault. Merge them instead.
+                  Presentational only: Visa's cap stays 6 and its band stays 4-6. */}
+              {t.healthyHigh >= t.hardHigh ? (
+                <span className="absolute text-[11px] text-danger/80 -translate-x-full whitespace-nowrap" style={{ left: pct(t.hardHigh) }}>
+                  {t.hardHigh}% band + cap
+                </span>
+              ) : (
+                <>
+                  <span className="absolute text-[11px] text-warning/80 -translate-x-full" style={{ left: pct(t.healthyHigh) }}>
+                    {t.healthyHigh}%
+                  </span>
+                  <span className="absolute text-[11px] text-danger/80 -translate-x-full" style={{ left: pct(t.hardHigh) }}>
+                    {t.hardHigh}%
+                  </span>
+                </>
+              )}
             </div>
           </div>
         )
