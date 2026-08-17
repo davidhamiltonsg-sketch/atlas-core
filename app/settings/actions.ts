@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import bcrypt from "bcryptjs"
 import { db } from "@/lib/db"
+import { ensureRuntimeSchema } from "@/lib/db-schema-guard"
 import { getSession, createSession } from "@/lib/session"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { assertCanMutateOwner } from "@/lib/mutation-auth"
@@ -44,6 +45,7 @@ export async function updateContributionSettingsAction(formData: FormData) {
   const growth = parseFloat(formData.get("contributionGrowthRate") as string)
   const rfr = parseFloat(formData.get("riskFreeRate") as string)
   // v11 Art. V — owner-recorded external SGD reserve; blank leaves it unrecorded (null).
+  await ensureRuntimeSchema()
   const reserveRaw = (formData.get("externalReserveSgd") as string | null)?.trim()
   const reserve = reserveRaw ? parseFloat(reserveRaw) : null
 

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { ArrowDown, Download, ShieldCheck } from "lucide-react"
 import { Shell } from "@/components/shell"
 import { db } from "@/lib/db"
+import { ensureRuntimeSchema } from "@/lib/db-schema-guard"
 import { getSession } from "@/lib/session"
 import { getConstitution } from "@/lib/constitutions"
 import { activePortfolioContext } from "@/lib/active-portfolio"
@@ -91,6 +92,7 @@ export default async function CompliancePage() {
   }))
 
   // Compliance indicators based on actual portfolio data
+  await ensureRuntimeSchema()
   const user = await db.user.findUnique({
     where: { id: active.owner.id },
     select: {

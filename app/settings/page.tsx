@@ -2,6 +2,7 @@ import { Shell } from "@/components/shell"
 import { getSession } from "@/lib/session"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
+import { ensureRuntimeSchema } from "@/lib/db-schema-guard"
 import { SettingsClient } from "./client"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { getConstitution } from "@/lib/constitutions"
@@ -15,6 +16,7 @@ export default async function SettingsPage() {
 
   const active = await activePortfolioContext(session)
   const constitution = getConstitution(active.constitutionId)
+  await ensureRuntimeSchema()
   const user = await db.user.findUnique({ where: { id: active.owner.id } })
 
   return (

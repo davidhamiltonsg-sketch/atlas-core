@@ -1,5 +1,6 @@
 import { drawdownTier } from "@/lib/drawdown-protocol"
 import {db} from "@/lib/db"
+import { ensureRuntimeSchema } from "@/lib/db-schema-guard"
 import {computeLookThrough} from "@/lib/look-through"
 import {evaluateGovernance,type DigestItem} from "@/lib/governance-status"
 import {refreshedLookThroughData} from "@/lib/look-through-data"
@@ -31,6 +32,7 @@ async function computeDrawdown(userId:string,totalValue:number):Promise<{drawdow
 }
 
 export async function buildGovernanceDigest(userId:string):Promise<GovernanceDigest|null>{
+ await ensureRuntimeSchema()
  const user=await db.user.findUnique({where:{id:userId}});if(!user)return null
  const holdings=await db.holding.findMany({where:{userId},include:{snapshots:{orderBy:{date:"desc"},take:2}}})
  const totalValue=holdings.reduce((s,h)=>s+(h.snapshots[0]?.value??0),0);const positions=holdings.map(h=>({ticker:h.ticker,actualPct:totalValue>0?(h.snapshots[0]?.value??0)/totalValue*100:0,targetPct:h.targetPct,toleranceBand:h.toleranceBand}))

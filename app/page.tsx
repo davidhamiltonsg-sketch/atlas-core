@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Shell } from "@/components/shell"
 import { Activity, AlertTriangle, FileBarChart2 } from "lucide-react"
 import { db } from "@/lib/db"
+import { ensureRuntimeSchema } from "@/lib/db-schema-guard"
 import { formatCurrency } from "@/lib/utils"
 import { getSession } from "@/lib/session"
 import { AllocationDonut } from "@/components/charts/allocation-donut"
@@ -53,6 +54,7 @@ const DEFAULT_RISK_FREE_RATE = 0.04
 type ActionStatus = "healthy" | "soft" | "hard"
 
 async function getDashboardData(userId: string) {
+  await ensureRuntimeSchema()
   const [user, rawHoldings, usdSgdRate, trades, cashBank] = await Promise.all([
     db.user.findUnique({ where: { id: userId } }),
     db.holding.findMany({
