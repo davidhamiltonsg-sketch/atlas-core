@@ -301,6 +301,10 @@ export function ProbabilityEngine({
             <p className="text-[11px] text-muted-foreground mb-3 leading-relaxed">
               P(any peak-to-trough decline exceeds threshold at any point over {NY} years). DCA continues at all tiers per governance.
             </p>
+            {/* Mobile: the blanket 650px min-width below 640px would otherwise clip this
+                table inside the card's overflow-hidden, with no scrollbar — the sibling
+                milestone table already carries this guard. */}
+            <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border">
@@ -333,6 +337,7 @@ export function ProbabilityEngine({
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
 
           {/* Milestone heatmap */}

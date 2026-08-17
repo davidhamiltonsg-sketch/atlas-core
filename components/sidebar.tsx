@@ -17,7 +17,6 @@ import {
   CalendarCheck,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { ThemeToggle } from "./theme-toggle"
 import { BrandMark } from "./brand/brand-mark"
 import type { ConstitutionId } from "@/lib/constitutions"
 
@@ -176,7 +175,6 @@ export function Sidebar({ open, onClose, isAdmin = false, constitutionId = "atla
         {/* Footer */}
         <div className="border-t border-[hsl(var(--sidebar-border))] p-3 flex items-center justify-between">
           <span className="text-[11px] text-muted-foreground/70">{brand.name} · {brand.version}</span>
-          <ThemeToggle />
         </div>
       </aside>
     </>

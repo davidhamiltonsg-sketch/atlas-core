@@ -1095,6 +1095,9 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .command-shell .card-lux,
 .command-shell .card-elevated,
 .command-shell .ring-hero,
+/* Plain .bg-card was missing from this list, so those panels fell through to the raw
+   --card token (white) while the shell forces --deck-text (near-white) on top of it. */
+.command-shell main .bg-card,
 .command-shell main .bg-card\/75,
 .command-shell main .bg-card\/50 {
   background: var(--deck-surface) !important; border: 1px solid var(--deck-line) !important;
@@ -1157,8 +1160,14 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 
 /* Typography contract: display, interface, data and labels use one scale everywhere. */
 .command-shell { font-family:var(--font-geist-sans); font-size:var(--type-body); line-height:1.55; }
-.command-shell h1 { font:750 var(--type-h1)/1.08 var(--font-geist-sans); letter-spacing:-.035em; }
-.command-shell h2 { font:720 var(--type-h2)/1.15 var(--font-geist-sans); letter-spacing:-.025em; }
+/* Longhand inside :where() — zero specificity, so a component can still opt out with a
+   Tailwind size/weight utility or .font-display. The `font:` shorthand these replace was
+   unlayered (the file's only @layer is `base`), so it beat every utility in @layer
+   utilities: every `<h2 className="text-sm font-semibold">` in the app rendered at
+   clamp(1.25rem,2vw,1.625rem), and the shorthand's family reset also silently overrode
+   .font-display on the governance seal. */
+.command-shell :where(h1) { font-size:var(--type-h1); line-height:1.08; font-weight:750; font-family:var(--font-geist-sans); letter-spacing:-.035em; }
+.command-shell :where(h2) { font-size:var(--type-h2); line-height:1.15; font-weight:720; font-family:var(--font-geist-sans); letter-spacing:-.025em; }
 .command-shell p,.command-shell li { font-size:var(--type-body); }
 .command-shell small,.command-shell .text-xs { font-size:var(--type-small) !important; line-height:1.45; }
 .command-shell .font-data,.command-shell .tabular-nums,.command-shell table { font-family:var(--font-ibm-plex-mono); font-variant-numeric:tabular-nums; }
@@ -1441,7 +1450,10 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 
   /* Tables: explicit horizontal affordance, sticky identity column. */
   .deck-ledger-scroll,.allocation-ledger,.reconciliation-table,.risk-deck .overflow-x-auto,.forecast-deck .overflow-x-auto,.mc-console .overflow-x-auto{max-width:100%;overflow-x:auto!important;overscroll-behavior-inline:contain;scrollbar-width:thin}
-  .deck-ledger table,.allocation-ledger table,.reconciliation-table table,.risk-deck table,.forecast-deck table,.mc-console table{min-width:650px!important}
+  /* Only the genuinely wide ledgers get the 650px floor. Applying it to every table inside
+     .risk-deck/.forecast-deck/.mc-console force-widened narrow two-column tables too, and
+     any of them sitting in an overflow-hidden card was clipped with no way to scroll. */
+  .deck-ledger table,.allocation-ledger table,.reconciliation-table table{min-width:650px!important}
   .deck-ledger th:first-child,.deck-ledger td:first-child,.allocation-ledger th:first-child,.allocation-ledger td:first-child,.reconciliation-table th:first-child,.reconciliation-table td:first-child,.risk-deck th:first-child,.risk-deck td:first-child,.forecast-deck th:first-child,.forecast-deck td:first-child,.mc-console th:first-child,.mc-console td:first-child{position:sticky;left:0;z-index:2;background:var(--deck-surface);box-shadow:8px 0 14px rgba(0,0,0,.18)}
   .deck-ledger-head,.allocation-ledger header,.reconciliation-card header{padding:20px 17px!important}
   .deck-ledger-head{align-items:flex-start;flex-direction:column}
