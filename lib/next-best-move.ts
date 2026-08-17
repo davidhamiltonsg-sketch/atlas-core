@@ -111,7 +111,7 @@ function belowFloor(positions: PositionInput[]) {
     .filter((c) => c.row.hardCapPct === null || c.pct < c.row.hardCapPct)
     .sort((a, b) => (a.pct - a.floor) - (b.pct - b.floor))[0] ?? null
 }
-function selectedHolding(positions: PositionInput[]) {
+function selectedHolding(positions: PositionInput[], opts: EngineOptions = {}) {
   const combined = techPct(positions)
   // v11: pausing at the soft/watch level would deadlock routing (combined target 25.2%
   // exceeds the 22% watch line by design) — additions pause only at the hard ceiling.
@@ -131,17 +131,25 @@ function selectedHolding(positions: PositionInput[]) {
   }
   // Eligibility and ranking both judge the SLEEVE, so the Bitcoin sleeve is reachable through
   // its accumulation row instead of being structurally unfundable between floor and target.
+  // A look-through hard breach names the sleeve to stop feeding; excluding it here is what
+  // makes the breach actually change routing rather than only raising an alert.
+  const trimSleeve = opts.lookThroughBreach?.trimTicker
+    ? economicSleeveTicker(opts.lookThroughBreach.trimTicker)
+    : null
   const eligible = positions
     .filter((p) => isBuyable(positions, p) && sleeveTargetPct(positions, p) > 0)
+    .filter((p) => trimSleeve === null || economicSleeveTicker(p.ticker) !== trimSleeve)
     .filter((p) => !(techPaused && (COMBINED_TECH_RULE.tickers as readonly string[]).includes(economicSleeveTicker(p.ticker))))
     .filter((p) => p.hardCapPct === null || exposurePct(positions, p) < p.hardCapPct)
     .sort((a, b) => (exposurePct(positions, a) - sleeveTargetPct(positions, a)) - (exposurePct(positions, b) - sleeveTargetPct(positions, b)))
   return { selected: eligible[0] ?? positions.find((p) => p.ticker === core) ?? null, techPaused, combined, floorRouted: false, floor: null }
 }
 
-export function computeMarketAwareDca(raw: PositionInput[], monthlyAmount: number, _opts: EngineOptions = {}): DcaPlan {
+export function computeMarketAwareDca(raw: PositionInput[], monthlyAmount: number, opts: EngineOptions = {}): DcaPlan {
   const positions = withDynamicBtcCap(applyEconomicSleeves(raw))
-  const { selected, techPaused, floorRouted, floor } = selectedHolding(positions)
+  // The options argument was previously accepted and discarded, so a live look-through hard
+  // breach could not stop this planner routing MORE money into the very sleeve driving it.
+  const { selected, techPaused, floorRouted, floor } = selectedHolding(positions, opts)
   const allocations = positions.map<DcaAllocation>((p) => ({
     ticker: p.ticker, name: p.name, color: p.color,
     amount: selected?.ticker === p.ticker ? monthlyAmount : 0,
@@ -183,7 +191,7 @@ export function computeNextBestMove(raw: PositionInput[], _monthlyAmount: number
   // governed exposure inside its sleeve, never a migration item.
   const legacy=positions.filter((p)=>p.value>0 && !governed.has(p.ticker) && p.ticker!=="IBIT" && !GOVERNED_LINE_ALIASES[p.ticker])
   if (legacy.length) return { severity:"high",ticker:null,action:"Complete legacy migration",what:`Keep ${legacy.map(p=>p.ticker).join(", ")} visible until sale executions settle.`,why:"History and cost basis must remain attached to the original instruments.",when:"Replacement buys use settled proceeds only.",color:"#d6a74f" }
-  const {selected,techPaused}=selectedHolding(positions)
+  const {selected,techPaused}=selectedHolding(positions,opts)
   if (!selected) return { severity:"none",ticker:null,action:"Hold course",what:"No eligible contribution route is available.",why:"The DCA cash bank carries forward until a constitutional route opens.",when:"Review next month.",color:"#64748b" }
   // Report the sleeve's position, not the row's — otherwise the Bitcoin sleeve reads as its
   // accumulation row alone and understates how far the combined exposure sits from target.

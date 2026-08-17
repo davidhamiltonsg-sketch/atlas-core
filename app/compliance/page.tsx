@@ -24,6 +24,7 @@ import { applyEconomicSleeves } from "@/lib/next-best-move"
 import { computeLookThrough } from "@/lib/look-through"
 import { refreshedLookThroughData } from "@/lib/look-through-data"
 import { evaluateGovernance, type Align } from "@/lib/governance-status"
+import { withDynamicBitcoinCap } from "@/lib/governance-engine"
 import { computeSbrLookThrough } from "@/lib/sbr-look-through"
 import { evaluateSbrGovernance } from "@/lib/sbr-governance"
 import type { SbrPosition } from "@/lib/sbr-engine"
@@ -80,7 +81,12 @@ export default async function CompliancePage() {
     }
   }
 
-  const gaugeRows: ThresholdGaugeRow[] = c.funds.map(f => ({
+  // Bitcoin's hard cap is cycle-aware (Article II halving overlay: 10 post-halving bull,
+  // 6 bear, 8 normal). Building the gauges and the architecture table off the static spec
+  // value made this page display a cap the engine was not enforcing.
+  const resolvedFunds = sbr ? c.funds : withDynamicBitcoinCap(c.funds)
+
+  const gaugeRows: ThresholdGaugeRow[] = resolvedFunds.map(f => ({
     ticker: f.ticker,
     color: f.color,
     classification: f.role.replace(/\.$/, ""),
@@ -335,7 +341,7 @@ export default async function CompliancePage() {
               <h2>Six sleeves — including one deliberate, hard-bounded single-stock exception. Explicit bands. No hidden seventh idea.</h2>
               <span>The target is the destination; the soft band routes contributions; the hard boundary forces review.</span>
             </header>
-            <div>{c.funds.map(f => <article key={f.ticker}><div><b>{f.ticker}</b><span>{f.role}</span></div><strong>{f.target}%</strong><div className="band-track"><i style={{ left: `${Math.max(0, f.rangeLow)}%`, width: `${Math.max(1, f.rangeHigh - f.rangeLow)}%` }} /><em style={{ left: `${f.target}%` }} /></div><small>Soft {f.rangeLow}–{f.rangeHigh}% · hard {f.floor ?? 0}–{f.hardCap ?? "—"}%</small></article>)}</div>
+            <div>{resolvedFunds.map(f => <article key={f.ticker}><div><b>{f.ticker}</b><span>{f.role}</span></div><strong>{f.target}%</strong><div className="band-track"><i style={{ left: `${Math.max(0, f.rangeLow)}%`, width: `${Math.max(1, f.rangeHigh - f.rangeLow)}%` }} /><em style={{ left: `${f.target}%` }} /></div><small>Soft {f.rangeLow}–{f.rangeHigh}% · hard {f.floor ?? 0}–{f.hardCap ?? "—"}%</small></article>)}</div>
           </section>
 
           {/* The page computed every governance check and rendered none of them, while its own
