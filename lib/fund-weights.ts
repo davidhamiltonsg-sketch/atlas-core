@@ -9,7 +9,8 @@
 // documentation, is 35.10%; both engines now derive from that one number.
 //
 // GOVERNED FUNDS ONLY (plus the EQQQ/SEMI legacy exchange-line aliases of
-// EQAC/SMH). A ticker missing from a table below is unclassified for that
+// EQAC/SMH, and the FWRA/DBMF lines the v11.1 draft proposes — classified early
+// because an unclassified holding blocks concentration-led instructions outright). A ticker missing from a table below is unclassified for that
 // dimension — each engine's own aggregation makes that an explicit warning, not a
 // silent zero. Baselines refreshed 2026-07-16 from: Vanguard VWRA fact sheet
 // (technology sector 35.10%, confirmed against Vanguard's own fund documentation
@@ -24,12 +25,21 @@ export const FUND_WEIGHTS_AS_OF = "2026-07-19"
 // Approximate % of each ETF made up by each mega-cap (fund fact-sheet level).
 export const FUND_COMPANY_WEIGHTS: Record<string, Record<string, number>> = {
   VWRA: { Nvidia: 4.7, Microsoft: 3.2, Apple: 4.3, Amazon: 2.5, Meta: 1.5, Alphabet: 2.1, Broadcom: 1.5, TSMC: 1.2, Visa: 0.55 },
+  // FWRA tracks the SAME FTSE All-World index as VWRA through a different instrument
+  // (IE000716YHJ7, Invesco, 0.15%), so its composition mirrors VWRA's by construction.
+  // Classified now, ahead of any v11.1 ratification: an unclassified ticker BLOCKS every
+  // concentration-led instruction (worstLookThroughBreach), so leaving the proposed core
+  // line unclassified would degrade live governance the moment a single unit was held.
+  FWRA: { Nvidia: 4.7, Microsoft: 3.2, Apple: 4.3, Amazon: 2.5, Meta: 1.5, Alphabet: 2.1, Broadcom: 1.5, TSMC: 1.2, Visa: 0.55 },
   EQAC: { Nvidia: 8.6, Microsoft: 5.4, Apple: 7.4, Amazon: 5.0, Meta: 3.4, Alphabet: 4.8, Broadcom: 4.6, TSMC: 0.0, Visa: 0 },
   EQQQ: { Nvidia: 8.6, Microsoft: 5.4, Apple: 7.4, Amazon: 5.0, Meta: 3.4, Alphabet: 4.8, Broadcom: 4.6, TSMC: 0.0, Visa: 0 },
   SMH:  { Nvidia: 19.0, Microsoft: 0.0, Apple: 0.0, Amazon: 0.0, Meta: 0.0, Alphabet: 0.0, Broadcom: 5.6, TSMC: 9.4, ASML: 7.0, AMD: 5.6, Visa: 0 },
   SEMI: { Nvidia: 19.0, Microsoft: 0.0, Apple: 0.0, Amazon: 0.0, Meta: 0.0, Alphabet: 0.0, Broadcom: 5.6, TSMC: 9.4, ASML: 7.0, AMD: 5.6, Visa: 0 },
   BTC:  {},
   DBMFE: {},
+  // DBMF: managed futures held through swaps on a CTA replication index — no equity
+  // company weights at all. Zero here is a MEASURED zero, not an unclassified gap.
+  DBMF: {},
   IBIT: {},
   // v11 additions. VFEM: no governed mega-cap overlap (TSMC sits in its index family via
   // Taiwan — reflected below). MMLP: ~19 midstream names, none in the governed mega-cap
@@ -46,12 +56,14 @@ export const FUND_COMPANY_WEIGHTS: Record<string, Record<string, number>> = {
 // broader AI-infrastructure lens that overlaps with digital and semiconductor.
 export const FUND_SECTOR_WEIGHTS: Record<string, { semiconductor: number; digital: number; us: number; ai: number }> = {
   VWRA: { semiconductor: 10,  digital: 35.1, us: 63,  ai: 18 },
+  FWRA: { semiconductor: 10,  digital: 35.1, us: 63,  ai: 18 },
   EQAC: { semiconductor: 32,  digital: 62,   us: 97,  ai: 35 },
   EQQQ: { semiconductor: 32,  digital: 62,   us: 97,  ai: 35 },
   SMH:  { semiconductor: 100, digital: 90,   us: 66,  ai: 70 },
   SEMI: { semiconductor: 100, digital: 90,   us: 66,  ai: 70 },
   BTC:  { semiconductor: 0,   digital: 0,    us: 0,   ai: 0 },
   DBMFE:{ semiconductor: 0,   digital: 0,    us: 0,   ai: 0 },
+  DBMF: { semiconductor: 0,   digital: 0,    us: 0,   ai: 0 },
   IBIT: { semiconductor: 0,   digital: 0,    us: 0,   ai: 0 },
   // VFEM: FTSE Emerging index — technology ~24% (TSMC-heavy), semis ~11%, zero US.
   // MMLP: energy infrastructure — contributes ZERO to IT/semiconductor buckets (Art. IV);
@@ -66,12 +78,14 @@ export const FUND_SECTOR_WEIGHTS: Record<string, { semiconductor: number; digita
 // Geographic make-up of each ETF (% of the ETF): US / Intl-Developed / Emerging / Crypto.
 export const FUND_GEO_WEIGHTS: Record<string, { us: number; intlDev: number; emerging: number; crypto: number }> = {
   VWRA: { us: 63,  intlDev: 28, emerging: 9,   crypto: 0 },
+  FWRA: { us: 63,  intlDev: 28, emerging: 9,   crypto: 0 },
   EQAC: { us: 97,  intlDev: 3,  emerging: 0,   crypto: 0 },
   EQQQ: { us: 97,  intlDev: 3,  emerging: 0,   crypto: 0 },
   SMH:  { us: 66,  intlDev: 20, emerging: 14,  crypto: 0 },
   SEMI: { us: 66,  intlDev: 20, emerging: 14,  crypto: 0 },
   BTC:  { us: 0,   intlDev: 0,  emerging: 0,   crypto: 100 },
   DBMFE:{ us: 0,   intlDev: 0,  emerging: 0,   crypto: 0 },
+  DBMF: { us: 0,   intlDev: 0,  emerging: 0,   crypto: 0 },
   IBIT: { us: 0,   intlDev: 0,  emerging: 0,   crypto: 100 },
   VFEM: { us: 0,   intlDev: 0,  emerging: 100, crypto: 0 },
   MMLP: { us: 85,  intlDev: 15, emerging: 0,   crypto: 0 },

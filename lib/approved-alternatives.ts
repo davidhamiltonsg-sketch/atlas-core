@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { GOVERNED_LINE_ALIASES, economicSleeveTicker } from "@/lib/instrument-identity"
+import { V11_1_ADMITTED_TICKERS, V11_1_UCITS_TICKERS, amendmentAdditionsInForce } from "@/lib/pending-amendment"
 
 export interface AltVehicle {
   /** Pre-approved alternative tickers for this exposure. */
@@ -30,7 +31,12 @@ export const APPROVED_ALTERNATIVES: Record<string, AltVehicle> = {
 // treating them as US-sited would inflate the Article VII estate-tax base with assets that
 // carry no US estate exposure at all — and the doc comment beneath already claimed they
 // were handled.
-export const UCITS_TICKERS = ["VWRA", "EQAC", "SMH", "DBMFE", "CNDX", "VFEM", "MMLP", "SEMI", "EQQQ"] as const
+// FWRA (IE000716YHJ7, Ireland) and DBMF (LU2951555585, Luxembourg) are listed
+// UNCONDITIONALLY, ahead of any ratification. Domicile is a fact about the instrument,
+// not a governed rule: neither carries US estate surface whether or not v11.1 is ever
+// adopted, and defaulting an Irish or Luxembourg fund into the Article VII estate-tax
+// base would overstate real exposure — the fail-safe direction runs the wrong way here.
+export const UCITS_TICKERS = ["VWRA", "EQAC", "SMH", "DBMFE", "CNDX", "VFEM", "MMLP", "SEMI", "EQQQ", ...V11_1_UCITS_TICKERS] as const
 
 /** Is this ticker a US-sited asset (relevant to US estate-tax exposure)? */
 export function isUsSited(ticker: string): boolean {
@@ -42,9 +48,9 @@ export function isUsSited(ticker: string): boolean {
 
 /**
  * Is this ticker actually US-sited for estate-tax purposes?
- * The Irish-domiciled UCITS lines (VWRA, SMH/SEMI, EQAC/EQQQ, CNDX, VFEM, MMLP, DBMFE) are
- * not US-sited. BTC and IBIT are (US-domiciled ETF / US-situs asset), as is Visa, and both
- * are marked `usSitus: true` in ATLAS_SPEC.
+ * The Irish-domiciled UCITS lines (VWRA, FWRA, SMH/SEMI, EQAC/EQQQ, CNDX, VFEM, MMLP) and the
+ * Luxembourg lines (DBMFE, DBMF) are not US-sited. BTC and IBIT are (US-domiciled ETF /
+ * US-situs asset), as is Visa, and both are marked `usSitus: true` in ATLAS_SPEC.
  */
 export function isActuallyUsSited(exposureId: string): boolean {
   return isUsSited(exposureId)
@@ -70,6 +76,11 @@ export const GOVERNANCE_UNIVERSE: ReadonlySet<string> = new Set<string>([
   // Alternate exchange lines of governed instruments (same ISIN — EQQQ is EQAC,
   // SEMI is SMH). Identity over ticker: these are IN scope, never "not in plan".
   ...Object.keys(GOVERNED_LINE_ALIASES),
+  // v11.1's FWRA and DBMF enter the governed universe only on ratification. Until then
+  // a live holding in either is correctly flagged as requiring a documented transition:
+  // no constitution in force admits it, and silently treating a proposal as governed is
+  // exactly the drift Article VI exists to prevent.
+  ...(amendmentAdditionsInForce() ? V11_1_ADMITTED_TICKERS : []),
 ])
 
 /** Is this ticker part of the governed policy universe (core, buffer, or approved alternative)? */
