@@ -28,20 +28,46 @@ export interface ProposedFund {
   ticker: string
   name: string
   target: number
-  band: number              // symmetric ± soft tolerance, as written in the draft
+  band: number              // symmetric ± soft tolerance, clipped to the hard bounds (BAND_RESOLUTION_RULE)
   hardFloor: number | null
   hardCap: number | null
   isin?: string
   cusip?: string
   exchange?: string
   job: string
-  /** Set where the draft's WRITTEN soft band escapes its own hard floor/cap. Recorded
-   *  rather than silently corrected: Article I says the document controls, so the app's
-   *  job is to surface the contradiction for the owner to resolve at ratification, not
-   *  to pick a reading on its own. scripts/check-spec.ts requires this note to exist
-   *  wherever the geometry is inconsistent, so the defect cannot be lost in an edit. */
+  /** Set where a row's soft band escapes its own hard floor/cap. scripts/check-spec.ts
+   *  requires this note to exist wherever the geometry is inconsistent, so a future edit
+   *  cannot reintroduce the contradiction silently. Empty today — see `resolvedDefect`. */
   draftingDefect?: string
+  /** A defect the owner has since directed be resolved, kept as a record of what the
+   *  draft originally said and what was changed. Article VI wants amendments traceable;
+   *  deleting the note would make the band look like it was always written this way. */
+  resolvedDefect?: string
 }
+
+/**
+ * How the two band defects in the filed draft were resolved (owner-directed, 19 Aug 2026).
+ *
+ * The draft carried v11.0's band WIDTHS onto v11.1's lower targets without re-deriving
+ * them, so FWRA's ±5 and SMH's ±3 both ran below their own unchanged hard floors. Two
+ * repairs were available: widen the hard bounds to admit the band, or clip the band to
+ * fit inside the bounds. Clipping was chosen, on three grounds:
+ *
+ *   1. It is the construction every OTHER row in the in-force constitution already uses —
+ *      v11.0 has no soft band that escapes its hard bounds, and Visa's soft top sitting
+ *      exactly ON its cap is the ratified precedent for touching-but-not-crossing.
+ *   2. It changes no hard bound. Lowering FWRA's floor from 55 to 52.4 would weaken the
+ *      core's protection at exactly the moment the amendment introduces a new 10% sleeve —
+ *      the conservative direction is tighter control, not looser.
+ *   3. A hard floor already outranks a soft band in the Article I decision hierarchy, so
+ *      the drafted band's bottom 2.6pp was unreachable in practice anyway. Clipping makes
+ *      the written rule say what the engine would have done regardless.
+ *
+ * Never widen: where the drafted band already fits inside its hard bounds it stands as
+ * written. Only FWRA (±5 → ±2.4) and SMH (±3 → ±2) moved.
+ */
+export const BAND_RESOLUTION_RULE =
+  "Clip each soft band to the widest symmetric band fitting inside its own hard floor and cap; touching a bound is permitted (the ratified Visa precedent), crossing it is not. Never widen a band that already fits."
 
 /** The v11.1 proposed rule set. Shaped like ATLAS_SPEC so a ratification is a
  *  mechanical transcription rather than a re-interpretation. NOT read by any engine. */
@@ -51,17 +77,17 @@ export const ATLAS_SPEC_V11_1 = {
   funds: [
     {
       ticker: "FWRA", name: "Invesco FTSE All-World UCITS ETF Acc",
-      target: 57.4, band: 5, hardFloor: 55, hardCap: 70,
+      target: 57.4, band: 2.4, hardFloor: 55, hardCap: 70,
       isin: "IE000716YHJ7", exchange: "LSE",
       job: "The broad global equity core. Governed as ONE sleeve with the legacy VWRA line (IE00BK5BQT80) — same FTSE All-World index, different instrument.",
-      draftingDefect: "Written soft band 52.4–62.4 extends 2.6pp BELOW the 55% hard floor: the sleeve could sit inside its comfortable band while breaching a hard floor. Either the band tightens to ±2.4 or the floor moves; unresolved in the draft.",
+      resolvedDefect: "Band tightened from the drafted ±5 to ±2.4 (soft 55.0–59.8) on the owner's direction, 19 Aug 2026. The drafted band ran 2.6pp below the 55% hard floor, so the sleeve could have sat inside its comfortable band while breaching a hard floor. Resolved by clipping the band, not by lowering the floor — see BAND_RESOLUTION_RULE.",
     },
     {
       ticker: "SMH", name: "VanEck Semiconductor UCITS ETF",
-      target: 10, band: 3, hardFloor: 8, hardCap: 18,
+      target: 10, band: 2, hardFloor: 8, hardCap: 18,
       isin: "IE00BMC38736", exchange: "LSE",
       job: "Secular semiconductor tilt, reduced from 13.1%.",
-      draftingDefect: "Written soft band 7.0–13.0 extends 1.0pp BELOW the 8% hard floor. v11.0's 13.1 target kept the band clear of the floor; lowering the target to 10 without moving the floor introduces the overlap.",
+      resolvedDefect: "Band tightened from the drafted ±3 to ±2 (soft 8.0–12.0) on the owner's direction, 19 Aug 2026. v11.0's 13.1 target kept the ±3 band clear of the 8% floor; carrying that band onto a 10 target ran it 1.0pp below the floor.",
     },
     {
       ticker: "VFEM", name: "Vanguard FTSE Emerging Markets UCITS ETF (USD Dist)",
@@ -149,7 +175,6 @@ export const V11_1_OUTSTANDING = [
   "Model dependence: the result rests on trend's measured 0.17 correlation persisting. Managed-futures correlations are regime-dependent.",
   "Vehicle maturity: eighteen months live, EUR 105m, swap-based, against a US sibling with seven years and thirty times the assets. The 15% cap is the control, not a solution.",
   "Article VI moratorium: the 15 November 2026 date is the plain reading. It is the owner's to confirm or to displace with a documented trigger.",
-  "Two soft bands (FWRA, SMH) are written below their own hard floors — see draftingDefect on each. Must be resolved before ratification.",
   "Carried from v11.0: the US estate and Australian residency adviser conversations, VFEM share class confirmation, and migration of the live SMH holding to its UCITS line.",
 ] as const
 
@@ -164,8 +189,15 @@ export const V11_1_AMENDMENT = {
   version: "11.1",
   supersedes: "11.0",
   title: "Retire the midstream sleeve, admit a managed-futures diversifier, trim the semiconductor satellite, hold Visa",
-  /** Date the written evidence was filed — the date the 30-day cooling-off runs from. */
+  /** Date the written evidence was filed — the date the 30-day cooling-off runs from.
+   *  The 19 Aug band correction does not restart it: clipping a band to its own hard
+   *  bound removes a contradiction, it does not propose a new rule for the owner to
+   *  cool off from. Both clipped bands are strictly tighter than the ones filed. */
   evidenceFiledOn: "2026-08-18",
+  /** Corrections applied to the filed draft, with the date and what moved. */
+  corrections: [
+    { on: "2026-08-19", what: "FWRA soft band ±5 → ±2.4 and SMH ±3 → ±2, clipping both inside their own unchanged hard floors. Owner-directed. No hard bound, target or cap changed." },
+  ] as ReadonlyArray<{ on: string; what: string }>,
   /** Article VI cooling-off expiry: evidenceFiledOn + 30 days. */
   coolingOffEndsOn: "2026-09-17",
   /** The last change to any target, band or cap: v11.0's adoption. */
@@ -222,6 +254,7 @@ export function amendmentState(today: Date): AmendmentState {
   const coolDays = daysUntil(a.coolingOffEndsOn, today)
   const morDays = daysUntil(a.moratoriumEndsOn, today)
   const defects = ATLAS_SPEC_V11_1.funds.filter((f) => f.draftingDefect)
+  const resolved = ATLAS_SPEC_V11_1.funds.filter((f) => f.resolvedDefect).map((f) => f.resolvedDefect!)
 
   const gates: AmendmentGate[] = [
     {
@@ -249,7 +282,7 @@ export function amendmentState(today: Date): AmendmentState {
       label: "Internally consistent bands",
       met: defects.length === 0,
       detail: defects.length === 0
-        ? "Every soft band sits inside its own hard floor and cap."
+        ? `Every soft band sits inside its own hard floor and cap.${resolved.length ? ` Reached by clipping ${resolved.length} band${resolved.length === 1 ? "" : "s"} (FWRA ±2.4, SMH ±2) — see the corrections below; no hard bound moved.` : ""}`
         : `${defects.map((f) => f.ticker).join(" and ")} ${defects.length === 1 ? "has a soft band that escapes its" : "have soft bands that escape their"} own hard floor. The document controls, so this is the owner's to resolve — the app will not pick a reading.`,
     },
     {

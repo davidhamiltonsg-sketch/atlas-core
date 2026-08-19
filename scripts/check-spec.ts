@@ -140,19 +140,31 @@ eq("v11.1 SMH + VFEM sit exactly on the combined soft ceiling",
   ATLAS_SPEC_V11_1.funds.filter((f) => (ATLAS_SPEC_V11_1.combinedTech.tickers as readonly string[]).includes(f.ticker)).reduce((s, f) => s + f.target, 0),
   ATLAS_SPEC_V11_1.combinedTech.soft)
 
-// 4. Band geometry. A soft band that escapes its own hard floor or cap is incoherent —
-//    the sleeve would sit inside its comfortable range while breaching a hard bound. Two
-//    v11.1 rows do exactly that. The document controls (Article I), so the app records the
-//    contradiction instead of silently picking a reading; this check makes the record
-//    MANDATORY, so the defect cannot be dropped in an edit without failing CI.
+// 4. Band geometry. A soft band that escapes its own hard floor or cap is incoherent — the
+//    sleeve would sit inside its comfortable range while breaching a hard bound. As filed,
+//    FWRA and SMH both did; both were clipped on the owner's direction (BAND_RESOLUTION_RULE).
+//    Every row must now be sound, and any future row that is not must carry a recorded
+//    defect rather than passing quietly.
 for (const f of ATLAS_SPEC_V11_1.funds) {
   const escapesFloor = f.hardFloor !== null && f.target - f.band < f.hardFloor
   const escapesCap = f.hardCap !== null && f.target + f.band > f.hardCap
+  eq(`v11.1 ${f.ticker} soft band sits inside its own hard floor and cap`, [escapesFloor, escapesCap], [false, false])
   eq(`v11.1 ${f.ticker} band geometry is either sound or recorded as a defect`,
     (escapesFloor || escapesCap) ? Boolean(f.draftingDefect) : true, true)
 }
-eq("v11.1 unresolved band defects are surfaced as an unmet gate",
-  amendmentState(new Date("2027-01-01T00:00:00Z")).gates.find((g) => g.id === "drafting")?.met, false)
+// The clip is the ONLY repair applied: no hard bound moved, so the floors and caps must
+// still be exactly those the draft was filed with.
+eq("v11.1 hard bounds are unchanged by the band correction",
+  ATLAS_SPEC_V11_1.funds.map((f) => [f.ticker, f.hardFloor, f.hardCap]),
+  [["FWRA",55,70],["SMH",8,18],["VFEM",6,18],["BTC",2,8],["V",null,6],["DBMF",5,15]])
+eq("the corrected bands are the widest that fit, and strictly tighter than those filed",
+  [ATLAS_SPEC_V11_1.funds.find((f) => f.ticker === "FWRA")?.band, ATLAS_SPEC_V11_1.funds.find((f) => f.ticker === "SMH")?.band],
+  [2.4, 2])
+eq("both corrections are recorded rather than silently applied",
+  ATLAS_SPEC_V11_1.funds.filter((f) => f.resolvedDefect).map((f) => f.ticker), ["FWRA", "SMH"])
+eq("the band correction is on the amendment record", V11_1_AMENDMENT.corrections.length, 1)
+eq("band consistency now reads as a MET gate",
+  amendmentState(new Date("2027-01-01T00:00:00Z")).gates.find((g) => g.id === "drafting")?.met, true)
 
 // 5. Article VI gates. Neither limb has cleared on the evidence date, and the moratorium —
 //    not the cooling-off — is what actually binds.

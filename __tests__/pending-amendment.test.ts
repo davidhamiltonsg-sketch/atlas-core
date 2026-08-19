@@ -24,7 +24,9 @@ describe("Article VI gates", () => {
   it("is not adoptable on the day the evidence was filed", () => {
     const s = amendmentState(on(V11_1_AMENDMENT.evidenceFiledOn))
     expect(s.adoptable).toBe(false)
-    expect(s.gates.filter((g) => g.met)).toHaveLength(0)
+    // Band consistency is the one gate now satisfied; the two clocks and the owner's
+    // ratification are not, and no combination of the three can be inferred from the others.
+    expect(s.unmet).toEqual(["30-day cooling-off", "90-day redesign moratorium", "Owner ratification"])
   })
 
   it("names the LAST-clearing gate as the binding constraint, not the first-listed one", () => {
@@ -61,11 +63,14 @@ describe("Article VI gates", () => {
     expect(s.adoptable).toBe(false)
   })
 
-  it("reports an unmet gate for the two soft bands written below their own hard floors", () => {
+  it("reports band consistency as met, now the two clipped bands fit their hard floors", () => {
     const g = gate("2027-06-01", "drafting")
-    expect(g.met).toBe(false)
-    expect(g.detail).toContain("FWRA")
-    expect(g.detail).toContain("SMH")
+    expect(g.met).toBe(true)
+    // The correction stays visible on the gate — a repair that leaves no trace is a
+    // repair the next reader cannot audit.
+    expect(g.detail).toContain("FWRA ±2.4")
+    expect(g.detail).toContain("SMH ±2")
+    expect(g.detail).toContain("no hard bound moved")
   })
 })
 
@@ -95,14 +100,32 @@ describe("the proposal does not govern", () => {
     expect(combined).toBe(ATLAS_SPEC_V11_1.combinedTech.soft)
   })
 
-  it("records a drafting defect wherever a soft band escapes its own hard bound", () => {
+  it("keeps every soft band inside its own hard floor and cap", () => {
     for (const f of ATLAS_SPEC_V11_1.funds) {
+      if (f.hardFloor !== null) expect(f.target - f.band, `${f.ticker} soft low`).toBeGreaterThanOrEqual(f.hardFloor)
+      if (f.hardCap !== null) expect(f.target + f.band, `${f.ticker} soft high`).toBeLessThanOrEqual(f.hardCap)
+      // Any row that ever escapes again must say so rather than passing quietly.
       const escapes =
         (f.hardFloor !== null && f.target - f.band < f.hardFloor) ||
         (f.hardCap !== null && f.target + f.band > f.hardCap)
       if (escapes) expect(f.draftingDefect, `${f.ticker} band escapes its hard bound unrecorded`).toBeTruthy()
     }
-    expect(ATLAS_SPEC_V11_1.funds.filter((f) => f.draftingDefect).map((f) => f.ticker)).toEqual(["FWRA", "SMH"])
+    expect(ATLAS_SPEC_V11_1.funds.filter((f) => f.draftingDefect)).toHaveLength(0)
+  })
+
+  it("clipped the bands without moving a single hard bound", () => {
+    // The repair had two candidate directions. Lowering FWRA's floor to 52.4 would have
+    // loosened the core's protection; clipping the band tightens it. Pin the direction.
+    expect(ATLAS_SPEC_V11_1.funds.map((f) => [f.ticker, f.hardFloor, f.hardCap])).toEqual([
+      ["FWRA", 55, 70], ["SMH", 8, 18], ["VFEM", 6, 18], ["BTC", 2, 8], ["V", null, 6], ["DBMF", 5, 15],
+    ])
+    expect(ATLAS_SPEC_V11_1.funds.filter((f) => f.resolvedDefect).map((f) => f.ticker)).toEqual(["FWRA", "SMH"])
+    expect(V11_1_AMENDMENT.corrections).toHaveLength(1)
+  })
+
+  it("still lands on 100 and on the combined ceiling after the correction", () => {
+    // Bands moved; targets did not. If a clip ever silently shifted a target this fails.
+    expect(Math.round(ATLAS_SPEC_V11_1.funds.reduce((s, f) => s + f.target, 0) * 10) / 10).toBe(100)
   })
 })
 

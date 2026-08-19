@@ -442,6 +442,14 @@ export default async function CompliancePage() {
                 : `Unmet: ${a.unmet.join(", ")}. The constraint that binds the adoption date is the ${a.blockedBy} — v11.0 changed every target on ${amendmentDate(V11_1_AMENDMENT.lastRuleChangeOn)}, and these are discretionary target changes, so no rule-mandated exemption reaches them.`}
             </p>
 
+            {V11_1_AMENDMENT.corrections.length > 0 && (<>
+              <h3 className="rule-subhead">Corrections to the filed draft</h3>
+              <p className="rule-note">Kept on the record rather than folded silently into the tables above — a repair that leaves no trace is one the next reader cannot audit.</p>
+              <ul className="amendment-open">
+                {V11_1_AMENDMENT.corrections.map((x) => <li key={x.on}><b>{amendmentDate(x.on)}</b> — {x.what}</li>)}
+              </ul>
+            </>)}
+
             <h3 className="rule-subhead">Proposed target weights</h3>
             <div className="amendment-table" role="region" aria-label="Proposed target weights, v11.0 against v11.1" tabIndex={0}>
               <table>
