@@ -1,5 +1,6 @@
 "use client"
 
+import { ATLAS_CORE, SILICON_BRICK_ROAD } from "@/lib/constitutions"
 import { Menu, LogOut, User } from "lucide-react"
 import { usePathname } from "next/navigation"
 import { logoutAction } from "@/app/logout-action"
@@ -17,8 +18,8 @@ interface TopbarProps {
 }
 
 const VERSION_PILL: Record<ConstitutionId, { label: string; cls: string; dot: string }> = {
-  "atlas-core":         { label: "v11.0", cls: "border-violet-200 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-400", dot: "bg-violet-500" },
-  "silicon-brick-road": { label: "v10.6", cls: "border-sky-200 dark:border-sky-500/30 bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400", dot: "bg-sky-500" },
+  "atlas-core":         { label: `v${ATLAS_CORE.version}`, cls: "border-violet-200 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-400", dot: "bg-violet-500" },
+  "silicon-brick-road": { label: `v${SILICON_BRICK_ROAD.version}`, cls: "border-sky-200 dark:border-sky-500/30 bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400", dot: "bg-sky-500" },
 }
 
 export function Topbar({ onMenuClick, title, subtitle, userName, constitutionId = "atlas-core", canSwitchPortfolio = false }: TopbarProps) {

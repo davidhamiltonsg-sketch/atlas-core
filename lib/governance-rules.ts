@@ -1,5 +1,5 @@
-import type { ConstitutionId } from "@/lib/constitutions"
-import { ATLAS_SPEC, SBR_SPEC } from "@/lib/portfolio-spec"
+import { ATLAS_CORE, SILICON_BRICK_ROAD, type ConstitutionId } from "@/lib/constitutions"
+import { ATLAS_SPEC, SBR_SPEC, GOVERNANCE_PERIODS } from "@/lib/portfolio-spec"
 import { OPERATING_ASSUMPTIONS, US_SITUS_PORTFOLIO_TRIGGERS } from "@/lib/constants"
 import { DRAWDOWN_TIERS } from "@/lib/drawdown-protocol"
 import { LOOKTHROUGH_COMPANY_CAPS, LOOKTHROUGH_SECTOR_CAPS } from "@/lib/look-through"
@@ -21,7 +21,7 @@ export function governanceRules(id:ConstitutionId):AppGovernanceRule[]{
   const semi=atlas?LOOKTHROUGH_SECTOR_CAPS.semiconductor:{soft:SBR_SEMICONDUCTOR_WATCH,hard:SBR_SEMICONDUCTOR_LIMIT}
   const us=atlas?LOOKTHROUGH_SECTOR_CAPS.us:{soft:SBR_COUNTRY_WATCH,hard:SBR_COUNTRY_LIMIT}
   return [
-    {id:"authority",category:"Authority",title:"The constitution wins",rule:`Use ${atlas?"Atlas v11.0":"SBR v10.6"}. If the app and constitution disagree, stop the affected instruction.`,why:"Software can contain mistakes; a versioned written mandate provides the controlling record.",appAction:"Show a blocking discrepancy and create no trade instruction."},
+    {id:"authority",category:"Authority",title:"The constitution wins",rule:`Use ${atlas?`Atlas v${ATLAS_CORE.version}`:`SBR v${SILICON_BRICK_ROAD.version}`}. If the app and constitution disagree, stop the affected instruction.`,why:"Software can contain mistakes; a versioned written mandate provides the controlling record.",appAction:"Show a blocking discrepancy and create no trade instruction."},
     {id:"universe",category:"Construction",title:"Only the approved target sleeves receive new money",rule:`Target ${targets}. Match legal name and ISIN/CUSIP, not ticker alone.`,why:"Extra tickers often duplicate existing risks and make the plan harder to control.",appAction:"Show target sleeves on the dashboard; keep legacy instruments in activity/history only."},
     {id:"bands",category:"Construction",title:"Soft bands guide contributions",rule:`Working bands: ${bands}.`,why:"Normal market movement should direct new cash rather than cause unnecessary sales.",appAction:"Route the next contribution to the furthest-underweight eligible sleeve."},
     {id:"hard",category:"Construction",title:"Hard limits require review",rule:"A hard floor or cap pauses additions and requires a written correction. It does not automatically sell.",why:"Outer limits stop a small idea from taking control while avoiding mechanical panic trades.",appAction:"Mark the breach, pause the affected purchase and explain the next permitted step."},
@@ -41,6 +41,6 @@ export function governanceRules(id:ConstitutionId):AppGovernanceRule[]{
     {id:"thesis-health",category:"Reviews",title:"Bitcoin and Visa theses are re-underwritten, not re-priced",rule:"Complete the fixed Article X.6 checklist for the Bitcoin sleeve and Visa at every Annual Review, and ad-hoc on a material development.",why:"These are the two positions whose theses can invert fastest — Bitcoin's measured correlation to the growth cluster has already drifted to ~0.4, and Visa's stablecoin displacement risk is live and unresolved.",appAction:"Render the checklist with the app's measured facts pre-filled (cycle phase, correlation baseline, weight vs cap); the owner answers and logs the outcome."},
     ] as AppGovernanceRule[]:[]),
     {id:"review",category:"Reviews",title:"Review at the right rhythm",rule:"Monthly reconciliation; quarterly bands and sources; annual purpose, instruments, beneficiaries and legal/tax review.",why:"A fixed rhythm reduces both neglect and compulsive tinkering.",appAction:"Surface due items and archive completed evidence."},
-    {id:"amend",category:"Amendments",title:"Change rules slowly",rule:"A material change needs written evidence, a version increment and a 30-day cooling-off period except genuine emergencies.",why:"Excitement, fear and recent performance are poor constitution writers.",appAction:"Record owner, reason, authority, start date, expiry and remediation."},
+    {id:"amend",category:"Amendments",title:"Change rules slowly",rule:`A material change needs written evidence, a version increment and a ${GOVERNANCE_PERIODS.coolingOffDays}-day cooling-off period except genuine emergencies.`,why:"Excitement, fear and recent performance are poor constitution writers.",appAction:"Record owner, reason, authority, start date, expiry and remediation."},
   ]
 }

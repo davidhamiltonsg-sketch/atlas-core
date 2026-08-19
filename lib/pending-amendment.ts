@@ -2,12 +2,16 @@
 // Pending constitutional amendment — Atlas Core v11.1 (DRAFT, NOT IN FORCE).
 //
 // Article VI governs how a constitution changes: written evidence, a version
-// increment, a 30-day cooling-off period, and a 90-day moratorium on touching any
-// target weight, band or hard cap after the last such change. Until every gate is
-// satisfied AND the owner ratifies, v11.0 governs live contributions.
+// increment, a cooling-off period, and a 90-day moratorium on touching any target
+// weight, band or hard cap after the last such change. Until every gate is
+// satisfied AND the owner ratifies, the previous version governs live contributions.
 //
-// This module is DATA ONLY, and deliberately a leaf — it imports nothing, and no
-// engine imports it to decide anything. lib/portfolio-spec.ts remains the single
+// The cooling-off was 30 days when v11.1 was filed and is 7 days from v11.2 (governance
+// meeting, 19 Aug 2026). Each amendment carries the period it was filed under, so a rule
+// change never retroactively re-answers a past compliance question.
+//
+// This module is DATA ONLY — no engine imports it to decide anything, and its one
+// import is the governance-period constants. lib/portfolio-spec.ts remains the single
 // source of every IN-FORCE number; the numbers below are a proposal being tracked,
 // not a rule being enforced. scripts/check-spec.ts asserts that separation directly:
 // if a v11.1 figure ever reaches a governed threshold before ratification, the
@@ -22,6 +26,14 @@
  *  v11.1 instruments into governed scope (see mergedSleeveAliases / admittedTickers
  *  below). It is not sufficient to move the numbers — that is a spec change, made in
  *  lib/portfolio-spec.ts, under a version increment. */
+import { GOVERNANCE_PERIODS } from "@/lib/portfolio-spec"
+
+/** Add whole days to an ISO date, in UTC. Used to DERIVE every governance expiry from its
+ *  period, so a date and the rule it implements can never disagree. */
+export function addDays(iso: string, days: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+}
+
 export const AMENDMENT_STATUS: "draft" | "ratified" = "ratified"
 
 /**
@@ -239,12 +251,24 @@ export const V11_1_AMENDMENT = {
   corrections: [
     { on: "2026-08-19", what: "FWRA soft band ±5 → ±2.4 and SMH ±3 → ±2, clipping both inside their own unchanged hard floors. Owner-directed. No hard bound, target or cap changed." },
   ] as ReadonlyArray<{ on: string; what: string }>,
-  /** Article VI cooling-off expiry: evidenceFiledOn + 30 days. */
-  coolingOffEndsOn: "2026-09-17",
+  /** The cooling-off period THIS amendment was filed under, in days.
+   *
+   *  Deliberately carried on the amendment rather than read from GOVERNANCE_PERIODS. v11.2
+   *  later cut the cooling-off to 7 days, and an amendment must be judged against the rule
+   *  in force when it was filed — otherwise every past compliance question silently
+   *  re-answers itself the moment the rule changes, and the v11.1 override would shrink
+   *  from "27 days early" to "6 days early" without anyone deciding that it should.
+   *  Amendments filed after 19 Aug 2026 take GOVERNANCE_PERIODS.coolingOffDays. */
+  coolingOffDays: 30,
+  /** Article VI cooling-off expiry: evidenceFiledOn + coolingOffDays. Derived, so it cannot
+   *  drift from the period it claims to implement. */
+  coolingOffEndsOn: addDays("2026-08-18", 30),
   /** The last change to any target, band or cap: v11.0's adoption. */
   lastRuleChangeOn: "2026-08-17",
-  /** Article VI redesign moratorium expiry: lastRuleChangeOn + 90 days. */
-  moratoriumEndsOn: "2026-11-15",
+  /** Article VI redesign moratorium expiry: lastRuleChangeOn + 90 days. Derived from the
+   *  live constant — unlike the cooling-off, v11.2 did not touch this period, so there is
+   *  no old-rule/new-rule split to preserve. */
+  moratoriumEndsOn: addDays("2026-08-17", GOVERNANCE_PERIODS.redesignMoratoriumDays),
   /** A documented trigger recorded against this amendment, if any. It does NOT clear the
    *  90-day limb — see the moratorium gate. Article VI's trigger language attaches only to
    *  the once-per-calendar-year limb ("No full structural redesign more than once per
@@ -309,7 +333,10 @@ export function amendmentState(today: Date): AmendmentState {
   const gates: AmendmentGate[] = [
     {
       id: "cooling-off",
-      label: "30-day cooling-off",
+      // Labelled with the period THIS amendment was filed under, not the current one. On
+      // 19 Aug 2026 the override was 29 days early against a 30-day rule; relabelling it
+      // "7-day" after v11.2 would quietly restate the record as a 6-day overshoot.
+      label: `${a.coolingOffDays}-day cooling-off`,
       met: coolDays <= 0,
       clearsOn: a.coolingOffEndsOn,
       detail: coolDays <= 0

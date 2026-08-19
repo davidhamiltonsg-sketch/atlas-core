@@ -1,5 +1,6 @@
 "use client"
 
+import { ATLAS_CORE, SILICON_BRICK_ROAD } from "@/lib/constitutions"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
@@ -26,8 +27,8 @@ type NavGroupDef = { label: string; items: NavItem[] }
 // Per-constitution branding + navigation. Atlas Core (David) keeps the full surface; Silicon
 // Brick Road (Dami) shows only the surfaces its constitution actually uses.
 const BRAND: Record<ConstitutionId, { name: string; version: string }> = {
-  "atlas-core":         { name: "Atlas Core",         version: "v11.0 · GDEA" },
-  "silicon-brick-road": { name: "Silicon Brick Road", version: "v10.6 · SBR" },
+  "atlas-core":         { name: "Atlas Core",         version: `v${ATLAS_CORE.version} · GDEA` },
+  "silicon-brick-road": { name: "Silicon Brick Road", version: `v${SILICON_BRICK_ROAD.version} · SBR` },
 }
 
 const NAV: Record<ConstitutionId, NavGroupDef[]> = {

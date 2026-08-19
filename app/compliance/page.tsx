@@ -487,9 +487,9 @@ export default async function CompliancePage() {
 
             <h3 className="rule-subhead">Measured effect</h3>
             <p className="rule-note">378 weekly observations on synchronized closes, May 2019 – Aug 2026. Expected return is house view and is never estimated from this sample. This amendment buys risk reduction with expected return; it is not a free improvement.</p>
-            <div className="amendment-table" role="region" aria-label="Measured effect of the amendment" tabIndex={0}>
+            <div className="amendment-table" role="region" aria-label="Measured effect of the v11.1 amendment against the version it superseded" tabIndex={0}>
               <table>
-                <thead><tr><th scope="col">Measure</th><th scope="col">v{c.version}</th><th scope="col">v{a.version}</th><th scope="col">Change</th></tr></thead>
+                <thead><tr><th scope="col">Measure</th><th scope="col">v{V11_1_AMENDMENT.supersedes}</th><th scope="col">v{a.version}</th><th scope="col">Change</th></tr></thead>
                 <tbody>
                   {V11_1_MEASURED_EFFECT.map((m) => (
                     <tr key={m.measure}>
@@ -507,7 +507,7 @@ export default async function CompliancePage() {
             <p className="rule-note">Diverting 10% into a non-equity sleeve dilutes every equity measure at once. All four governed measures fall, and all four already sit well inside their watch levels.</p>
             <div className="amendment-table" role="region" aria-label="Projected look-through concentration" tabIndex={0}>
               <table>
-                <thead><tr><th scope="col">Measure</th><th scope="col">v{c.version}</th><th scope="col">v{a.version}</th><th scope="col">Watch</th><th scope="col">Hard</th></tr></thead>
+                <thead><tr><th scope="col">Measure</th><th scope="col">v{V11_1_AMENDMENT.supersedes}</th><th scope="col">v{a.version}</th><th scope="col">Watch</th><th scope="col">Hard</th></tr></thead>
                 <tbody>
                   {V11_1_LOOK_THROUGH.map((m) => (
                     <tr key={m.measure}>

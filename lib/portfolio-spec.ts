@@ -49,6 +49,29 @@ export interface SbrFundSpec {
   exchange?: string
 }
 
+// ── Article VI governance periods — the waiting rules, as NUMBERS ────────────
+//
+// These were prose-only until v11.2. "30-day cooling-off" appeared as literal text in the
+// registry, the rule cards, the generator and the served documents, plus one hardcoded
+// expiry DATE in lib/pending-amendment.ts — six places with no relationship to each other.
+// Changing the period meant a text sweep and hoping nothing was missed. They are numbers
+// now, contract-checked like every other governed value.
+//
+// v11.2 (governance meeting, 19 Aug 2026): cooling-off reduced 30 → 7 days, all areas.
+export const GOVERNANCE_PERIODS = {
+  /** Days between filing written evidence and the earliest permitted adoption. Applies to
+   *  both constitutions ("across all areas"). Article VI's sole exception is unchanged: a
+   *  legal or operational emergency that makes delay unsafe. */
+  coolingOffDays: 7,
+  /** Days after any change to a target weight, band or hard cap before another such change
+   *  is permitted. NOT changed by v11.2 — the meeting decided the cooling-off only. This
+   *  is the limb that actually gates redesign, and it still runs its full course. */
+  redesignMoratoriumDays: 90,
+  /** Hours to wait before an unscheduled discretionary sale. Behavioural, not procedural,
+   *  and untouched by v11.2. */
+  unscheduledSaleCoolingHours: 72,
+} as const
+
 // ── Atlas Core (David · USD · to 2045) ───────────────────────────────────────
 export const ATLAS_SPEC = {
   id: "atlas-core",

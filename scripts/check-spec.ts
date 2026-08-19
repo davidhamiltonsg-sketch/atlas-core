@@ -9,7 +9,7 @@
  *
  * Run:  npx tsx scripts/check-spec.ts   (or: npm run check:spec)
  */
-import { ATLAS_SPEC, SBR_SPEC } from "../lib/portfolio-spec"
+import { ATLAS_SPEC, SBR_SPEC, GOVERNANCE_PERIODS } from "../lib/portfolio-spec"
 import { TICKER_TARGETS, HARD_THRESHOLDS, COMBINED_TECH_RULE, DCA_PARAMS } from "../lib/constants"
 import { LOOKTHROUGH_SECTOR_CAPS } from "../lib/look-through"
 import { CORE_DEFAULTS } from "../lib/core-holdings"
@@ -18,7 +18,7 @@ import { grossEstateTax, nraEstateTax, NRA_UNIFIED_CREDIT_USD } from "../lib/us-
 import { OPERATING_ASSUMPTIONS } from "../lib/constants"
 import {
   ATLAS_SPEC_V11_1, V11_1_AMENDMENT, V11_1_TARGET_DELTAS, V11_1_ADMITTED_TICKERS,
-  AMENDMENT_STATUS, RATIFICATION_OVERRIDE, amendmentState, amendmentAdditionsInForce,
+  AMENDMENT_STATUS, RATIFICATION_OVERRIDE, amendmentState, amendmentAdditionsInForce, addDays,
 } from "../lib/pending-amendment"
 import { ACCUMULATION_PAIRS } from "../lib/constants"
 import { GOVERNANCE_UNIVERSE, isUsSited } from "../lib/approved-alternatives"
@@ -112,7 +112,7 @@ for (const p of SBR_SPEC.phases) {
 // from compliance is the failure mode this file exists to prevent.
 console.log("\nConstitution v11.1 — ratified, with Article VI overridden")
 
-eq("in-force constitution is v11.1", ATLAS_CORE.version, "11.1")
+eq("in-force constitution is v11.2", ATLAS_CORE.version, "11.2")
 eq("amendment is ratified", [AMENDMENT_STATUS, V11_1_AMENDMENT.ratifiedOn], ["ratified", RATIFICATION_OVERRIDE.ratifiedOn])
 eq("ratification additions are in force", amendmentAdditionsInForce(), true)
 
@@ -151,7 +151,7 @@ eq("the overridden article is named", RATIFICATION_OVERRIDE.articleOverridden, "
 const atAdoption = amendmentState(new Date(`${RATIFICATION_OVERRIDE.ratifiedOn}T00:00:00Z`))
 eq("the app reports the amendment as adopted under override", atAdoption.adoptedWithOverride, true)
 eq("both time-based gates were unmet at adoption",
-  atAdoption.unmet, ["30-day cooling-off", "90-day redesign moratorium"])
+  atAdoption.unmet, [`${V11_1_AMENDMENT.coolingOffDays}-day cooling-off`, `${GOVERNANCE_PERIODS.redesignMoratoriumDays}-day redesign moratorium`])
 eq("the moratorium remains unmet on its own terms until 15 Nov",
   amendmentState(new Date("2026-11-14T00:00:00Z")).gates.find((g) => g.id === "moratorium")?.met, false)
 eq("a documented trigger still does not clear the 90-day limb", V11_1_AMENDMENT.documentedTrigger, null)
@@ -186,6 +186,51 @@ eq("MMLP keeps its hard cap so a retired sleeve cannot quietly grow", mmlp?.hard
 eq("MMLP remains in the governed universe", GOVERNANCE_UNIVERSE.has("MMLP"), true)
 eq("no retired row is a contribution target", ATLAS_SPEC.funds.filter((f) => f.target === 0).map((f) => f.ticker), ["MMLP"])
 
+
+// ── v11.2 — Article VI governance periods ────────────────────────────────────
+// The cooling-off was prose in six places until v11.2. Now it is a number, and these
+// checks are what stop it going back to prose.
+console.log("\nConstitution v11.2 — Article VI periods")
+
+eq("cooling-off is 7 days", GOVERNANCE_PERIODS.coolingOffDays, 7)
+eq("the redesign moratorium is untouched at 90 days", GOVERNANCE_PERIODS.redesignMoratoriumDays, 90)
+eq("the 72-hour unscheduled-sale wait is untouched", GOVERNANCE_PERIODS.unscheduledSaleCoolingHours, 72)
+
+// Every surface that STATES the period must derive it. A literal "30-day cooling-off"
+// surviving anywhere is the exact failure this block exists to catch.
+for (const [label, text] of [
+  ["Atlas rule card", ATLAS_CORE.rules.find((r) => r.title === "Evidence before change")?.description ?? ""],
+  ["SBR rule card", SBR.rules.find((r) => r.title === "Changes require evidence and cooling-off")?.description ?? ""],
+] as const) {
+  eq(`${label} states the live cooling-off`, text.includes(`${GOVERNANCE_PERIODS.coolingOffDays}-day cooling-off`), true)
+  eq(`${label} carries no stale 30-day claim as the operative rule`, /requires? a written case[^.]*30-day/.test(text), false)
+}
+eq("both constitutions carry the same cooling-off — 'across all areas'",
+  [ATLAS_CORE.rules.some((r) => r.description.includes(`${GOVERNANCE_PERIODS.coolingOffDays}-day cooling-off`)),
+   SBR.rules.some((r) => r.description.includes(`${GOVERNANCE_PERIODS.coolingOffDays}-day cooling-off`))], [true, true])
+
+// Expiries must be DERIVED from their period, never hand-typed alongside it.
+eq("v11.1 cooling-off expiry derives from its own filed-under period",
+  V11_1_AMENDMENT.coolingOffEndsOn, addDays(V11_1_AMENDMENT.evidenceFiledOn, V11_1_AMENDMENT.coolingOffDays))
+eq("the moratorium expiry derives from the live period",
+  V11_1_AMENDMENT.moratoriumEndsOn, addDays(V11_1_AMENDMENT.lastRuleChangeOn, GOVERNANCE_PERIODS.redesignMoratoriumDays))
+
+// A rule change must not re-answer a past compliance question. v11.1 was filed under the
+// 30-day rule and stays measured against it; if this ever tracks the live constant, the
+// v11.1 override silently shrinks from 29 days early to 6 and the record becomes a lie.
+eq("v11.1 remains judged against the period in force when it was filed", V11_1_AMENDMENT.coolingOffDays, 30)
+// Widened to number on purpose: TS narrows both to literals and calls the comparison
+// unintentional, which is precisely the assertion being made — they must NOT be equal.
+eq("v11.1's filed-under period is NOT the current one",
+  (V11_1_AMENDMENT.coolingOffDays as number) !== (GOVERNANCE_PERIODS.coolingOffDays as number), true)
+eq("the override record is a fixed historical string, not a recomputation",
+  RATIFICATION_OVERRIDE.gatesUnmetAtAdoption[0].startsWith("30-day cooling-off"), true)
+
+// The decision does not unblock v11.1 — the moratorium was always the binding limb.
+eq("shortening the cooling-off does not clear the moratorium",
+  amendmentState(new Date("2026-09-01T00:00:00Z")).gates.find((g) => g.id === "moratorium")?.met, false)
+eq("the moratorium still binds the day before it expires",
+  amendmentState(new Date("2026-11-14T00:00:00Z")).blockedBy, `${GOVERNANCE_PERIODS.redesignMoratoriumDays}-day redesign moratorium`)
 
 // ── Summary ───────────────────────────────────────────────────────────────────
 console.log(`\n${"─".repeat(54)}`)
