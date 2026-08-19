@@ -19,7 +19,7 @@ import { formatCurrency } from "@/lib/utils"
 import { buildPortfolioTimeline, annualisedVolatility, maxDrawdown, currentDrawdown } from "@/lib/portfolio-metrics"
 import { isActuallyUsSited } from "@/lib/approved-alternatives"
 import { getCachedUsdSgdRate } from "@/lib/fx-cache"
-import { SBR_SPEC } from "@/lib/portfolio-spec"
+import { SBR_SPEC, GOVERNANCE_PERIODS } from "@/lib/portfolio-spec"
 import { applyEconomicSleeves } from "@/lib/next-best-move"
 import { computeLookThrough } from "@/lib/look-through"
 import { refreshedLookThroughData } from "@/lib/look-through-data"
@@ -29,6 +29,7 @@ import { computeSbrLookThrough } from "@/lib/sbr-look-through"
 import { evaluateSbrGovernance } from "@/lib/sbr-governance"
 import type { SbrPosition } from "@/lib/sbr-engine"
 import { recordConstitutionVersionIfNew, detectUnversionedDrift, getConstitutionVersionHistory } from "@/lib/constitution-version"
+import { redesignBudget, REDESIGN_LEDGER } from "@/lib/redesign-budget"
 import { V11_1_AMENDMENT, V11_1_TARGET_DELTAS, V11_1_MEASURED_EFFECT, V11_1_LOOK_THROUGH, V11_1_TREND_EXIT_CRITERIA, V11_1_NOT_AN_EXIT_TRIGGER, V11_1_OUTSTANDING, RATIFICATION_OVERRIDE, amendmentState, amendmentDate } from "@/lib/pending-amendment"
 
 const CONE_DRAWDOWN_DEFAULT = 0.20
@@ -455,6 +456,34 @@ export default async function CompliancePage() {
                 ? "Every precondition is satisfied. Adoption is a spec change under a version increment — it does not happen by this page."
                 : `Unmet: ${a.unmet.join(", ")}. The constraint that binds the adoption date is the ${a.blockedBy} — v11.0 changed every target on ${amendmentDate(V11_1_AMENDMENT.lastRuleChangeOn)}, and these are discretionary target changes, so no rule-mandated exemption reaches them.`}
             </p>
+
+            {(() => {
+              // Article VI's rate limit, evaluated at request time. Shown beside the
+              // amendment record because the two answer different questions: that one is
+              // "how did this change get here", this one is "may another one happen yet".
+              const b = redesignBudget(new Date())
+              return (<>
+                <h3 className="rule-subhead">Redesign budget — {b.remaining} of {b.limit} remaining</h3>
+                <p className="rule-note">
+                  At most {b.limit} discretionary changes to a target weight, band or hard cap in any rolling {b.windowDays} days,
+                  and never two within {GOVERNANCE_PERIODS.redesignMoratoriumDays} days of each other.{" "}
+                  {b.redesignPermitted
+                    ? "A redesign is permitted now on both counts."
+                    : b.blockedBy === "rolling-year budget"
+                      ? `Budget exhausted — no further discretionary redesign until a slot ages out${b.nextSlotFreesOn ? ` on ${amendmentDate(b.nextSlotFreesOn)}` : ""}. This is a stop, not a wait: the 7-day ceiling governs waits and does not apply here.`
+                      : `Blocked by minimum spacing until ${b.nextPermittedOn ? amendmentDate(b.nextPermittedOn) : "—"}, seven days after the last change.`}
+                </p>
+                <div className="amendment-gates amendment-tests">
+                  {REDESIGN_LEDGER.map((e, i) => (
+                    <article key={`${e.version}-${i}`} data-met={e.consumesSlot ? "no" : "yes"}>
+                      <span>{e.consumesSlot ? "SLOT USED" : "NO SLOT"}</span>
+                      <h4>v{e.version} · {amendmentDate(e.on)}</h4>
+                      <p>{e.what}{e.exemption ? ` — ${e.exemption}` : ""}</p>
+                    </article>
+                  ))}
+                </div>
+              </>)
+            })()}
 
             {V11_1_AMENDMENT.corrections.length > 0 && (<>
               <h3 className="rule-subhead">Corrections to the filed draft</h3>

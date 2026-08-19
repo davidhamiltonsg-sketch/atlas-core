@@ -13,6 +13,7 @@ import { describe, it, expect } from "vitest"
 import { ATLAS_CORE, SILICON_BRICK_ROAD } from "@/lib/constitutions"
 import { governanceRules } from "@/lib/governance-rules"
 import { GOVERNANCE_PERIODS, MAX_GOVERNANCE_PERIOD_DAYS } from "@/lib/portfolio-spec"
+import { redesignBudget, REDESIGN_LEDGER } from "@/lib/redesign-budget"
 import { V11_1_AMENDMENT, RATIFICATION_OVERRIDE, addDays } from "@/lib/pending-amendment"
 
 describe("version strings derive from the registry", () => {
@@ -72,5 +73,52 @@ describe("v11.2 — the cooling-off is a number, not prose", () => {
   it("derives every expiry from its period rather than restating it", () => {
     expect(V11_1_AMENDMENT.moratoriumEndsOn)
       .toBe(addDays(V11_1_AMENDMENT.lastRuleChangeOn, V11_1_AMENDMENT.moratoriumDays))
+  })
+})
+
+describe("v11.4 — the rate limit, split from the wait", () => {
+  it("bounds discretionary redesigns at 4 per rolling year while keeping the wait at 7 days", () => {
+    expect(GOVERNANCE_PERIODS.redesignsPerRollingYear).toBe(4)
+    expect(GOVERNANCE_PERIODS.redesignMoratoriumDays).toBe(MAX_GOVERNANCE_PERIOD_DAYS)
+  })
+
+  it("counts only discretionary target/band/cap changes against the budget", () => {
+    const b = redesignBudget(new Date("2026-08-19T00:00:00Z"))
+    expect(b.consumed).toBe(2)   // v11.0 and v11.1
+    expect(b.remaining).toBe(2)
+  })
+
+  it("requires every exempt entry to argue its exemption", () => {
+    // An unexplained zero is how a budget quietly stops binding.
+    for (const e of REDESIGN_LEDGER) {
+      if (!e.consumesSlot) expect(e.exemption, `${e.version} ${e.on}`).toBeTruthy()
+    }
+  })
+
+  it("rolls the window rather than resetting on 1 January", () => {
+    // A calendar reset permits four in December and four in January — the exact burst
+    // this control exists to prevent.
+    expect(redesignBudget(new Date("2026-12-31T00:00:00Z")).consumed).toBe(2)
+    expect(redesignBudget(new Date("2027-01-01T00:00:00Z")).consumed).toBe(2)
+    expect(redesignBudget(new Date("2027-08-18T00:00:00Z")).consumed).toBe(1)
+    expect(redesignBudget(new Date("2027-08-19T00:00:00Z")).consumed).toBe(0)
+  })
+
+  it("blocks on spacing even when the budget has room", () => {
+    // Both limbs bind independently. Four slots left is no licence for two changes in a day.
+    const b = redesignBudget(new Date("2026-08-19T00:00:00Z"))
+    expect(b.remaining).toBeGreaterThan(0)
+    expect(b.spacingMet).toBe(false)
+    expect(b.redesignPermitted).toBe(false)
+    expect(b.blockedBy).toBe("minimum spacing")
+    expect(redesignBudget(new Date("2026-08-26T00:00:00Z")).redesignPermitted).toBe(true)
+  })
+
+  it("measures spacing against exempt changes too", () => {
+    // An exemption excuses a change from the annual count; it does not license two
+    // changes in one day. The last ledger entry is exempt, and still sets the clock.
+    const last = [...REDESIGN_LEDGER].sort((a, b) => a.on.localeCompare(b.on)).at(-1)!
+    expect(last.consumesSlot).toBe(false)
+    expect(redesignBudget(new Date("2026-08-19T00:00:00Z")).lastRedesignOn).toBe(last.on)
   })
 })

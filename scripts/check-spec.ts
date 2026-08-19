@@ -21,6 +21,7 @@ import {
   AMENDMENT_STATUS, RATIFICATION_OVERRIDE, amendmentState, amendmentAdditionsInForce, addDays,
 } from "../lib/pending-amendment"
 import { ACCUMULATION_PAIRS } from "../lib/constants"
+import { REDESIGN_LEDGER, redesignBudget } from "../lib/redesign-budget"
 import { GOVERNANCE_UNIVERSE, isUsSited } from "../lib/approved-alternatives"
 import { economicSleeveTicker } from "../lib/instrument-identity"
 import { FUND_COMPANY_WEIGHTS, FUND_SECTOR_WEIGHTS, FUND_GEO_WEIGHTS } from "../lib/fund-weights"
@@ -112,7 +113,7 @@ for (const p of SBR_SPEC.phases) {
 // from compliance is the failure mode this file exists to prevent.
 console.log("\nConstitution v11.1 — ratified, with Article VI overridden")
 
-eq("in-force constitution is v11.3", ATLAS_CORE.version, "11.3")
+eq("in-force constitution is v11.4", ATLAS_CORE.version, "11.4")
 eq("amendment is ratified", [AMENDMENT_STATUS, V11_1_AMENDMENT.ratifiedOn], ["ratified", RATIFICATION_OVERRIDE.ratifiedOn])
 eq("ratification additions are in force", amendmentAdditionsInForce(), true)
 
@@ -249,6 +250,45 @@ eq("shortening the cooling-off does not clear the moratorium",
   amendmentState(new Date("2026-09-01T00:00:00Z")).gates.find((g) => g.id === "moratorium")?.met, false)
 eq("the moratorium still binds the day before it expires",
   amendmentState(new Date("2026-11-14T00:00:00Z")).blockedBy, `${V11_1_AMENDMENT.moratoriumDays}-day redesign moratorium`)
+
+// ── v11.4 — the rate limit, split from the wait ──────────────────────────────
+console.log("\nConstitution v11.4 — redesign budget")
+
+eq("four discretionary redesigns per rolling year", GOVERNANCE_PERIODS.redesignsPerRollingYear, 4)
+eq("spacing and latency stay at the ceiling", GOVERNANCE_PERIODS.redesignMoratoriumDays, MAX_GOVERNANCE_PERIOD_DAYS)
+// The budget is NOT a waiting period, so it is deliberately exempt from the day ceiling.
+// Asserting that explicitly stops a future reader "fixing" it down to 7.
+// Widened to number: TS narrows both to literals and calls the comparison unintentional,
+// which is exactly the assertion — the budget is a COUNT and must not be confused with,
+// or "corrected" down to, the day ceiling.
+eq("the budget is a count, not a period, and is not the day ceiling",
+  (GOVERNANCE_PERIODS.redesignsPerRollingYear as number) > 0
+  && (GOVERNANCE_PERIODS.redesignsPerRollingYear as number) !== (MAX_GOVERNANCE_PERIOD_DAYS as number), true)
+
+// Every non-consuming ledger entry must ARGUE its exemption. An unexplained zero is how a
+// budget quietly stops binding.
+for (const e of REDESIGN_LEDGER) {
+  eq(`ledger ${e.version} ${e.on} states an exemption when it does not consume a slot`,
+    e.consumesSlot ? true : Boolean(e.exemption), true)
+}
+const atToday = redesignBudget(new Date("2026-08-19T00:00:00Z"))
+eq("two slots consumed to date (v11.0 and v11.1)", atToday.consumed, 2)
+eq("two slots remain", atToday.remaining, 2)
+eq("spacing blocks a further redesign today", [atToday.spacingMet, atToday.blockedBy], [false, "minimum spacing"])
+eq("the next redesign is permitted one week after the last", atToday.nextPermittedOn, "2026-08-26")
+// Rolling, not calendar: v11.0 (17 Aug 2026) must age out during Aug 2027, not on 1 Jan.
+eq("the window rolls — v11.0 still counts on 31 Dec 2026",
+  redesignBudget(new Date("2026-12-31T00:00:00Z")).consumed, 2)
+// Both boundaries pinned. v11.0 (17 Aug 2026) ages out first; v11.1 (19 Aug 2026) is
+// exactly 365 days old on 19 Aug 2027 and has aged out by then, not on it.
+eq("the window rolls — v11.0 aged out, v11.1 still counts on 18 Aug 2027",
+  redesignBudget(new Date("2027-08-18T00:00:00Z")).consumed, 1)
+eq("the window rolls — both aged out on 19 Aug 2027",
+  redesignBudget(new Date("2027-08-19T00:00:00Z")).consumed, 0)
+// Procedural amendments are free by design. Pinned so the gap stays visible rather than
+// being discovered later as a surprise.
+eq("v11.2, v11.3 and v11.4 consumed no slots",
+  REDESIGN_LEDGER.filter((e) => ["11.2", "11.3", "11.4"].includes(e.version)).every((e) => !e.consumesSlot), true)
 
 // ── Summary ───────────────────────────────────────────────────────────────────
 console.log(`\n${"─".repeat(54)}`)

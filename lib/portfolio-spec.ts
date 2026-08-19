@@ -74,17 +74,34 @@ export const GOVERNANCE_PERIODS = {
    *  actually answers the emotional-decision concern, because it sits between deciding and
    *  acting on THIS change. */
   coolingOffDays: 7,
-  /** Days after any change to a target weight, band or hard cap before another such change
-   *  is permitted.
+  /** Minimum days between two changes to a target weight, band or hard cap.
    *
-   *  This does a DIFFERENT job from the cooling-off and it is worth being explicit about
-   *  what moving it costs. The cooling-off throttles acting on one impulse; the moratorium
-   *  throttles the SEQUENCE — how often the book may be recomposed at all. At 90 days it
-   *  permitted four redesigns a year. At 7 it permits about fifty. Nothing else in the
-   *  document limits redesign frequency, so this number is now the whole of that control.
+   *  v11.4 splits what the old 90-day moratorium was doing into its two separate jobs.
+   *  This one is SPACING and latency: no two redesigns closer than a week, and never a
+   *  wait longer than a week. The rate limit moved to redesignsPerRollingYear below.
    *
-   *  Reduced on owner instruction under the 7-day ceiling. Recorded, not argued. */
+   *  The 90-day number was never really about spacing — at 90 days it happened to permit
+   *  about four redesigns a year, and that annual figure was the control that mattered.
+   *  Keeping the rate at four while dropping the wait to seven days is what makes this
+   *  nimble without becoming unlimited. */
   redesignMoratoriumDays: 7,
+  /** Discretionary redesigns permitted in any ROLLING 12 months.
+   *
+   *  Four, matching both the old 90-day moratorium's effective rate and the Quarterly
+   *  Review cadence this document already runs on — one discretionary redesign per
+   *  quarterly review is the natural rhythm.
+   *
+   *  ROLLING, not calendar. A calendar-year reset permits four in December and four in
+   *  January — eight redesigns in eight weeks, which is precisely the burst this control
+   *  exists to prevent. The constitution's older "once per calendar year" phrasing for
+   *  full structural redesign is left as written; this is a deliberate divergence and is
+   *  recorded as one.
+   *
+   *  NOT a waiting period, so MAX_GOVERNANCE_PERIOD_DAYS does not apply. Exhausting the
+   *  budget does not make you wait — it makes you stop until a slot ages out, which can
+   *  be far longer than seven days. That is the trade being made knowingly: latency stays
+   *  short, frequency is bounded, and the two are no longer the same dial. */
+  redesignsPerRollingYear: 4,
   /** Hours to wait before an unscheduled discretionary sale. Behavioural rather than
    *  procedural: it guards the panic sale, not the rule change. Three days, already inside
    *  the 7-day ceiling, so v11.3 leaves it alone. */
