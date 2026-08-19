@@ -4,6 +4,7 @@ import {
   BITCOIN_SLEEVE_TARGET_PCT,
   BITCOIN_RUNOFF_TICKER,
   BITCOIN_ACCUMULATION_TICKER,
+  ACCUMULATION_PAIRS,
   applyBitcoinSleeve,
   applyEconomicSleeves,
 } from "@/lib/constants"
@@ -73,23 +74,27 @@ function sleeveTargetPct(positions: PositionInput[], p: PositionInput) {
   return positions.filter((q) => economicSleeveTicker(q.ticker) === sleeve).reduce((s, q) => s + q.targetPct, 0)
 }
 /**
- * Rows new money may actually be routed to. The Bitcoin sleeve is the exception the whole
- * engine turns on: BTC is in run-off and closed to buys, IBIT accumulates. Alternate
- * exchange lines (SEMI/EQQQ) and genuine legacy (GBTC, VWO) are never buy targets, even
- * though SEMI/EQQQ do count toward their sleeve's exposure.
+ * Rows new money may actually be routed to. Two sleeves migrate by accumulation: BTC is in
+ * run-off and closed to buys while IBIT accumulates, and (v11.1 Art. III) VWRA is held but
+ * closed to buys while FWRA accumulates. Alternate exchange lines (SMGB/EQQQ/DBMG) and
+ * genuine legacy (GBTC, VWO) are never buy targets, even though the alias lines do count
+ * toward their sleeve's exposure.
  */
 function isBuyable(positions: PositionInput[], p: PositionInput) {
-  if (p.ticker === BITCOIN_ACCUMULATION_TICKER) return true
-  // Fall back to the BTC row only when no IBIT line exists at all — applyBitcoinSleeve is a
-  // no-op in that case, so BTC still legitimately carries the sleeve target.
-  if (p.ticker === BITCOIN_RUNOFF_TICKER) return !positions.some((q) => q.ticker === BITCOIN_ACCUMULATION_TICKER)
+  if (ACCUMULATION_PAIRS.some((x) => x.accumulate === p.ticker)) return true
+  // Fall back to the run-off row only when no accumulation line exists at all — the sleeve
+  // transform is a no-op in that case, so the run-off row still legitimately carries the
+  // sleeve target and closing it to buys would strand the sleeve with nowhere to fund.
+  const pair = ACCUMULATION_PAIRS.find((x) => x.runoff === p.ticker)
+  if (pair) return !positions.some((q) => q.ticker === pair.accumulate)
   return governed.has(p.ticker)
 }
 /** The row that should receive money when a governed SLEEVE needs funding. */
 function buyRowFor(positions: PositionInput[], sleeve: string): PositionInput | null {
-  if (sleeve === BITCOIN_RUNOFF_TICKER) {
-    return positions.find((p) => p.ticker === BITCOIN_ACCUMULATION_TICKER)
-      ?? positions.find((p) => p.ticker === BITCOIN_RUNOFF_TICKER) ?? null
+  const pair = ACCUMULATION_PAIRS.find((x) => x.runoff === sleeve)
+  if (pair) {
+    return positions.find((p) => p.ticker === pair.accumulate)
+      ?? positions.find((p) => p.ticker === pair.runoff) ?? null
   }
   return positions.find((p) => p.ticker === sleeve) ?? null
 }

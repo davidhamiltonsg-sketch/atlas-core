@@ -63,7 +63,12 @@ export function isActuallyUsSited(exposureId: string): boolean {
 // action so you can decide: keep & classify it, switch to an approved fund, or exit.
 // v11: EQAC and DBMFE retired from the Atlas target but retained in the universe below via
 // SBR_TICKERS (SBR still governs them) so live legacy rows never fall "out of scope".
-export const CORE_TICKERS = ["VWRA", "SMH", "VFEM", "MMLP", "BTC", "V"] as const
+// v11.1: MMLP retired from the target set but RETAINED here. A retired sleeve is not an
+// out-of-scope holding — Article VII keeps it visible at original cost basis until an
+// authoritative sale settles, and dropping it from the universe would flag any residual
+// units as "not in plan" the day the amendment took effect. It carries a 0% target, so
+// contribution routing simply never selects it.
+export const CORE_TICKERS = ["VWRA", "SMH", "VFEM", "MMLP", "BTC", "V", "DBMF"] as const
 
 // SBR-specific tickers: all UCITS/SGX from day one.
 export const SBR_TICKERS = ["VWRA", "EQAC", "SMH", "BTC", "DBMFE"] as const

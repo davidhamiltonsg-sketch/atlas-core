@@ -57,20 +57,27 @@ export const ATLAS_SPEC = {
   annualJanuaryBoost: 20000,
   horizonYear: 2045,
   forecastBenchmarksAsOf: "Jun 2026",
-  // v11.0 (2026-08 amendment): EQAC and DBMFE retired; VFEM, MMLP and Visa admitted.
-  // Soft bands in the constitution are mildly asymmetric (e.g. MMLP 3–6 around a 4 target);
-  // the engine's `band` is a symmetric ± tolerance, so each band below is the closest
-  // symmetric fit to the written soft band — the hard floor/cap pairs are exact.
+  // v11.1 — ADOPTED 19 Aug 2026 by explicit owner override of Article VI. Neither the
+  // 30-day cooling-off (17 Sep) nor the 90-day redesign moratorium (15 Nov) had run; the
+  // owner directed adoption regardless. lib/pending-amendment.ts carries the override
+  // record and the unmet gates verbatim, so the app never represents this as compliant.
+  //
+  // MMLP retired; the managed-futures sleeve (DBMF) admitted; the semiconductor satellite
+  // trimmed; the core migrating VWRA -> FWRA by accumulation.
+  //
+  // The core sleeve stays KEYED ON VWRA deliberately. FWRA aliases into it, so the two
+  // aggregate as one sleeve for targets, bands and ceilings exactly as Article III
+  // requires, while the held VWRA rows keep their own storage, cost basis and history.
+  // New money routes to FWRA through the accumulation pair in lib/constants.ts — the same
+  // mechanism BTC -> IBIT already uses. Re-keying the row to FWRA would have orphaned the
+  // live VWRA holding, which Article VII says is explicitly NOT legacy.
   funds: [
-    { ticker: "VWRA", target: 60.2, band: 5, hardFloor: 55, hardCap: 70, driftLow: 55, isin: "IE00BK5BQT80", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.085, aggressive: 0.12 } },
-    { ticker: "SMH", target: 13.1, band: 3, hardFloor: 8, hardCap: 18, driftLow: 8, isin: "IE00BMC38736", exchange: "LSE", expectedReturn: { conservative: 0.04, base: 0.115, aggressive: 0.18 } },
+    { ticker: "VWRA", target: 57.4, band: 2.4, hardFloor: 55, hardCap: 70, driftLow: 55, isin: "IE00BK5BQT80", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.085, aggressive: 0.12 } },
+    { ticker: "SMH", target: 10, band: 2, hardFloor: 8, hardCap: 18, driftLow: 8, isin: "IE00BMC38736", exchange: "LSE", expectedReturn: { conservative: 0.04, base: 0.115, aggressive: 0.18 } },
     // VFEM is the Irish-domiciled successor to legacy VWO (same Vanguard FTSE EM index
-    // family) — reinstated as a permanent EM satellite, not a migration remnant (Art. VII).
-    { ticker: "VFEM", target: 12.1, band: 3, hardFloor: 6, hardCap: 18, driftLow: 6, isin: "IE00B3VVMM84", exchange: "LSE", expectedReturn: { conservative: 0.02, base: 0.09, aggressive: 0.14 } },
-    // MMLP (HANetf Alerian Midstream Energy Dividend UCITS) inherits DBMFE's diversifier
-    // role — deliberately small: the midstream sector's real 2020 drawdown was ~-54% weekly
-    // (-70% daily) despite its low calm-market correlation (Art. IX).
-    { ticker: "MMLP", target: 4, band: 1.5, hardFloor: null, hardCap: 8, isin: "IE00BKPTXQ89", exchange: "LSE", expectedReturn: { conservative: 0.01, base: 0.07, aggressive: 0.11 } },
+    // family) — a permanent EM satellite, not a migration remnant (Art. VII). Trimmed 0.1
+    // by v11.1 to place SMH + VFEM at exactly the 22% combined soft ceiling.
+    { ticker: "VFEM", target: 12, band: 3, hardFloor: 6, hardCap: 18, driftLow: 6, isin: "IE00B3VVMM84", exchange: "LSE", expectedReturn: { conservative: 0.02, base: 0.09, aggressive: 0.14 } },
     // hardCap here is the "normal"-phase baseline only — Article II's halving-cycle overlay
     // (lib/bitcoin-cycle.ts) live-overrides it to 10 (post-halving bull) or 6 (bear) at every
     // governance and routing call site; never read this field directly for BTC.
@@ -83,9 +90,33 @@ export const ATLAS_SPEC = {
     // 5 target, which is the "no size drift" the rule is actually after. Ratified on this
     // reading with v11.0 (adopted 17 Aug 2026): the cap is 6, deliberately above the 5 target.
     { ticker: "V", target: 5, band: 1, hardFloor: null, hardCap: 6, cusip: "92826C839", exchange: "NYSE", usSitus: true, expectedReturn: { conservative: 0.03, base: 0.10, aggressive: 0.14 } },
+    // The managed-futures diversifier — the only sleeve in the book that is not equity beta,
+    // and the successor to the retired MMLP role. The 5% FLOOR exists because letting it
+    // drift toward zero would quietly undo the amendment. The 15% cap bounds the WRAPPER
+    // (live since Mar 2025, ~$117m, swap-based), not the strategy. Held on ONE measurable
+    // property: low correlation to the equity core sustained through drawdowns. Sold only
+    // on a written Article II.I finding that the property has failed — never on
+    // underperformance, which is expected and is the price of the insurance.
+    //
+    // Liquidity is the live constraint, not size: the LSE line (DBMG) averages ~$317k a day
+    // and the Paris line (DBMF) ~$491k. Work orders with a limit; never at market.
+    { ticker: "DBMF", target: 10, band: 2.5, hardFloor: 5, hardCap: 15, driftLow: 5, isin: "LU2951555585", exchange: "LSE", expectedReturn: { conservative: 0.00, base: 0.06, aggressive: 0.10 } },
+    // MMLP — RETIRED by v11.1, but deliberately RETAINED here at a 0% target rather than
+    // deleted. `governed` in lib/next-best-move.ts derives from this array, and a held row
+    // outside it is classified as a legacy migration item — a branch that returns early
+    // with no contribution destination at all. Deleting MMLP would therefore have frozen
+    // contribution routing outright for as long as a single residual unit was held.
+    //
+    // At target 0 it is governed, never a buy target (routing requires target > 0), and
+    // stays visible at its original cost basis exactly as Article VII requires. Its 8% cap
+    // survives so a retired sleeve cannot quietly grow. Delete this row only once the
+    // position is confirmed closed and settled.
+    { ticker: "MMLP", target: 0, band: 0, hardFloor: null, hardCap: 8, isin: "IE00BKPTXQ89", exchange: "LSE", expectedReturn: { conservative: 0.01, base: 0.07, aggressive: 0.11 } },
   ] as AtlasFundSpec[],
-  // v11: the combined ceiling now governs SMH + VFEM (measured 0.74 correlated on
-  // synchronized weekly closes — the highest satellite pair in the book), successor to EQAC + SMH.
+  // v11: the combined ceiling governs SMH + VFEM (measured 0.74 correlated on synchronized
+  // weekly closes — the highest satellite pair in the book). v11.1 places them at exactly
+  // 22.0 combined, ON the soft ceiling: additions to either pause at the hard cap, and
+  // neither is ever sold to force compliance.
   combinedTech: { tickers: ["SMH", "VFEM"], soft: 22, hard: 30 },
   // §4 look-through sector caps (soft, hard).
   // v11 Article IV governs exactly four measures (company, IT, semis, US) plus the

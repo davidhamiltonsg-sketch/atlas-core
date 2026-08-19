@@ -22,7 +22,47 @@
  *  v11.1 instruments into governed scope (see mergedSleeveAliases / admittedTickers
  *  below). It is not sufficient to move the numbers — that is a spec change, made in
  *  lib/portfolio-spec.ts, under a version increment. */
-export const AMENDMENT_STATUS: "draft" | "ratified" = "draft"
+export const AMENDMENT_STATUS: "draft" | "ratified" = "ratified"
+
+/**
+ * HOW v11.1 WAS ADOPTED — read this before trusting any compliance surface in the app.
+ *
+ * v11.1 was ratified on 19 August 2026 by explicit owner instruction, with TWO Article VI
+ * preconditions unmet: the 30-day cooling-off (which would have ended 17 September) and
+ * the 90-day redesign moratorium (15 November). Adoption was therefore an OVERRIDE of
+ * Article VI, not compliance with it.
+ *
+ * The owner asked for a route through the constitution that would permit this. There is
+ * none, and the app must not pretend otherwise:
+ *
+ *   - The cooling-off has exactly one written exception — "a legal or operational
+ *     emergency makes delay unsafe". No such emergency exists. A portfolio sitting above
+ *     a cap is remedied by pausing additions, which needs no amendment at all.
+ *   - The 90-day limb has NO documented-trigger escape. Article VI's trigger language
+ *     ("No full structural redesign more than once per calendar year without a documented
+ *     trigger") attaches only to the calendar-year sentence. Reading it into the 90-day
+ *     sentence would manufacture a route the document does not grant.
+ *   - The one exemption that does reach both limbs — "rule-mandated trims, migrations and
+ *     the Bitcoin cycle-overlay's own adjustments" — genuinely covers the VWO -> VFEM and
+ *     US-SMH -> UCITS-SMH migrations, the VWRA -> FWRA core switch, and the paused VWRA
+ *     additions. It does NOT reach the new DBMF sleeve or the discretionary target cuts,
+ *     which are the substance of the amendment.
+ *
+ * Recording it as an override rather than dressing it as compliance is the point. The
+ * owner may set aside their own rules; a governance system that quietly relabels that as
+ * conformance is worse than useless, because the next reader cannot tell the difference.
+ */
+export const RATIFICATION_OVERRIDE = {
+  ratifiedOn: "2026-08-19",
+  authority: "Owner instruction, recorded 19 August 2026.",
+  articleOverridden: "VI",
+  gatesUnmetAtAdoption: [
+    "30-day cooling-off — would have cleared 17 September 2026.",
+    "90-day redesign moratorium — would have cleared 15 November 2026.",
+  ],
+  compliantRouteAvailable: false,
+  note: "No in-constitution route existed. Adoption is an owner override of Article VI, not a finding of compliance with it.",
+} as const
 
 export interface ProposedFund {
   ticker: string
@@ -211,8 +251,9 @@ export const V11_1_AMENDMENT = {
    *  calendar year without a documented trigger"). The 90-day sentence carries no trigger
    *  escape at all. Kept as a record, never as a key. */
   documentedTrigger: null as string | null,
-  /** Set only by the owner, on ratification. */
-  ratifiedOn: null as string | null,
+  /** Set only by the owner, on ratification. Adopted 19 Aug 2026 with two gates unmet —
+   *  see RATIFICATION_OVERRIDE for what was overridden and why no compliant route existed. */
+  ratifiedOn: "2026-08-19" as string | null,
   docPath: "/downloads/atlas-core-constitution-v11.1-draft.html",
 } as const
 
@@ -239,6 +280,10 @@ export interface AmendmentState {
   blockedBy: string | null
   /** Every unmet gate, so a caller never has to imply the others are satisfied. */
   unmet: string[]
+  /** TRUE when the amendment is in force while Article VI preconditions are still unmet —
+   *  i.e. adopted by owner override rather than by satisfying the rules. Any surface that
+   *  reports v11.1 as governing MUST also report this, or it misrepresents how it got there. */
+  adoptedWithOverride: boolean
 }
 
 const DAY_MS = 86_400_000
@@ -319,6 +364,10 @@ export function amendmentState(today: Date): AmendmentState {
     adoptable: unmet.length === 0,
     blockedBy: binding?.label ?? null,
     unmet: unmet.map((g) => g.label),
+    // "In force" and "was allowed to be in force" are different questions, and after an
+    // override they have different answers. Keeping them as separate fields is what stops
+    // a caller collapsing the two and reporting the adoption as clean.
+    adoptedWithOverride: AMENDMENT_STATUS === "ratified" && unmet.some((g) => g.id !== "ratification"),
   }
 }
 
