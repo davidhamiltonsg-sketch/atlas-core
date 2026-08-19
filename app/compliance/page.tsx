@@ -29,6 +29,7 @@ import { computeSbrLookThrough } from "@/lib/sbr-look-through"
 import { evaluateSbrGovernance } from "@/lib/sbr-governance"
 import type { SbrPosition } from "@/lib/sbr-engine"
 import { recordConstitutionVersionIfNew, detectUnversionedDrift, getConstitutionVersionHistory } from "@/lib/constitution-version"
+import { V11_1_AMENDMENT, V11_1_TARGET_DELTAS, V11_1_MEASURED_EFFECT, V11_1_LOOK_THROUGH, V11_1_TREND_EXIT_CRITERIA, V11_1_NOT_AN_EXIT_TRIGGER, V11_1_OUTSTANDING, amendmentState, amendmentDate } from "@/lib/pending-amendment"
 
 const CONE_DRAWDOWN_DEFAULT = 0.20
 const alignToIndicator: Record<Align, "compliant" | "caution" | "critical"> = { ok: "compliant", watch: "caution", breach: "critical" }
@@ -407,6 +408,125 @@ export default async function CompliancePage() {
           </section>
           </> })()}
           <section className="review-rhythm">{[["Monthly", "Reconcile", "Holdings, executions, cash, dividends, fees, FX and residual cash bank."], ["Quarterly", "Look underneath", "Refresh official sources and review bands, overlap and classification."], ["Annually", "Check the destination", "Review purpose, liquidity, instruments, beneficiaries, tax and legal changes."]].map(([when, title, text]) => <article key={when}><span>{when}</span><h2>{title}</h2><p>{text}</p></article>)}</section>
+
+          {!sbr && (() => {
+            // Article VI in the present tense: a filed amendment is visible, dated and
+            // explicitly NOT governing. The gates are evaluated against the request time
+            // so the page cannot claim a cooling-off has run when it has not.
+            const a = amendmentState(new Date())
+            return (
+          <section className="rule-register amendment-pending">
+            <header>
+              <div>
+                <p>PENDING AMENDMENT</p>
+                <h2>Constitution v{a.version} is filed. It governs nothing.</h2>
+                <span>{V11_1_AMENDMENT.title}. Evidence filed {amendmentDate(V11_1_AMENDMENT.evidenceFiledOn)}. v{c.version} continues to direct every live contribution, band and cap until each Article VI precondition below is met and the owner ratifies.</span>
+              </div>
+              <Link href={V11_1_AMENDMENT.docPath} target="_blank"><Download />Read the draft</Link>
+            </header>
+
+            <div>
+            <div className="amendment-gates">
+              {a.gates.map((g) => (
+                <article key={g.id} data-met={g.met ? "yes" : "no"}>
+                  <span>{g.met ? "MET" : "NOT MET"}</span>
+                  <h4>{g.label}</h4>
+                  <p>{g.detail}</p>
+                </article>
+              ))}
+            </div>
+
+            <p className="rule-note">
+              {a.adoptable
+                ? "Every precondition is satisfied. Adoption is a spec change under a version increment — it does not happen by this page."
+                : `Unmet: ${a.unmet.join(", ")}. The constraint that binds the adoption date is the ${a.blockedBy} — v11.0 changed every target on ${amendmentDate(V11_1_AMENDMENT.lastRuleChangeOn)}, and these are discretionary target changes, so no rule-mandated exemption reaches them.`}
+            </p>
+
+            {V11_1_AMENDMENT.corrections.length > 0 && (<>
+              <h3 className="rule-subhead">Corrections to the filed draft</h3>
+              <p className="rule-note">Kept on the record rather than folded silently into the tables above — a repair that leaves no trace is one the next reader cannot audit.</p>
+              <ul className="amendment-open">
+                {V11_1_AMENDMENT.corrections.map((x) => <li key={x.on}><b>{amendmentDate(x.on)}</b> — {x.what}</li>)}
+              </ul>
+            </>)}
+
+            <h3 className="rule-subhead">Proposed target weights</h3>
+            <div className="amendment-table" role="region" aria-label="Proposed target weights, v11.0 against v11.1" tabIndex={0}>
+              <table>
+                <thead><tr><th scope="col">Sleeve</th><th scope="col">In force</th><th scope="col">Proposed</th><th scope="col">Δ</th><th scope="col">Reason</th></tr></thead>
+                <tbody>
+                  {V11_1_TARGET_DELTAS.map((d) => {
+                    const delta = Math.round((d.to - d.from) * 10) / 10
+                    return (
+                      <tr key={d.sleeve}>
+                        <th scope="row">{d.sleeve}</th>
+                        <td className="num">{d.from.toFixed(1)}</td>
+                        <td className="num">{d.to.toFixed(1)}</td>
+                        <td className="num" data-dir={delta > 0 ? "up" : delta < 0 ? "down" : "flat"}>{delta === 0 ? "—" : delta > 0 ? `+${delta.toFixed(1)}` : `\u2212${Math.abs(delta).toFixed(1)}`}</td>
+                        <td>{d.reason}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <h3 className="rule-subhead">Measured effect</h3>
+            <p className="rule-note">378 weekly observations on synchronized closes, May 2019 – Aug 2026. Expected return is house view and is never estimated from this sample. This amendment buys risk reduction with expected return; it is not a free improvement.</p>
+            <div className="amendment-table" role="region" aria-label="Measured effect of the amendment" tabIndex={0}>
+              <table>
+                <thead><tr><th scope="col">Measure</th><th scope="col">v{c.version}</th><th scope="col">v{a.version}</th><th scope="col">Change</th></tr></thead>
+                <tbody>
+                  {V11_1_MEASURED_EFFECT.map((m) => (
+                    <tr key={m.measure}>
+                      <th scope="row">{m.measure}</th>
+                      <td className="num">{m.from}</td>
+                      <td className="num">{m.to}</td>
+                      <td className="num" data-dir={(m.betterIs === "higher") === (m.change > 0) ? "up" : "down"}>{m.change > 0 ? `+${m.change}` : `\u2212${Math.abs(m.change)}`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <h3 className="rule-subhead">Projected look-through</h3>
+            <p className="rule-note">Diverting 10% into a non-equity sleeve dilutes every equity measure at once. All four governed measures fall, and all four already sit well inside their watch levels.</p>
+            <div className="amendment-table" role="region" aria-label="Projected look-through concentration" tabIndex={0}>
+              <table>
+                <thead><tr><th scope="col">Measure</th><th scope="col">v{c.version}</th><th scope="col">v{a.version}</th><th scope="col">Watch</th><th scope="col">Hard</th></tr></thead>
+                <tbody>
+                  {V11_1_LOOK_THROUGH.map((m) => (
+                    <tr key={m.measure}>
+                      <th scope="row">{m.measure}</th>
+                      <td className="num">{m.from.toFixed(2)}%</td>
+                      <td className="num" data-dir={m.to < m.from ? "up" : m.to > m.from ? "down" : "flat"}>{m.to.toFixed(2)}%</td>
+                      <td className="num">{m.watch}%</td>
+                      <td className="num">{m.hard}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <h3 className="rule-subhead">Article II.I — what would break the trend thesis</h3>
+            <p className="rule-note">The sleeve would be held for one measurable property: low correlation to the equity core, sustained through drawdowns. It would be sold only on a written finding that the property has failed — never on underperformance, which is expected and is the price of the insurance.</p>
+            <div className="amendment-gates amendment-tests">
+              {V11_1_TREND_EXIT_CRITERIA.map((x) => (
+                <article key={x.kind}>
+                  <span>EXIT TEST</span>
+                  <h4>{x.kind}</h4>
+                  <p>{x.test}</p>
+                </article>
+              ))}
+            </div>
+            <p className="rule-note"><b>Explicitly not an exit trigger.</b> {V11_1_NOT_AN_EXIT_TRIGGER}</p>
+
+            <h3 className="rule-subhead">Not resolved by this draft</h3>
+            <ul className="amendment-open">{V11_1_OUTSTANDING.map((o) => <li key={o}>{o}</li>)}</ul>
+            </div>
+          </section>
+            )
+          })()}
 
           <section className="rule-register">
             <header>

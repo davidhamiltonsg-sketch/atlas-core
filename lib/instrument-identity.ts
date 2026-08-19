@@ -1,3 +1,5 @@
+import { V11_1_SLEEVE_ALIASES, amendmentAdditionsInForce } from "@/lib/pending-amendment"
+
 export interface InstrumentIdentityInput {
   symbol: string
   isin?: string
@@ -25,6 +27,11 @@ export interface InstrumentIdentity {
 export const GOVERNED_LINE_ALIASES: Record<string, string> = {
   EQQQ: "EQAC",
   SEMI: "SMH",
+  // FWRA folds into the VWRA core sleeve ONLY once v11.1 is ratified. Unlike EQQQ/SEMI
+  // it is a different ISIN tracking the same index rather than the same fund on another
+  // venue, so the aggregation is a governance RULE (v11.1 Art. III), not an identity
+  // fact — and Article VI decides when a rule starts applying.
+  ...(amendmentAdditionsInForce() ? V11_1_SLEEVE_ALIASES : {}),
 }
 
 /** Governance grouping only. Storage, cost basis and history always retain the original instrument. */
@@ -62,6 +69,16 @@ export function instrumentIdentity(input: InstrumentIdentityInput): InstrumentId
     ticker = isin === "IE00BKPTXQ89" || exchange?.includes("LSE") ? "MMLP" : "MMLP.US"
   }
 
+  // v11.1 candidates. Identity is recognised immediately even though neither instrument
+  // is governed yet: knowing WHAT a holding is never waits for Article VI, and misreading
+  // one of these as an unknown US-sited row would be a live error, not a pending one.
+  // FWRA (Invesco FTSE All-World, Ireland) is a DIFFERENT instrument from VWRA
+  // (IE00BK5BQT80) tracking the SAME index — never conflated for storage or cost basis.
+  // DBMF (LU2951555585, LSE, USD) is a different share class from DBMFE (LU2951555403,
+  // Euronext Paris, EUR) — same manager and strategy, so they are NOT aliased: DBMFE is
+  // an SBR-governed line and an Atlas legacy row, DBMF is the proposed Atlas trend sleeve.
+  if (isin === "IE000716YHJ7") ticker = "FWRA"
+  if (isin === "LU2951555585") ticker = "DBMF"
   if (isin === "LU2951555403") ticker = "DBMFE"
   if (isin === "IE00B3VVMM84") ticker = "VFEM"
   if (isin === "IE00BKPTXQ89") ticker = "MMLP"

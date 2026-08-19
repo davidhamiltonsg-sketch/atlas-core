@@ -1,0 +1,465 @@
+<title>Atlas Core v11.1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root{
+    --paper:#faf9fb; --raised:#ffffff; --ink:#16151f; --muted:#615a70; --faint:#8c8599;
+    --rule:#ddd8e6; --rule-firm:#c3bcd2;
+    --accent:#5b3fa8; --accent-soft:#efeafb;
+    --amber:#8a5d0f; --amber-soft:#fbf2df;
+    --crimson:#8f2039; --crimson-soft:#fbeaee;
+    --green:#1f6042; --green-soft:#e6f3ec;
+    --sans:"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;
+    --serif:"Newsreader",Georgia,"Times New Roman",serif;
+    --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+    --measure:68ch;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --paper:#131219; --raised:#1b1a24; --ink:#eceaf2; --muted:#a49db4; --faint:#7e7691;
+      --rule:#2e2b3a; --rule-firm:#413d52;
+      --accent:#b7a0f0; --accent-soft:#251f38;
+      --amber:#e0b464; --amber-soft:#2c2415;
+      --crimson:#f0929f; --crimson-soft:#33161d;
+      --green:#7fcaa5; --green-soft:#152b21;
+    }
+  }
+  :root[data-theme="dark"]{
+    --paper:#131219; --raised:#1b1a24; --ink:#eceaf2; --muted:#a49db4; --faint:#7e7691;
+    --rule:#2e2b3a; --rule-firm:#413d52;
+    --accent:#b7a0f0; --accent-soft:#251f38;
+    --amber:#e0b464; --amber-soft:#2c2415;
+    --crimson:#f0929f; --crimson-soft:#33161d;
+    --green:#7fcaa5; --green-soft:#152b21;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:var(--sans); font-size:16.5px; line-height:1.62;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:960px;margin:0 auto;padding:0 24px 96px}
+  .measure{max-width:var(--measure)}
+
+  /* ── Standing draft band ─────────────────────────────────────────── */
+  .band{
+    background:var(--amber-soft); border-bottom:1px solid var(--rule-firm);
+    padding:11px 24px; position:sticky; top:0; z-index:10;
+  }
+  .band-in{max-width:960px;margin:0 auto;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+  .band strong{
+    font-family:var(--mono); font-size:11.5px; font-weight:600;
+    letter-spacing:.14em; text-transform:uppercase; color:var(--amber);
+  }
+  .band span{font-size:14px;color:var(--muted)}
+
+  /* ── Masthead ────────────────────────────────────────────────────── */
+  header.mast{padding:56px 0 34px;border-bottom:2px solid var(--ink)}
+  .kicker{
+    font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--accent);margin:0 0 16px;
+  }
+  h1{
+    font-family:var(--serif);font-weight:600;font-size:clamp(2.1rem,5vw,3.15rem);
+    line-height:1.06;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance;
+  }
+  .standfirst{font-size:1.06rem;color:var(--muted);margin:0;max-width:60ch}
+  .meta{
+    display:grid;gap:2px 34px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+    margin-top:30px;padding-top:22px;border-top:1px solid var(--rule);
+  }
+  .meta div{display:flex;flex-direction:column;gap:3px;padding:7px 0}
+  .meta dt{
+    font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.13em;
+    text-transform:uppercase;color:var(--faint);
+  }
+  .meta dd{margin:0;font-size:15px;font-variant-numeric:tabular-nums}
+
+  /* ── Articles ────────────────────────────────────────────────────── */
+  article{
+    padding:44px 0 8px;border-top:1px solid var(--rule);
+    display:grid;grid-template-columns:64px minmax(0,1fr);gap:0 28px;
+  }
+  article:first-of-type{border-top:none}
+  .numeral{
+    font-family:var(--serif);font-size:1.5rem;font-weight:500;color:var(--accent);
+    line-height:1.1;padding-top:4px;font-variant-numeric:lining-nums;
+  }
+  .body{min-width:0}
+  h2{
+    font-family:var(--serif);font-weight:600;font-size:1.72rem;line-height:1.18;
+    letter-spacing:-.012em;margin:0 0 6px;text-wrap:balance;
+  }
+  .article-sub{
+    font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--faint);margin:0 0 20px;
+  }
+  h3{
+    font-family:var(--sans);font-weight:700;font-size:1.02rem;letter-spacing:.005em;
+    margin:30px 0 8px;
+  }
+  p{margin:0 0 15px;max-width:var(--measure)}
+  ul,ol{margin:0 0 15px;padding-left:22px;max-width:var(--measure)}
+  li{margin-bottom:7px}
+  strong{font-weight:700}
+  em{font-style:italic}
+  code{font-family:var(--mono);font-size:.9em;background:var(--accent-soft);padding:1px 5px;border-radius:3px}
+
+  /* ── Tables ──────────────────────────────────────────────────────── */
+  .scroll{overflow-x:auto;margin:0 0 22px;border:1px solid var(--rule);background:var(--raised)}
+  table{border-collapse:collapse;width:100%;font-size:14.5px}
+  caption{
+    text-align:left;font-family:var(--mono);font-size:10.5px;font-weight:600;
+    letter-spacing:.13em;text-transform:uppercase;color:var(--faint);
+    padding:12px 14px 0;
+  }
+  th,td{padding:9px 14px;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap}
+  thead th{
+    font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.09em;
+    text-transform:uppercase;color:var(--faint);border-bottom:1px solid var(--rule-firm);
+  }
+  tbody tr:last-child td{border-bottom:none}
+  td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:13.5px}
+  td.name{white-space:normal;min-width:190px}
+  td.note{white-space:normal;min-width:260px;color:var(--muted);font-size:13.5px}
+  tr.gone td{color:var(--muted)}
+  tr.gone td:first-child{text-decoration:line-through;text-decoration-color:var(--crimson)}
+  tr.new td:first-child{color:var(--accent);font-weight:700}
+  .up{color:var(--green);font-weight:600}
+  .down{color:var(--crimson);font-weight:600}
+
+  /* ── Callouts ────────────────────────────────────────────────────── */
+  .call{
+    border-left:3px solid var(--accent);background:var(--accent-soft);
+    padding:15px 18px;margin:0 0 22px;max-width:var(--measure);
+  }
+  .call.warn{border-left-color:var(--amber);background:var(--amber-soft)}
+  .call.stop{border-left-color:var(--crimson);background:var(--crimson-soft)}
+  .call p:last-child{margin-bottom:0}
+  .call .lbl{
+    font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.13em;
+    text-transform:uppercase;display:block;margin-bottom:6px;color:var(--accent);
+  }
+  .call.warn .lbl{color:var(--amber)}
+  .call.stop .lbl{color:var(--crimson)}
+
+  .pill{
+    display:inline-block;font-family:var(--mono);font-size:10px;font-weight:600;
+    letter-spacing:.1em;text-transform:uppercase;padding:2px 7px;border-radius:2px;
+    background:var(--accent-soft);color:var(--accent);vertical-align:2px;margin-left:8px;
+  }
+  .pill.warn{background:var(--amber-soft);color:var(--amber)}
+
+  footer{
+    margin-top:56px;padding-top:22px;border-top:2px solid var(--ink);
+    font-size:13.5px;color:var(--muted);max-width:var(--measure);
+  }
+  @media (max-width:720px){
+    body{font-size:16px}
+    article{grid-template-columns:1fr;gap:0}
+    .numeral{font-size:1.05rem;padding:0 0 4px}
+    .wrap{padding:0 18px 72px}
+  }
+</style>
+
+<div class="band">
+  <div class="band-in">
+    <strong>Draft — not in force</strong>
+    <span>Atlas Core v11.0 governs live contributions. Nothing here changes a governed number until ratified.</span>
+  </div>
+</div>
+
+<div class="wrap">
+
+<header class="mast">
+  <p class="kicker">Atlas Core · Proposed amendment</p>
+  <h1>Constitution v11.1</h1>
+  <p class="standfirst">Retires the midstream sleeve, admits a managed-futures diversifier, trims the semiconductor satellite, and holds Visa where it is. One structural change carries the result; the rest is tidying.</p>
+  <dl class="meta">
+    <div><dt>Supersedes</dt><dd>v11.0, adopted 17 Aug 2026</dd></div>
+    <div><dt>Evidence filed</dt><dd>18 August 2026</dd></div>
+    <div><dt>Corrected</dt><dd>19 August 2026 &mdash; bands</dd></div>
+    <div><dt>Cooling-off ends</dt><dd>17 September 2026</dd></div>
+    <div><dt>Status</dt><dd>Draft — owner has not ratified</dd></div>
+  </dl>
+</header>
+
+<article>
+  <div class="numeral">§</div>
+  <div class="body">
+    <h2>What changes</h2>
+    <p class="article-sub">Summary of the amendment</p>
+    <div class="scroll">
+      <table>
+        <caption>Target weights — v11.0 against this draft</caption>
+        <thead><tr><th>Sleeve</th><th class="num">v11.0</th><th class="num">v11.1</th><th class="num">Δ</th><th>Reason</th></tr></thead>
+        <tbody>
+          <tr><td>VWRA <span style="color:var(--muted)">→ FWRA</span></td><td class="num">60.2</td><td class="num">57.4</td><td class="num">−2.8</td><td class="note">Same FTSE All-World index at 0.15% rather than 0.22%. New contributions only — the existing line is not sold.</td></tr>
+          <tr><td>SMH</td><td class="num">13.1</td><td class="num">10.0</td><td class="num">−3.1</td><td class="note">Worst return-per-unit-risk in the book, and the live holding is the US-listed line carrying estate exposure.</td></tr>
+          <tr><td>VFEM</td><td class="num">12.1</td><td class="num">12.0</td><td class="num">−0.1</td><td class="note">Places SMH + VFEM exactly on the 22% combined soft ceiling.</td></tr>
+          <tr class="gone"><td>MMLP</td><td class="num">4.0</td><td class="num">0</td><td class="num">−4.0</td><td class="note">Retired. Fell 48.6% through COVID against the core's 24.3% — it amplified the drawdown it was admitted to offset.</td></tr>
+          <tr><td>Bitcoin (IBIT)</td><td class="num">5.6</td><td class="num">5.6</td><td class="num">—</td><td class="note">Unchanged. Halving-cycle cap overlay unchanged.</td></tr>
+          <tr><td>Visa</td><td class="num">5.0</td><td class="num">5.0</td><td class="num">—</td><td class="note">Held, not raised. See Article IX on why 6% was rejected and why no UCITS vehicle replaces it.</td></tr>
+          <tr class="new"><td>Trend (DBMF)</td><td class="num">—</td><td class="num">10.0</td><td class="num">+10.0</td><td class="note">New. Managed-futures diversifier — the only sleeve in the book that is not equity beta.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="scroll">
+      <table>
+        <caption>Measured effect · 378 weekly observations, synchronized closes, May 2019 – Aug 2026</caption>
+        <thead><tr><th>Measure</th><th class="num">v11.0</th><th class="num">v11.1</th><th class="num">Change</th></tr></thead>
+        <tbody>
+          <tr><td>Expected return <span style="color:var(--faint)">(house view)</span></td><td class="num">9.16%</td><td class="num">8.88%</td><td class="num down">−0.28</td></tr>
+          <tr><td>Volatility</td><td class="num">18.89%</td><td class="num">17.16%</td><td class="num up">−1.73</td></tr>
+          <tr><td>Maximum drawdown</td><td class="num">−33.1%</td><td class="num">−29.9%</td><td class="num up">+3.2</td></tr>
+          <tr><td>CVaR 95 (weekly)</td><td class="num">−6.04%</td><td class="num">−5.52%</td><td class="num up">+0.52</td></tr>
+          <tr><td>Sharpe (rf 4%)</td><td class="num">0.273</td><td class="num">0.284</td><td class="num up">+0.011</td></tr>
+          <tr><td>Diversification ratio</td><td class="num">1.20</td><td class="num">1.24</td><td class="num up">+0.04</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="call warn">
+      <span class="lbl">The trade, stated plainly</span>
+      <p>This gives up expected return to buy risk reduction. Over the measured window it would have cost <strong>28 percentage points of cumulative return</strong> for 3.2 points of drawdown. That is the decision — not a free improvement.</p>
+    </div>
+  </div>
+</article>
+
+<article>
+  <div class="numeral">II</div>
+  <div class="body">
+    <h2>Portfolio</h2>
+    <p class="article-sub">Approved building blocks</p>
+    <div class="scroll">
+      <table>
+        <caption>Proposed bands. Every number here requires ratification.</caption>
+        <thead><tr><th>Fund and identity</th><th class="num">Target</th><th class="num">Soft band</th><th class="num">Hard floor / cap</th><th>Job</th></tr></thead>
+        <tbody>
+          <tr><td class="name">FWRA <span style="color:var(--faint)">IE000716YHJ7 · LSE · USD</span><br><span style="color:var(--muted);font-size:13px">with legacy VWRA IE00BK5BQT80 as one sleeve</span></td><td class="num">57.4</td><td class="num">55.0–59.8</td><td class="num">55 / 70</td><td class="note">The broad global equity core.</td></tr>
+          <tr><td class="name">SMH <span style="color:var(--faint)">IE00BMC38736 · LSE</span></td><td class="num">10.0</td><td class="num">8.0–12.0</td><td class="num">8 / 18</td><td class="note">Secular semiconductor tilt, reduced from 13.1%.</td></tr>
+          <tr><td class="name">VFEM <span style="color:var(--faint)">IE00B3VVMM84 · LSE</span></td><td class="num">12.0</td><td class="num">9.0–15.0</td><td class="num">6 / 18</td><td class="note">Dedicated emerging-market growth beyond the core's cap weighting.</td></tr>
+          <tr><td class="name">Bitcoin sleeve <span style="color:var(--faint)">IBIT · CUSIP 46438F101</span></td><td class="num">5.6</td><td class="num">4.1–7.1</td><td class="num">2 / 6–10</td><td class="note">Cap flexes with the halving cycle. Unchanged.</td></tr>
+          <tr><td class="name">Visa Inc. Class A <span style="color:var(--faint)">CUSIP 92826C839 · NYSE</span></td><td class="num">5.0</td><td class="num">4.0–6.0</td><td class="num">— / 6</td><td class="note">The single bounded stock exception. Never bought above target.</td></tr>
+          <tr class="new"><td class="name">iMGP DBi Managed Futures <span style="color:var(--faint)">LU2951555585 · LSE · USD</span></td><td class="num">10.0</td><td class="num">7.5–12.5</td><td class="num">5 / 15</td><td class="note">Managed-futures diversifier. The only non-equity-beta sleeve.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>Combined SMH + VFEM</strong> sits at exactly 22.0% — the soft ceiling — with the hard cap unchanged at 30%. Additions to either sleeve pause at the hard cap; neither is ever sold to force compliance.</p>
+    <h3>Why the trend sleeve is bounded where it is</h3>
+    <p>The 5% floor exists because the sleeve's entire purpose is diversification — allowing it to drift toward zero would quietly undo this amendment. The 15% cap is a <em>vehicle</em> limit rather than a strategy limit: the UCITS share class has been live only since March 2025, holds roughly €105m, and is swap-based. The cap bounds exposure to the wrapper, not to managed futures as an idea.</p>
+  </div>
+</article>
+
+<article>
+  <div class="numeral">II.I</div>
+  <div class="body">
+    <h2>Exit criteria — trend sleeve</h2>
+    <p class="article-sub">What would constitute a broken thesis</p>
+    <p>The sleeve is held for one measurable property: low correlation to the equity core, sustained through drawdowns. It is sold only on a written finding that this property has failed — never on underperformance, which is expected and is the price of the insurance.</p>
+    <ul>
+      <li><strong>Correlation failure.</strong> Rolling three-year correlation to the core above <code>0.50</code>, or above <code>0.60</code> measured on weeks the core fell, sustained across two consecutive Annual Reviews.</li>
+      <li><strong>Wrapper failure.</strong> Swap counterparty concentration, persistent tracking divergence from the US-listed sibling beyond 300bp annualised, or fund assets falling below €50m.</li>
+      <li><strong>Strategy failure.</strong> The manager abandons the replication approach, or the underlying CTA index is discontinued.</li>
+    </ul>
+    <div class="call">
+      <span class="lbl">Explicitly not an exit trigger</span>
+      <p>A prolonged equity melt-up in which trend lags badly. That regime is documented in Article IX and is the known cost of holding the sleeve — encountering it is the plan working as tested.</p>
+    </div>
+  </div>
+</article>
+
+<article>
+  <div class="numeral">III</div>
+  <div class="body">
+    <h2>Contributions</h2>
+    <p class="article-sub">Contribution-first, whole-share regular investing</p>
+    <p>The process is unchanged: USD 3,000 monthly plus USD 20,000 each January, routed to the eligible sleeve furthest below target, whole units only, unused cash carried in the DCA bank.</p>
+    <h3>The core switch is a routing change, not a sale</h3>
+    <p>FWRA and VWRA track the same FTSE All-World index but are different instruments with different ISINs. Under the identity rule they are never conflated — but for governance purposes they aggregate as <strong>one core sleeve</strong>, exactly as SMH and SEMI already do.</p>
+    <p>New contributions route to FWRA. The existing VWRA position is <strong>not sold</strong>: switching the whole holding would realise a capital-gains event under the now-enacted Australian reform, and the fee saving does not justify it. The core migrates by accumulation, over years, at no tax cost.</p>
+  </div>
+</article>
+
+<article>
+  <div class="numeral">IV</div>
+  <div class="body">
+    <h2>Look-through</h2>
+    <p class="article-sub">Concentration underneath the labels</p>
+    <p>Diverting 10% into a non-equity sleeve dilutes every equity look-through measure at once. This amendment <em>reduces</em> concentration on all four governed measures.</p>
+    <div class="scroll">
+      <table>
+        <caption>Measured look-through · v11.0 against this draft</caption>
+        <thead><tr><th>Measure</th><th class="num">v11.0</th><th class="num">v11.1</th><th class="num">Watch</th><th class="num">Hard</th></tr></thead>
+        <tbody>
+          <tr><td>US market</td><td class="num">54.97%</td><td class="num up">47.76%</td><td class="num">70</td><td class="num">75</td></tr>
+          <tr><td>Technology</td><td class="num">35.82%</td><td class="num up">32.03%</td><td class="num">45</td><td class="num">50</td></tr>
+          <tr><td>Semiconductor</td><td class="num">20.45%</td><td class="num up">17.06%</td><td class="num">25</td><td class="num">30</td></tr>
+          <tr><td>Visa <span style="color:var(--faint)">(direct + inside the core)</span></td><td class="num">5.33%</td><td class="num">5.32%</td><td class="num">7</td><td class="num">9</td></tr>
+          <tr><td>Nvidia</td><td class="num">5.32%</td><td class="num up">4.60%</td><td class="num">7</td><td class="num">9</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Visa's figure counts both routes: the direct 5% sleeve plus its 0.55% weight inside the core (holding #22 as of 30 June 2026). Raising Visa to 6% would have carried this line to <strong>6.31%</strong> against a 7% watch level — one of the reasons it was rejected.</p>
+  </div>
+</article>
+
+<article>
+  <div class="numeral">V</div>
+  <div class="body">
+    <h2>Behaviour and liquidity</h2>
+    <p class="article-sub">Unchanged by this amendment</p>
+    <p>The drawdown tiers, the 72-hour rule and the <strong>SGD 10,000 external reserve</strong> are untouched. The reserve is why the book carries no internal cash sleeve: liquidity is held deliberately outside Atlas Core so that no sale inside it is ever required to raise cash. A book of 100% risk assets is the consequence of that design, not an oversight in it.</p>
+    <p>One tier calibration is now more favourable. A replayed COVID-style crash lands at approximately <strong>−29.9%</strong> for this target rather than v11.0's −33.1%, moving the worst modelled case out of the −30% band.</p>
+  </div>
+</article>
+
+<article>
+  <div class="numeral">VI</div>
+  <div class="body">
+    <h2>Governance</h2>
+    <p class="article-sub">Amendment record</p>
+    <div class="call warn">
+      <span class="lbl">Cooling-off</span>
+      <p>Written evidence for this amendment was filed <strong>18 August 2026</strong>. The Article VI thirty-day period therefore ends <strong>17 September 2026</strong>, counted from the written evidence — the unambiguous date, and the reading v11.0's own ratification record directed future amendments to use.</p>
+
+      <h3>Correction of 19 August 2026 — bands</h3>
+      <p>As filed, two soft bands ran below their own hard floors: FWRA's ±5 (52.4–62.4) sat 2.6pp under the 55% floor, and SMH's ±3 (7.0–13.0) 1.0pp under the 8% floor. Both were v11.0's band widths carried onto lower targets without re-derivation, and both would have let a sleeve sit inside its comfortable band while breaching a hard floor.</p>
+      <p>On the owner's direction the <strong>bands were clipped, not the floors lowered</strong>: FWRA to ±2.4 (55.0–59.8) and SMH to ±2 (8.0–12.0). That is the construction every other row already uses — v11.0 contains no soft band that escapes its hard bounds, and Visa's soft top sitting exactly on its cap is the ratified precedent for touching without crossing. Widening the floors instead would have loosened the core's protection at the moment this amendment introduces a new 10% sleeve.</p>
+      <div class="call">
+        <span class="lbl">Effect on the clock</span>
+        <p>The cooling-off is <strong>not</strong> restarted. Both corrected bands are strictly tighter than those filed, and a hard floor already outranks a soft band in the Article I hierarchy — so the clipped 2.6pp and 1.0pp were unreachable in practice. This removes a contradiction; it does not propose a new rule to cool off from. No target, hard floor or cap changed.</p>
+      </div>
+    </div>
+    <p><strong>Redesign moratorium.</strong> Article VI forbids changing a target weight, band or hard cap within 90 days of the last such change. v11.0 changed every target on 17 August 2026. <strong>This amendment cannot be adopted before 15 November 2026</strong> unless a documented trigger applies. No cycle-overlay exemption is available here: these are discretionary target changes, precisely what the clause throttles.</p>
+    <div class="call stop">
+      <span class="lbl">Consequence</span>
+      <p>The binding constraint is the moratorium, not the cooling-off. On the plain reading this draft is <strong>not adoptable until mid-November 2026</strong>. It is filed now so the evidence is dated and the clock is visibly running.</p>
+    </div>
+  </div>
+</article>
+
+<article>
+  <div class="numeral">VII</div>
+  <div class="body">
+    <h2>Legacy migration</h2>
+    <p class="article-sub">Changing instruments without rewriting history</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Instrument</th><th>Treatment</th></tr></thead>
+        <tbody>
+          <tr><td>MMLP</td><td class="note">Retired. Settled proceeds route by current deficits, normally toward the trend sleeve and the core. No forced same-day sale. This is a deliberate strategic redesign under Article VI, not an Article II.I thesis-break finding.</td></tr>
+          <tr><td>VWRA</td><td class="note">Not legacy. Held indefinitely alongside FWRA as one core sleeve; migration happens by directing new contributions, never by sale.</td></tr>
+          <tr><td>US-listed SMH</td><td class="note">Still the live holding and still US-sited. Migration to IE00BMC38736 remains outstanding and is now more valuable, since it is the largest remaining estate-tax item.</td></tr>
+          <tr><td>EQAC, DBMFE, VWO, QQQM, VT, GBTC</td><td class="note">Unchanged from v11.0 — visible until authoritative sale settlement, original cost basis retained.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Permanent US-situs position</h3>
+    <p>Unchanged at <strong>10.6%</strong> of the portfolio — Bitcoin 5.6% and Visa 5.0%, neither of which has a UCITS wrapper. Against the USD 60,000 exemption equivalent, the Article X.2 triggers stand: a watch at <strong>$424,528</strong> and a mandatory review at <strong>$509,434</strong> of total portfolio value.</p>
+    <p>Holding Visa at 5% rather than raising it to 6% preserves roughly <strong>$44,000</strong> of that runway. The trend sleeve is Luxembourg-domiciled and adds no US estate surface.</p>
+  </div>
+</article>
+
+<article>
+  <div class="numeral">IX</div>
+  <div class="body">
+    <h2>Forensic record</h2>
+    <p class="article-sub">The evidence this amendment rests on</p>
+    <p>All figures below are measured on 378 weekly observations from May 2019 to August 2026, using US-listed synchronized proxies so no cross-exchange timing artifact can suppress a correlation. Expected returns are house view and are never estimated from this sample.</p>
+
+    <h3>One change carries the result</h3>
+    <div class="scroll">
+      <table>
+        <caption>Cumulative attribution — each change applied in turn</caption>
+        <thead><tr><th>Step</th><th class="num">Δ Vol</th><th class="num">Δ MaxDD</th><th class="num">Δ Sharpe</th></tr></thead>
+        <tbody>
+          <tr><td>MMLP 4 → 0</td><td class="num">+0.09</td><td class="num">+0.82</td><td class="num">+0.002</td></tr>
+          <tr><td>SMH 13.1 → 10</td><td class="num">−0.32</td><td class="num">+0.01</td><td class="num">−0.000</td></tr>
+          <tr><td>VFEM 12.1 → 12</td><td class="num">0.00</td><td class="num">0.00</td><td class="num">0.000</td></tr>
+          <tr class="new"><td>Trend 0 → 10</td><td class="num">−1.50</td><td class="num">+2.32</td><td class="num">+0.010</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The trend sleeve delivers <strong>86% of the volatility reduction, 72% of the drawdown improvement and 77% of the Sharpe gain</strong>. Everything else combined is worth about a quarter of a point of volatility. Two consequences follow honestly: the SMH trim is nearly cosmetic on portfolio risk and is justified by estate exposure and look-through instead; and retiring MMLP slightly <em>raises</em> volatility while improving the tail — it is a drawdown fix, not a volatility fix.</p>
+
+    <h3>What the sleeve does in each regime</h3>
+    <div class="scroll">
+      <table>
+        <caption>Realised, weekly rebalanced · v11.0 against this draft</caption>
+        <thead><tr><th>Regime</th><th class="num">v11.0</th><th class="num">v11.1</th><th class="num">Δ return</th></tr></thead>
+        <tbody>
+          <tr><td>COVID crash, Feb–Mar 2020</td><td class="num">−26.5%</td><td class="num">−23.5%</td><td class="num up">+3.0</td></tr>
+          <tr><td>2022 bear</td><td class="num">−28.5%</td><td class="num">−24.5%</td><td class="num up">+4.0</td></tr>
+          <tr><td>Equity melt-up, 2023–25</td><td class="num">+85.9%</td><td class="num">+73.6%</td><td class="num down">−12.3</td></tr>
+          <tr><td>Yen-carry unwind, Aug 2024</td><td class="num">−5.9%</td><td class="num">−6.1%</td><td class="num down">−0.2</td></tr>
+          <tr><td>Full window</td><td class="num">+253.2%</td><td class="num">+225.3%</td><td class="num down">−28.0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The melt-up row is the cost and the yen-carry row is the caveat: trend is not insurance in every drawdown. It works in <em>sustained</em> moves and gets whipsawed in sharp reversals. <strong>No 2008 test is possible</strong> — the vehicle launched in May 2019; any 2008 figure would describe the strategy index, not this fund.</p>
+
+    <h3>Correlation matrix</h3>
+    <div class="scroll">
+      <table>
+        <caption>Synchronized weekly closes, May 2019 – Aug 2026</caption>
+        <thead><tr><th></th><th class="num">Core</th><th class="num">SMH</th><th class="num">VFEM</th><th class="num">BTC</th><th class="num">Visa</th><th class="num">Trend</th></tr></thead>
+        <tbody>
+          <tr><td>Core</td><td class="num">1.00</td><td class="num">0.81</td><td class="num">0.83</td><td class="num">0.29</td><td class="num">0.68</td><td class="num">0.17</td></tr>
+          <tr><td>SMH</td><td class="num">0.81</td><td class="num">1.00</td><td class="num">0.70</td><td class="num">0.25</td><td class="num">0.43</td><td class="num">0.13</td></tr>
+          <tr><td>VFEM</td><td class="num">0.83</td><td class="num">0.70</td><td class="num">1.00</td><td class="num">0.26</td><td class="num">0.45</td><td class="num">0.14</td></tr>
+          <tr><td>BTC</td><td class="num">0.29</td><td class="num">0.25</td><td class="num">0.26</td><td class="num">1.00</td><td class="num">0.15</td><td class="num">0.15</td></tr>
+          <tr><td>Visa</td><td class="num">0.68</td><td class="num">0.43</td><td class="num">0.45</td><td class="num">0.15</td><td class="num">1.00</td><td class="num">0.11</td></tr>
+          <tr class="new"><td>Trend</td><td class="num">0.17</td><td class="num">0.13</td><td class="num">0.14</td><td class="num">0.15</td><td class="num">0.11</td><td class="num">1.00</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Standalone volatility: core 17.9%, SMH 32.5%, VFEM 18.1%, Bitcoin 58.0%, Visa 24.1%, trend 11.5%. In the 157 weeks the core fell, trend averaged <strong>−0.03%</strong> — flat. Nothing else in the book is: min-vol equity averaged −1.06%, MMLP −1.21%, Bitcoin −1.51%, SMH −2.42%.</p>
+
+    <h3>Why Visa stays, and why nothing replaces it</h3>
+    <p>Visa was tested against every plausible UCITS substitute, each given the core's expected return so the comparison isolates covariance.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Replacement for the 5% slot</th><th class="num">Corr to core</th><th class="num">Vol</th><th class="num">Sharpe</th></tr></thead>
+        <tbody>
+          <tr><td>Keep Visa</td><td class="num">0.68</td><td class="num">16.98%</td><td class="num up">0.282</td></tr>
+          <tr><td>Global wide moat (GOAT)</td><td class="num">0.92</td><td class="num">17.10%</td><td class="num">0.276</td></tr>
+          <tr><td>World quality</td><td class="num">0.96</td><td class="num">17.09%</td><td class="num">0.276</td></tr>
+          <tr><td>Global financials</td><td class="num">0.88</td><td class="num">17.12%</td><td class="num">0.276</td></tr>
+          <tr><td>Simply hold more core</td><td class="num">1.00</td><td class="num">17.09%</td><td class="num">0.276</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The bottom four rows are indistinguishable. A wide-moat fund, a quality fund, a financials fund and simply holding more of the core produce the same portfolio — because at 0.88 to 0.96 correlation they <em>are</em> the core. Visa earns its slot at 0.68 not through stock selection but through being the most differentiated equity holding in the book. Replacing it with a diversified UCITS vehicle would pay a higher fee for less diversification.</p>
+    <p>On realised returns the substitutes beat Visa — wide moat 14.31%, quality 15.15%, Visa 12.38%. The case against them is diversification, and only that part is measured; the return comparison rests on the assumption that no factor premium is credited.</p>
+    <div class="call">
+      <span class="lbl">Rejected: Visa at 6%</span>
+      <p>The optimiser's preferred move, rejected on three grounds. It contributes +0.001 Sharpe; it carries Visa look-through to 6.31% against a 7% watch level; and it pulls the Article X.2 estate review forward by $43,917 of portfolio value.</p>
+    </div>
+
+    <h3>Why MMLP is retired</h3>
+    <p>MMLP was admitted under v11.0 as the successor to DBMFE's diversifier role. Measurement does not support that description. Through the COVID crash it fell <strong>48.6%</strong> against the core's 24.3%, and it averages −1.21% in weeks the core falls. It is the only sleeve in the book whose crisis behaviour is worse than the asset it was meant to offset.</p>
+    <p>This is not a performance complaint — MMLP returned 15.88% annualised over the window, better than the core. The objection is entirely to its risk shape.</p>
+  </div>
+</article>
+
+<article>
+  <div class="numeral">X</div>
+  <div class="body">
+    <h2>Outstanding</h2>
+    <p class="article-sub">Not resolved by this draft</p>
+    <ul>
+      <li><strong>UCITS trend-line liquidity.</strong> Bid-ask spread and average daily volume on the LSE listing are unverified. Only the US sibling's figures could be sourced ($3.22bn assets, $41.3m daily). This must be checked against a live quote before any order.</li>
+      <li><strong>Model dependence.</strong> The result rests on trend's measured 0.17 correlation persisting. Managed-futures correlations are regime-dependent and can turn positive; the exit criteria in Article II.I exist for that reason.</li>
+      <li><strong>Vehicle maturity.</strong> Eighteen months live, €105m, swap-based, against a US sibling with seven years and thirty times the assets. The 15% hard cap is the control; it is not a solution.</li>
+      <li><strong>Article VI moratorium.</strong> The 15 November 2026 date above is the plain reading. It is the owner's to confirm or to displace with a documented trigger.</li>
+      <li><strong>Carried from v11.0.</strong> The US estate and Australian residency adviser conversations, the VFEM share class confirmation, and migration of the live SMH holding to its UCITS line.</li>
+    </ul>
+  </div>
+</article>
+
+<footer>
+  <p>Draft prepared 18 August 2026 for owner review. Atlas Core v11.0 remains the governing constitution and continues to direct live contributions. No figure in this document changes any threshold, band, floor or cap in the application until ratified under Article VI.</p>
+</footer>
+
+</div>

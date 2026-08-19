@@ -1346,6 +1346,38 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .rule-register{border-radius:18px!important;overflow:hidden}.rule-register>header{display:flex;justify-content:space-between;gap:30px;align-items:center;padding:30px 32px;border-bottom:1px solid var(--deck-line)}.rule-register>div{padding:30px 32px}.rule-register>div>section+section{margin-top:34px;padding-top:34px;border-top:1px solid var(--deck-line)}.rule-category{display:flex;align-items:center;gap:12px;margin-bottom:14px}.rule-category i{color:var(--deck-accent);font:600 11px var(--font-data-face),monospace;font-style:normal}.rule-category h3{font:520 22px var(--font-editorial),serif}.rule-category span{margin-left:auto;color:var(--deck-soft);font:500 10px var(--font-data-face),monospace}.rule-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.rule-grid article{padding:22px;border:1px solid var(--deck-line);border-radius:8px;background:color-mix(in srgb,var(--deck-bg) 68%,transparent)}.rule-grid article>span{color:var(--deck-accent);font:600 9px var(--font-data-face),monospace}.rule-grid h4{margin:9px 0 17px;font-size:15px}.rule-grid dl{display:grid;gap:13px}.rule-grid dl div{display:grid;grid-template-columns:115px 1fr;gap:12px;padding-top:11px;border-top:1px solid var(--deck-line)}.rule-grid dt{color:var(--deck-soft);font:600 9px var(--font-data-face),monospace;text-transform:uppercase;letter-spacing:.08em}.rule-grid dd{font-size:12px;line-height:1.6}
 .review-rhythm{display:grid;grid-template-columns:repeat(3,1fr);border-radius:18px!important;overflow:hidden}.review-rhythm article{padding:28px;border-right:1px solid var(--deck-line)}.review-rhythm article:last-child{border-right:0}.review-rhythm span{color:var(--deck-accent);font:600 9px var(--font-data-face),monospace;letter-spacing:.15em;text-transform:uppercase}.review-rhythm h2{margin:10px 0 8px;font:520 25px var(--font-editorial),serif}.review-rhythm p{color:var(--deck-soft);font-size:12px;line-height:1.6}
 @media(max-width:1100px){.governance-hierarchy ol{grid-template-columns:repeat(3,1fr)}.governance-hierarchy li>svg{display:none}.governance-allocation article{grid-template-columns:150px 60px 1fr}.governance-allocation article small{grid-column:1/-1}.rule-grid{grid-template-columns:1fr}}
+/* ── Pending amendment (Art. VI) ───────────────────────────────────────────
+   A filed-but-not-governing amendment has to read as PROVISIONAL at a glance, or the
+   page silently implies two constitutions are in force. The warn-toned rail and the
+   MET / NOT MET chips carry that; nothing here borrows the accent the canonical
+   constitution uses for its own authority. */
+.amendment-pending{border-color:color-mix(in srgb,var(--deck-warn) 34%,var(--deck-line))!important}
+.amendment-pending>header{border-left:3px solid var(--deck-warn)}
+.amendment-pending>header>div>p{color:var(--deck-warn)!important}
+.amendment-gates{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.amendment-gates article{padding:15px 16px;border:1px solid var(--deck-line);border-radius:8px;background:color-mix(in srgb,var(--deck-bg) 55%,transparent)}
+.amendment-gates article>span{font:600 9px/1 var(--font-data-face),monospace;letter-spacing:.14em;color:var(--deck-warn)}
+.amendment-gates article[data-met="yes"]{border-color:color-mix(in srgb,var(--deck-signal) 34%,var(--deck-line))}
+.amendment-gates article[data-met="yes"]>span{color:var(--deck-signal)}
+.amendment-gates article h4{margin:9px 0 6px;font-size:13px;font-weight:650}
+.amendment-gates article p{color:var(--deck-soft);font-size:11.5px;line-height:1.55}
+.amendment-table{overflow-x:auto;margin-top:12px;border:1px solid var(--deck-line);border-radius:8px}
+.amendment-table table{width:100%;border-collapse:collapse;font-size:12.5px}
+.amendment-table th,.amendment-table td{padding:9px 14px;text-align:left;border-bottom:1px solid var(--deck-line);vertical-align:top}
+.amendment-table thead th{white-space:nowrap;color:var(--deck-soft);font:600 9.5px/1 var(--font-data-face),monospace;letter-spacing:.11em;text-transform:uppercase}
+.amendment-table tbody th{white-space:nowrap;font-weight:650}
+.amendment-table tbody tr:last-child th,.amendment-table tbody tr:last-child td{border-bottom:none}
+.amendment-table td.num{width:1%;white-space:nowrap;text-align:right;font-family:var(--font-data-face),monospace;font-variant-numeric:tabular-nums}
+.amendment-table td[data-dir="up"]{color:var(--deck-positive,#5ee0ae)}
+.amendment-table td[data-dir="down"]{color:var(--deck-negative,#ff7c8e)}
+.amendment-table td[data-dir="flat"]{color:var(--deck-soft)}
+/* Exit criteria are neither met nor unmet — they are standing tests. The chip must not
+   borrow the gate palette, which reads as a pass/fail verdict. */
+.amendment-tests article>span{color:var(--deck-soft)}
+.amendment-open{margin:10px 0 0;padding-left:20px;color:var(--deck-soft);font-size:12px;line-height:1.6}
+.amendment-open li{margin-bottom:6px}
+.amendment-pending .rule-subhead{margin-top:26px}
+@media(max-width:720px){.amendment-pending>header{flex-direction:column;align-items:flex-start}}
 @media(max-width:720px){.governance-hero{grid-template-columns:1fr;padding:26px}.constitution-seal{width:150px;height:150px}.governance-hierarchy,.governance-math,.governance-allocation{padding:22px}.governance-hierarchy ol,.math-grid,.review-rhythm{grid-template-columns:1fr}.governance-allocation article{grid-template-columns:1fr}.governance-allocation article small{grid-column:auto}.rule-register>header{align-items:flex-start;flex-direction:column;padding:23px}.rule-register>div{padding:23px}.rule-grid dl div{grid-template-columns:1fr}.review-rhythm article{border-right:0;border-bottom:1px solid var(--deck-line)}.review-rhythm article:last-child{border-bottom:0}}
 
 /* Premium navigation rail: compact floating controls, not a flat site menu. */
