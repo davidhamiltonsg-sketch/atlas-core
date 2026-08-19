@@ -10,7 +10,7 @@ const expect=(ok:boolean,msg:string)=>{if(!ok)failures.push(msg)}
 // failure they actually guard against is "spec changed, served documents not regenerated" —
 // pinning both sides by hand only guarantees they were edited together, not that the HTML
 // on disk was rebuilt.
-expect(ATLAS_CORE.version==="11.2","Atlas runtime version is not 11.2")
+expect(ATLAS_CORE.version==="11.3","Atlas runtime version is not 11.3")
 expect(SILICON_BRICK_ROAD.version==="10.6","SBR runtime version is not 10.6")
 expect(ATLAS_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:57.4|SMH:10|VFEM:12|BTC:5.6|V:5|DBMF:10|MMLP:0","Atlas canonical weights drifted")
 expect(SBR_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:65|EQAC:10|SMH:5|BTC:5|DBMFE:10|A35:5","SBR canonical weights drifted")

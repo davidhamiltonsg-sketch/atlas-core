@@ -265,10 +265,17 @@ export const V11_1_AMENDMENT = {
   coolingOffEndsOn: addDays("2026-08-18", 30),
   /** The last change to any target, band or cap: v11.0's adoption. */
   lastRuleChangeOn: "2026-08-17",
-  /** Article VI redesign moratorium expiry: lastRuleChangeOn + 90 days. Derived from the
-   *  live constant — unlike the cooling-off, v11.2 did not touch this period, so there is
-   *  no old-rule/new-rule split to preserve. */
-  moratoriumEndsOn: addDays("2026-08-17", GOVERNANCE_PERIODS.redesignMoratoriumDays),
+  /** The redesign moratorium THIS amendment was filed under, in days.
+   *
+   *  Pinned for the same reason as coolingOffDays. v11.3 cut the moratorium 90 → 7 on the
+   *  owner's 7-day ceiling; if this tracked the live constant, v11.1's moratorium expiry
+   *  would move from 15 November back to 24 August and its adoption would restate itself
+   *  from "88 days early" to "5 days early" — the override quietly shrinking because a
+   *  later instruction changed a number. Amendments filed after 19 Aug 2026 take
+   *  GOVERNANCE_PERIODS.redesignMoratoriumDays. */
+  moratoriumDays: 90,
+  /** Article VI redesign moratorium expiry: lastRuleChangeOn + moratoriumDays. */
+  moratoriumEndsOn: addDays("2026-08-17", 90),
   /** A documented trigger recorded against this amendment, if any. It does NOT clear the
    *  90-day limb — see the moratorium gate. Article VI's trigger language attaches only to
    *  the once-per-calendar-year limb ("No full structural redesign more than once per
@@ -345,7 +352,10 @@ export function amendmentState(today: Date): AmendmentState {
     },
     {
       id: "moratorium",
-      label: "90-day redesign moratorium",
+      // Labelled with the period THIS amendment was filed under, matching the cooling-off
+      // gate. v11.3 cut the live moratorium to 7 days; relabelling here would restate the
+      // v11.1 override as a 5-day overshoot rather than the 88-day one it was.
+      label: `${a.moratoriumDays}-day redesign moratorium`,
       // A documented trigger deliberately does NOT appear in this condition. On the plain
       // text only the calendar-year limb has that escape; reading it into the 90-day limb
       // would manufacture a route the constitution does not grant. The only exemption that

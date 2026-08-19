@@ -58,17 +58,36 @@ export interface SbrFundSpec {
 // now, contract-checked like every other governed value.
 //
 // v11.2 (governance meeting, 19 Aug 2026): cooling-off reduced 30 → 7 days, all areas.
+// v11.3 (owner instruction, 19 Aug 2026): NO governance waiting period may exceed 7 days —
+// "nimble but adequate to reduce emotional decision making". The redesign moratorium falls
+// 90 → 7 to comply; the 72-hour sale wait was already inside the ceiling and is unchanged.
+
+/** The ceiling every governance waiting period must respect. Expressed as a rule rather
+ *  than applied by hand, so a future period cannot quietly reintroduce a long wait —
+ *  scripts/check-spec.ts fails if any value below exceeds it. */
+export const MAX_GOVERNANCE_PERIOD_DAYS = 7
+
 export const GOVERNANCE_PERIODS = {
   /** Days between filing written evidence and the earliest permitted adoption. Applies to
-   *  both constitutions ("across all areas"). Article VI's sole exception is unchanged: a
-   *  legal or operational emergency that makes delay unsafe. */
+   *  both constitutions. Article VI's sole exception is unchanged: a legal or operational
+   *  emergency that makes delay unsafe. This is the "sleep on it" period — the one that
+   *  actually answers the emotional-decision concern, because it sits between deciding and
+   *  acting on THIS change. */
   coolingOffDays: 7,
   /** Days after any change to a target weight, band or hard cap before another such change
-   *  is permitted. NOT changed by v11.2 — the meeting decided the cooling-off only. This
-   *  is the limb that actually gates redesign, and it still runs its full course. */
-  redesignMoratoriumDays: 90,
-  /** Hours to wait before an unscheduled discretionary sale. Behavioural, not procedural,
-   *  and untouched by v11.2. */
+   *  is permitted.
+   *
+   *  This does a DIFFERENT job from the cooling-off and it is worth being explicit about
+   *  what moving it costs. The cooling-off throttles acting on one impulse; the moratorium
+   *  throttles the SEQUENCE — how often the book may be recomposed at all. At 90 days it
+   *  permitted four redesigns a year. At 7 it permits about fifty. Nothing else in the
+   *  document limits redesign frequency, so this number is now the whole of that control.
+   *
+   *  Reduced on owner instruction under the 7-day ceiling. Recorded, not argued. */
+  redesignMoratoriumDays: 7,
+  /** Hours to wait before an unscheduled discretionary sale. Behavioural rather than
+   *  procedural: it guards the panic sale, not the rule change. Three days, already inside
+   *  the 7-day ceiling, so v11.3 leaves it alone. */
   unscheduledSaleCoolingHours: 72,
 } as const
 

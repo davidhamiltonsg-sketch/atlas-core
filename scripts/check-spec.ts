@@ -9,7 +9,7 @@
  *
  * Run:  npx tsx scripts/check-spec.ts   (or: npm run check:spec)
  */
-import { ATLAS_SPEC, SBR_SPEC, GOVERNANCE_PERIODS } from "../lib/portfolio-spec"
+import { ATLAS_SPEC, SBR_SPEC, GOVERNANCE_PERIODS, MAX_GOVERNANCE_PERIOD_DAYS } from "../lib/portfolio-spec"
 import { TICKER_TARGETS, HARD_THRESHOLDS, COMBINED_TECH_RULE, DCA_PARAMS } from "../lib/constants"
 import { LOOKTHROUGH_SECTOR_CAPS } from "../lib/look-through"
 import { CORE_DEFAULTS } from "../lib/core-holdings"
@@ -112,7 +112,7 @@ for (const p of SBR_SPEC.phases) {
 // from compliance is the failure mode this file exists to prevent.
 console.log("\nConstitution v11.1 — ratified, with Article VI overridden")
 
-eq("in-force constitution is v11.2", ATLAS_CORE.version, "11.2")
+eq("in-force constitution is v11.3", ATLAS_CORE.version, "11.3")
 eq("amendment is ratified", [AMENDMENT_STATUS, V11_1_AMENDMENT.ratifiedOn], ["ratified", RATIFICATION_OVERRIDE.ratifiedOn])
 eq("ratification additions are in force", amendmentAdditionsInForce(), true)
 
@@ -151,7 +151,7 @@ eq("the overridden article is named", RATIFICATION_OVERRIDE.articleOverridden, "
 const atAdoption = amendmentState(new Date(`${RATIFICATION_OVERRIDE.ratifiedOn}T00:00:00Z`))
 eq("the app reports the amendment as adopted under override", atAdoption.adoptedWithOverride, true)
 eq("both time-based gates were unmet at adoption",
-  atAdoption.unmet, [`${V11_1_AMENDMENT.coolingOffDays}-day cooling-off`, `${GOVERNANCE_PERIODS.redesignMoratoriumDays}-day redesign moratorium`])
+  atAdoption.unmet, [`${V11_1_AMENDMENT.coolingOffDays}-day cooling-off`, `${V11_1_AMENDMENT.moratoriumDays}-day redesign moratorium`])
 eq("the moratorium remains unmet on its own terms until 15 Nov",
   amendmentState(new Date("2026-11-14T00:00:00Z")).gates.find((g) => g.id === "moratorium")?.met, false)
 eq("a documented trigger still does not clear the 90-day limb", V11_1_AMENDMENT.documentedTrigger, null)
@@ -192,9 +192,19 @@ eq("no retired row is a contribution target", ATLAS_SPEC.funds.filter((f) => f.t
 // checks are what stop it going back to prose.
 console.log("\nConstitution v11.2 — Article VI periods")
 
+// v11.3: the ceiling is the rule. Checking each period against it — rather than against a
+// hardcoded 7 — is what makes "no waiting period may exceed 7 days" enforceable rather than
+// merely stated, and what stops a future period reintroducing a long wait unnoticed.
 eq("cooling-off is 7 days", GOVERNANCE_PERIODS.coolingOffDays, 7)
-eq("the redesign moratorium is untouched at 90 days", GOVERNANCE_PERIODS.redesignMoratoriumDays, 90)
-eq("the 72-hour unscheduled-sale wait is untouched", GOVERNANCE_PERIODS.unscheduledSaleCoolingHours, 72)
+eq("the redesign moratorium is 7 days", GOVERNANCE_PERIODS.redesignMoratoriumDays, 7)
+eq("the 72-hour unscheduled-sale wait is unchanged", GOVERNANCE_PERIODS.unscheduledSaleCoolingHours, 72)
+for (const [name, days] of [
+  ["cooling-off", GOVERNANCE_PERIODS.coolingOffDays],
+  ["redesign moratorium", GOVERNANCE_PERIODS.redesignMoratoriumDays],
+  ["unscheduled-sale wait", GOVERNANCE_PERIODS.unscheduledSaleCoolingHours / 24],
+] as const) {
+  eq(`${name} is within the ${MAX_GOVERNANCE_PERIOD_DAYS}-day ceiling`, days <= MAX_GOVERNANCE_PERIOD_DAYS, true)
+}
 
 // Every surface that STATES the period must derive it. A literal "30-day cooling-off"
 // surviving anywhere is the exact failure this block exists to catch.
@@ -212,8 +222,16 @@ eq("both constitutions carry the same cooling-off — 'across all areas'",
 // Expiries must be DERIVED from their period, never hand-typed alongside it.
 eq("v11.1 cooling-off expiry derives from its own filed-under period",
   V11_1_AMENDMENT.coolingOffEndsOn, addDays(V11_1_AMENDMENT.evidenceFiledOn, V11_1_AMENDMENT.coolingOffDays))
-eq("the moratorium expiry derives from the live period",
-  V11_1_AMENDMENT.moratoriumEndsOn, addDays(V11_1_AMENDMENT.lastRuleChangeOn, GOVERNANCE_PERIODS.redesignMoratoriumDays))
+eq("v11.1 moratorium expiry derives from its own filed-under period",
+  V11_1_AMENDMENT.moratoriumEndsOn, addDays(V11_1_AMENDMENT.lastRuleChangeOn, V11_1_AMENDMENT.moratoriumDays))
+// Same protection as the cooling-off: v11.3 cut the live moratorium 90 -> 7. If v11.1
+// tracked that, its expiry would jump from 15 Nov back to 24 Aug and the override would
+// restate itself from 88 days early to 5. Both of v11.1's periods stay pinned.
+eq("v11.1 remains judged against the moratorium in force when it was filed", V11_1_AMENDMENT.moratoriumDays, 90)
+eq("v11.1's filed-under moratorium is NOT the current one",
+  (V11_1_AMENDMENT.moratoriumDays as number) !== (GOVERNANCE_PERIODS.redesignMoratoriumDays as number), true)
+eq("the override record still names the 90-day moratorium",
+  RATIFICATION_OVERRIDE.gatesUnmetAtAdoption[1].startsWith("90-day"), true)
 
 // A rule change must not re-answer a past compliance question. v11.1 was filed under the
 // 30-day rule and stays measured against it; if this ever tracks the live constant, the
@@ -230,7 +248,7 @@ eq("the override record is a fixed historical string, not a recomputation",
 eq("shortening the cooling-off does not clear the moratorium",
   amendmentState(new Date("2026-09-01T00:00:00Z")).gates.find((g) => g.id === "moratorium")?.met, false)
 eq("the moratorium still binds the day before it expires",
-  amendmentState(new Date("2026-11-14T00:00:00Z")).blockedBy, `${GOVERNANCE_PERIODS.redesignMoratoriumDays}-day redesign moratorium`)
+  amendmentState(new Date("2026-11-14T00:00:00Z")).blockedBy, `${V11_1_AMENDMENT.moratoriumDays}-day redesign moratorium`)
 
 // ── Summary ───────────────────────────────────────────────────────────────────
 console.log(`\n${"─".repeat(54)}`)

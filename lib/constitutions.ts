@@ -15,7 +15,7 @@
 // can never drift from the spec / engine / served doc.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { ATLAS_SPEC, SBR_SPEC, GOVERNANCE_PERIODS } from "@/lib/portfolio-spec"
+import { ATLAS_SPEC, SBR_SPEC, GOVERNANCE_PERIODS, MAX_GOVERNANCE_PERIOD_DAYS } from "@/lib/portfolio-spec"
 
 export type ConstitutionId = "atlas-core" | "silicon-brick-road"
 
@@ -95,7 +95,7 @@ export const ATLAS_CORE: Constitution = {
   id: "atlas-core",
   name: "Atlas Core — Investment Constitution",
   shortName: "Atlas Core",
-  version: "11.2",
+  version: "11.3",
   updated: "2026-08",
   motto: "Disciplina Supra Praedictio",
   objective: "A long-term retirement portfolio targeting 2045. Its job is to grow wealth by following a fixed set of rules instead of feelings, headlines, or random ideas. Not for trading or gambling — for staying invested until 2045 and letting compounding do the work.",
@@ -103,7 +103,7 @@ export const ATLAS_CORE: Constitution = {
   currency: "USD",
   monthlyContribution: 3000,
   broker: "IBKR Singapore",
-  docPath: "/downloads/atlas-core-constitution-v11.2.html",
+  docPath: "/downloads/atlas-core-constitution-v11.3.html",
   funds: ATLAS_SPEC.funds.map((f) => ({
     ticker: f.ticker,
     name: ({ VWRA: "FTSE All-World core — FWRA (accumulating) + VWRA (held)", SMH: "VanEck Semiconductor UCITS ETF", VFEM: "Vanguard FTSE Emerging Markets UCITS ETF (USD Dist)", BTC: "Bitcoin sleeve — IBIT", V: "Visa Inc. Class A", DBMF: "iMGP DBi Managed Futures UCITS ETF" } as Record<string,string>)[f.ticker] ?? f.ticker,
@@ -116,10 +116,11 @@ export const ATLAS_CORE: Constitution = {
   skipAtHighPct: 3,
   decisionLadder: [],
   rules: [
-    { category: "Authority", title: "The written constitution controls", description: "Atlas v11.2 governs. The app implements its thresholds and contribution-first decision process; any disagreement must be resolved in favour of the written constitution." },
-    { category: "Amendments", title: "v11.2 — cooling-off reduced to 7 days, all areas", description: `Decided at the governance meeting of 19 August 2026 by agreed quorum. The Article VI cooling-off falls from 30 days to ${GOVERNANCE_PERIODS.coolingOffDays}, in both Atlas Core and Silicon Brick Road. Nothing else moves: the written-case and decision-minute requirements stand, the 90-day redesign moratorium is untouched, and the 72-hour wait before an unscheduled sale is untouched. This amendment needed no cooling-off of its own — Article VI's cooling-off binds "material allocation changes", and a change to the amendment procedure is not one. It is also outside the moratorium, which reaches only target weights, bands and hard caps.` },
+    { category: "Authority", title: "The written constitution controls", description: "Atlas v11.3 governs. The app implements its thresholds and contribution-first decision process; any disagreement must be resolved in favour of the written constitution." },
+    { category: "Amendments", title: `No governance waiting period may exceed ${MAX_GOVERNANCE_PERIOD_DAYS} days`, description: `Owner instruction, 19 August 2026: any change to the constitution, or to a band, cap or target, waits at most ${MAX_GOVERNANCE_PERIOD_DAYS} days — "nimble but adequate to reduce emotional decision making". This is written as a ceiling rather than applied by hand, so no future period can quietly reintroduce a long wait: the contract check fails if any governance period exceeds it. v11.2 brought the cooling-off to ${GOVERNANCE_PERIODS.coolingOffDays} days; v11.3 brings the redesign moratorium from 90 to ${GOVERNANCE_PERIODS.redesignMoratoriumDays}. The 72-hour wait before an unscheduled sale was already inside the ceiling and is unchanged.` },
+    { category: "Amendments", title: "What the two periods each protect, and what the shorter moratorium costs", description: `They are not the same control. The ${GOVERNANCE_PERIODS.coolingOffDays}-day cooling-off sits between deciding a change and acting on it — that is the one that answers the emotional-decision concern, and it is preserved. The redesign moratorium instead throttles the SEQUENCE: how often the book may be recomposed at all. At 90 days it permitted four redesigns a year; at ${GOVERNANCE_PERIODS.redesignMoratoriumDays} it permits about fifty, and nothing else in this document limits redesign frequency. That control is now almost entirely released. Recorded here as a consequence the owner accepted, not as an objection — but recorded, because a future reader comparing v11.1's caution to v11.3's speed deserves to see that the trade was visible at the time.` },
     { category: "Amendments", title: "Shortening a waiting period does not reach backwards", description: "Every amendment is judged against the cooling-off in force when its written evidence was filed, not the current one. v11.1 was filed under the 30-day rule and remains measured against it. Without this, cutting the period would silently re-answer every past compliance question — the v11.1 override would shrink from 29 days early to 6 days early because a later meeting changed a number, and no one would have decided that it should." },
-    { category: "Amendments", title: "Article VI is not entrenched — a known structural gap", description: "Because the cooling-off applies to allocation changes rather than to Article VI itself, the waiting period can be shortened with no waiting period, and then used immediately. That makes every delay in this document optional in principle: shorten first, act second. v11.2 exercises exactly that path legitimately. The gap is recorded rather than closed because closing it was not on the meeting's agenda. The proposed fix, for a future meeting: require that any amendment to Article VI itself observe the LONGER of the outgoing and incoming period, so a reduction cannot take effect faster than the rule it replaces." },
+    { category: "Amendments", title: "Article VI is not entrenched — a known structural gap", description: `Because the cooling-off applies to allocation changes rather than to Article VI itself, a waiting period can be shortened with no waiting period and then used immediately. v11.2 and v11.3 both travelled that path legitimately. With the ceiling now at ${MAX_GOVERNANCE_PERIOD_DAYS} days the gap matters less in practice — there is little left to shorten — but it is unclosed, and it is the reason the ceiling itself could be raised again as quickly as it was lowered. Proposed fix for a future review: require any amendment to Article VI to observe the LONGER of the outgoing and incoming period, so a reduction can never take effect faster than the rule it replaces.` },
     { category: "Authority", title: "v11.1 was adopted by owner override of Article VI", description: "v11.1 took effect on 19 August 2026 with two Article VI preconditions unmet: the 30-day cooling-off, which would have cleared 17 September 2026, and the 90-day redesign moratorium, which would have cleared 15 November 2026. No route through the constitution permitted earlier adoption — the cooling-off's only written exception is a legal or operational emergency making delay unsafe, and the 90-day limb has no documented-trigger escape at all. The owner directed adoption regardless, which is their right over their own document. It is recorded as an override rather than as compliance because a governance system that cannot tell the two apart is worth nothing." },
     { category: "Portfolio construction", title: "A broad core with bounded return sleeves", description: "Target FTSE All-World core 57.4% (FWRA accumulating, VWRA held), SMH 10%, VFEM 12%, Bitcoin through IBIT 5.6%, Visa 5% and managed futures 10%. Personal SGD liquidity is maintained outside Atlas." },
     { category: "Legacy migration", title: "History stays with the original instrument", description: "VT, VWO, QQQM, US-listed SMH, GBTC, the v11-retired EQAC and DBMFE, and the v11.1-retired MMLP remain visible until authoritative sale settlement. Never rename them or transfer their cost basis. Settled proceeds enter the DCA cash bank before replacement purchases." },

@@ -12,7 +12,7 @@
 import { describe, it, expect } from "vitest"
 import { ATLAS_CORE, SILICON_BRICK_ROAD } from "@/lib/constitutions"
 import { governanceRules } from "@/lib/governance-rules"
-import { GOVERNANCE_PERIODS } from "@/lib/portfolio-spec"
+import { GOVERNANCE_PERIODS, MAX_GOVERNANCE_PERIOD_DAYS } from "@/lib/portfolio-spec"
 import { V11_1_AMENDMENT, RATIFICATION_OVERRIDE, addDays } from "@/lib/pending-amendment"
 
 describe("version strings derive from the registry", () => {
@@ -46,10 +46,14 @@ describe("v11.2 — the cooling-off is a number, not prose", () => {
     }
   })
 
-  it("leaves the moratorium and the 72-hour sale wait alone", () => {
-    // The meeting decided the cooling-off only. These two are what actually throttle
-    // redesign and panic respectively, and neither was on the agenda.
-    expect(GOVERNANCE_PERIODS.redesignMoratoriumDays).toBe(90)
+  it("holds every governance period inside the 7-day ceiling", () => {
+    // v11.3's rule is the CEILING, not the individual numbers. Testing against the ceiling
+    // is what makes "no waiting period may exceed 7 days" enforceable rather than stated.
+    expect(MAX_GOVERNANCE_PERIOD_DAYS).toBe(7)
+    expect(GOVERNANCE_PERIODS.coolingOffDays).toBeLessThanOrEqual(MAX_GOVERNANCE_PERIOD_DAYS)
+    expect(GOVERNANCE_PERIODS.redesignMoratoriumDays).toBeLessThanOrEqual(MAX_GOVERNANCE_PERIOD_DAYS)
+    expect(GOVERNANCE_PERIODS.unscheduledSaleCoolingHours / 24).toBeLessThanOrEqual(MAX_GOVERNANCE_PERIOD_DAYS)
+    // The 72-hour sale wait was already inside the ceiling, so v11.3 left it alone.
     expect(GOVERNANCE_PERIODS.unscheduledSaleCoolingHours).toBe(72)
   })
 
@@ -60,10 +64,13 @@ describe("v11.2 — the cooling-off is a number, not prose", () => {
     expect(V11_1_AMENDMENT.coolingOffEndsOn)
       .toBe(addDays(V11_1_AMENDMENT.evidenceFiledOn, V11_1_AMENDMENT.coolingOffDays))
     expect(RATIFICATION_OVERRIDE.gatesUnmetAtAdoption[0]).toContain("30-day")
+    // Same protection on the moratorium after v11.3 cut it 90 -> 7.
+    expect(V11_1_AMENDMENT.moratoriumDays).toBe(90)
+    expect(RATIFICATION_OVERRIDE.gatesUnmetAtAdoption[1]).toContain("90-day")
   })
 
   it("derives every expiry from its period rather than restating it", () => {
     expect(V11_1_AMENDMENT.moratoriumEndsOn)
-      .toBe(addDays(V11_1_AMENDMENT.lastRuleChangeOn, GOVERNANCE_PERIODS.redesignMoratoriumDays))
+      .toBe(addDays(V11_1_AMENDMENT.lastRuleChangeOn, V11_1_AMENDMENT.moratoriumDays))
   })
 })
