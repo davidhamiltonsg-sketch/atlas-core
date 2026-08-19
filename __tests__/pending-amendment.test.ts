@@ -57,6 +57,15 @@ describe("Article VI gates", () => {
     expect(gate("2026-11-15", "moratorium").met).toBe(true)
   })
 
+  it("does not let a documented trigger unlock the 90-day limb", () => {
+    // Article VI grants the trigger escape only to the once-per-calendar-year redesign
+    // limb. Reading it into the 90-day sentence would manufacture a route the constitution
+    // does not give, which is precisely the failure this file exists to prevent.
+    expect(V11_1_AMENDMENT.documentedTrigger).toBeNull()
+    const src = amendmentState(on("2026-09-18"))
+    expect(src.gates.find((g) => g.id === "moratorium")!.met).toBe(false)
+  })
+
   it("still refuses adoption once both clocks have run, because ratification is the owner's", () => {
     const s = amendmentState(on("2027-06-01"))
     expect(s.gates.find((g) => g.id === "ratification")!.met).toBe(false)
@@ -162,7 +171,21 @@ describe("identity is recognised now; governance waits", () => {
     // Aggregating the two is a v11.1 RULE (Art. III), unlike SEMI→SMH which is the same
     // fund on another venue. Applying it early would route contributions on unratified numbers.
     expect(economicSleeveTicker("FWRA")).toBe("FWRA")
-    expect(economicSleeveTicker("SEMI")).toBe("SMH")
+    expect(economicSleeveTicker("SMGB")).toBe("SMH")
+  })
+
+  it("never aliases SEMI into the SMH sleeve — it is a different fund", () => {
+    // Confirmed against the broker's instrument master: LSE "SEMI" is the iShares MSCI
+    // Global Semiconductors UCITS ETF, and an ISIN lookup on VanEck's IE00BMC38736 returns
+    // SMH / SMGB / SMHV / SMHUN, never SEMI. The alias that used to sit here would have
+    // folded an unrelated iShares position into the governed sleeve and counted it toward
+    // the Article VII combined tech ceiling.
+    expect(economicSleeveTicker("SEMI")).toBe("SEMI")
+    expect(isInScope("SEMI")).toBe(false)
+  })
+
+  it("folds the LSE trend line DBMG into DBMF — same ISIN, different venue", () => {
+    expect(economicSleeveTicker("DBMG")).toBe("DBMF")
   })
 
   it("keeps DBMF and DBMFE distinct", () => {

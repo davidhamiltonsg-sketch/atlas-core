@@ -171,10 +171,11 @@ export const V11_1_NOT_AN_EXIT_TRIGGER =
 
 /** Article X — what this draft does not resolve. */
 export const V11_1_OUTSTANDING = [
-  "UCITS trend-line liquidity: LSE bid-ask and average daily volume unverified. Only the US sibling could be sourced ($3.22bn assets, $41.3m daily). Check a live quote before any order.",
+  "UCITS trend-line liquidity — now measured, and thin. Broker instrument data gives the LSE line (DBMG) a 90-day average of ~$317k a day and the Paris line (DBMF) ~$491k, against fund assets of $116.7m. The US sibling trades ~$41.3m daily. A 10% sleeve is roughly $12k at today's book, so size is not the constraint; the spread is. Work any order with a limit and never at market.",
+  "The two listings' quoted prices do not reconcile on last close (DBMG 9,783 minor units vs DBMF EUR 132.23). Confirm the quote convention and currency of whichever line is used BEFORE an order is placed — a limit set on a misread convention is the one error that cannot be undone.",
   "Model dependence: the result rests on trend's measured 0.17 correlation persisting. Managed-futures correlations are regime-dependent.",
   "Vehicle maturity: eighteen months live, EUR 105m, swap-based, against a US sibling with seven years and thirty times the assets. The 15% cap is the control, not a solution.",
-  "Article VI moratorium: the 15 November 2026 date is the plain reading. It is the owner's to confirm or to displace with a documented trigger.",
+  "Article VI moratorium: 15 November 2026 on the plain reading. CORRECTED — a documented trigger does NOT displace it. Article VI's trigger language attaches only to the once-per-calendar-year limb; the 90-day limb carries no trigger escape, only the exemption for rule-mandated trims, migrations and cycle-overlay adjustments. An earlier version of this draft said otherwise and overstated the available route.",
   "Carried from v11.0: the US estate and Australian residency adviser conversations, VFEM share class confirmation, and migration of the live SMH holding to its UCITS line.",
 ] as const
 
@@ -204,7 +205,11 @@ export const V11_1_AMENDMENT = {
   lastRuleChangeOn: "2026-08-17",
   /** Article VI redesign moratorium expiry: lastRuleChangeOn + 90 days. */
   moratoriumEndsOn: "2026-11-15",
-  /** A documented trigger displaces the moratorium. None recorded. */
+  /** A documented trigger recorded against this amendment, if any. It does NOT clear the
+   *  90-day limb — see the moratorium gate. Article VI's trigger language attaches only to
+   *  the once-per-calendar-year limb ("No full structural redesign more than once per
+   *  calendar year without a documented trigger"). The 90-day sentence carries no trigger
+   *  escape at all. Kept as a record, never as a key. */
   documentedTrigger: null as string | null,
   /** Set only by the owner, on ratification. */
   ratifiedOn: null as string | null,
@@ -269,10 +274,15 @@ export function amendmentState(today: Date): AmendmentState {
     {
       id: "moratorium",
       label: "90-day redesign moratorium",
-      met: a.documentedTrigger !== null || morDays <= 0,
+      // A documented trigger deliberately does NOT appear in this condition. On the plain
+      // text only the calendar-year limb has that escape; reading it into the 90-day limb
+      // would manufacture a route the constitution does not grant. The only exemption that
+      // reaches here is for rule-mandated trims, migrations and cycle-overlay adjustments —
+      // which covers several v11.1 items individually, but not the amendment as a whole.
+      met: morDays <= 0,
       clearsOn: a.moratoriumEndsOn,
       detail: a.documentedTrigger
-        ? `Displaced by a documented trigger: ${a.documentedTrigger}.`
+        ? `A documented trigger is recorded (${a.documentedTrigger}) but does not reach this limb — Article VI grants that escape only to the once-per-calendar-year redesign limb. The 90-day clock still runs to ${fmt(a.moratoriumEndsOn)}.`
         : morDays <= 0
           ? `Cleared ${fmt(a.moratoriumEndsOn)}, counted from v11.0's change to every target on ${fmt(a.lastRuleChangeOn)}.`
           : `Ends ${fmt(a.moratoriumEndsOn)} — ${morDays} day${morDays === 1 ? "" : "s"} to run, counted from v11.0's change to every target on ${fmt(a.lastRuleChangeOn)}. These are discretionary target changes, so no rule-mandated exemption applies.`,
@@ -321,7 +331,7 @@ export function amendmentState(today: Date): AmendmentState {
 /** Governance grouping that ratification would add. FWRA and VWRA track the same FTSE
  *  All-World index through different instruments with different ISINs — never conflated
  *  for storage or cost basis, aggregated as one core sleeve for targets and bands,
- *  exactly as SEMI already folds into SMH. */
+ *  exactly as SMGB already folds into SMH. */
 export const V11_1_SLEEVE_ALIASES: Record<string, string> = { FWRA: "VWRA" }
 
 /** Tickers ratification would admit to the governed universe. */

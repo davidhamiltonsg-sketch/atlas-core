@@ -26,7 +26,7 @@ export const APPROVED_ALTERNATIVES: Record<string, AltVehicle> = {
 // Irish-UCITS alternatives (NOT US-sited → outside US estate tax). IBIT is excluded:
 // it is a US-domiciled ETF, so it still counts toward US-sited estate-tax exposure.
 // EQAC/DBMFE stay listed: they remain governed UCITS lines in SBR and legacy Atlas rows.
-// SEMI and EQQQ are listed explicitly as well as being folded through the sleeve map below:
+// SMGB and EQQQ are listed explicitly as well as being folded through the sleeve map below:
 // they are the SAME Irish-domiciled funds as SMH and EQAC on another exchange line, so
 // treating them as US-sited would inflate the Article VII estate-tax base with assets that
 // carry no US estate exposure at all — and the doc comment beneath already claimed they
@@ -36,7 +36,7 @@ export const APPROVED_ALTERNATIVES: Record<string, AltVehicle> = {
 // not a governed rule: neither carries US estate surface whether or not v11.1 is ever
 // adopted, and defaulting an Irish or Luxembourg fund into the Article VII estate-tax
 // base would overstate real exposure — the fail-safe direction runs the wrong way here.
-export const UCITS_TICKERS = ["VWRA", "EQAC", "SMH", "DBMFE", "CNDX", "VFEM", "MMLP", "SEMI", "EQQQ", ...V11_1_UCITS_TICKERS] as const
+export const UCITS_TICKERS = ["VWRA", "EQAC", "SMH", "DBMFE", "CNDX", "VFEM", "MMLP", "SMGB", "EQQQ", "DBMG", ...V11_1_UCITS_TICKERS] as const
 
 /** Is this ticker a US-sited asset (relevant to US estate-tax exposure)? */
 export function isUsSited(ticker: string): boolean {
@@ -48,7 +48,7 @@ export function isUsSited(ticker: string): boolean {
 
 /**
  * Is this ticker actually US-sited for estate-tax purposes?
- * The Irish-domiciled UCITS lines (VWRA, FWRA, SMH/SEMI, EQAC/EQQQ, CNDX, VFEM, MMLP) and the
+ * The Irish-domiciled UCITS lines (VWRA, FWRA, SMH/SMGB, EQAC/EQQQ, CNDX, VFEM, MMLP) and the
  * Luxembourg lines (DBMFE, DBMF) are not US-sited. BTC and IBIT are (US-domiciled ETF /
  * US-situs asset), as is Visa, and both are marked `usSitus: true` in ATLAS_SPEC.
  */
@@ -74,7 +74,7 @@ export const GOVERNANCE_UNIVERSE: ReadonlySet<string> = new Set<string>([
   ...Object.keys(APPROVED_ALTERNATIVES),
   ...Object.values(APPROVED_ALTERNATIVES).flatMap((a) => a.tickers),
   // Alternate exchange lines of governed instruments (same ISIN — EQQQ is EQAC,
-  // SEMI is SMH). Identity over ticker: these are IN scope, never "not in plan".
+  // SMGB is SMH). Identity over ticker: these are IN scope, never "not in plan".
   ...Object.keys(GOVERNED_LINE_ALIASES),
   // v11.1's FWRA and DBMF enter the governed universe only on ratification. Until then
   // a live holding in either is correctly flagged as requiring a documented transition:

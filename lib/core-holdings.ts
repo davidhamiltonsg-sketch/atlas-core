@@ -30,7 +30,7 @@ const PRESENTATION: Record<string, { name: string; color: string }> = {
   VWRA: { name: "Vanguard FTSE All-World UCITS ETF",          color: "#7c3aed" },
   VFEA: { name: "Vanguard FTSE Emerging Markets UCITS ETF",   color: "#8b5cf6" },
   EQQQ: { name: "Invesco NASDAQ-100 UCITS ETF",               color: "#a78bfa" },
-  SEMI: { name: "VanEck Semiconductor UCITS ETF",             color: "#c026d3" },
+  SMGB: { name: "VanEck Semiconductor UCITS ETF (GBP line)",             color: "#c026d3" },
   BTC:  { name: "Bitcoin (run-off)",                          color: "#f59e0b" },
   IBIT: { name: "iShares Bitcoin Trust ETF",                  color: "#f59e0b" },
   SGOV: { name: "iShares 0-3 Month Treasury Bond ETF",        color: "#10b981" },
