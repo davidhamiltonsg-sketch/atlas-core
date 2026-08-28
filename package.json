@@ -9,6 +9,7 @@
     "start": "node scripts/init-db.mjs && next start",
     "lint": "eslint",
     "seed": "npx tsx prisma/seed.ts",
+    "admin:reset": "npx tsx scripts/admin-reset.ts",
     "seed:sbr": "npx tsx prisma/seed-sbr.ts",
     "test": "vitest run",
     "check:spec": "npx tsx scripts/check-spec.ts",
