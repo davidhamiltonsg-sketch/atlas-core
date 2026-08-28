@@ -10,10 +10,10 @@ function pos(overrides: Partial<PositionInput> & { ticker: string; actualPct: nu
 }
 
 describe("computeLadder — governed alias exclusion from legacy migration", () => {
-  it("does not classify SEMI (SMH's alias) as a legacy migration item", () => {
+  it("does not classify SMGB (SMH's GBP line) as a legacy migration item", () => {
     const positions: PositionInput[] = [
       pos({ ticker: "VWRA", actualPct: 60.2 }),
-      pos({ ticker: "SEMI", actualPct: 13.1 }), // alternate exchange line of SMH — governed, not legacy
+      pos({ ticker: "SMGB", actualPct: 13.1 }), // GBP line of SMH, same ISIN — governed, not legacy
       pos({ ticker: "VFEM", actualPct: 12.1 }),
       pos({ ticker: "MMLP", actualPct: 4 }),
       pos({ ticker: "BTC", actualPct: 5.6 }),

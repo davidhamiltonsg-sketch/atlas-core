@@ -81,6 +81,25 @@ export const BITCOIN_SLEEVE_TARGET_PCT = ATLAS_SPEC.funds.find((f) => f.ticker =
 export const BITCOIN_RUNOFF_TICKER     = "BTC"   // transitioning out like-for-like
 export const BITCOIN_ACCUMULATION_TICKER = "IBIT" // accumulation vehicle
 
+// v11.1 Art. III — the core migrates by ACCUMULATION, never by sale. FWRA and VWRA track
+// the same FTSE All-World index through different instruments (IE000716YHJ7 vs
+// IE00BK5BQT80) at 0.15% vs 0.22%. New contributions route to FWRA; the held VWRA line is
+// NOT legacy and is never sold to force the switch — liquidating it would realise a
+// capital-gains event that the fee saving does not come close to justifying. The core
+// migrates over years, at no tax cost.
+export const CORE_RUNOFF_TICKER       = "VWRA"  // held indefinitely, closed to new buys
+export const CORE_ACCUMULATION_TICKER = "FWRA"  // receives all new core money
+
+/**
+ * Sleeves that migrate by accumulation. The run-off row is held and closed to buys; the
+ * accumulation row receives new money. Both count toward the one sleeve's weight, so the
+ * target, band and caps are unaffected by which line the units happen to sit in.
+ */
+export const ACCUMULATION_PAIRS: ReadonlyArray<{ runoff: string; accumulate: string }> = [
+  { runoff: BITCOIN_RUNOFF_TICKER, accumulate: BITCOIN_ACCUMULATION_TICKER },
+  { runoff: CORE_RUNOFF_TICKER, accumulate: CORE_ACCUMULATION_TICKER },
+]
+
 /**
  * Apply the Bitcoin-sleeve transition model (combined sleeve target from the spec): BTC's
  * effective target = its current weight (zero buy/sell pressure); IBIT's = the remainder.

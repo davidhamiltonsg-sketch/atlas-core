@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { evaluateGovernance } from "@/lib/governance-status"
+import { ATLAS_SPEC } from "@/lib/portfolio-spec"
 import type { LookThroughResult } from "@/lib/look-through"
 
 const EMPTY_LT: LookThroughResult = {
@@ -9,10 +10,14 @@ const EMPTY_LT: LookThroughResult = {
   hardSignalsActionable: true, warnings: [],
 }
 
+// Derived from the spec rather than hand-copied. The hand-copied version silently encoded
+// v11.0's weights and started failing the moment v11.1 was ratified — a stale fixture
+// reporting a breach that only existed in the fixture. Deriving it means "every sleeve
+// exactly on target" stays true by construction through any future amendment.
 function positions(overrides: Partial<Record<string, number>>) {
-  const base = { VWRA: 60.2, SMH: 13.1, VFEM: 12.1, MMLP: 4, BTC: 5.6, V: 5 }
-  const merged = { ...base, ...overrides }
-  return Object.entries(merged).map(([ticker, actualPct]) => ({ ticker, actualPct, targetPct: base[ticker as keyof typeof base] }))
+  const base: Record<string, number> = Object.fromEntries(ATLAS_SPEC.funds.map((f) => [f.ticker, f.target]))
+  const merged: Record<string, number> = { ...base, ...(overrides as Record<string, number>) }
+  return Object.entries(merged).map(([ticker, actualPct]) => ({ ticker, actualPct, targetPct: base[ticker] ?? 0 }))
 }
 
 describe("evaluateGovernance — hard-cap boundary", () => {

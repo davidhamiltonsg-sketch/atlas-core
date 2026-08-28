@@ -20,14 +20,24 @@ export interface InstrumentIdentity {
 
 /**
  * Alternate exchange lines of a governed instrument — SAME ISIN, different listing.
- * EQQQ (IE00BFZXGZ54) IS the governed EQAC fund; SEMI (IE00BMC38736) IS the governed
- * SMH fund. Identity beats ticker: these rows are governed exposure, never "legacy",
- * and aggregate into their sleeve for targets, bands and combined ceilings.
+ * EQQQ (IE00BFZXGZ54) IS the governed EQAC fund. SMGB (IE00BMC38736) IS the governed SMH
+ * fund — the GBP line of the same VanEck ETF that trades on LSE as SMH in USD. DBMG
+ * (LU2951555585) is the LSE line of the Paris-listed DBMF. Identity beats ticker: these
+ * rows are governed exposure, never "legacy", and aggregate into their sleeve for targets,
+ * bands and combined ceilings.
+ *
+ * SEMI is NOT here, and must never be added. Confirmed against the broker's instrument
+ * master: LSE "SEMI" is the iShares MSCI Global Semiconductors UCITS ETF ($5.46bn), a
+ * DIFFERENT fund from VanEck Semiconductor UCITS. An ISIN lookup on IE00BMC38736 returns
+ * SMH / SMGB / SMHV / SMHUN and never SEMI. Aliasing it would have folded an unrelated
+ * iShares position into the governed SMH sleeve and counted it toward the Article VII
+ * combined tech ceiling.
  */
 export const GOVERNED_LINE_ALIASES: Record<string, string> = {
   EQQQ: "EQAC",
-  SEMI: "SMH",
-  // FWRA folds into the VWRA core sleeve ONLY once v11.1 is ratified. Unlike EQQQ/SEMI
+  SMGB: "SMH",
+  DBMG: "DBMF",
+  // FWRA folds into the VWRA core sleeve ONLY once v11.1 is ratified. Unlike EQQQ/SMGB
   // it is a different ISIN tracking the same index rather than the same fund on another
   // venue, so the aggregation is a governance RULE (v11.1 Art. III), not an identity
   // fact — and Article VI decides when a rule starts applying.

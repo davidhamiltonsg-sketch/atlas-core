@@ -9,7 +9,7 @@
  *
  * Run:  npx tsx scripts/check-spec.ts   (or: npm run check:spec)
  */
-import { ATLAS_SPEC, SBR_SPEC } from "../lib/portfolio-spec"
+import { ATLAS_SPEC, SBR_SPEC, GOVERNANCE_PERIODS, MAX_GOVERNANCE_PERIOD_DAYS } from "../lib/portfolio-spec"
 import { TICKER_TARGETS, HARD_THRESHOLDS, COMBINED_TECH_RULE, DCA_PARAMS } from "../lib/constants"
 import { LOOKTHROUGH_SECTOR_CAPS } from "../lib/look-through"
 import { CORE_DEFAULTS } from "../lib/core-holdings"
@@ -18,8 +18,10 @@ import { grossEstateTax, nraEstateTax, NRA_UNIFIED_CREDIT_USD } from "../lib/us-
 import { OPERATING_ASSUMPTIONS } from "../lib/constants"
 import {
   ATLAS_SPEC_V11_1, V11_1_AMENDMENT, V11_1_TARGET_DELTAS, V11_1_ADMITTED_TICKERS,
-  V11_1_SLEEVE_ALIASES, AMENDMENT_STATUS, amendmentState, amendmentAdditionsInForce,
+  AMENDMENT_STATUS, RATIFICATION_OVERRIDE, amendmentState, amendmentAdditionsInForce, addDays,
 } from "../lib/pending-amendment"
+import { ACCUMULATION_PAIRS } from "../lib/constants"
+import { REDESIGN_LEDGER, redesignBudget } from "../lib/redesign-budget"
 import { GOVERNANCE_UNIVERSE, isUsSited } from "../lib/approved-alternatives"
 import { economicSleeveTicker } from "../lib/instrument-identity"
 import { FUND_COMPANY_WEIGHTS, FUND_SECTOR_WEIGHTS, FUND_GEO_WEIGHTS } from "../lib/fund-weights"
@@ -53,7 +55,7 @@ for (const f of ATLAS_SPEC.funds) {
   const r = ATLAS_CORE.funds.find(x => x.ticker === f.ticker)
   eq(`Atlas ${f.ticker} registry`, [r?.target, r?.rangeLow, r?.rangeHigh, r?.hardCap, r?.floor ?? null], [f.target, f.target-f.band, f.target+f.band, f.hardCap, f.hardFloor ?? null])
   eq(`Atlas ${f.ticker} identity`, [f.isin ?? null, f.cusip ?? null], [
-    ({VWRA:"IE00BK5BQT80",SMH:"IE00BMC38736",VFEM:"IE00B3VVMM84",MMLP:"IE00BKPTXQ89"} as Record<string,string>)[f.ticker] ?? null,
+    ({VWRA:"IE00BK5BQT80",SMH:"IE00BMC38736",VFEM:"IE00B3VVMM84",MMLP:"IE00BKPTXQ89",DBMF:"LU2951555585"} as Record<string,string>)[f.ticker] ?? null,
     ({BTC:"46438F101",V:"92826C839"} as Record<string,string>)[f.ticker] ?? null,
   ])
 }
@@ -103,108 +105,190 @@ for (const p of SBR_SPEC.phases) {
   eq(`SBR phase ${p.key} range`, [rp?.min, rp?.max], [p.min, p.max])
 }
 
-// ── Pending amendment (v11.1) — the separation must hold ─────────────────────
-// The draft's own closing line is the specification: "No figure in this document changes
-// any threshold, band, floor or cap in the application until ratified under Article VI."
-// These checks make that mechanically true rather than merely intended.
-console.log("\nPending amendment v11.1 — proposal, not policy")
+// ── v11.1 — RATIFIED 19 Aug 2026 by owner override of Article VI ─────────────
+// The separation this block used to enforce (proposal must not touch policy) has been
+// deliberately collapsed by the owner. What it enforces now is the opposite and equally
+// important property: the live spec must match the ratified document EXACTLY, and the app
+// must keep saying how adoption happened. An override that quietly becomes indistinguishable
+// from compliance is the failure mode this file exists to prevent.
+console.log("\nConstitution v11.1 — ratified, with Article VI overridden")
 
-// 1. The in-force spec is still v11.0's. If a v11.1 target ever reaches ATLAS_SPEC without
-//    a ratification, these fail — which is the whole point of the file.
-eq("in-force constitution is v11.0", ATLAS_CORE.version, "11.0")
-eq("amendment is unratified", [AMENDMENT_STATUS, V11_1_AMENDMENT.ratifiedOn], ["draft", null])
-eq("amendment additions are NOT in force", amendmentAdditionsInForce(), false)
+eq("in-force constitution is v11.4", ATLAS_CORE.version, "11.4")
+eq("amendment is ratified", [AMENDMENT_STATUS, V11_1_AMENDMENT.ratifiedOn], ["ratified", RATIFICATION_OVERRIDE.ratifiedOn])
+eq("ratification additions are in force", amendmentAdditionsInForce(), true)
+
+// 1. The live spec IS the ratified document — every target, band and hard bound, row for row.
+//    Retired rows (target 0) are excluded from the comparison: they are held-until-settled
+//    carriers, not part of the target set the document defines.
+const activeFunds = ATLAS_SPEC.funds.filter((f) => f.target > 0)
+eq("live spec matches the ratified v11.1 rule set",
+  activeFunds.map((f) => [f.ticker, f.target, f.band, f.hardFloor ?? null, f.hardCap]),
+  ATLAS_SPEC_V11_1.funds.map((f) => [f.ticker === "FWRA" ? "VWRA" : f.ticker, f.target, f.band, f.hardFloor, f.hardCap]))
+eq("live targets sum to 100", Math.round(ATLAS_SPEC.funds.reduce((s, f) => s + f.target, 0) * 10) / 10, 100)
+eq("SMH + VFEM sit exactly on the combined soft ceiling",
+  ATLAS_SPEC.funds.filter((f) => (ATLAS_SPEC.combinedTech.tickers as readonly string[]).includes(f.ticker)).reduce((s, f) => s + f.target, 0),
+  ATLAS_SPEC.combinedTech.soft)
+
+// 2. Every delta the document promised actually landed, and none of them landed twice.
 for (const d of V11_1_TARGET_DELTAS) {
-  if (d.to === d.from || d.fromTicker === null) continue // unchanged, or a sleeve that does not exist yet
-  eq(`live target ${d.fromTicker} is v11.0's ${d.from}, not v11.1's ${d.to}`,
-    TICKER_TARGETS[d.fromTicker] ?? 0, d.from)
+  const liveTicker = d.ticker === "FWRA" ? "VWRA" : d.ticker
+  const live = ATLAS_SPEC.funds.find((f) => f.ticker === liveTicker)
+  eq(`delta ${d.sleeve} landed at its v11.1 weight`, live?.target ?? 0, d.to)
 }
 
-// 2. The delta table cannot misdescribe the constitution it claims to amend. Every `from`
-//    is pinned to the live spec, so an edit to either side is caught here and not in a
-//    document a human reads six months later.
-for (const d of V11_1_TARGET_DELTAS) {
-  if (d.fromTicker === null) { eq(`delta ${d.ticker} is a new sleeve, weighted 0 today`, d.from, 0); continue }
-  const live = ATLAS_SPEC.funds.find((f) => f.ticker === d.fromTicker)
-  eq(`delta ${d.fromTicker} from-weight matches live spec`, live?.target ?? 0, d.from)
-}
-// Every sleeve the live constitution governs must appear in the delta table — otherwise a
-// v11.0 position could be dropped by omission rather than by a written decision.
-eq("delta table covers every live sleeve",
-  ATLAS_SPEC.funds.map((f) => f.ticker).filter((t) => !V11_1_TARGET_DELTAS.some((d) => d.fromTicker === t)), [])
-
-// 3. The proposal must be arithmetically whole — a target set that does not sum to 100
-//    is not a portfolio.
-eq("v11.1 targets sum to 100", Math.round(ATLAS_SPEC_V11_1.funds.reduce((s, f) => s + f.target, 0) * 10) / 10, 100)
-eq("v11.1 SMH + VFEM sit exactly on the combined soft ceiling",
-  ATLAS_SPEC_V11_1.funds.filter((f) => (ATLAS_SPEC_V11_1.combinedTech.tickers as readonly string[]).includes(f.ticker)).reduce((s, f) => s + f.target, 0),
-  ATLAS_SPEC_V11_1.combinedTech.soft)
-
-// 4. Band geometry. A soft band that escapes its own hard floor or cap is incoherent — the
-//    sleeve would sit inside its comfortable range while breaching a hard bound. As filed,
-//    FWRA and SMH both did; both were clipped on the owner's direction (BAND_RESOLUTION_RULE).
-//    Every row must now be sound, and any future row that is not must carry a recorded
-//    defect rather than passing quietly.
-for (const f of ATLAS_SPEC_V11_1.funds) {
-  const escapesFloor = f.hardFloor !== null && f.target - f.band < f.hardFloor
+// 3. Band geometry survived ratification — the clip the owner directed, not the drafted bands.
+for (const f of ATLAS_SPEC.funds) {
+  const escapesFloor = f.hardFloor !== null && f.hardFloor !== undefined && f.target - f.band < f.hardFloor
   const escapesCap = f.hardCap !== null && f.target + f.band > f.hardCap
-  eq(`v11.1 ${f.ticker} soft band sits inside its own hard floor and cap`, [escapesFloor, escapesCap], [false, false])
-  eq(`v11.1 ${f.ticker} band geometry is either sound or recorded as a defect`,
-    (escapesFloor || escapesCap) ? Boolean(f.draftingDefect) : true, true)
+  eq(`${f.ticker} soft band sits inside its own hard floor and cap`, [escapesFloor, escapesCap], [false, false])
 }
-// The clip is the ONLY repair applied: no hard bound moved, so the floors and caps must
-// still be exactly those the draft was filed with.
-eq("v11.1 hard bounds are unchanged by the band correction",
-  ATLAS_SPEC_V11_1.funds.map((f) => [f.ticker, f.hardFloor, f.hardCap]),
-  [["FWRA",55,70],["SMH",8,18],["VFEM",6,18],["BTC",2,8],["V",null,6],["DBMF",5,15]])
-eq("the corrected bands are the widest that fit, and strictly tighter than those filed",
-  [ATLAS_SPEC_V11_1.funds.find((f) => f.ticker === "FWRA")?.band, ATLAS_SPEC_V11_1.funds.find((f) => f.ticker === "SMH")?.band],
-  [2.4, 2])
-eq("both corrections are recorded rather than silently applied",
-  ATLAS_SPEC_V11_1.funds.filter((f) => f.resolvedDefect).map((f) => f.ticker), ["FWRA", "SMH"])
-eq("the band correction is on the amendment record", V11_1_AMENDMENT.corrections.length, 1)
-eq("band consistency now reads as a MET gate",
-  amendmentState(new Date("2027-01-01T00:00:00Z")).gates.find((g) => g.id === "drafting")?.met, true)
+eq("the corrected core and semiconductor bands are the ratified ones",
+  [ATLAS_SPEC.funds.find((f) => f.ticker === "VWRA")?.band, ATLAS_SPEC.funds.find((f) => f.ticker === "SMH")?.band], [2.4, 2])
 
-// 5. Article VI gates. Neither limb has cleared on the evidence date, and the moratorium —
-//    not the cooling-off — is what actually binds.
-const atFiling = amendmentState(new Date(`${V11_1_AMENDMENT.evidenceFiledOn}T00:00:00Z`))
-eq("not adoptable on the filing date", atFiling.adoptable, false)
-eq("cooling-off is unmet on the filing date", atFiling.gates.find((g) => g.id === "cooling-off")?.met, false)
-eq("the binding constraint is the gate that clears LAST", atFiling.blockedBy, "90-day redesign moratorium")
-eq("moratorium is unmet on the filing date", atFiling.gates.find((g) => g.id === "moratorium")?.met, false)
-const afterCooling = amendmentState(new Date("2026-09-18T00:00:00Z"))
-eq("cooling-off clears the day after its expiry", afterCooling.gates.find((g) => g.id === "cooling-off")?.met, true)
-eq("the moratorium still binds after the cooling-off clears", afterCooling.gates.find((g) => g.id === "moratorium")?.met, false)
-eq("the moratorium is the binding constraint", afterCooling.blockedBy, "90-day redesign moratorium")
-eq("still not adoptable after both dates pass, absent ratification",
-  amendmentState(new Date("2026-11-16T00:00:00Z")).adoptable, false)
+// 4. The override is recorded and stays visible. If someone later "cleans up" the record,
+//    or the gates silently start reading as met, these fail.
+eq("adoption is recorded as an override, not as compliance", RATIFICATION_OVERRIDE.compliantRouteAvailable, false)
+eq("the overridden article is named", RATIFICATION_OVERRIDE.articleOverridden, "VI")
+const atAdoption = amendmentState(new Date(`${RATIFICATION_OVERRIDE.ratifiedOn}T00:00:00Z`))
+eq("the app reports the amendment as adopted under override", atAdoption.adoptedWithOverride, true)
+eq("both time-based gates were unmet at adoption",
+  atAdoption.unmet, [`${V11_1_AMENDMENT.coolingOffDays}-day cooling-off`, `${V11_1_AMENDMENT.moratoriumDays}-day redesign moratorium`])
+eq("the moratorium remains unmet on its own terms until 15 Nov",
+  amendmentState(new Date("2026-11-14T00:00:00Z")).gates.find((g) => g.id === "moratorium")?.met, false)
+eq("a documented trigger still does not clear the 90-day limb", V11_1_AMENDMENT.documentedTrigger, null)
 
-// 6. Identity is recognised now; GOVERNANCE waits. FWRA and DBMF must resolve to themselves
-//    and must NOT be swept into the estate-tax base — Irish and Luxembourg domicile is a fact
-//    about the instrument, not a rule awaiting adoption. But neither is in the governed
-//    universe, and FWRA does not yet fold into the VWRA sleeve.
+// 5. Instruments. FWRA now folds into the core sleeve and DBMF is governed; the core is
+//    keyed on VWRA so the held line is not orphaned, and new money routes to FWRA.
 for (const t of V11_1_ADMITTED_TICKERS) {
   eq(`${t} is not US-sited`, isUsSited(t), false)
   eq(`${t} is classified for look-through`, [t in FUND_COMPANY_WEIGHTS, t in FUND_SECTOR_WEIGHTS, t in FUND_GEO_WEIGHTS], [true, true, true])
-  eq(`${t} is NOT in the governed universe before ratification`, GOVERNANCE_UNIVERSE.has(t), false)
+  eq(`${t} is in the governed universe`, GOVERNANCE_UNIVERSE.has(t), true)
 }
-eq("FWRA does NOT fold into the VWRA sleeve before ratification", economicSleeveTicker("FWRA"), "FWRA")
-eq("FWRA would fold into VWRA on ratification", V11_1_SLEEVE_ALIASES.FWRA, "VWRA")
+eq("FWRA folds into the VWRA core sleeve", economicSleeveTicker("FWRA"), "VWRA")
 eq("FWRA mirrors VWRA's composition", FUND_SECTOR_WEIGHTS.FWRA, FUND_SECTOR_WEIGHTS.VWRA)
-// DBMF and DBMFE are DIFFERENT share classes (different ISINs, venues and currencies), so
-// they must stay distinct instruments — aliasing them would let a legacy Atlas DBMFE row
-// silently satisfy the proposed trend sleeve.
-eq("DBMF and DBMFE are not aliased to each other",
-  [economicSleeveTicker("DBMF"), economicSleeveTicker("DBMFE")], ["DBMF", "DBMFE"])
-eq("v11.1 identities", ATLAS_SPEC_V11_1.funds.map((f) => [f.ticker, f.isin ?? null, f.cusip ?? null]), [
-  ["FWRA","IE000716YHJ7",null],["SMH","IE00BMC38736",null],["VFEM","IE00B3VVMM84",null],
-  ["BTC",null,"46438F101"],["V",null,"92826C839"],["DBMF","LU2951555585",null],
-])
-// MMLP is retired BY the proposal, so it must not appear in it — and must still be governed
-// today, since it holds a live 4% target under v11.0.
-eq("MMLP is absent from the v11.1 target set", ATLAS_SPEC_V11_1.funds.some((f) => f.ticker === "MMLP"), false)
-eq("MMLP is still governed under v11.0", GOVERNANCE_UNIVERSE.has("MMLP"), true)
+eq("the core sleeve is keyed on the HELD line, so no live holding is orphaned",
+  ATLAS_SPEC.funds.some((f) => f.ticker === "VWRA"), true)
+eq("new core money routes to FWRA, not the run-off line",
+  ACCUMULATION_PAIRS.find((x) => x.runoff === "VWRA")?.accumulate, "FWRA")
+eq("the Bitcoin accumulation pair is unchanged",
+  ACCUMULATION_PAIRS.find((x) => x.runoff === "BTC")?.accumulate, "IBIT")
+// DBMG (LSE) and DBMF (Paris) are one ISIN on two venues; SEMI is a DIFFERENT fund entirely.
+eq("DBMG folds into the DBMF sleeve", economicSleeveTicker("DBMG"), "DBMF")
+eq("SEMI is never folded into SMH — it is iShares, not VanEck", economicSleeveTicker("SEMI"), "SEMI")
+
+// 6. MMLP is retired to a 0% target but must remain a GOVERNED row. Deleting it from the
+//    spec would make any residual unit a "legacy migration" item, and that branch of
+//    computeNextBestMove returns early with no contribution destination — freezing routing
+//    entirely while a single unit is held. Retired must never mean unroutable.
+const mmlp = ATLAS_SPEC.funds.find((f) => f.ticker === "MMLP")
+eq("MMLP is retired to a 0% target", mmlp?.target, 0)
+eq("MMLP is still a governed row, so a residual holding is not treated as legacy", Boolean(mmlp), true)
+eq("MMLP keeps its hard cap so a retired sleeve cannot quietly grow", mmlp?.hardCap, 8)
+eq("MMLP remains in the governed universe", GOVERNANCE_UNIVERSE.has("MMLP"), true)
+eq("no retired row is a contribution target", ATLAS_SPEC.funds.filter((f) => f.target === 0).map((f) => f.ticker), ["MMLP"])
+
+
+// ── v11.2 — Article VI governance periods ────────────────────────────────────
+// The cooling-off was prose in six places until v11.2. Now it is a number, and these
+// checks are what stop it going back to prose.
+console.log("\nConstitution v11.2 — Article VI periods")
+
+// v11.3: the ceiling is the rule. Checking each period against it — rather than against a
+// hardcoded 7 — is what makes "no waiting period may exceed 7 days" enforceable rather than
+// merely stated, and what stops a future period reintroducing a long wait unnoticed.
+eq("cooling-off is 7 days", GOVERNANCE_PERIODS.coolingOffDays, 7)
+eq("the redesign moratorium is 7 days", GOVERNANCE_PERIODS.redesignMoratoriumDays, 7)
+eq("the 72-hour unscheduled-sale wait is unchanged", GOVERNANCE_PERIODS.unscheduledSaleCoolingHours, 72)
+for (const [name, days] of [
+  ["cooling-off", GOVERNANCE_PERIODS.coolingOffDays],
+  ["redesign moratorium", GOVERNANCE_PERIODS.redesignMoratoriumDays],
+  ["unscheduled-sale wait", GOVERNANCE_PERIODS.unscheduledSaleCoolingHours / 24],
+] as const) {
+  eq(`${name} is within the ${MAX_GOVERNANCE_PERIOD_DAYS}-day ceiling`, days <= MAX_GOVERNANCE_PERIOD_DAYS, true)
+}
+
+// Every surface that STATES the period must derive it. A literal "30-day cooling-off"
+// surviving anywhere is the exact failure this block exists to catch.
+for (const [label, text] of [
+  ["Atlas rule card", ATLAS_CORE.rules.find((r) => r.title === "Evidence before change")?.description ?? ""],
+  ["SBR rule card", SBR.rules.find((r) => r.title === "Changes require evidence and cooling-off")?.description ?? ""],
+] as const) {
+  eq(`${label} states the live cooling-off`, text.includes(`${GOVERNANCE_PERIODS.coolingOffDays}-day cooling-off`), true)
+  eq(`${label} carries no stale 30-day claim as the operative rule`, /requires? a written case[^.]*30-day/.test(text), false)
+}
+eq("both constitutions carry the same cooling-off — 'across all areas'",
+  [ATLAS_CORE.rules.some((r) => r.description.includes(`${GOVERNANCE_PERIODS.coolingOffDays}-day cooling-off`)),
+   SBR.rules.some((r) => r.description.includes(`${GOVERNANCE_PERIODS.coolingOffDays}-day cooling-off`))], [true, true])
+
+// Expiries must be DERIVED from their period, never hand-typed alongside it.
+eq("v11.1 cooling-off expiry derives from its own filed-under period",
+  V11_1_AMENDMENT.coolingOffEndsOn, addDays(V11_1_AMENDMENT.evidenceFiledOn, V11_1_AMENDMENT.coolingOffDays))
+eq("v11.1 moratorium expiry derives from its own filed-under period",
+  V11_1_AMENDMENT.moratoriumEndsOn, addDays(V11_1_AMENDMENT.lastRuleChangeOn, V11_1_AMENDMENT.moratoriumDays))
+// Same protection as the cooling-off: v11.3 cut the live moratorium 90 -> 7. If v11.1
+// tracked that, its expiry would jump from 15 Nov back to 24 Aug and the override would
+// restate itself from 88 days early to 5. Both of v11.1's periods stay pinned.
+eq("v11.1 remains judged against the moratorium in force when it was filed", V11_1_AMENDMENT.moratoriumDays, 90)
+eq("v11.1's filed-under moratorium is NOT the current one",
+  (V11_1_AMENDMENT.moratoriumDays as number) !== (GOVERNANCE_PERIODS.redesignMoratoriumDays as number), true)
+eq("the override record still names the 90-day moratorium",
+  RATIFICATION_OVERRIDE.gatesUnmetAtAdoption[1].startsWith("90-day"), true)
+
+// A rule change must not re-answer a past compliance question. v11.1 was filed under the
+// 30-day rule and stays measured against it; if this ever tracks the live constant, the
+// v11.1 override silently shrinks from 29 days early to 6 and the record becomes a lie.
+eq("v11.1 remains judged against the period in force when it was filed", V11_1_AMENDMENT.coolingOffDays, 30)
+// Widened to number on purpose: TS narrows both to literals and calls the comparison
+// unintentional, which is precisely the assertion being made — they must NOT be equal.
+eq("v11.1's filed-under period is NOT the current one",
+  (V11_1_AMENDMENT.coolingOffDays as number) !== (GOVERNANCE_PERIODS.coolingOffDays as number), true)
+eq("the override record is a fixed historical string, not a recomputation",
+  RATIFICATION_OVERRIDE.gatesUnmetAtAdoption[0].startsWith("30-day cooling-off"), true)
+
+// The decision does not unblock v11.1 — the moratorium was always the binding limb.
+eq("shortening the cooling-off does not clear the moratorium",
+  amendmentState(new Date("2026-09-01T00:00:00Z")).gates.find((g) => g.id === "moratorium")?.met, false)
+eq("the moratorium still binds the day before it expires",
+  amendmentState(new Date("2026-11-14T00:00:00Z")).blockedBy, `${V11_1_AMENDMENT.moratoriumDays}-day redesign moratorium`)
+
+// ── v11.4 — the rate limit, split from the wait ──────────────────────────────
+console.log("\nConstitution v11.4 — redesign budget")
+
+eq("four discretionary redesigns per rolling year", GOVERNANCE_PERIODS.redesignsPerRollingYear, 4)
+eq("spacing and latency stay at the ceiling", GOVERNANCE_PERIODS.redesignMoratoriumDays, MAX_GOVERNANCE_PERIOD_DAYS)
+// The budget is NOT a waiting period, so it is deliberately exempt from the day ceiling.
+// Asserting that explicitly stops a future reader "fixing" it down to 7.
+// Widened to number: TS narrows both to literals and calls the comparison unintentional,
+// which is exactly the assertion — the budget is a COUNT and must not be confused with,
+// or "corrected" down to, the day ceiling.
+eq("the budget is a count, not a period, and is not the day ceiling",
+  (GOVERNANCE_PERIODS.redesignsPerRollingYear as number) > 0
+  && (GOVERNANCE_PERIODS.redesignsPerRollingYear as number) !== (MAX_GOVERNANCE_PERIOD_DAYS as number), true)
+
+// Every non-consuming ledger entry must ARGUE its exemption. An unexplained zero is how a
+// budget quietly stops binding.
+for (const e of REDESIGN_LEDGER) {
+  eq(`ledger ${e.version} ${e.on} states an exemption when it does not consume a slot`,
+    e.consumesSlot ? true : Boolean(e.exemption), true)
+}
+const atToday = redesignBudget(new Date("2026-08-19T00:00:00Z"))
+eq("two slots consumed to date (v11.0 and v11.1)", atToday.consumed, 2)
+eq("two slots remain", atToday.remaining, 2)
+eq("spacing blocks a further redesign today", [atToday.spacingMet, atToday.blockedBy], [false, "minimum spacing"])
+eq("the next redesign is permitted one week after the last", atToday.nextPermittedOn, "2026-08-26")
+// Rolling, not calendar: v11.0 (17 Aug 2026) must age out during Aug 2027, not on 1 Jan.
+eq("the window rolls — v11.0 still counts on 31 Dec 2026",
+  redesignBudget(new Date("2026-12-31T00:00:00Z")).consumed, 2)
+// Both boundaries pinned. v11.0 (17 Aug 2026) ages out first; v11.1 (19 Aug 2026) is
+// exactly 365 days old on 19 Aug 2027 and has aged out by then, not on it.
+eq("the window rolls — v11.0 aged out, v11.1 still counts on 18 Aug 2027",
+  redesignBudget(new Date("2027-08-18T00:00:00Z")).consumed, 1)
+eq("the window rolls — both aged out on 19 Aug 2027",
+  redesignBudget(new Date("2027-08-19T00:00:00Z")).consumed, 0)
+// Procedural amendments are free by design. Pinned so the gap stays visible rather than
+// being discovered later as a surprise.
+eq("v11.2, v11.3 and v11.4 consumed no slots",
+  REDESIGN_LEDGER.filter((e) => ["11.2", "11.3", "11.4"].includes(e.version)).every((e) => !e.consumesSlot), true)
 
 // ── Summary ───────────────────────────────────────────────────────────────────
 console.log(`\n${"─".repeat(54)}`)

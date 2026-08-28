@@ -19,7 +19,7 @@ import { formatCurrency } from "@/lib/utils"
 import { buildPortfolioTimeline, annualisedVolatility, maxDrawdown, currentDrawdown } from "@/lib/portfolio-metrics"
 import { isActuallyUsSited } from "@/lib/approved-alternatives"
 import { getCachedUsdSgdRate } from "@/lib/fx-cache"
-import { SBR_SPEC } from "@/lib/portfolio-spec"
+import { SBR_SPEC, GOVERNANCE_PERIODS } from "@/lib/portfolio-spec"
 import { applyEconomicSleeves } from "@/lib/next-best-move"
 import { computeLookThrough } from "@/lib/look-through"
 import { refreshedLookThroughData } from "@/lib/look-through-data"
@@ -29,7 +29,8 @@ import { computeSbrLookThrough } from "@/lib/sbr-look-through"
 import { evaluateSbrGovernance } from "@/lib/sbr-governance"
 import type { SbrPosition } from "@/lib/sbr-engine"
 import { recordConstitutionVersionIfNew, detectUnversionedDrift, getConstitutionVersionHistory } from "@/lib/constitution-version"
-import { V11_1_AMENDMENT, V11_1_TARGET_DELTAS, V11_1_MEASURED_EFFECT, V11_1_LOOK_THROUGH, V11_1_TREND_EXIT_CRITERIA, V11_1_NOT_AN_EXIT_TRIGGER, V11_1_OUTSTANDING, amendmentState, amendmentDate } from "@/lib/pending-amendment"
+import { redesignBudget, REDESIGN_LEDGER } from "@/lib/redesign-budget"
+import { V11_1_AMENDMENT, V11_1_TARGET_DELTAS, V11_1_MEASURED_EFFECT, V11_1_LOOK_THROUGH, V11_1_TREND_EXIT_CRITERIA, V11_1_NOT_AN_EXIT_TRIGGER, V11_1_OUTSTANDING, RATIFICATION_OVERRIDE, amendmentState, amendmentDate } from "@/lib/pending-amendment"
 
 const CONE_DRAWDOWN_DEFAULT = 0.20
 const alignToIndicator: Record<Align, "compliant" | "caution" | "critical"> = { ok: "compliant", watch: "caution", breach: "critical" }
@@ -410,22 +411,34 @@ export default async function CompliancePage() {
           <section className="review-rhythm">{[["Monthly", "Reconcile", "Holdings, executions, cash, dividends, fees, FX and residual cash bank."], ["Quarterly", "Look underneath", "Refresh official sources and review bands, overlap and classification."], ["Annually", "Check the destination", "Review purpose, liquidity, instruments, beneficiaries, tax and legal changes."]].map(([when, title, text]) => <article key={when}><span>{when}</span><h2>{title}</h2><p>{text}</p></article>)}</section>
 
           {!sbr && (() => {
-            // Article VI in the present tense: a filed amendment is visible, dated and
-            // explicitly NOT governing. The gates are evaluated against the request time
-            // so the page cannot claim a cooling-off has run when it has not.
+            // Article VI in the present tense. v11.1 is IN FORCE, adopted by owner override
+            // with two preconditions unmet — so this panel's job flipped from "not yet
+            // governing" to "governing, and here is exactly how it got here". The gates are
+            // evaluated against the request time so the page can never claim a clock has run
+            // when it has not, and adoptedWithOverride is rendered before anything else.
             const a = amendmentState(new Date())
             return (
           <section className="rule-register amendment-pending">
             <header>
               <div>
-                <p>PENDING AMENDMENT</p>
-                <h2>Constitution v{a.version} is filed. It governs nothing.</h2>
-                <span>{V11_1_AMENDMENT.title}. Evidence filed {amendmentDate(V11_1_AMENDMENT.evidenceFiledOn)}. v{c.version} continues to direct every live contribution, band and cap until each Article VI precondition below is met and the owner ratifies.</span>
+                <p>{a.adoptedWithOverride ? "ADOPTED — ARTICLE VI OVERRIDDEN" : "PENDING AMENDMENT"}</p>
+                <h2>{a.adoptedWithOverride ? `Constitution v${a.version} governs. It was adopted early, by override.` : `Constitution v${a.version} is filed. It governs nothing.`}</h2>
+                <span>{V11_1_AMENDMENT.title}. Evidence filed {amendmentDate(V11_1_AMENDMENT.evidenceFiledOn)}{a.adoptedWithOverride ? `, adopted ${amendmentDate(RATIFICATION_OVERRIDE.ratifiedOn)} on owner instruction with ${a.unmet.length} Article VI precondition${a.unmet.length === 1 ? "" : "s"} still unmet. It directs every live contribution, band and cap from that date.` : `. v${c.version} continues to direct every live contribution, band and cap until each Article VI precondition below is met and the owner ratifies.`}</span>
               </div>
-              <Link href={V11_1_AMENDMENT.docPath} target="_blank"><Download />Read the draft</Link>
+              <Link href={V11_1_AMENDMENT.docPath} target="_blank"><Download />{a.adoptedWithOverride ? "Read the amendment" : "Read the draft"}</Link>
             </header>
 
             <div>
+            {a.adoptedWithOverride && (
+              <p className="rule-note amendment-override">
+                <b>This was not a compliant adoption, and the app will not describe it as one.</b>{" "}
+                {RATIFICATION_OVERRIDE.note} No route through the constitution permitted it: the cooling-off&apos;s
+                only written exception is a legal or operational emergency making delay unsafe, and the 90-day limb
+                carries no documented-trigger escape at all — that language reaches only the once-per-calendar-year
+                redesign limb. The owner may set aside their own rules; what a governance system must never do is
+                lose the distinction between rules followed and rules waived.
+              </p>
+            )}
             <div className="amendment-gates">
               {a.gates.map((g) => (
                 <article key={g.id} data-met={g.met ? "yes" : "no"}>
@@ -437,10 +450,40 @@ export default async function CompliancePage() {
             </div>
 
             <p className="rule-note">
-              {a.adoptable
+              {a.adoptedWithOverride
+                ? `Still unmet on their own terms: ${a.unmet.join(", ")}. The ${a.blockedBy} would have been the binding constraint — v11.0 changed every target on ${amendmentDate(V11_1_AMENDMENT.lastRuleChangeOn)}, and these are discretionary target changes, so no rule-mandated exemption reaches them. Those clocks are shown as they actually stand, not back-dated to fit the adoption.`
+                : a.adoptable
                 ? "Every precondition is satisfied. Adoption is a spec change under a version increment — it does not happen by this page."
                 : `Unmet: ${a.unmet.join(", ")}. The constraint that binds the adoption date is the ${a.blockedBy} — v11.0 changed every target on ${amendmentDate(V11_1_AMENDMENT.lastRuleChangeOn)}, and these are discretionary target changes, so no rule-mandated exemption reaches them.`}
             </p>
+
+            {(() => {
+              // Article VI's rate limit, evaluated at request time. Shown beside the
+              // amendment record because the two answer different questions: that one is
+              // "how did this change get here", this one is "may another one happen yet".
+              const b = redesignBudget(new Date())
+              return (<>
+                <h3 className="rule-subhead">Redesign budget — {b.remaining} of {b.limit} remaining</h3>
+                <p className="rule-note">
+                  At most {b.limit} discretionary changes to a target weight, band or hard cap in any rolling {b.windowDays} days,
+                  and never two within {GOVERNANCE_PERIODS.redesignMoratoriumDays} days of each other.{" "}
+                  {b.redesignPermitted
+                    ? "A redesign is permitted now on both counts."
+                    : b.blockedBy === "rolling-year budget"
+                      ? `Budget exhausted — no further discretionary redesign until a slot ages out${b.nextSlotFreesOn ? ` on ${amendmentDate(b.nextSlotFreesOn)}` : ""}. This is a stop, not a wait: the 7-day ceiling governs waits and does not apply here.`
+                      : `Blocked by minimum spacing until ${b.nextPermittedOn ? amendmentDate(b.nextPermittedOn) : "—"}, seven days after the last change.`}
+                </p>
+                <div className="amendment-gates amendment-tests">
+                  {REDESIGN_LEDGER.map((e, i) => (
+                    <article key={`${e.version}-${i}`} data-met={e.consumesSlot ? "no" : "yes"}>
+                      <span>{e.consumesSlot ? "SLOT USED" : "NO SLOT"}</span>
+                      <h4>v{e.version} · {amendmentDate(e.on)}</h4>
+                      <p>{e.what}{e.exemption ? ` — ${e.exemption}` : ""}</p>
+                    </article>
+                  ))}
+                </div>
+              </>)
+            })()}
 
             {V11_1_AMENDMENT.corrections.length > 0 && (<>
               <h3 className="rule-subhead">Corrections to the filed draft</h3>
@@ -450,7 +493,7 @@ export default async function CompliancePage() {
               </ul>
             </>)}
 
-            <h3 className="rule-subhead">Proposed target weights</h3>
+            <h3 className="rule-subhead">Target weights adopted</h3>
             <div className="amendment-table" role="region" aria-label="Proposed target weights, v11.0 against v11.1" tabIndex={0}>
               <table>
                 <thead><tr><th scope="col">Sleeve</th><th scope="col">In force</th><th scope="col">Proposed</th><th scope="col">Δ</th><th scope="col">Reason</th></tr></thead>
@@ -473,9 +516,9 @@ export default async function CompliancePage() {
 
             <h3 className="rule-subhead">Measured effect</h3>
             <p className="rule-note">378 weekly observations on synchronized closes, May 2019 – Aug 2026. Expected return is house view and is never estimated from this sample. This amendment buys risk reduction with expected return; it is not a free improvement.</p>
-            <div className="amendment-table" role="region" aria-label="Measured effect of the amendment" tabIndex={0}>
+            <div className="amendment-table" role="region" aria-label="Measured effect of the v11.1 amendment against the version it superseded" tabIndex={0}>
               <table>
-                <thead><tr><th scope="col">Measure</th><th scope="col">v{c.version}</th><th scope="col">v{a.version}</th><th scope="col">Change</th></tr></thead>
+                <thead><tr><th scope="col">Measure</th><th scope="col">v{V11_1_AMENDMENT.supersedes}</th><th scope="col">v{a.version}</th><th scope="col">Change</th></tr></thead>
                 <tbody>
                   {V11_1_MEASURED_EFFECT.map((m) => (
                     <tr key={m.measure}>
@@ -493,7 +536,7 @@ export default async function CompliancePage() {
             <p className="rule-note">Diverting 10% into a non-equity sleeve dilutes every equity measure at once. All four governed measures fall, and all four already sit well inside their watch levels.</p>
             <div className="amendment-table" role="region" aria-label="Projected look-through concentration" tabIndex={0}>
               <table>
-                <thead><tr><th scope="col">Measure</th><th scope="col">v{c.version}</th><th scope="col">v{a.version}</th><th scope="col">Watch</th><th scope="col">Hard</th></tr></thead>
+                <thead><tr><th scope="col">Measure</th><th scope="col">v{V11_1_AMENDMENT.supersedes}</th><th scope="col">v{a.version}</th><th scope="col">Watch</th><th scope="col">Hard</th></tr></thead>
                 <tbody>
                   {V11_1_LOOK_THROUGH.map((m) => (
                     <tr key={m.measure}>

@@ -1,5 +1,6 @@
 "use client"
 
+import { ATLAS_CORE } from "@/lib/constitutions"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { RefreshLookThroughButton } from "@/components/reports/refresh-look-through-button"
@@ -76,7 +77,7 @@ const ATLAS_AGENTS: AgentDef[] = [
     icon: ShieldCheck,
     accent: C.gold,
     script: [
-      { t: 120, level: "info", msg: "Loading Atlas Core Constitution v11.0" },
+      { t: 120, level: "info", msg: `Loading Atlas Core Constitution v${ATLAS_CORE.version}` },
       { t: 620, level: "data", msg: "Reconciling six sleeves, soft bands and hard limits" },
       { t: 1180, level: "data", msg: "Checking look-through limits and source freshness" },
       { t: 1720, level: "info", msg: "Verifying whole-share and settlement controls" },

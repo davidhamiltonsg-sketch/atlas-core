@@ -2,12 +2,16 @@
 // Pending constitutional amendment — Atlas Core v11.1 (DRAFT, NOT IN FORCE).
 //
 // Article VI governs how a constitution changes: written evidence, a version
-// increment, a 30-day cooling-off period, and a 90-day moratorium on touching any
-// target weight, band or hard cap after the last such change. Until every gate is
-// satisfied AND the owner ratifies, v11.0 governs live contributions.
+// increment, a cooling-off period, and a 90-day moratorium on touching any target
+// weight, band or hard cap after the last such change. Until every gate is
+// satisfied AND the owner ratifies, the previous version governs live contributions.
 //
-// This module is DATA ONLY, and deliberately a leaf — it imports nothing, and no
-// engine imports it to decide anything. lib/portfolio-spec.ts remains the single
+// The cooling-off was 30 days when v11.1 was filed and is 7 days from v11.2 (governance
+// meeting, 19 Aug 2026). Each amendment carries the period it was filed under, so a rule
+// change never retroactively re-answers a past compliance question.
+//
+// This module is DATA ONLY — no engine imports it to decide anything, and its one
+// import is the governance-period constants. lib/portfolio-spec.ts remains the single
 // source of every IN-FORCE number; the numbers below are a proposal being tracked,
 // not a rule being enforced. scripts/check-spec.ts asserts that separation directly:
 // if a v11.1 figure ever reaches a governed threshold before ratification, the
@@ -22,7 +26,55 @@
  *  v11.1 instruments into governed scope (see mergedSleeveAliases / admittedTickers
  *  below). It is not sufficient to move the numbers — that is a spec change, made in
  *  lib/portfolio-spec.ts, under a version increment. */
-export const AMENDMENT_STATUS: "draft" | "ratified" = "draft"
+import { GOVERNANCE_PERIODS } from "@/lib/portfolio-spec"
+
+/** Add whole days to an ISO date, in UTC. Used to DERIVE every governance expiry from its
+ *  period, so a date and the rule it implements can never disagree. */
+export function addDays(iso: string, days: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+}
+
+export const AMENDMENT_STATUS: "draft" | "ratified" = "ratified"
+
+/**
+ * HOW v11.1 WAS ADOPTED — read this before trusting any compliance surface in the app.
+ *
+ * v11.1 was ratified on 19 August 2026 by explicit owner instruction, with TWO Article VI
+ * preconditions unmet: the 30-day cooling-off (which would have ended 17 September) and
+ * the 90-day redesign moratorium (15 November). Adoption was therefore an OVERRIDE of
+ * Article VI, not compliance with it.
+ *
+ * The owner asked for a route through the constitution that would permit this. There is
+ * none, and the app must not pretend otherwise:
+ *
+ *   - The cooling-off has exactly one written exception — "a legal or operational
+ *     emergency makes delay unsafe". No such emergency exists. A portfolio sitting above
+ *     a cap is remedied by pausing additions, which needs no amendment at all.
+ *   - The 90-day limb has NO documented-trigger escape. Article VI's trigger language
+ *     ("No full structural redesign more than once per calendar year without a documented
+ *     trigger") attaches only to the calendar-year sentence. Reading it into the 90-day
+ *     sentence would manufacture a route the document does not grant.
+ *   - The one exemption that does reach both limbs — "rule-mandated trims, migrations and
+ *     the Bitcoin cycle-overlay's own adjustments" — genuinely covers the VWO -> VFEM and
+ *     US-SMH -> UCITS-SMH migrations, the VWRA -> FWRA core switch, and the paused VWRA
+ *     additions. It does NOT reach the new DBMF sleeve or the discretionary target cuts,
+ *     which are the substance of the amendment.
+ *
+ * Recording it as an override rather than dressing it as compliance is the point. The
+ * owner may set aside their own rules; a governance system that quietly relabels that as
+ * conformance is worse than useless, because the next reader cannot tell the difference.
+ */
+export const RATIFICATION_OVERRIDE = {
+  ratifiedOn: "2026-08-19",
+  authority: "Owner instruction, recorded 19 August 2026.",
+  articleOverridden: "VI",
+  gatesUnmetAtAdoption: [
+    "30-day cooling-off — would have cleared 17 September 2026.",
+    "90-day redesign moratorium — would have cleared 15 November 2026.",
+  ],
+  compliantRouteAvailable: false,
+  note: "No in-constitution route existed. Adoption is an owner override of Article VI, not a finding of compliance with it.",
+} as const
 
 export interface ProposedFund {
   ticker: string
@@ -171,10 +223,11 @@ export const V11_1_NOT_AN_EXIT_TRIGGER =
 
 /** Article X — what this draft does not resolve. */
 export const V11_1_OUTSTANDING = [
-  "UCITS trend-line liquidity: LSE bid-ask and average daily volume unverified. Only the US sibling could be sourced ($3.22bn assets, $41.3m daily). Check a live quote before any order.",
+  "UCITS trend-line liquidity — now measured, and thin. Broker instrument data gives the LSE line (DBMG) a 90-day average of ~$317k a day and the Paris line (DBMF) ~$491k, against fund assets of $116.7m. The US sibling trades ~$41.3m daily. A 10% sleeve is roughly $12k at today's book, so size is not the constraint; the spread is. Work any order with a limit and never at market.",
+  "The two listings' quoted prices do not reconcile on last close (DBMG 9,783 minor units vs DBMF EUR 132.23). Confirm the quote convention and currency of whichever line is used BEFORE an order is placed — a limit set on a misread convention is the one error that cannot be undone.",
   "Model dependence: the result rests on trend's measured 0.17 correlation persisting. Managed-futures correlations are regime-dependent.",
   "Vehicle maturity: eighteen months live, EUR 105m, swap-based, against a US sibling with seven years and thirty times the assets. The 15% cap is the control, not a solution.",
-  "Article VI moratorium: the 15 November 2026 date is the plain reading. It is the owner's to confirm or to displace with a documented trigger.",
+  "Article VI moratorium: 15 November 2026 on the plain reading. CORRECTED — a documented trigger does NOT displace it. Article VI's trigger language attaches only to the once-per-calendar-year limb; the 90-day limb carries no trigger escape, only the exemption for rule-mandated trims, migrations and cycle-overlay adjustments. An earlier version of this draft said otherwise and overstated the available route.",
   "Carried from v11.0: the US estate and Australian residency adviser conversations, VFEM share class confirmation, and migration of the live SMH holding to its UCITS line.",
 ] as const
 
@@ -198,16 +251,40 @@ export const V11_1_AMENDMENT = {
   corrections: [
     { on: "2026-08-19", what: "FWRA soft band ±5 → ±2.4 and SMH ±3 → ±2, clipping both inside their own unchanged hard floors. Owner-directed. No hard bound, target or cap changed." },
   ] as ReadonlyArray<{ on: string; what: string }>,
-  /** Article VI cooling-off expiry: evidenceFiledOn + 30 days. */
-  coolingOffEndsOn: "2026-09-17",
+  /** The cooling-off period THIS amendment was filed under, in days.
+   *
+   *  Deliberately carried on the amendment rather than read from GOVERNANCE_PERIODS. v11.2
+   *  later cut the cooling-off to 7 days, and an amendment must be judged against the rule
+   *  in force when it was filed — otherwise every past compliance question silently
+   *  re-answers itself the moment the rule changes, and the v11.1 override would shrink
+   *  from "27 days early" to "6 days early" without anyone deciding that it should.
+   *  Amendments filed after 19 Aug 2026 take GOVERNANCE_PERIODS.coolingOffDays. */
+  coolingOffDays: 30,
+  /** Article VI cooling-off expiry: evidenceFiledOn + coolingOffDays. Derived, so it cannot
+   *  drift from the period it claims to implement. */
+  coolingOffEndsOn: addDays("2026-08-18", 30),
   /** The last change to any target, band or cap: v11.0's adoption. */
   lastRuleChangeOn: "2026-08-17",
-  /** Article VI redesign moratorium expiry: lastRuleChangeOn + 90 days. */
-  moratoriumEndsOn: "2026-11-15",
-  /** A documented trigger displaces the moratorium. None recorded. */
+  /** The redesign moratorium THIS amendment was filed under, in days.
+   *
+   *  Pinned for the same reason as coolingOffDays. v11.3 cut the moratorium 90 → 7 on the
+   *  owner's 7-day ceiling; if this tracked the live constant, v11.1's moratorium expiry
+   *  would move from 15 November back to 24 August and its adoption would restate itself
+   *  from "88 days early" to "5 days early" — the override quietly shrinking because a
+   *  later instruction changed a number. Amendments filed after 19 Aug 2026 take
+   *  GOVERNANCE_PERIODS.redesignMoratoriumDays. */
+  moratoriumDays: 90,
+  /** Article VI redesign moratorium expiry: lastRuleChangeOn + moratoriumDays. */
+  moratoriumEndsOn: addDays("2026-08-17", 90),
+  /** A documented trigger recorded against this amendment, if any. It does NOT clear the
+   *  90-day limb — see the moratorium gate. Article VI's trigger language attaches only to
+   *  the once-per-calendar-year limb ("No full structural redesign more than once per
+   *  calendar year without a documented trigger"). The 90-day sentence carries no trigger
+   *  escape at all. Kept as a record, never as a key. */
   documentedTrigger: null as string | null,
-  /** Set only by the owner, on ratification. */
-  ratifiedOn: null as string | null,
+  /** Set only by the owner, on ratification. Adopted 19 Aug 2026 with two gates unmet —
+   *  see RATIFICATION_OVERRIDE for what was overridden and why no compliant route existed. */
+  ratifiedOn: "2026-08-19" as string | null,
   docPath: "/downloads/atlas-core-constitution-v11.1-draft.html",
 } as const
 
@@ -234,6 +311,10 @@ export interface AmendmentState {
   blockedBy: string | null
   /** Every unmet gate, so a caller never has to imply the others are satisfied. */
   unmet: string[]
+  /** TRUE when the amendment is in force while Article VI preconditions are still unmet —
+   *  i.e. adopted by owner override rather than by satisfying the rules. Any surface that
+   *  reports v11.1 as governing MUST also report this, or it misrepresents how it got there. */
+  adoptedWithOverride: boolean
 }
 
 const DAY_MS = 86_400_000
@@ -259,7 +340,10 @@ export function amendmentState(today: Date): AmendmentState {
   const gates: AmendmentGate[] = [
     {
       id: "cooling-off",
-      label: "30-day cooling-off",
+      // Labelled with the period THIS amendment was filed under, not the current one. On
+      // 19 Aug 2026 the override was 29 days early against a 30-day rule; relabelling it
+      // "7-day" after v11.2 would quietly restate the record as a 6-day overshoot.
+      label: `${a.coolingOffDays}-day cooling-off`,
       met: coolDays <= 0,
       clearsOn: a.coolingOffEndsOn,
       detail: coolDays <= 0
@@ -268,11 +352,19 @@ export function amendmentState(today: Date): AmendmentState {
     },
     {
       id: "moratorium",
-      label: "90-day redesign moratorium",
-      met: a.documentedTrigger !== null || morDays <= 0,
+      // Labelled with the period THIS amendment was filed under, matching the cooling-off
+      // gate. v11.3 cut the live moratorium to 7 days; relabelling here would restate the
+      // v11.1 override as a 5-day overshoot rather than the 88-day one it was.
+      label: `${a.moratoriumDays}-day redesign moratorium`,
+      // A documented trigger deliberately does NOT appear in this condition. On the plain
+      // text only the calendar-year limb has that escape; reading it into the 90-day limb
+      // would manufacture a route the constitution does not grant. The only exemption that
+      // reaches here is for rule-mandated trims, migrations and cycle-overlay adjustments —
+      // which covers several v11.1 items individually, but not the amendment as a whole.
+      met: morDays <= 0,
       clearsOn: a.moratoriumEndsOn,
       detail: a.documentedTrigger
-        ? `Displaced by a documented trigger: ${a.documentedTrigger}.`
+        ? `A documented trigger is recorded (${a.documentedTrigger}) but does not reach this limb — Article VI grants that escape only to the once-per-calendar-year redesign limb. The 90-day clock still runs to ${fmt(a.moratoriumEndsOn)}.`
         : morDays <= 0
           ? `Cleared ${fmt(a.moratoriumEndsOn)}, counted from v11.0's change to every target on ${fmt(a.lastRuleChangeOn)}.`
           : `Ends ${fmt(a.moratoriumEndsOn)} — ${morDays} day${morDays === 1 ? "" : "s"} to run, counted from v11.0's change to every target on ${fmt(a.lastRuleChangeOn)}. These are discretionary target changes, so no rule-mandated exemption applies.`,
@@ -309,6 +401,10 @@ export function amendmentState(today: Date): AmendmentState {
     adoptable: unmet.length === 0,
     blockedBy: binding?.label ?? null,
     unmet: unmet.map((g) => g.label),
+    // "In force" and "was allowed to be in force" are different questions, and after an
+    // override they have different answers. Keeping them as separate fields is what stops
+    // a caller collapsing the two and reporting the adoption as clean.
+    adoptedWithOverride: AMENDMENT_STATUS === "ratified" && unmet.some((g) => g.id !== "ratification"),
   }
 }
 
@@ -321,7 +417,7 @@ export function amendmentState(today: Date): AmendmentState {
 /** Governance grouping that ratification would add. FWRA and VWRA track the same FTSE
  *  All-World index through different instruments with different ISINs — never conflated
  *  for storage or cost basis, aggregated as one core sleeve for targets and bands,
- *  exactly as SEMI already folds into SMH. */
+ *  exactly as SMGB already folds into SMH. */
 export const V11_1_SLEEVE_ALIASES: Record<string, string> = { FWRA: "VWRA" }
 
 /** Tickers ratification would admit to the governed universe. */

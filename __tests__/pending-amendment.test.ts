@@ -10,7 +10,7 @@
 import { describe, it, expect } from "vitest"
 import {
   ATLAS_SPEC_V11_1, V11_1_AMENDMENT, V11_1_TARGET_DELTAS, AMENDMENT_STATUS,
-  amendmentState, amendmentAdditionsInForce,
+  RATIFICATION_OVERRIDE, amendmentState, amendmentAdditionsInForce,
 } from "@/lib/pending-amendment"
 import { ATLAS_SPEC } from "@/lib/portfolio-spec"
 import { instrumentIdentity, economicSleeveTicker } from "@/lib/instrument-identity"
@@ -21,12 +21,12 @@ const on = (iso: string) => new Date(`${iso}T00:00:00Z`)
 const gate = (iso: string, id: string) => amendmentState(on(iso)).gates.find((g) => g.id === id)!
 
 describe("Article VI gates", () => {
-  it("is not adoptable on the day the evidence was filed", () => {
+  it("was not adoptable on the day the evidence was filed", () => {
     const s = amendmentState(on(V11_1_AMENDMENT.evidenceFiledOn))
     expect(s.adoptable).toBe(false)
-    // Band consistency is the one gate now satisfied; the two clocks and the owner's
-    // ratification are not, and no combination of the three can be inferred from the others.
-    expect(s.unmet).toEqual(["30-day cooling-off", "90-day redesign moratorium", "Owner ratification"])
+    // Ratification is recorded, so the only gates outstanding are the two clocks. They are
+    // reported as they actually stand — never back-dated to make the adoption look clean.
+    expect(s.unmet).toEqual(["30-day cooling-off", "90-day redesign moratorium"])
   })
 
   it("names the LAST-clearing gate as the binding constraint, not the first-listed one", () => {
@@ -36,7 +36,6 @@ describe("Article VI gates", () => {
     const s = amendmentState(on(V11_1_AMENDMENT.evidenceFiledOn))
     expect(s.blockedBy).toBe("90-day redesign moratorium")
     expect(s.unmet).toContain("30-day cooling-off")
-    expect(s.unmet).toContain("Owner ratification")
   })
 
   it("clears the cooling-off exactly 30 days after the written evidence, not before", () => {
@@ -57,10 +56,22 @@ describe("Article VI gates", () => {
     expect(gate("2026-11-15", "moratorium").met).toBe(true)
   })
 
-  it("still refuses adoption once both clocks have run, because ratification is the owner's", () => {
+  it("does not let a documented trigger unlock the 90-day limb", () => {
+    // Article VI grants the trigger escape only to the once-per-calendar-year redesign
+    // limb. Reading it into the 90-day sentence would manufacture a route the constitution
+    // does not give, which is precisely the failure this file exists to prevent.
+    expect(V11_1_AMENDMENT.documentedTrigger).toBeNull()
+    const src = amendmentState(on("2026-09-18"))
+    expect(src.gates.find((g) => g.id === "moratorium")!.met).toBe(false)
+  })
+
+  it("reads as fully clear only once both clocks have actually run", () => {
     const s = amendmentState(on("2027-06-01"))
-    expect(s.gates.find((g) => g.id === "ratification")!.met).toBe(false)
-    expect(s.adoptable).toBe(false)
+    expect(s.gates.find((g) => g.id === "ratification")!.met).toBe(true)
+    expect(s.adoptable).toBe(true)
+    // And by then the override flag falls away on its own — it marks "in force before the
+    // rules allowed it", not a permanent mark against the amendment.
+    expect(s.adoptedWithOverride).toBe(false)
   })
 
   it("reports band consistency as met, now the two clipped bands fit their hard floors", () => {
@@ -74,20 +85,33 @@ describe("Article VI gates", () => {
   })
 })
 
-describe("the proposal does not govern", () => {
-  it("is still a draft", () => {
-    expect(AMENDMENT_STATUS).toBe("draft")
-    expect(V11_1_AMENDMENT.ratifiedOn).toBeNull()
-    expect(amendmentAdditionsInForce()).toBe(false)
+describe("the amendment governs, by override", () => {
+  it("is ratified, and says so alongside how", () => {
+    expect(AMENDMENT_STATUS).toBe("ratified")
+    expect(V11_1_AMENDMENT.ratifiedOn).toBe(RATIFICATION_OVERRIDE.ratifiedOn)
+    expect(amendmentAdditionsInForce()).toBe(true)
+    // The single most important assertion in this file: the app must never present an
+    // override as compliance. If this ever flips to true without Article VI actually
+    // having been satisfied, the governance record has become a fiction.
+    expect(RATIFICATION_OVERRIDE.compliantRouteAvailable).toBe(false)
+    expect(RATIFICATION_OVERRIDE.articleOverridden).toBe("VI")
+    expect(amendmentState(on(RATIFICATION_OVERRIDE.ratifiedOn)).adoptedWithOverride).toBe(true)
   })
 
-  it("leaves every live target at its v11.0 value", () => {
+  it("moved every live target to its v11.1 value", () => {
     for (const d of V11_1_TARGET_DELTAS) {
-      if (d.fromTicker === null) continue
-      expect(ATLAS_SPEC.funds.find((f) => f.ticker === d.fromTicker)?.target).toBe(d.from)
+      const liveTicker = d.ticker === "FWRA" ? "VWRA" : d.ticker
+      expect(ATLAS_SPEC.funds.find((f) => f.ticker === liveTicker)?.target, d.sleeve).toBe(d.to)
     }
-    // MMLP is retired BY the proposal and must therefore still be governed today.
-    expect(ATLAS_SPEC.funds.some((f) => f.ticker === "MMLP")).toBe(true)
+  })
+
+  it("retires MMLP to a 0% target WITHOUT removing it from the governed set", () => {
+    // Deleting the row would classify a residual holding as legacy, and that branch of
+    // computeNextBestMove returns early with no destination — freezing contributions
+    // entirely. Retired must never mean unroutable. See scripts/check-routing.ts.
+    const mmlp = ATLAS_SPEC.funds.find((f) => f.ticker === "MMLP")
+    expect(mmlp).toBeDefined()
+    expect(mmlp!.target).toBe(0)
     expect(isInScope("MMLP")).toBe(true)
   })
 
@@ -129,7 +153,7 @@ describe("the proposal does not govern", () => {
   })
 })
 
-describe("identity is recognised now; governance waits", () => {
+describe("instruments admitted on ratification", () => {
   it("resolves FWRA and DBMF from their ISINs", () => {
     expect(instrumentIdentity({ symbol: "FWRA", isin: "IE000716YHJ7", exchange: "LSE" }).ticker).toBe("FWRA")
     expect(instrumentIdentity({ symbol: "DBMF", isin: "LU2951555585", exchange: "LSE" }).ticker).toBe("DBMF")
@@ -153,16 +177,33 @@ describe("identity is recognised now; governance waits", () => {
     expect(FUND_GEO_WEIGHTS.FWRA).toEqual(FUND_GEO_WEIGHTS.VWRA)
   })
 
-  it("keeps both OUT of the governed universe until ratification", () => {
-    expect(isInScope("FWRA")).toBe(false)
-    expect(isInScope("DBMF")).toBe(false)
+  it("brings both into the governed universe", () => {
+    expect(isInScope("FWRA")).toBe(true)
+    expect(isInScope("DBMF")).toBe(true)
   })
 
-  it("does not fold FWRA into the VWRA core sleeve yet", () => {
-    // Aggregating the two is a v11.1 RULE (Art. III), unlike SEMI→SMH which is the same
-    // fund on another venue. Applying it early would route contributions on unratified numbers.
-    expect(economicSleeveTicker("FWRA")).toBe("FWRA")
-    expect(economicSleeveTicker("SEMI")).toBe("SMH")
+  it("folds FWRA into the VWRA core sleeve, keyed on the HELD line", () => {
+    // Art. III: one sleeve, two instruments. Keying on VWRA rather than FWRA is deliberate —
+    // the live holding is VWRA, and re-keying would have orphaned it. New money reaches FWRA
+    // through the accumulation pair instead.
+    expect(economicSleeveTicker("FWRA")).toBe("VWRA")
+    expect(economicSleeveTicker("SMGB")).toBe("SMH")
+    expect(ATLAS_SPEC.funds.some((f) => f.ticker === "VWRA")).toBe(true)
+    expect(ATLAS_SPEC.funds.some((f) => f.ticker === "FWRA")).toBe(false)
+  })
+
+  it("never aliases SEMI into the SMH sleeve — it is a different fund", () => {
+    // Confirmed against the broker's instrument master: LSE "SEMI" is the iShares MSCI
+    // Global Semiconductors UCITS ETF, and an ISIN lookup on VanEck's IE00BMC38736 returns
+    // SMH / SMGB / SMHV / SMHUN, never SEMI. The alias that used to sit here would have
+    // folded an unrelated iShares position into the governed sleeve and counted it toward
+    // the Article VII combined tech ceiling.
+    expect(economicSleeveTicker("SEMI")).toBe("SEMI")
+    expect(isInScope("SEMI")).toBe(false)
+  })
+
+  it("folds the LSE trend line DBMG into DBMF — same ISIN, different venue", () => {
+    expect(economicSleeveTicker("DBMG")).toBe("DBMF")
   })
 
   it("keeps DBMF and DBMFE distinct", () => {
