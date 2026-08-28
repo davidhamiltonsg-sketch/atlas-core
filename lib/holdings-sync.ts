@@ -17,6 +17,30 @@ import {
 // contract checks can import it db-free and assert it matches the constitution's caps.
 
 /**
+ * True for a duplicate-key failure on Holding's @@unique([userId, ticker]).
+ *
+ * Holding DOES carry that constraint (prisma/schema.prisma). Three call sites here used to
+ * claim it did not, and relied on a find-first immediately before create to stay safe. That
+ * is a check-then-act race, not a guard: when the twice-daily sync-holdings cron and a page
+ * render both look for the same missing row, both see nothing, both insert, and the loser
+ * threw a 500 out of the render — which is what took the home page down (digest 655063161).
+ *
+ * The loser's insert failing is the correct outcome; crashing on it is not. The row it wanted
+ * now exists, seeded identically by the winner, so the work is done and the failure is a no-op.
+ *
+ * Matched on both shapes because Prisma's libSQL adapter does not reliably normalise this to
+ * P2002 — in production it surfaced as a raw DriverAdapterError carrying the SQLite text.
+ */
+export function isDuplicateHoldingError(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false
+  if ((err as { code?: unknown }).code === "P2002") return true
+  const own = err instanceof Error ? err.message : ""
+  const causeMessage = (err as { cause?: { message?: unknown } }).cause?.message
+  const text = `${own} ${typeof causeMessage === "string" ? causeMessage : ""}`
+  return text.includes("UNIQUE constraint failed") && text.includes("Holding.userId")
+}
+
+/**
  * Make sure every Atlas Core governed ticker exists as a holding for a user (creating any gaps
  * at 0 units), and keep each existing row's PRESENTATION (name, colour) in sync with the seed —
  * so a rebrand of the fund palette self-heals rows seeded under the old colours. Rule numbers
@@ -29,8 +53,8 @@ export async function ensureCoreHoldings(userId: string): Promise<number> {
 
   let created = 0
   for (const ticker of CORE_TICKERS) {
-    // No unique constraint on (userId, ticker) — find-first immediately before create keeps
-    // concurrent callers (cron + page load) from minting duplicate Holding rows.
+    // Fast path: the common case is fully provisioned and in sync, so it must cost one read
+    // and zero writes. The create below handles the case where a concurrent caller wins.
     const existing = await db.holding.findFirst({ where: { userId, ticker } })
     const d = CORE_DEFAULTS[ticker] ?? { name: ticker, targetPct: 0, hardCapPct: null, toleranceBand: 2.5, color: "#64748b" }
     if (existing) {
@@ -39,9 +63,16 @@ export async function ensureCoreHoldings(userId: string): Promise<number> {
       }
       continue
     }
-    const h = await db.holding.create({ data: { userId, ticker, ...d } })
-    await upsertSnapshotToday(h.id, { units: 0, price: 0, value: 0 })
-    created++
+    try {
+      const h = await db.holding.create({ data: { userId, ticker, ...d } })
+      await upsertSnapshotToday(h.id, { units: 0, price: 0, value: 0 })
+      created++
+    } catch (err) {
+      if (!isDuplicateHoldingError(err)) throw err
+      // A concurrent caller created it from the same CORE_DEFAULTS seed. Deliberately no
+      // snapshot write: the winner may already have synced real units, and a zero snapshot
+      // here would overwrite them.
+    }
   }
   // Former governed rows remain visible for sale/cost-basis history but must not
   // receive new contributions under the current constitution.
@@ -85,13 +116,19 @@ export async function ensureSbrPresentation(userId: string): Promise<void> {
       }
       continue
     }
-    const h = await db.holding.create({
-      data: {
-        userId, ticker: f.ticker, name: f.name, targetPct: f.target,
-        hardCapPct: f.hardCap ?? null, toleranceBand: band, color: f.color,
-      },
-    })
-    await upsertSnapshotToday(h.id, { units: 0, price: 0, value: 0 })
+    try {
+      const h = await db.holding.create({
+        data: {
+          userId, ticker: f.ticker, name: f.name, targetPct: f.target,
+          hardCapPct: f.hardCap ?? null, toleranceBand: band, color: f.color,
+        },
+      })
+      await upsertSnapshotToday(h.id, { units: 0, price: 0, value: 0 })
+    } catch (err) {
+      if (!isDuplicateHoldingError(err)) throw err
+      // As in ensureCoreHoldings: the winner seeded the same row, and writing a zero
+      // snapshot now could clobber units it has already synced.
+    }
   }
 
   // Retire redundant rows seeded under an OLD SBR mix (e.g. EQQQ 25% / SEMI 15%): a dead
@@ -292,13 +329,20 @@ export async function syncHoldingFromTrades(userId: string, ticker: string, fxRa
   const trades = await db.trade.findMany({ where: { userId, ticker: sym }, orderBy: { date: "asc" } })
   const netUnits = Math.max(0, trades.reduce((s, t) => s + (t.type === "BUY" ? t.units : -t.units), 0))
 
-  // No unique constraint on (userId, ticker) — find-first immediately before create.
   let holding = await db.holding.findFirst({ where: { userId, ticker: sym } })
   if (!holding) {
     if (netUnits <= 0) return
-    holding = await db.holding.create({
-      data: { userId, ticker: sym, name: sym, targetPct: 0, hardCapPct: null, toleranceBand: 2.5, color: "#64748b" },
-    })
+    try {
+      holding = await db.holding.create({
+        data: { userId, ticker: sym, name: sym, targetPct: 0, hardCapPct: null, toleranceBand: 2.5, color: "#64748b" },
+      })
+    } catch (err) {
+      if (!isDuplicateHoldingError(err)) throw err
+      // Lost the create race. Re-read rather than bail: the snapshot rebuild below is the
+      // point of this function, and it needs the row the winner just made.
+      holding = await db.holding.findFirst({ where: { userId, ticker: sym } })
+      if (!holding) throw err
+    }
   }
 
   const latest = await db.snapshot.findFirst({ where: { holdingId: holding.id }, orderBy: { date: "desc" } })
