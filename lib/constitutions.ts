@@ -75,6 +75,10 @@ const CONSTITUTION_BY_EMAIL: Record<string, ConstitutionId> = {
   "davidhamiltonsg@gmail.com": "atlas-core",
 }
 
+// The addresses above, for tooling that has to reject an unregistered one rather than let it
+// fall through to the atlas-core default in constitutionIdForEmail (see scripts/admin-reset.ts).
+export const REGISTERED_CONSTITUTION_EMAILS = Object.keys(CONSTITUTION_BY_EMAIL)
+
 // Accounts allowed to view every portfolio, not just their own. Atlas Core stays their
 // home portfolio; the topbar switcher lets them read SBR without owning it.
 const CROSS_VIEW_EMAILS = new Set(["admin@atlas.local", "davidhamiltonsg@gmail.com"])
