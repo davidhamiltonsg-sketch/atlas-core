@@ -17,8 +17,8 @@ import { money, convert } from "@/lib/money"
 import { AutoRefresh } from "@/components/auto-refresh"
 import { DriftNotifications } from "@/components/drift-notifications"
 import { applyEconomicSleeves } from "@/lib/next-best-move"
-import { economicSleeveTicker, type SleeveScope } from "@/lib/instrument-identity"
-import { judgeAtlasSleeves, type SleeveVerdict } from "@/lib/atlas-sleeves"
+import { economicSleeveTicker, BITCOIN_VEHICLES, type SleeveScope } from "@/lib/instrument-identity"
+import { judgeAtlasSleeves, sleeveMandateTicker, type SleeveVerdict } from "@/lib/atlas-sleeves"
 import { isDivergentVehicle } from "@/lib/ratified/divergence"
 import { findDuplicateGroups, findSharedIdentityWarnings, foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { activePortfolioContext } from "@/lib/active-portfolio"
@@ -216,7 +216,14 @@ export default async function Portfolio() {
   const sleeveGroups = constitutionFunds.map((f) => ({
     key: f.ticker,
     target: f.target,
-    label: f.ticker === "BTC" ? "Bitcoin sleeve" : `${f.ticker} sleeve`,
+    // Label by the INSTRUMENT, not the sleeve key. "SMHLN sleeve" is a header no owner can
+    // read: SMHLN is an internal sleeve identifier and the fund they hold is called SMH. The
+    // bitcoin test goes through BITCOIN_VEHICLES rather than a literal because the two books
+    // key that sleeve differently — Atlas on IBIT, SBR on BTC — so a `=== "BTC"` check stopped
+    // firing for Atlas at v1.2 and the header read "IBIT sleeve".
+    label: BITCOIN_VEHICLES.has(f.ticker)
+      ? "Bitcoin sleeve"
+      : `${isSbr ? f.ticker : sleeveMandateTicker(f.ticker)} sleeve`,
     members: holdings.filter((h) => h.sleeveKey === f.ticker),
   })).filter((g) => g.members.length > 0)
   const legacyRows = holdings.filter((h) => h.isLegacy)
@@ -224,16 +231,21 @@ export default async function Portfolio() {
   // One display slot per sleeve (donut, bars, drift summary) — combined weight vs the
   // constitutional target, generalizing the previous BTC+IBIT-only merge.
   const displaySlots = [
+    // Always aggregated, even for a one-row sleeve. The short-circuit this replaces returned
+    // the row untouched, so the slot showed that row's REDISTRIBUTED target — 8.6 for a sleeve
+    // whose constitutional target is 8 — and the donut, the bars and the drift summary all
+    // reported a book measuring itself against itself, which can never show drift.
     ...sleeveGroups.map((g) => {
-      if (g.members.length === 1) return g.members[0]
-      const head = g.members.find((h) => h.ticker === g.key) ?? g.members[0]
+      const head = g.members.find((h) => h.ticker === sleeveMandateTicker(g.key)) ?? g.members[0]
       const actualPct = g.members.reduce((s, h) => s + h.actualPct, 0)
       const drift = hasBalance ? actualPct - g.target : 0
       const withinBand = !hasBalance || Math.abs(drift) <= head.toleranceBand
       const isHard = g.members.some((h) => h.isHard)
       return {
         ...head,
-        name: g.label,
+        // A single-member sleeve keeps the fund's own name — "MMLP sleeve" tells the owner less
+        // than the fund does. Only a genuinely combined sleeve needs the collective label.
+        name: g.members.length > 1 ? g.label : head.name,
         value: g.members.reduce((s, h) => s + h.value, 0),
         actualPct,
         targetPct: g.target,
@@ -558,6 +570,8 @@ export default async function Portfolio() {
                 unrealisedSgd: h.unrealisedSgd,
                 unrealisedPct: h.unrealisedPct,
                 legacy: h.isLegacy,
+                provisional: h.provisional,
+                contributionEligible: h.contributionEligible,
                 canRemove: h.isLegacy && canCorrect,
               })),
             }))}
@@ -581,6 +595,8 @@ export default async function Portfolio() {
               unrealisedSgd: h.unrealisedSgd,
               unrealisedPct: h.unrealisedPct,
               legacy: h.isLegacy,
+              provisional: h.provisional,
+              contributionEligible: h.contributionEligible,
               canRemove: h.isLegacy && canCorrect,
             }))}
           />

@@ -428,7 +428,10 @@ export default async function CompliancePage() {
             const overdue = d.phase === "red"
             const fmt = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
             return (
-          <section className="rule-register amendment-pending">
+          // Anchored: the provisional chip on every affected /portfolio row links here, so a
+          // reader who meets the disclosure on a position lands on the article that explains it
+          // rather than on the top of a long page.
+          <section id="vehicle-divergence" className="rule-register amendment-pending scroll-mt-4">
             <header>
               <div>
                 <p>{overdue ? "RED DEFECT — CONTRIBUTIONS PAUSED" : "SECTION 5.6 — VEHICLE DIVERGENCE"}</p>
