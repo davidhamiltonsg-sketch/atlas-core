@@ -27,6 +27,18 @@ export interface HoldingRowData {
   unrealisedPct?: number | null
   /** Valued holding outside the governed universe — no target, no drift advice. */
   legacy?: boolean
+  /**
+   * §5.6: this line STANDS IN for the mandated vehicle, so its verdict is reached through a
+   * documented mapping rather than measured on the mandate itself. Disclosure, not a defect —
+   * the position is compliant, the reading of it is provisional.
+   */
+  provisional?: boolean
+  /**
+   * §5.6: may this sleeve receive new money right now? While the divergence is open only the
+   * sleeves whose held vehicle matches the mandate are eligible, and once the decision is
+   * overdue nothing is.
+   */
+  contributionEligible?: boolean
   /** Owner-only correction: zero out an erroneous non-governed row (append-only). */
   canRemove?: boolean
 }
@@ -99,6 +111,15 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
       <div className="flex items-center gap-2">
         <div className="h-2.5 w-2.5 rounded-full shrink-0 ring-2 ring-offset-1 ring-offset-card" style={{ backgroundColor: h.color, boxShadow: `0 0 8px ${h.color}60` }} />
         <span className="text-xs font-extrabold tracking-tight">{h.ticker}</span>
+        {h.provisional && (
+          <a
+            href="/compliance#vehicle-divergence"
+            title="§5.6 — this line stands in for the mandated vehicle, so its verdict is reached through a documented mapping"
+            className="shrink-0 rounded px-1 py-px text-[9px] font-bold uppercase tracking-wider border border-violet-500/30 bg-violet-500/10 text-violet-500 hover:bg-violet-500/20 transition-colors"
+          >
+            §5.6
+          </a>
+        )}
       </div>
 
       <span className="text-xs text-muted-foreground truncate">{h.name}</span>
@@ -336,14 +357,28 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
             : "bg-warning/[0.08] text-warning border border-warning/20"
         }`}>
           <span className="font-bold mr-1">{h.isHard ? "Action required:" : "Suggested:"}</span>
-          {h.isHard
-            ? h.drift > 0
-              ? `Overweight at ${h.actualPct.toFixed(1)}% vs ${h.targetPct.toFixed(1)}% target. Stop buying this fund and consider selling a small amount to bring it back to ${h.targetPct.toFixed(1)}%.`
-              : `Underweight at ${h.actualPct.toFixed(1)}% vs ${h.targetPct.toFixed(1)}% target. Redirect all contributions to ${h.ticker} until restored above ${Math.max(0, h.targetPct - 2).toFixed(1)}%.`
-            : h.drift > 0
-              ? `Overweight at ${h.actualPct.toFixed(1)}% vs ${h.targetPct.toFixed(1)}% target. Pause accumulation for 1–3 months and redirect freed capital to underweight positions.`
-              : `Underweight at ${h.actualPct.toFixed(1)}% vs ${h.targetPct.toFixed(1)}% target. Redirect contributions for next 3 months until restored to within tolerance band.`
-          }
+          {(() => {
+            const under = `Underweight at ${h.actualPct.toFixed(1)}% vs ${h.targetPct.toFixed(1)}% target.`
+            const over = `Overweight at ${h.actualPct.toFixed(1)}% vs ${h.targetPct.toFixed(1)}% target.`
+            // §5.6 restricts new money to the sleeves whose held vehicle matches the mandate,
+            // and pauses it entirely once the decision is overdue. An underweight row in an
+            // ineligible sleeve must NOT be told to receive contributions: buying more of a
+            // vehicle you may be about to migrate away from is the exact thing the article
+            // exists to stop, and the app's own routing engine already refuses to send money
+            // there. Printing the instruction anyway would put the ledger and the engine in
+            // open disagreement on the same screen.
+            if (h.drift <= 0 && h.contributionEligible === false) {
+              return `${under} Contributions to this sleeve are restricted under §5.6 while the mandated and held books differ, so the gap is not closed by buying. It resolves when the vehicle decision is made — see the §5.6 panel on /compliance.`
+            }
+            if (h.isHard) {
+              return h.drift > 0
+                ? `${over} Stop buying this fund and consider selling a small amount to bring it back to ${h.targetPct.toFixed(1)}%.`
+                : `${under} Redirect all contributions to ${h.ticker} until restored above ${Math.max(0, h.targetPct - 2).toFixed(1)}%.`
+            }
+            return h.drift > 0
+              ? `${over} Pause accumulation for 1–3 months and redirect freed capital to underweight positions.`
+              : `${under} Redirect contributions for next 3 months until restored to within tolerance band.`
+          })()}
         </div>
       )}
 

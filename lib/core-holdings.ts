@@ -5,7 +5,8 @@
 // lib/portfolio-spec.ts — this file only adds the presentation (name, colour). So the seed
 // that populates production caps can never drift from the spec / engine / doc.
 
-import { ATLAS_SPEC } from "@/lib/portfolio-spec"
+import { ATLAS_SPEC, atlasStoredHardCapPct, atlasStoredToleranceBand } from "@/lib/portfolio-spec"
+import { sleeveMandateTicker } from "@/lib/atlas-sleeves"
 
 export interface CoreHoldingDefault {
   name: string
@@ -40,14 +41,22 @@ const PRESENTATION: Record<string, { name: string; color: string }> = {
 }
 
 export const CORE_DEFAULTS: Record<string, CoreHoldingDefault> = Object.fromEntries(
-  ATLAS_SPEC.funds.map((f) => [
-    f.ticker,
-    {
-      name: PRESENTATION[f.ticker]?.name ?? f.ticker,
+  ATLAS_SPEC.funds.map((f) => {
+    // Keyed by the INSTRUMENT the broker reports, carrying the SLEEVE's rule numbers.
+    //
+    // SMHLN is a sleeve; SMH is the instrument. Keying this by f.ticker seeded a row that
+    // instrumentIdentity can never produce, so no sync path could write into it — and because
+    // PRESENTATION has no SMHLN entry, that row also came out named "SMHLN" in default slate
+    // grey while every other surface drew the sleeve in fuchsia.
+    const ticker = sleeveMandateTicker(f.ticker)
+    return [ticker, {
+      name: PRESENTATION[ticker]?.name ?? f.ticker,
       targetPct: f.target,
-      hardCapPct: f.hardCap,
-      toleranceBand: f.band,
-      color: PRESENTATION[f.ticker]?.color ?? "#64748b",
-    },
-  ]),
+      // Stored baselines, not live verdicts: IBIT's cap is re-resolved against the halving
+      // cycle at every render, and the stored ± is the tighter side of an asymmetric band.
+      hardCapPct: atlasStoredHardCapPct(f),
+      toleranceBand: atlasStoredToleranceBand(f),
+      color: PRESENTATION[ticker]?.color ?? "#64748b",
+    }]
+  }),
 )

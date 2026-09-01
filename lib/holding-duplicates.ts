@@ -90,7 +90,7 @@ export function findSharedIdentityWarnings(holdings: DuplicateHoldingLike[]): st
   for (const [key, rows] of byKey) {
     const tickers = [...new Set(rows.map((r) => norm(r.ticker)))]
     if (tickers.length < 2) continue // same-ticker duplicates are handled by findDuplicateGroups
-    const sleeves = new Set(tickers.map((t) => economicSleeveTicker(t)))
+    const sleeves = new Set(tickers.map((t) => economicSleeveTicker(t, "atlas-core")))
     if (sleeves.size === 1) continue // alternate lines of one governed sleeve — by design
     warnings.push(`${tickers.join(" & ")} share the same instrument identity (${key}) — review.`)
   }

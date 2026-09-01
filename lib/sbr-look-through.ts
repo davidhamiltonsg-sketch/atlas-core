@@ -21,7 +21,7 @@ export const SBR_WEIGHTS_AS_OF = FUND_WEIGHTS_AS_OF
 function sbrSleeveTicker(ticker: string): string {
   const raw = ticker.trim().toUpperCase()
   const stripped = raw === "SMH.L" ? "SMH" : raw
-  return economicSleeveTicker(stripped)
+  return economicSleeveTicker(stripped, "silicon-brick-road")
 }
 export const SBR_TECHNOLOGY_LIMIT = 50
 export const SBR_TECHNOLOGY_WATCH = 45

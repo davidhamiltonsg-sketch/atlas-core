@@ -10,7 +10,7 @@ import { activePortfolioContext } from "@/lib/active-portfolio"
 import { governanceRules } from "@/lib/governance-rules"
 import { DRAWDOWN_TIERS, drawdownTier } from "@/lib/drawdown-protocol"
 import { thesisHealthChecklists } from "@/lib/thesis-health"
-import { economicSleeveTicker } from "@/lib/instrument-identity"
+import { economicSleeveTicker, type SleeveScope } from "@/lib/instrument-identity"
 import { ThresholdGauge, type ThresholdGaugeRow } from "@/components/governance/threshold-gauge"
 import { GovernanceComplianceDashboard } from "@/components/dashboard/governance-compliance-dashboard"
 import { blendedGrowthRates, projectPortfolio } from "@/lib/forecast"
@@ -29,8 +29,7 @@ import { computeSbrLookThrough } from "@/lib/sbr-look-through"
 import { evaluateSbrGovernance } from "@/lib/sbr-governance"
 import type { SbrPosition } from "@/lib/sbr-engine"
 import { recordConstitutionVersionIfNew, detectUnversionedDrift, getConstitutionVersionHistory } from "@/lib/constitution-version"
-import { redesignBudget, REDESIGN_LEDGER } from "@/lib/redesign-budget"
-import { V11_1_AMENDMENT, V11_1_TARGET_DELTAS, V11_1_MEASURED_EFFECT, V11_1_LOOK_THROUGH, V11_1_TREND_EXIT_CRITERIA, V11_1_NOT_AN_EXIT_TRIGGER, V11_1_OUTSTANDING, RATIFICATION_OVERRIDE, amendmentState, amendmentDate } from "@/lib/pending-amendment"
+import { divergenceState, DIVERGENCES } from "@/lib/ratified/divergence"
 
 const CONE_DRAWDOWN_DEFAULT = 0.20
 const alignToIndicator: Record<Align, "compliant" | "caution" | "critical"> = { ok: "compliant", watch: "caution", breach: "critical" }
@@ -73,12 +72,15 @@ export default async function CompliancePage() {
     where: { userId: active.owner.id },
     include: { snapshots: { orderBy: { date: "desc" }, take: 1 } }
   })
+  // Sleeve names are constitution-specific from v1.2 (Atlas keys bitcoin on IBIT, SBR on BTC),
+  // so this page resolves in whichever book it is rendering.
+  const scope: SleeveScope = sbr ? "silicon-brick-road" : "atlas-core"
   const totalValue = holdings.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0)
   const allocMap: Record<string, number> = {}
   if (totalValue > 0) for (const h of holdings) {
     const v = h.snapshots[0]?.value ?? 0
     if (v > 0) {
-      const key = economicSleeveTicker(h.ticker)
+      const key = economicSleeveTicker(h.ticker, scope)
       allocMap[key] = (allocMap[key] ?? 0) + (v / totalValue) * 100
     }
   }
@@ -86,7 +88,7 @@ export default async function CompliancePage() {
   // Bitcoin's hard cap is cycle-aware (Article II halving overlay: 10 post-halving bull,
   // 6 bear, 8 normal). Building the gauges and the architecture table off the static spec
   // value made this page display a cap the engine was not enforcing.
-  const resolvedFunds = sbr ? c.funds : withDynamicBitcoinCap(c.funds)
+  const resolvedFunds = sbr ? c.funds : withDynamicBitcoinCap(c.funds, scope)
 
   const gaugeRows: ThresholdGaugeRow[] = resolvedFunds.map(f => ({
     ticker: f.ticker,
@@ -158,7 +160,7 @@ export default async function CompliancePage() {
         ticker: h.ticker, actualPct: totalValue > 0 ? (value / totalValue) * 100 : 0,
         targetPct: h.targetPct, toleranceBand: h.toleranceBand ?? 2.5,
       }
-    }))
+    }), scope)
     const refreshedLt = await refreshedLookThroughData()
     const lookThrough = computeLookThrough(positions, new Date(), refreshedLt.updatedAt, refreshedLt.weights)
     // Supply the US-situs values so Article VII's estate checks materialise here too —
@@ -404,168 +406,84 @@ export default async function CompliancePage() {
                 <span>Annual Review checklist, runnable ad-hoc.</span>
               </div>
             </header>
-            <div>{thesisHealthChecklists().map((cl) => <section key={cl.ticker}><h3 className="rule-subhead">{cl.position}</h3><p className="rule-note">{cl.standard}</p><div className="rule-grid">{cl.items.map((item, i) => <article key={item.id}><span>{cl.ticker}.{i + 1}</span><p className="rule-question">{item.question}</p>{item.measured && <dl><div><dt>App-measured</dt><dd>{item.measured}</dd></div></dl>}</article>)}</div></section>)}</div>
+            <div>{thesisHealthChecklists().map((cl) => <section key={cl.id}><h3 className="rule-subhead">{cl.position}</h3><p className="rule-note">{cl.standard}</p><div className="rule-grid">{cl.items.map((item, i) => <article key={item.id}><span>{cl.id}.{i + 1}</span><p className="rule-question">{item.question}</p>{item.measured && <dl><div><dt>App-measured</dt><dd>{item.measured}</dd></div></dl>}</article>)}</div></section>)}</div>
             <p className="rule-note">The app pre-fills what it can measure; the owner answers and logs the outcome. Re-underwrite, not just re-price (Article VI).</p>
           </section>
           </> })()}
           <section className="review-rhythm">{[["Monthly", "Reconcile", "Holdings, executions, cash, dividends, fees, FX and residual cash bank."], ["Quarterly", "Look underneath", "Refresh official sources and review bands, overlap and classification."], ["Annually", "Check the destination", "Review purpose, liquidity, instruments, beneficiaries, tax and legal changes."]].map(([when, title, text]) => <article key={when}><span>{when}</span><h2>{title}</h2><p>{text}</p></article>)}</section>
 
           {!sbr && (() => {
-            // Article VI in the present tense. v11.1 is IN FORCE, adopted by owner override
-            // with two preconditions unmet — so this panel's job flipped from "not yet
-            // governing" to "governing, and here is exactly how it got here". The gates are
-            // evaluated against the request time so the page can never claim a clock has run
-            // when it has not, and adoptedWithOverride is rendered before anything else.
-            const a = amendmentState(new Date())
+            // §5.6 in the present tense. v1.2 mandates a five-vehicle book; the account holds
+            // stand-ins for three of those sleeves. That gap is a dated, EXPIRING state with
+            // its own restrictions, and this panel is where a person can see it — evaluated
+            // against the request time, so the page can never claim a clock has run when it
+            // has not.
+            //
+            // This replaces the v11.1 amendment panel. That panel recorded how v11.1 came to
+            // be adopted early, by owner override of Article VI. v1.2 is a standalone
+            // ratification with no amendment history to carry forward, so the record moves to
+            // docs/superseded.md rather than being deleted — losing the account of a waived
+            // rule is the one thing a governance system must never do.
+            const d = divergenceState()
+            const overdue = d.phase === "red"
+            const fmt = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
             return (
-          <section className="rule-register amendment-pending">
+          // Anchored: the provisional chip on every affected /portfolio row links here, so a
+          // reader who meets the disclosure on a position lands on the article that explains it
+          // rather than on the top of a long page.
+          <section id="vehicle-divergence" className="rule-register amendment-pending scroll-mt-4">
             <header>
               <div>
-                <p>{a.adoptedWithOverride ? "ADOPTED — ARTICLE VI OVERRIDDEN" : "PENDING AMENDMENT"}</p>
-                <h2>{a.adoptedWithOverride ? `Constitution v${a.version} governs. It was adopted early, by override.` : `Constitution v${a.version} is filed. It governs nothing.`}</h2>
-                <span>{V11_1_AMENDMENT.title}. Evidence filed {amendmentDate(V11_1_AMENDMENT.evidenceFiledOn)}{a.adoptedWithOverride ? `, adopted ${amendmentDate(RATIFICATION_OVERRIDE.ratifiedOn)} on owner instruction with ${a.unmet.length} Article VI precondition${a.unmet.length === 1 ? "" : "s"} still unmet. It directs every live contribution, band and cap from that date.` : `. v${c.version} continues to direct every live contribution, band and cap until each Article VI precondition below is met and the owner ratifies.`}</span>
+                <p>{overdue ? "RED DEFECT — CONTRIBUTIONS PAUSED" : "SECTION 5.6 — VEHICLE DIVERGENCE"}</p>
+                <h2>{overdue
+                  ? "The §5.6 decision is overdue. All contributions are paused."
+                  : "The mandated book and the held book are not the same book."}</h2>
+                <span>{overdue
+                  ? `The decision was due ${fmt(d.deadline)} and has not been logged. §5.6 makes an overdue decision a Red defect: contributions stop until it is resolved — not narrowed, stopped.`
+                  : `A decision is due ${fmt(d.deadline)}${d.daysUntilDeadline > 0 ? ` — ${d.daysUntilDeadline} day${d.daysUntilDeadline === 1 ? "" : "s"} from now` : ", today"}. Until then new money reaches only the sleeves whose held vehicle matches the mandate, and every verdict reached through a mapping is provisional.`}</span>
               </div>
-              <Link href={V11_1_AMENDMENT.docPath} target="_blank"><Download />{a.adoptedWithOverride ? "Read the amendment" : "Read the draft"}</Link>
             </header>
 
             <div>
-            {a.adoptedWithOverride && (
               <p className="rule-note amendment-override">
-                <b>This was not a compliant adoption, and the app will not describe it as one.</b>{" "}
-                {RATIFICATION_OVERRIDE.note} No route through the constitution permitted it: the cooling-off&apos;s
-                only written exception is a legal or operational emergency making delay unsafe, and the 90-day limb
-                carries no documented-trigger escape at all — that language reaches only the once-per-calendar-year
-                redesign limb. The owner may set aside their own rules; what a governance system must never do is
-                lose the distinction between rules followed and rules waived.
+                <b>A verdict on a book you do not hold is an opinion, not a measurement.</b>{" "}
+                Three sleeves are judged through §5.6&apos;s vehicle mapping rather than on the
+                mandated instrument itself, so their verdicts are marked provisional wherever
+                they appear. The positions are not sold to force compliance — §5.6 records that
+                divergent positions stay held — and the resolution is the owner&apos;s to make:
+                migrate the book to §5.1, or amend §5.1 with evidence and reopen §11.
               </p>
-            )}
-            <div className="amendment-gates">
-              {a.gates.map((g) => (
-                <article key={g.id} data-met={g.met ? "yes" : "no"}>
-                  <span>{g.met ? "MET" : "NOT MET"}</span>
-                  <h4>{g.label}</h4>
-                  <p>{g.detail}</p>
-                </article>
-              ))}
-            </div>
 
-            <p className="rule-note">
-              {a.adoptedWithOverride
-                ? `Still unmet on their own terms: ${a.unmet.join(", ")}. The ${a.blockedBy} would have been the binding constraint — v11.0 changed every target on ${amendmentDate(V11_1_AMENDMENT.lastRuleChangeOn)}, and these are discretionary target changes, so no rule-mandated exemption reaches them. Those clocks are shown as they actually stand, not back-dated to fit the adoption.`
-                : a.adoptable
-                ? "Every precondition is satisfied. Adoption is a spec change under a version increment — it does not happen by this page."
-                : `Unmet: ${a.unmet.join(", ")}. The constraint that binds the adoption date is the ${a.blockedBy} — v11.0 changed every target on ${amendmentDate(V11_1_AMENDMENT.lastRuleChangeOn)}, and these are discretionary target changes, so no rule-mandated exemption reaches them.`}
-            </p>
-
-            {(() => {
-              // Article VI's rate limit, evaluated at request time. Shown beside the
-              // amendment record because the two answer different questions: that one is
-              // "how did this change get here", this one is "may another one happen yet".
-              const b = redesignBudget(new Date())
-              return (<>
-                <h3 className="rule-subhead">Redesign budget — {b.remaining} of {b.limit} remaining</h3>
-                <p className="rule-note">
-                  At most {b.limit} discretionary changes to a target weight, band or hard cap in any rolling {b.windowDays} days,
-                  and never two within {GOVERNANCE_PERIODS.redesignMoratoriumDays} days of each other.{" "}
-                  {b.redesignPermitted
-                    ? "A redesign is permitted now on both counts."
-                    : b.blockedBy === "rolling-year budget"
-                      ? `Budget exhausted — no further discretionary redesign until a slot ages out${b.nextSlotFreesOn ? ` on ${amendmentDate(b.nextSlotFreesOn)}` : ""}. This is a stop, not a wait: the 7-day ceiling governs waits and does not apply here.`
-                      : `Blocked by minimum spacing until ${b.nextPermittedOn ? amendmentDate(b.nextPermittedOn) : "—"}, seven days after the last change.`}
-                </p>
-                <div className="amendment-gates amendment-tests">
-                  {REDESIGN_LEDGER.map((e, i) => (
-                    <article key={`${e.version}-${i}`} data-met={e.consumesSlot ? "no" : "yes"}>
-                      <span>{e.consumesSlot ? "SLOT USED" : "NO SLOT"}</span>
-                      <h4>v{e.version} · {amendmentDate(e.on)}</h4>
-                      <p>{e.what}{e.exemption ? ` — ${e.exemption}` : ""}</p>
-                    </article>
-                  ))}
-                </div>
-              </>)
-            })()}
-
-            {V11_1_AMENDMENT.corrections.length > 0 && (<>
-              <h3 className="rule-subhead">Corrections to the filed draft</h3>
-              <p className="rule-note">Kept on the record rather than folded silently into the tables above — a repair that leaves no trace is one the next reader cannot audit.</p>
-              <ul className="amendment-open">
-                {V11_1_AMENDMENT.corrections.map((x) => <li key={x.on}><b>{amendmentDate(x.on)}</b> — {x.what}</li>)}
-              </ul>
-            </>)}
-
-            <h3 className="rule-subhead">Target weights adopted</h3>
-            <div className="amendment-table" role="region" aria-label="Proposed target weights, v11.0 against v11.1" tabIndex={0}>
-              <table>
-                <thead><tr><th scope="col">Sleeve</th><th scope="col">In force</th><th scope="col">Proposed</th><th scope="col">Δ</th><th scope="col">Reason</th></tr></thead>
-                <tbody>
-                  {V11_1_TARGET_DELTAS.map((d) => {
-                    const delta = Math.round((d.to - d.from) * 10) / 10
-                    return (
-                      <tr key={d.sleeve}>
-                        <th scope="row">{d.sleeve}</th>
-                        <td className="num">{d.from.toFixed(1)}</td>
-                        <td className="num">{d.to.toFixed(1)}</td>
-                        <td className="num" data-dir={delta > 0 ? "up" : delta < 0 ? "down" : "flat"}>{delta === 0 ? "—" : delta > 0 ? `+${delta.toFixed(1)}` : `\u2212${Math.abs(delta).toFixed(1)}`}</td>
-                        <td>{d.reason}</td>
+              <h3 className="rule-subhead">Mandated against held</h3>
+              <div className="amendment-deltas">
+                <table>
+                  <thead><tr><th scope="col">Sleeve</th><th scope="col">Mandated</th><th scope="col">Held</th><th scope="col">USD</th><th scope="col">Status</th></tr></thead>
+                  <tbody>
+                    {DIVERGENCES.map((x) => (
+                      <tr key={x.sleeve}>
+                        <th scope="row">{x.sleeve}</th>
+                        <td>{x.mandated}</td>
+                        <td>{x.held ?? "nothing held"}</td>
+                        <td>{x.valueUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}</td>
+                        <td>{x.status === "compliant" ? "Compliant" : x.status === "unfunded" ? "Unfunded" : x.status === "divergent_5_4" ? "Divergent — §5.4 breach" : "Divergent"}</td>
                       </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
-            <h3 className="rule-subhead">Measured effect</h3>
-            <p className="rule-note">378 weekly observations on synchronized closes, May 2019 – Aug 2026. Expected return is house view and is never estimated from this sample. This amendment buys risk reduction with expected return; it is not a free improvement.</p>
-            <div className="amendment-table" role="region" aria-label="Measured effect of the v11.1 amendment against the version it superseded" tabIndex={0}>
-              <table>
-                <thead><tr><th scope="col">Measure</th><th scope="col">v{V11_1_AMENDMENT.supersedes}</th><th scope="col">v{a.version}</th><th scope="col">Change</th></tr></thead>
-                <tbody>
-                  {V11_1_MEASURED_EFFECT.map((m) => (
-                    <tr key={m.measure}>
-                      <th scope="row">{m.measure}</th>
-                      <td className="num">{m.from}</td>
-                      <td className="num">{m.to}</td>
-                      <td className="num" data-dir={(m.betterIs === "higher") === (m.change > 0) ? "up" : "down"}>{m.change > 0 ? `+${m.change}` : `\u2212${Math.abs(m.change)}`}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+              <h3 className="rule-subhead">Where new money may go</h3>
+              <p className="rule-note">{overdue
+                ? "Nowhere. The pause is the consequence of the overdue decision, and it lifts when the decision is logged — not when the next contribution falls due."
+                : `Only ${d.contributionEligibleSleeves.join(" and ")}. Buying more of a vehicle you may be about to migrate away from is exactly what §5.6 exists to stop. The core already sits near the top of its soft band, so in practice most new money reaches the bitcoin sleeve until the divergence resolves. That is the document working as written, and it will look restrictive.`}</p>
 
-            <h3 className="rule-subhead">Projected look-through</h3>
-            <p className="rule-note">Diverting 10% into a non-equity sleeve dilutes every equity measure at once. All four governed measures fall, and all four already sit well inside their watch levels.</p>
-            <div className="amendment-table" role="region" aria-label="Projected look-through concentration" tabIndex={0}>
-              <table>
-                <thead><tr><th scope="col">Measure</th><th scope="col">v{V11_1_AMENDMENT.supersedes}</th><th scope="col">v{a.version}</th><th scope="col">Watch</th><th scope="col">Hard</th></tr></thead>
-                <tbody>
-                  {V11_1_LOOK_THROUGH.map((m) => (
-                    <tr key={m.measure}>
-                      <th scope="row">{m.measure}</th>
-                      <td className="num">{m.from.toFixed(2)}%</td>
-                      <td className="num" data-dir={m.to < m.from ? "up" : m.to > m.from ? "down" : "flat"}>{m.to.toFixed(2)}%</td>
-                      <td className="num">{m.watch}%</td>
-                      <td className="num">{m.hard}%</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <h3 className="rule-subhead">Article II.I — what would break the trend thesis</h3>
-            <p className="rule-note">The sleeve would be held for one measurable property: low correlation to the equity core, sustained through drawdowns. It would be sold only on a written finding that the property has failed — never on underperformance, which is expected and is the price of the insurance.</p>
-            <div className="amendment-gates amendment-tests">
-              {V11_1_TREND_EXIT_CRITERIA.map((x) => (
-                <article key={x.kind}>
-                  <span>EXIT TEST</span>
-                  <h4>{x.kind}</h4>
-                  <p>{x.test}</p>
-                </article>
-              ))}
-            </div>
-            <p className="rule-note"><b>Explicitly not an exit trigger.</b> {V11_1_NOT_AN_EXIT_TRIGGER}</p>
-
-            <h3 className="rule-subhead">Not resolved by this draft</h3>
-            <ul className="amendment-open">{V11_1_OUTSTANDING.map((o) => <li key={o}>{o}</li>)}</ul>
+              <h3 className="rule-subhead">The second bitcoin vehicle</h3>
+              <p className="rule-note">
+                §5.4 mandates IBIT and only IBIT. A second bitcoin trust is held alongside it and
+                counts toward the same sleeve, which is why the sleeve reads as funded while the
+                vehicle rule is breached. §5.6 leaves the resolution open — divest under §5.4, or
+                write the situs analysis that would justify keeping it. Neither happens by itself.
+              </p>
             </div>
           </section>
             )

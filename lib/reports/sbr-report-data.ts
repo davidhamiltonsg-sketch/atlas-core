@@ -82,7 +82,7 @@ export async function getSbrReportData(userId: string, period: ReportPeriod): Pr
       rangeHigh: fund?.rangeHigh ?? h.targetPct + h.toleranceBand,
       // Article II Bitcoin sleeve halving-cycle overlay — live-resolve BTC/IBIT/GBTC's cap so
       // this report's hard/soft status can never disagree with evaluateSbrGovernance.
-      hardCap: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : h.hardCapPct,
+      hardCap: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap("silicon-brick-road") : h.hardCapPct,
       floor: fund?.floor, latestPrice: h.snapshots[0]?.price ?? 0, hi52: 0,
     }
   })

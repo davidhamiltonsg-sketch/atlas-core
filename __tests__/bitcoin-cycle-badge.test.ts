@@ -37,8 +37,13 @@ describe("Bitcoin Cycle Badge", () => {
 
   describe("getBitcoinSleeveHardCap", () => {
     it("maps each phase to its constitution-defined cap", () => {
-      expect(getBitcoinSleeveHardCap(new Date("2025-05-19"))).toBe(10) // post-halving-bull
-      expect(getBitcoinSleeveHardCap(new Date("2026-05-19"))).toBe(8) // normal
+      // Per book, because v1.2 §5.3 raises Atlas's caps to 12/10/8 while SBR v10.6 keeps
+      // 10/8/6. A single shared table would have applied Atlas's looser ceiling to SBR —
+      // a governance failure that reads as no failure at all, since every check still passes.
+      expect(getBitcoinSleeveHardCap("atlas-core", new Date("2025-05-19"))).toBe(12) // post-halving-bull
+      expect(getBitcoinSleeveHardCap("atlas-core", new Date("2026-05-19"))).toBe(10) // normal
+      expect(getBitcoinSleeveHardCap("silicon-brick-road", new Date("2025-05-19"))).toBe(10)
+      expect(getBitcoinSleeveHardCap("silicon-brick-road", new Date("2026-05-19"))).toBe(8)
     })
   })
 

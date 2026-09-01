@@ -73,7 +73,7 @@ export function blendedGrowthRates(allocPct: Record<string, number>, riskFreeRat
       // sleeve's assumption. Without this IBIT (the Bitcoin accumulation vehicle) matches no
       // key, the whole sleeve is dropped, and the surviving weight is renormalised — which
       // silently DELETES Bitcoin's -10% conservative case and lifts the downside forecast.
-      const a = ASSET_EXPECTED_RETURNS[ticker] ?? ASSET_EXPECTED_RETURNS[economicSleeveTicker(ticker)]
+      const a = ASSET_EXPECTED_RETURNS[ticker] ?? ASSET_EXPECTED_RETURNS[economicSleeveTicker(ticker, "atlas-core")]
       if (!a) {
         excludedTickers.push(ticker)
         continue

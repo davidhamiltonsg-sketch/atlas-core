@@ -1,6 +1,7 @@
 import { ATLAS_CORE, SILICON_BRICK_ROAD } from "../lib/constitutions"
 import { decidePortfolio, type GovernedPosition } from "../lib/portfolio-engine-v2"
 import { planWholeSharePurchases } from "../lib/dca-cash-bank"
+import { executionCostReserveSgd } from "../lib/constants"
 import { ATLAS_SPEC, SBR_SPEC } from "../lib/portfolio-spec"
 import { computeSbrLookThrough } from "../lib/sbr-look-through"
 import { instrumentIdentity } from "../lib/instrument-identity"
@@ -10,6 +11,10 @@ function eq(label: string, got: unknown, expected: unknown) {
   if (JSON.stringify(got) !== JSON.stringify(expected)) {
     failures++; console.error(`  ✗ ${label}\n    expected ${JSON.stringify(expected)}\n    got      ${JSON.stringify(got)}`)
   } else console.log(`  ✓ ${label}`)
+}
+function ok(label: string, cond: boolean, detail = "") {
+  if (cond) console.log(`  ✓ ${label}`)
+  else { failures++; console.error(`  ✗ ${label}${detail ? `\n    ${detail}` : ""}`) }
 }
 function p(ticker: string, pct: number): GovernedPosition {
   return { ticker, name: ticker, color: "#fff", value: pct * 1000, actualPct: pct }
@@ -21,11 +26,19 @@ eq("Atlas target weights sum to 100", Math.round(ATLAS_SPEC.funds.reduce((s, f) 
 eq("SBR target weights sum to 100", SBR_SPEC.funds.reduce((s, f) => s + f.target, 0), 100)
 // v11.1: DBMF admitted; MMLP retained at a 0% target rather than deleted, so a residual
 // holding stays governed instead of being classified as an unroutable legacy item.
-eq("Atlas approved tickers", ATLAS_SPEC.funds.map(f => f.ticker), ["VWRA", "SMH", "VFEM", "BTC", "V", "DBMF", "MMLP"])
-eq("only the retired sleeve carries a 0% target", ATLAS_SPEC.funds.filter(f => f.target === 0).map(f => f.ticker), ["MMLP"])
+eq("Atlas approved tickers", ATLAS_SPEC.funds.map(f => f.ticker), ["VWRA", "SMHLN", "VFEA", "MMLP", "IBIT"])
+// v1.2 has no retired-at-zero row. v11.1 kept MMLP at target 0 so a residual holding would
+// not read as legacy; v1.2 RESTORES the sleeve to a 4% target, and the "held but not
+// mandated" problem it was solving is now §5.6's vehicle map instead.
+eq("no sleeve carries a 0% target", ATLAS_SPEC.funds.filter(f => f.target === 0).map(f => f.ticker), [])
 eq("SBR approved tickers", SBR_SPEC.funds.map(f => f.ticker), ["VWRA", "EQAC", "SMH", "BTC", "DBMFE", "A35"])
-eq("UCITS identities", ATLAS_SPEC.funds.filter(f => f.isin).map(f => f.isin), ["IE00BK5BQT80", "IE00BMC38736", "IE00B3VVMM84", "LU2951555585", "IE00BKPTXQ89"])
-eq("US-sited identities", ATLAS_SPEC.funds.filter(f => f.cusip).map(f => [f.ticker, f.cusip]), [["BTC", "46438F101"], ["V", "92826C839"]])
+// VFEA is IE00BK5BR733 — a DIFFERENT fund from the VFEM (IE00B3VVMM84) that v11 mandated.
+eq("UCITS identities", ATLAS_SPEC.funds.filter(f => f.isin).map(f => f.isin), ["IE00BK5BQT80", "IE00BMC38736", "IE00BK5BR733", "IE00BKPTXQ89"])
+// One US-listed vehicle remains in the mandated book, and A-ESTATE-1 holds even that to be
+// non-US-SITUS. Visa is gone entirely.
+eq("US-listed identities", ATLAS_SPEC.funds.filter(f => f.cusip).map(f => [f.ticker, f.cusip]), [["IBIT", "46438F101"]])
+eq("no mandated vehicle carries a standing US situs", ATLAS_SPEC.funds.filter(f => f.usSitus).map(f => f.ticker), [])
+eq("the contingent US-situs stack is IBIT alone", ATLAS_SPEC.funds.filter(f => f.usSitusIfRevoked).map(f => f.ticker), ["IBIT"])
 eq("SBR has no fixed value target", [SBR_SPEC.hasFixedTarget, SBR_SPEC.phases.map(p => p.key)], [false, ["GROWTH"]])
 
 let d = decidePortfolio(SILICON_BRICK_ROAD, [])
@@ -42,27 +55,49 @@ eq("SBR hard cap pauses EQAC and routes core", [d.move.severity, d.move.ticker, 
 d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 76), p("EQAC", 10), p("SMH", 4), p("BTC", 4), p("DBMFE", 6)])
 eq("SBR capped core cannot receive contribution", [d.move.severity, d.move.ticker, d.contribution.allocations.find(a => a.amount > 0)?.ticker], ["critical", "VWRA", "A35"])
 
+// VWO is deliberately absent from the expectation. Under v11 it was a legacy migration item;
+// under §5.6 it is the emerging-markets sleeve's held vehicle, and a vehicle the constitution
+// maps into a sleeve is never legacy. SMH_US is an unnormalised spelling that no identity
+// resolution reaches, so it stays outside the book.
 d = decidePortfolio(ATLAS_CORE, [p("VT", 40), p("QQQM", 30), p("VWO", 15), p("SMH_US", 10), p("BTC", 5)])
-eq("Atlas legacy holdings enter transition", [d.state, d.legacyTickers], ["transition", ["VT", "QQQM", "VWO", "SMH_US"]])
+eq("Atlas legacy holdings enter transition", [d.state, d.legacyTickers], ["transition", ["VT", "QQQM", "SMH_US"]])
 
-d = decidePortfolio(ATLAS_CORE, [p("VWRA", 57.4), p("SMH", 10), p("VFEM", 12), p("BTC", 5.6), p("V", 5), p("DBMF", 10)])
+d = decidePortfolio(ATLAS_CORE, [p("VWRA", 66), p("SMHLN", 8), p("VFEA", 14), p("MMLP", 4), p("IBIT", 8)])
 eq("Atlas target state remains contribution-first", [d.state, d.move.severity, d.move.ticker], ["invested", "none", "VWRA"])
 
-// A residual holding in the RETIRED sleeve must not freeze routing — the failure mode that
-// deleting MMLP from the spec would have produced. See scripts/check-routing.ts.
-d = decidePortfolio(ATLAS_CORE, [p("VWRA", 53.4), p("SMH", 10), p("VFEM", 12), p("BTC", 5.6), p("V", 5), p("DBMF", 10), p("MMLP", 4)])
-eq("a residual retired sleeve still yields a destination", [d.move.ticker !== null, d.move.ticker !== "MMLP"], [true, true])
+// A book held entirely through §5.6 stand-ins must still yield a destination — the failure
+// mode that classifying them as legacy would have produced. See scripts/check-routing.ts.
+d = decidePortfolio(ATLAS_CORE, [p("VWRA", 62), p("SMH.US", 8), p("VWO", 14), p("BTC", 5), p("IBIT", 3), p("MMLP", 8)])
+eq("a book of §5.6 stand-ins still yields a destination", [d.state, d.move.ticker !== null], ["invested", true])
 
-d = decidePortfolio(ATLAS_CORE, [p("VWRA", 47.4), p("SMH", 20), p("VFEM", 12), p("DBMF", 10), p("BTC", 5.6), p("V", 5)])
-eq("Atlas hard cap pauses SMH and routes core", [d.move.severity, d.move.ticker, d.contribution.allocations.find(a => a.amount > 0)?.ticker], ["critical", "SMH", "VWRA"])
+d = decidePortfolio(ATLAS_CORE, [p("VWRA", 56), p("SMHLN", 14), p("VFEA", 14), p("MMLP", 4), p("IBIT", 8)])
+eq("Atlas hard cap pauses the semiconductor sleeve and routes core", [d.move.severity, d.move.ticker, d.contribution.allocations.find(a => a.amount > 0)?.ticker], ["critical", "SMHLN", "VWRA"])
 
-// DBMF sits ON its 10% target so its own 5% floor is satisfied — otherwise the trend floor
-// would outrank SMH's and this would stop testing what it names.
-d = decidePortfolio(ATLAS_CORE, [p("VWRA", 61.4), p("SMH", 5), p("VFEM", 13), p("DBMF", 10), p("BTC", 5.6), p("V", 5)])
-eq("Atlas SMH floor takes contribution priority", [d.move.severity, d.move.ticker, d.contribution.allocations.find(a => a.amount > 0)?.ticker], ["high", "SMH", "SMH"])
+// The bitcoin sleeve below its 3% floor. It is one of only two sleeves §5.6 leaves eligible,
+// so unlike a divergent sleeve its floor CAN be repaired with new money.
+d = decidePortfolio(ATLAS_CORE, [p("VWRA", 71), p("SMHLN", 8), p("VFEA", 14), p("MMLP", 4), p("IBIT", 2)])
+eq("the bitcoin floor takes contribution priority", [d.move.severity, d.move.ticker, d.contribution.allocations.find(a => a.amount > 0)?.ticker], ["high", "IBIT", "IBIT"])
 
-const whole = planWholeSharePurchases(d.contribution, [{ ticker: "SMH", price: 100, fxToBank: 1.5, commission: 5 }], 120, 3000)
+const whole = planWholeSharePurchases(d.contribution, [{ ticker: "IBIT", price: 100, fxToBank: 1.5, commission: 5 }], 120, 3000)
 eq("whole-share bank reserves commission and carries remainder", [whole.instructions[0]?.units, whole.closingBank], [20, 115])
+
+// The execution-cost reserve must actually reduce the units when the leftover after buying
+// is smaller than the fees. Zeroing it — which is what app/next did — produces an instruction
+// the account cannot settle: the debit lands over budget by exactly the fees.
+{
+  const bank = 120, contribution = 4050, available = bank + contribution
+  const price = 96.9 // chosen so the unreserved plan leaves less than the reserve behind
+  const reserve = executionCostReserveSgd(available)
+  const unreserved = planWholeSharePurchases(d.contribution, [{ ticker: "IBIT", price, fxToBank: 1, commission: 0 }], bank, contribution)
+  const reserved = planWholeSharePurchases(d.contribution, [{ ticker: "IBIT", price, fxToBank: 1, commission: reserve }], bank, contribution)
+  ok("a zero reserve leaves less cash than the order costs to execute",
+    (unreserved.closingBank ?? 0) < reserve)
+  ok("the reserve buys one unit fewer rather than overdrawing",
+    (reserved.instructions[0]?.units ?? 0) === (unreserved.instructions[0]?.units ?? 0) - 1,
+    `unreserved ${unreserved.instructions[0]?.units} vs reserved ${reserved.instructions[0]?.units}`)
+  ok("the reserved plan's total debit fits inside the available cash",
+    (reserved.instructions[0]?.totalDebit ?? 0) <= available)
+}
 
 const tooSmall = planWholeSharePurchases(d.contribution, [{ ticker: "DBMFE", price: 1000, fxToBank: 1.5, commission: 5 }], 20, 100)
 eq("insufficient cash buys zero and carries all", [tooSmall.instructions.length, tooSmall.closingBank], [0, 120])

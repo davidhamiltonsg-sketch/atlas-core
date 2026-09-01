@@ -1,4 +1,5 @@
-import { ATLAS_SPEC } from "@/lib/portfolio-spec"
+import { ATLAS_SPEC, atlasStoredHardCapPct } from "@/lib/portfolio-spec"
+import { RATIFIED_ATLAS } from "@/lib/ratified/atlas-v1-2"
 import { GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
 
 /**
@@ -18,42 +19,49 @@ import { GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
  */
 
 // Target weights (whole-number percent of NAV)
-// Bitcoin sleeve = IBIT plus any temporary GBTC legacy exposure, combined at the spec target (v11: 5.6%).
-// This is an economic grouping only; instrument history and cost basis are never merged.
-// Derived from the single source (lib/portfolio-spec.ts) — SGOV is a buffer, not a target row.
+// The bitcoin sleeve is IBIT plus any other trust held against the same exposure — an
+// economic grouping only; instrument history and cost basis are never merged.
+// Derived from the single source (lib/portfolio-spec.ts), which reads them from the
+// ratified document. SGOV is a buffer, not a target row.
 export const TICKER_TARGETS: Record<string, number> = Object.fromEntries(
   ATLAS_SPEC.funds.filter((f) => f.ticker !== "SGOV").map((f) => [f.ticker, f.target]),
 )
 
-// Hard drift thresholds — whole-number percent. Position hard caps live in Art. II
-// (v11: VWRA 70%, SMH 18%, VFEM 18%, MMLP 8%, BTC cycle-aware, V 6%); drift bands in Art. VIII.
-// BTC has no lower hard trigger — underweight is soft-alert only (it's a held
-// conviction asset: accumulate on weakness toward target, never sold at a loss).
-// amberHigh?: if set, the amber/soft zone is (amberHigh, high]; healthy zone is (hardLow, amberHigh].
-// Derived from the single source (lib/portfolio-spec.ts). Key order (low, high, amberHigh) is
-// preserved so the JSON-compare contract checks stay byte-identical. SGOV (cap null) is excluded.
-export const HARD_THRESHOLDS: Record<string, { low?: number; high: number; amberHigh?: number }> =
+// Hard drift thresholds — whole-number percent. v1.2 §5.2 gives every sleeve BOTH a floor
+// and a ceiling, so `low` is no longer optional-by-sleeve the way v11's driftLow was: MMLP's
+// floor is 0.0, which is a real ratified floor rather than an absence.
+//
+// `amberHigh` is gone. It encoded v11's three-zone model (healthy / amber / hard); v1.2 gets
+// the same effect from the soft band, whose top IS the amber line — and unlike a single
+// amberHigh it can be asymmetric, which three of five sleeves are. Read fund.soft for the
+// zone boundaries; this map is the HARD band only.
+//
+// IBIT's `high` is the stored normal-phase baseline. Every verdict surface re-resolves it
+// against the live halving cycle (lib/bitcoin-cycle.ts); never render this value directly
+// for the bitcoin sleeve.
+export const HARD_THRESHOLDS: Record<string, { low?: number; high: number }> =
   Object.fromEntries(
     ATLAS_SPEC.funds.filter((f) => f.ticker !== "SGOV").map((f) => [
       f.ticker,
       {
-        ...(f.driftLow !== undefined ? { low: f.driftLow } : {}),
-        high: f.hardCap as number,
-        ...(f.amberHigh !== undefined ? { amberHigh: f.amberHigh } : {}),
+        ...(f.hardFloor !== null ? { low: f.hardFloor } : {}),
+        high: atlasStoredHardCapPct(f) as number,
       },
     ]),
   )
 
-// ─── POSITION PROFILE (display band, classification and colour per sleeve) ────
-// Consumed with TICKER_TARGETS + HARD_THRESHOLDS by the compliance threshold gauge, so
-// the displayed bands can never disagree with the numbers the engine enforces.
-export const POSITION_PROFILE: Record<string, { band: number; classification: string; color: string }> = {
-  VWRA: { band: 5, classification: "Global Market Core",         color: "#7c3aed" },
-  SMH:  { band: 3, classification: "Semiconductor Satellite",    color: "#c026d3" },
-  VFEM: { band: 3, classification: "Emerging Markets Tilt",      color: "#8b5cf6" },
-  MMLP: { band: 1.5, classification: "Energy Infrastructure",    color: "#0d9488" },
-  BTC:  { band: 1.5, classification: "Bitcoin — IBIT",           color: "#f59e0b" },
-  V:    { band: 1, classification: "Visa — Single-Stock Exception", color: "#db2777" },
+// ─── SLEEVE PROFILE (classification and colour per sleeve) ───────────────────
+// Presentation only. v11's POSITION_PROFILE also carried a `band` number that was a THIRD,
+// hand-maintained copy of the drift band — it had drifted to VWRA 5 / SMH 3 / VFEM 3 against
+// a spec saying 2.4 / 2 / 3, and the compliance gauge rendered the wrong one. The band now
+// comes from ATLAS_SPEC.funds[].soft, which is read from the ratified document, so there is
+// nothing left here to disagree with it.
+export const POSITION_PROFILE: Record<string, { classification: string; color: string }> = {
+  VWRA:  { classification: "Global Market Core",             color: "#7c3aed" },
+  SMHLN: { classification: "Semiconductor Satellite",        color: "#c026d3" },
+  VFEA:  { classification: "Emerging Markets Tilt",          color: "#8b5cf6" },
+  MMLP:  { classification: "Midstream Energy Infrastructure", color: "#0d9488" },
+  IBIT:  { classification: "Bitcoin — IBIT",                 color: "#f59e0b" },
 }
 
 // ─── §4.3 — COMBINED GROWTH-SATELLITE CONCENTRATION RULE ─────────────────────
@@ -72,88 +80,80 @@ export const COMBINED_TECH_RULE = {
   },
 } as const
 
-// ─── Bitcoin sleeve constants (Art. VIII) ────────────────────────────────────
-// BTC and IBIT are ONE economic exposure (Bitcoin). BTC is in run-off (held, not bought);
-// IBIT is the accumulation vehicle. New Bitcoin money always flows to IBIT.
-// Sleeve target derives from the spec (v11: 5.6%); the hard cap lives in HARD_THRESHOLDS.
-export const BITCOIN_TICKERS = ["BTC", "IBIT"] as const
-export const BITCOIN_SLEEVE_TARGET_PCT = ATLAS_SPEC.funds.find((f) => f.ticker === "BTC")!.target
-export const BITCOIN_RUNOFF_TICKER     = "BTC"   // transitioning out like-for-like
-export const BITCOIN_ACCUMULATION_TICKER = "IBIT" // accumulation vehicle
-
-// v11.1 Art. III — the core migrates by ACCUMULATION, never by sale. FWRA and VWRA track
-// the same FTSE All-World index through different instruments (IE000716YHJ7 vs
-// IE00BK5BQT80) at 0.15% vs 0.22%. New contributions route to FWRA; the held VWRA line is
-// NOT legacy and is never sold to force the switch — liquidating it would realise a
-// capital-gains event that the fee saving does not come close to justifying. The core
-// migrates over years, at no tax cost.
-export const CORE_RUNOFF_TICKER       = "VWRA"  // held indefinitely, closed to new buys
-export const CORE_ACCUMULATION_TICKER = "FWRA"  // receives all new core money
+// ─── Bitcoin sleeve (§5.3–§5.4) ──────────────────────────────────────────────
+//
+// §5.4 mandates IBIT and ONLY IBIT. The account also holds a second bitcoin trust, which
+// trades under the ticker BTC — the name the v11 book used for the bitcoin SLEEVE, so it
+// bound by coincidence rather than by rule. GBTC is the older Grayscale line.
+//
+// All of them are ONE economic exposure. The two Grayscale lines are in run-off: they are
+// held, never bought, and §5.6 records that divergent positions are not sold to force
+// compliance — the resolution path is `divest_per_5_4_or_written_situs_analysis`, which is a
+// decision the owner makes, not one the app takes.
+export const BITCOIN_ACCUMULATION_TICKER = "IBIT"
+/** Held, closed to new buys. Both lines count toward the sleeve's weight. */
+export const BITCOIN_RUNOFF_TICKERS = ["BTC", "GBTC"] as const
+export const BITCOIN_TICKERS = [BITCOIN_ACCUMULATION_TICKER, ...BITCOIN_RUNOFF_TICKERS] as const
+export const BITCOIN_SLEEVE_TARGET_PCT = ATLAS_SPEC.funds.find((f) => f.ticker === "IBIT")!.target
 
 /**
- * Sleeves that migrate by accumulation. The run-off row is held and closed to buys; the
- * accumulation row receives new money. Both count toward the one sleeve's weight, so the
- * target, band and caps are unaffected by which line the units happen to sit in.
+ * Sleeves that migrate by accumulation: the run-off rows hold in place while the mandated
+ * line accumulates toward the remainder of the sleeve target.
+ *
+ * v1.2 has exactly one. The v11.1 core pair (VWRA running off into FWRA) is GONE — v1.2 §5.1
+ * mandates VWRA itself and never mentions FWRA, so there is no core migration to model. The
+ * VWRA row is the mandated vehicle, not a run-off line.
  */
-export const ACCUMULATION_PAIRS: ReadonlyArray<{ runoff: string; accumulate: string }> = [
-  { runoff: BITCOIN_RUNOFF_TICKER, accumulate: BITCOIN_ACCUMULATION_TICKER },
-  { runoff: CORE_RUNOFF_TICKER, accumulate: CORE_ACCUMULATION_TICKER },
-]
+export const ACCUMULATION_PAIRS: ReadonlyArray<{ runoff: string; accumulate: string }> =
+  BITCOIN_RUNOFF_TICKERS.map((runoff) => ({ runoff, accumulate: BITCOIN_ACCUMULATION_TICKER }))
+
+// The sleeve model — which rows make up a sleeve and what target each carries — moved to
+// lib/atlas-sleeves.ts. It was three separate mechanisms here (bitcoin pairs, governed-line
+// aliases, and nothing at all for §5.6's stand-ins), each resolving the sleeve's row BY NAME,
+// which is precisely what breaks when a sleeve's key is not any instrument's ticker.
+//
+// Re-exported so the ~10 existing call sites do not churn. This file keeps the DATA
+// (ACCUMULATION_PAIRS above, which answers buyability) and delegates the FUNCTION.
+export { applyEconomicSleeves, applyBitcoinSleeve, sleeveMandateTicker, judgeAtlasSleeves } from "@/lib/atlas-sleeves"
+export type { SleeveVerdict } from "@/lib/atlas-sleeves"
 
 /**
- * Apply the Bitcoin-sleeve transition model (combined sleeve target from the spec): BTC's
- * effective target = its current weight (zero buy/sell pressure); IBIT's = the remainder.
- * This routes new Bitcoin money to IBIT while BTC naturally runs off.
- * Only transforms when both are present; otherwise returns positions unchanged.
+ * What a single monthly contribution costs to execute, in SGD, over and above the units.
+ *
+ * Two components, both real and both previously modelled as ZERO in app/next: the broker's
+ * per-order commission, and the cost of converting SGD into the instrument's trading currency.
+ *
+ * These are ESTIMATES, and they are set to err HIGH on purpose. The direction of error is not
+ * symmetric: reserving too little produces a buy instruction the account cannot settle — the
+ * debit lands over budget by exactly the fees, and the shortfall silently comes out of the
+ * next month's contribution. Reserving too much simply carries a few dollars forward in the
+ * DCA bank, which is what the bank is for.
+ *
+ * Basis: IBKR Singapore's published tiers put a single LSE or NASDAQ order in the low single
+ * digits of SGD at this contribution size, and an IDEALPRO conversion at a small percentage of
+ * value against a fixed minimum. Neither is confirmed against a live statement, so this is a
+ * planning input, not a quoted rate — refresh it from an actual trade confirmation at the next
+ * Quarterly Review, and treat any figure below it as the thing to investigate.
  */
-export function applyBitcoinSleeve<T extends { ticker: string; actualPct: number; targetPct: number }>(
-  positions: T[]
-): T[] {
-  const btc  = positions.find((p) => p.ticker === BITCOIN_RUNOFF_TICKER)
-  const ibit = positions.find((p) => p.ticker === BITCOIN_ACCUMULATION_TICKER)
-  if (!btc || !ibit) return positions
-  return positions.map((p) => {
-    if (p.ticker === BITCOIN_RUNOFF_TICKER)     return { ...p, targetPct: p.actualPct }
-    if (p.ticker === BITCOIN_ACCUMULATION_TICKER) return { ...p, targetPct: Math.max(0, BITCOIN_SLEEVE_TARGET_PCT - btc.actualPct) }
-    return p
-  })
-}
+export const EXECUTION_COST_RESERVE = {
+  /** Broker commission for one order, SGD. */
+  commissionSgd: 8,
+  /** FX conversion cost as a fraction of the converted amount, plus its own floor. */
+  fxSpreadFraction: 0.0005,
+  fxMinimumSgd: 4,
+} as const
 
-/**
- * Generalized economic-sleeve transition model (identity over ticker):
- *  — Bitcoin sleeve: BTC runs off, IBIT accumulates toward the combined 5% target
- *    (applyBitcoinSleeve above; GBTC remains a genuine legacy instrument).
- *  — Governed-line aliases (EQQQ→EQAC, SEMI→SMH): the alias row is the SAME
- *    instrument (same ISIN) on another exchange line. It holds in place
- *    (effective target = its current weight, no buy/sell pressure) while the
- *    governed line accumulates toward the REMAINDER of the sleeve target — so
- *    the sleeve's combined weight is what gets judged against the constitution.
- * Storage, cost basis and history always retain the original instrument rows.
- */
-export function applyEconomicSleeves<T extends { ticker: string; actualPct: number; targetPct: number }>(
-  positions: T[]
-): T[] {
-  let out = applyBitcoinSleeve(positions)
-  for (const [alias, governedTicker] of Object.entries(GOVERNED_LINE_ALIASES)) {
-    const aliasActual = out.filter((p) => p.ticker === alias).reduce((s, p) => s + p.actualPct, 0)
-    if (aliasActual <= 0 || !out.some((p) => p.ticker === governedTicker)) continue
-    // The governed line's remainder is derived from the CONSTITUTIONAL target (spec), not
-    // the row's current targetPct — so the transform is idempotent: pages can bake the
-    // effective target into engine inputs and the engines can safely apply it again.
-    const sleeveTarget = TICKER_TARGETS[governedTicker]
-    out = out.map((p) =>
-      p.ticker === alias ? { ...p, targetPct: p.actualPct }
-      : p.ticker === governedTicker && sleeveTarget !== undefined ? { ...p, targetPct: Math.max(0, sleeveTarget - aliasActual) }
-      : p
-    )
-  }
-  return out
+/** The SGD to hold back from a contribution before counting whole units. */
+export function executionCostReserveSgd(orderValueSgd: number): number {
+  const fx = Math.max(EXECUTION_COST_RESERVE.fxMinimumSgd, orderValueSgd * EXECUTION_COST_RESERVE.fxSpreadFraction)
+  return EXECUTION_COST_RESERVE.commissionSgd + fx
 }
 
 export const DCA_PARAMS = {
-  monthlyContribution:  3000,
-  annualJanuaryBoost:  20000,
-  currency:            'USD', // Art. III: USD 3,000 per month + USD 20,000 January lump sum (reporting is SGD)
+  // §7, read from the ratified document via ATLAS_SPEC rather than restated here.
+  monthlyContribution:  ATLAS_SPEC.monthlyContribution,
+  annualJanuaryBoost:   ATLAS_SPEC.annualJanuaryBoost,
+  currency:            'USD', // §7: USD 3,000 monthly + a USD 20,000 January lump. Reporting is SGD.
   brokerageAccount:    'IBKR Singapore',
   horizonYear:         2045,
 } as const
@@ -168,10 +168,13 @@ export const OPERATING_ASSUMPTIONS = {
   retirementCurrency: "SGD",
   // Emergency cash held OUTSIDE this portfolio — Atlas holds no internal cash sleeve (Art. V).
   emergencyReserveMonths: 6,
-  // v11 Art. V/X.5: a fixed SGD floor for the external reserve — deliberately flat rather
-  // than scaled to contribution size or portfolio value; re-verified at every Quarterly
-  // Review. Falling below it is itself an Amber-state trigger, independent of income.
-  externalReserveSgdMinimum: 10_000,
+  // §10: the external reserve floor. v1.2 raises it from v11's flat SGD 10,000 and makes it
+  // a MAXIMUM of two tests — "max(SGD 25000, 3 months documented household opex)" — so the
+  // stored number is a floor under a floor, not the whole rule. The opex limb needs a figure
+  // the app does not hold; until it does, this is the binding constraint and the rule text is
+  // carried alongside it so the gap is visible rather than implied.
+  externalReserveSgdMinimum: RATIFIED_ATLAS.governance.externalReserveFloorSgd,
+  externalReserveRule: "max(SGD 25,000, 3 months documented household opex), held outside Atlas",
   // The nonresident-alien US estate-tax exemption is a fixed USD 60k in aggregate — above it,
   // the ENTIRE US-sited estate is taxable, not just the excess. v10.7 amendment: the watch/
   // review thresholds sit below the exemption itself (75%/90%) so a review is triggered and
@@ -183,12 +186,17 @@ export const OPERATING_ASSUMPTIONS = {
   usNonresidentAlienExemptionUsd: 60_000,  // Article VII: the fixed exemption itself, unabridged
   usEstateTaxTriggerUsd:    45_000,   // Article VII: warn — 75% of the exemption
   ucitsMandatoryTriggerUsd: 54_000,   // Article VII: mandatory review — 90% of the exemption
-  // v11 Art. VII/X.2: unlike the legacy migration exposure (which resolves to zero as
-  // VT/VWO/QQQM/GBTC are sold), the Bitcoin sleeve and Visa are PERMANENTLY US-sited —
-  // no UCITS wrapper exists for either exposure. Their combined target weight converts
-  // the $45k/$54k value triggers into total-portfolio-value equivalents below, built as
-  // live thresholds rather than an annual-review footnote. Derived, never hand-edited.
-  permanentUsSitusWeightPct: ATLAS_SPEC.funds.filter((f) => f.usSitus).reduce((s, f) => s + f.target, 0), // 10.6
+  // §11 / A-ESTATE-1: ZERO under v1.2's standing reading. Every mandated vehicle is Irish
+  // UCITS except IBIT, and A-ESTATE-1 holds IBIT to be non-US-situs — a Delaware statutory
+  // grantor trust whose sole asset is bitcoin, so situs follows the underlying, and bitcoin is
+  // not stock of a domestic corporation under IRC §2104(a).
+  //
+  // That is OWNER POLICY, not IRS guidance and not a filed 706-NA position, which is why the
+  // contingent weight below exists as its own number. Revoking A-ESTATE-1 puts the whole IBIT
+  // sleeve back on the US-sited stack the same day.
+  permanentUsSitusWeightPct: ATLAS_SPEC.funds.filter((f) => f.usSitus).reduce((s, f) => s + f.target, 0),
+  /** The US-sited weight if A-ESTATE-1 is revoked — IBIT's full 8% target. */
+  contingentUsSitusWeightPct: ATLAS_SPEC.funds.filter((f) => f.usSitusIfRevoked).reduce((s, f) => s + f.target, 0),
   broker: "IBKR Singapore",
   // Single-broker exposure is accepted; revisit a second custodian on a regulatory change,
   // sanctions/capital-control risk, or once the balance is a material single-point risk.
@@ -198,12 +206,28 @@ export const OPERATING_ASSUMPTIONS = {
   overridePolicy: "overrides only at the annual January review or a documented emergency — logged with reason",
 } as const
 
-// Total-portfolio-value equivalents of the Article VII estate-tax triggers at the target's
-// permanent US-situs weight (v11 X.2): watch ≈ $424,528, mandatory review ≈ $509,434.
-// The live compliance check still measures ACTUAL US-sited value (governance-status.ts) —
-// these portfolio-level lines exist for forward planning and cockpit alerts.
-export const US_SITUS_PORTFOLIO_TRIGGERS = {
-  watchPortfolioValueUsd: Math.round(OPERATING_ASSUMPTIONS.usEstateTaxTriggerUsd / (OPERATING_ASSUMPTIONS.permanentUsSitusWeightPct / 100)),
-  reviewPortfolioValueUsd: Math.round(OPERATING_ASSUMPTIONS.ucitsMandatoryTriggerUsd / (OPERATING_ASSUMPTIONS.permanentUsSitusWeightPct / 100)),
-} as const
+// Total-portfolio-value equivalents of the §11 estate-tax triggers: the portfolio value at
+// which the US-sited slice would reach USD 45,000 (watch) and USD 54,000 (mandatory review).
+//
+// Under v1.2's STANDING reading the US-sited weight is zero, so there is no such portfolio
+// value — the honest answer is "not applicable", and a naive division would produce Infinity
+// and render as a number. The CONTINGENT figures answer the question that actually matters
+// while A-ESTATE-1 stands: if the assumption were withdrawn tomorrow, at what portfolio value
+// would each trigger already have been passed?
+//
+// The live compliance check still measures ACTUAL US-sited value (lib/governance-status.ts);
+// these portfolio-level lines are for forward planning and cockpit alerts.
+function portfolioValueAtTrigger(triggerUsd: number, weightPct: number): number | null {
+  return weightPct > 0 ? Math.round(triggerUsd / (weightPct / 100)) : null
+}
 
+export const US_SITUS_PORTFOLIO_TRIGGERS = {
+  /** null while A-ESTATE-1 stands: no portfolio value reaches the trigger at zero weight. */
+  watchPortfolioValueUsd: portfolioValueAtTrigger(OPERATING_ASSUMPTIONS.usEstateTaxTriggerUsd, OPERATING_ASSUMPTIONS.permanentUsSitusWeightPct),
+  reviewPortfolioValueUsd: portfolioValueAtTrigger(OPERATING_ASSUMPTIONS.ucitsMandatoryTriggerUsd, OPERATING_ASSUMPTIONS.permanentUsSitusWeightPct),
+  /** If A-ESTATE-1 were revoked. The document states these directly (§11: 562,000 / 675,000);
+   *  computing them here and asserting agreement in the contract check is stronger than
+   *  copying them, because it proves the app's arithmetic matches the document's. */
+  ifRevokedWatchPortfolioValueUsd: portfolioValueAtTrigger(OPERATING_ASSUMPTIONS.usEstateTaxTriggerUsd, OPERATING_ASSUMPTIONS.contingentUsSitusWeightPct),
+  ifRevokedReviewPortfolioValueUsd: portfolioValueAtTrigger(OPERATING_ASSUMPTIONS.ucitsMandatoryTriggerUsd, OPERATING_ASSUMPTIONS.contingentUsSitusWeightPct),
+} as const
