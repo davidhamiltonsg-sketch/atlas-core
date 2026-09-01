@@ -35,7 +35,7 @@ export function getPhaseCaps(phaseKey: string) {
 // destination-selection silently use a stale cap even though the breach check used the live
 // one. Patch at the entry point, not inside a helper, so a future entry point can't repeat it.
 export function withLiveBitcoinCap(positions: SbrPosition[]): SbrPosition[] {
-  return positions.map((p) => (isBitcoinSleeveTicker(p.ticker) ? { ...p, hardCap: getBitcoinSleeveHardCap() } : p))
+  return positions.map((p) => (isBitcoinSleeveTicker(p.ticker) ? { ...p, hardCap: getBitcoinSleeveHardCap("silicon-brick-road") } : p))
 }
 
 function route(positions: SbrPosition[], totalValue: number, c: Constitution, opts: SbrEngineOpts = {}): SbrBranch {

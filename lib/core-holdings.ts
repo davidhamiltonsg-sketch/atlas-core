@@ -5,7 +5,7 @@
 // lib/portfolio-spec.ts — this file only adds the presentation (name, colour). So the seed
 // that populates production caps can never drift from the spec / engine / doc.
 
-import { ATLAS_SPEC } from "@/lib/portfolio-spec"
+import { ATLAS_SPEC, atlasStoredHardCapPct, atlasStoredToleranceBand } from "@/lib/portfolio-spec"
 
 export interface CoreHoldingDefault {
   name: string
@@ -45,8 +45,10 @@ export const CORE_DEFAULTS: Record<string, CoreHoldingDefault> = Object.fromEntr
     {
       name: PRESENTATION[f.ticker]?.name ?? f.ticker,
       targetPct: f.target,
-      hardCapPct: f.hardCap,
-      toleranceBand: f.band,
+      // Stored baselines, not live verdicts: IBIT's cap is re-resolved against the halving
+      // cycle at every render, and the stored ± is the tighter side of an asymmetric band.
+      hardCapPct: atlasStoredHardCapPct(f),
+      toleranceBand: atlasStoredToleranceBand(f),
       color: PRESENTATION[f.ticker]?.color ?? "#64748b",
     },
   ]),

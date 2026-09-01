@@ -74,7 +74,7 @@ async function getPortfolioData(userId: string, governedTickers: string[]) {
   // Combined weight per economic sleeve — hard thresholds judge THIS, not a single line.
   const sleeveActual: Record<string, number> = {}
   for (const h of holdings) {
-    const key = economicSleeveTicker(h.ticker)
+    const key = economicSleeveTicker(h.ticker, "atlas-core")
     sleeveActual[key] = (sleeveActual[key] ?? 0) + (hasBalance ? ((h.snapshots[0]?.value ?? 0) / totalValue) * 100 : 0)
   }
 
@@ -82,7 +82,7 @@ async function getPortfolioData(userId: string, governedTickers: string[]) {
       const latest = h.snapshots[0]
       const value = latest?.value ?? 0
       const actualPct = hasBalance ? (value / totalValue) * 100 : 0
-      const sleeveKey = economicSleeveTicker(h.ticker)
+      const sleeveKey = economicSleeveTicker(h.ticker, "atlas-core")
       const isGovernedExposure = governedSet.has(sleeveKey)
       // Genuine legacy: a valued holding OUTSIDE the governed universe (different
       // instrument). Stays in NAV/allocation but gets no target-drift advice.
@@ -95,7 +95,7 @@ async function getPortfolioData(userId: string, governedTickers: string[]) {
       // rows are governed via their derived targets, mirroring the BTC/IBIT precedent.
       const judged = sleeveActual[sleeveKey] ?? actualPct
       // Article II Bitcoin sleeve halving-cycle overlay — live-resolve BTC/IBIT/GBTC's cap.
-      const liveHardCapPct = isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : h.hardCapPct
+      const liveHardCapPct = isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap("atlas-core") : h.hardCapPct
       // Inclusive (>=/<=) — matches evaluateGovernance/evaluateFundLimits (see app/page.tsx).
       const overCap = hasBalance && !isLegacy && liveHardCapPct !== null && judged >= liveHardCapPct
       const ht = h.ticker === sleeveKey ? HARD_THRESHOLDS[h.ticker] : undefined

@@ -74,12 +74,31 @@ export async function ensureCoreHoldings(userId: string): Promise<number> {
       // here would overwrite them.
     }
   }
-  // Former governed rows remain visible for sale/cost-basis history but must not
-  // receive new contributions under the current constitution.
-  await db.holding.updateMany({
-    where: { userId, ticker: { notIn: [...CORE_TICKERS, "IBIT"] }, instrumentStatus: "ACTIVE" },
-    data: { targetPct: 0, hardCapPct: null, instrumentStatus: "LEGACY" },
+  // Former governed rows must not receive new contributions under the current constitution.
+  //
+  // TWO conditions, not one. The v11 version demoted every ACTIVE row outside CORE_TICKERS to
+  // LEGACY regardless of whether it held anything — so a real, funded position could be
+  // relabelled a migration remnant by a single edit to a ticker list, and the legacy branch of
+  // computeNextBestMove then returns with no contribution destination at all. ensureSbrPresentation
+  // in this same file already gets this right; this is the same check, applied to Atlas.
+  //
+  // A VALUED row keeps its ACTIVE status and only loses its rule numbers: it stays in NAV,
+  // stays visible at original cost basis, and simply stops being a contribution target. Only a
+  // dead row — no units and no value — is demoted to LEGACY.
+  const demotable = await db.holding.findMany({
+    where: { userId, ticker: { notIn: [...CORE_TICKERS] }, instrumentStatus: "ACTIVE" },
+    include: { snapshots: { orderBy: { date: "desc" }, take: 1 } },
   })
+  for (const h of demotable) {
+    const latest = h.snapshots[0]
+    const dead = !latest || ((latest.units ?? 0) === 0 && (latest.value ?? 0) === 0)
+    await db.holding.update({
+      where: { id: h.id },
+      data: dead
+        ? { targetPct: 0, hardCapPct: null, instrumentStatus: "LEGACY" }
+        : { targetPct: 0, hardCapPct: null },
+    })
+  }
   return created
 }
 

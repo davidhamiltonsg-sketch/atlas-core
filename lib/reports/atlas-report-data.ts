@@ -86,12 +86,12 @@ export async function getAtlasReportData(userId: string, period: ReportPeriod): 
   // that phantom then feeds driftAlerts and deducts 25 points from portfolio health.
   const sleeveActualPct = new Map<string, number>()
   for (const p of sleeved) {
-    const key = economicSleeveTicker(p.ticker)
+    const key = economicSleeveTicker(p.ticker, "atlas-core")
     sleeveActualPct.set(key, (sleeveActualPct.get(key) ?? 0) + p.actualPct)
   }
 
   const positions: AtlasReportPosition[] = sleeved.map((p) => {
-    const sleeveKey = economicSleeveTicker(p.ticker)
+    const sleeveKey = economicSleeveTicker(p.ticker, "atlas-core")
     // Only the sleeve's canonical row carries the thresholds; alias/vehicle rows are counted
     // in the sleeve total above and must not be judged a second time on their own.
     const ht = p.ticker === sleeveKey ? HARD_THRESHOLDS[p.ticker] : undefined

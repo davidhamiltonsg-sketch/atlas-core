@@ -241,7 +241,7 @@ export async function correctPositions(
     })
     // A zeroed row outside the governed universe closes (drops out of display); governed
     // rows stay ACTIVE as the target architecture even at zero.
-    if (c.units === 0 && !governedSet.has(economicSleeveTicker(holding.ticker))) {
+    if (c.units === 0 && !governedSet.has(economicSleeveTicker(holding.ticker, "atlas-core"))) {
       await db.holding.update({ where: { id: holding.id }, data: { instrumentStatus: "CLOSED" } })
     }
     await db.governanceLog.create({
@@ -341,7 +341,7 @@ export async function removeErroneousPosition(holdingId: string): Promise<{ succ
   if (!holding) return { error: "Holding not found." }
   const governedTickers = active.constitutionId === "silicon-brick-road" ? SBR_SPEC.funds.map((f) => f.ticker) : ATLAS_SPEC.funds.map((f) => f.ticker)
   const governedSet = new Set<string>(governedTickers)
-  if (holding.targetPct > 0 || governedSet.has(economicSleeveTicker(holding.ticker))) {
+  if (holding.targetPct > 0 || governedSet.has(economicSleeveTicker(holding.ticker, "atlas-core"))) {
     return { error: "Only non-governed rows can be corrected. Governed positions change through contributions and documented trades." }
   }
 

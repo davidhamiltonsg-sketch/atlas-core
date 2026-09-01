@@ -182,7 +182,7 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
           actualPct,
           targetPct: h.targetPct,
           // Article II Bitcoin sleeve halving-cycle overlay — live-resolve BTC/IBIT/GBTC's cap.
-          hardCapPct: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : (h.hardCapPct ?? null),
+          hardCapPct: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap("atlas-core") : (h.hardCapPct ?? null),
           toleranceBand: h.toleranceBand ?? 2.5,
           latestPrice: h.snapshots[0]?.price ?? 0,
         }
@@ -717,7 +717,7 @@ async function loadSbrFindings(userId: string): Promise<Record<string, AgentFind
           // Article II Bitcoin sleeve halving-cycle overlay — the spec's stored hardCap is
           // only the "normal"-phase baseline; live-resolve it for BTC/IBIT/GBTC so this
           // narrative can never disagree with the compliance page (lib/sbr-governance.ts).
-          const cap = isBitcoinSleeveTicker(r.ticker) ? getBitcoinSleeveHardCap() : fund.hardCap
+          const cap = isBitcoinSleeveTicker(r.ticker) ? getBitcoinSleeveHardCap("atlas-core") : fund.hardCap
           return r.actualPct >= cap
         })
         if (capBreaches.length > 0) {

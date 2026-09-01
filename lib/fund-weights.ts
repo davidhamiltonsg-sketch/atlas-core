@@ -34,6 +34,10 @@ export const FUND_COMPANY_WEIGHTS: Record<string, Record<string, number>> = {
   EQAC: { Nvidia: 8.6, Microsoft: 5.4, Apple: 7.4, Amazon: 5.0, Meta: 3.4, Alphabet: 4.8, Broadcom: 4.6, TSMC: 0.0, Visa: 0 },
   EQQQ: { Nvidia: 8.6, Microsoft: 5.4, Apple: 7.4, Amazon: 5.0, Meta: 3.4, Alphabet: 4.8, Broadcom: 4.6, TSMC: 0.0, Visa: 0 },
   SMH:  { Nvidia: 19.0, Microsoft: 0.0, Apple: 0.0, Amazon: 0.0, Meta: 0.0, Alphabet: 0.0, Broadcom: 5.6, TSMC: 9.4, ASML: 7.0, AMD: 5.6, Visa: 0 },
+  // v1.2 keys the semiconductor sleeve on SMHLN. Same fund, same look-through — the entry is
+  // duplicated rather than aliased because these tables are keyed by the SLEEVE the engine
+  // asks for, and a missing key silently contributes zero to every concentration measure.
+  SMHLN: { Nvidia: 19.0, Microsoft: 0.0, Apple: 0.0, Amazon: 0.0, Meta: 0.0, Alphabet: 0.0, Broadcom: 5.6, TSMC: 9.4, ASML: 7.0, AMD: 5.6, Visa: 0 },
   SMGB: { Nvidia: 19.0, Microsoft: 0.0, Apple: 0.0, Amazon: 0.0, Meta: 0.0, Alphabet: 0.0, Broadcom: 5.6, TSMC: 9.4, ASML: 7.0, AMD: 5.6, Visa: 0 },
   BTC:  {},
   DBMFE: {},
@@ -48,6 +52,11 @@ export const FUND_COMPANY_WEIGHTS: Record<string, Record<string, number>> = {
   // look-through gap closed). V: a single stock — it IS its own 100% "holding"; tracked
   // through the dedicated Visa company cap in lib/look-through.ts, not the mega-cap rows.
   VFEM: { Nvidia: 0.0, Microsoft: 0.0, Apple: 0.0, Amazon: 0.0, Meta: 0.0, Alphabet: 0.0, Broadcom: 0.0, TSMC: 9.5 },
+  // VFEA (IE00BK5BR733) is a DIFFERENT fund from VFEM (IE00B3VVMM84) — same manager, same
+  // FTSE EM index family, different share class and domicile line. The look-through
+  // composition is the index's, so it is the same; the instruments are not, and are never
+  // conflated for storage or cost basis.
+  VFEA: { Nvidia: 0.0, Microsoft: 0.0, Apple: 0.0, Amazon: 0.0, Meta: 0.0, Alphabet: 0.0, Broadcom: 0.0, TSMC: 9.5 },
   MMLP: {},
   V:    { Visa: 100 },
 }
@@ -61,6 +70,7 @@ export const FUND_SECTOR_WEIGHTS: Record<string, { semiconductor: number; digita
   EQAC: { semiconductor: 32,  digital: 62,   us: 97,  ai: 35 },
   EQQQ: { semiconductor: 32,  digital: 62,   us: 97,  ai: 35 },
   SMH:  { semiconductor: 100, digital: 90,   us: 66,  ai: 70 },
+  SMHLN: { semiconductor: 100, digital: 90,  us: 66,  ai: 70 },
   SMGB: { semiconductor: 100, digital: 90,   us: 66,  ai: 70 },
   BTC:  { semiconductor: 0,   digital: 0,    us: 0,   ai: 0 },
   DBMFE:{ semiconductor: 0,   digital: 0,    us: 0,   ai: 0 },
@@ -73,6 +83,7 @@ export const FUND_SECTOR_WEIGHTS: Record<string, { semiconductor: number; digita
   // V: GICS Financials (Transaction & Payment Processing) — NOT information technology,
   // despite the payments-technology narrative (Art. IV, v11).
   VFEM: { semiconductor: 11,  digital: 24,   us: 0,   ai: 8 },
+  VFEA: { semiconductor: 11,  digital: 24,   us: 0,   ai: 8 },
   MMLP: { semiconductor: 0,   digital: 0,    us: 85,  ai: 0 },
   V:    { semiconductor: 0,   digital: 0,    us: 100, ai: 0 },
 }
@@ -84,6 +95,7 @@ export const FUND_GEO_WEIGHTS: Record<string, { us: number; intlDev: number; eme
   EQAC: { us: 97,  intlDev: 3,  emerging: 0,   crypto: 0 },
   EQQQ: { us: 97,  intlDev: 3,  emerging: 0,   crypto: 0 },
   SMH:  { us: 66,  intlDev: 20, emerging: 14,  crypto: 0 },
+  SMHLN: { us: 66, intlDev: 20, emerging: 14,  crypto: 0 },
   SMGB: { us: 66,  intlDev: 20, emerging: 14,  crypto: 0 },
   BTC:  { us: 0,   intlDev: 0,  emerging: 0,   crypto: 100 },
   DBMFE:{ us: 0,   intlDev: 0,  emerging: 0,   crypto: 0 },
@@ -91,6 +103,7 @@ export const FUND_GEO_WEIGHTS: Record<string, { us: number; intlDev: number; eme
   DBMG: { us: 0,   intlDev: 0,  emerging: 0,   crypto: 0 },
   IBIT: { us: 0,   intlDev: 0,  emerging: 0,   crypto: 100 },
   VFEM: { us: 0,   intlDev: 0,  emerging: 100, crypto: 0 },
+  VFEA: { us: 0,   intlDev: 0,  emerging: 100, crypto: 0 },
   MMLP: { us: 85,  intlDev: 15, emerging: 0,   crypto: 0 },
   V:    { us: 100, intlDev: 0,  emerging: 0,   crypto: 0 },
 }

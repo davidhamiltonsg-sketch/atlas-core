@@ -11,7 +11,7 @@ import { evaluateFundLimits, evaluateCombinedSleeve, sleeveActuals, summarize, w
 export function evaluateSbrGovernance(positions: SbrPosition[], totalValue: number, weightsAsOf?: Date, now = new Date(), computedLookThrough?:SbrLookThrough): GovAlignment {
   if (totalValue <= 0) return { checks: [], breaches: 0, watches: 0, overall: "ok" }
   const st = (breach: boolean, watch: boolean): Align => breach ? "breach" : watch ? "watch" : "ok"
-  const actual = sleeveActuals(positions)
+  const actual = sleeveActuals(positions, "silicon-brick-road")
   const equity = (actual.get("VWRA") ?? 0) + (actual.get("EQAC") ?? 0) + (actual.get("SMH") ?? 0)
   const lt = computedLookThrough??computeSbrLookThrough(positions, now, weightsAsOf)
   // Per-fund hard cap / floor / soft-band and the combined EQAC+SMH ceiling are the shared
@@ -19,10 +19,10 @@ export function evaluateSbrGovernance(positions: SbrPosition[], totalValue: numb
   // evaluateGovernance uses, reading limits straight off SILICON_BRICK_ROAD.funds instead
   // of a hand-copied loop, so a boundary/threshold fix (e.g. this session's inclusive->=
   // fix, or the alias-consolidation fix) can never need a second edit in the Atlas file.
-  const fundLimits = evaluateFundLimits(withDynamicBitcoinCap(SBR.funds), positions)
+  const fundLimits = evaluateFundLimits(withDynamicBitcoinCap(SBR.funds, "silicon-brick-road"), positions, "silicon-brick-road")
   const checks: GovAlignment["checks"] = [
     { ...fundLimits, id: "holding-hard", label: "Allocation bands" },
-    ...(SBR.combined ? [{ ...evaluateCombinedSleeve(SBR.combined, positions), id: "satellites", label: `EQAC + SMH stay below ${SBR.combined.hard}%` }] : []),
+    ...(SBR.combined ? [{ ...evaluateCombinedSleeve(SBR.combined, positions, "silicon-brick-road"), id: "satellites", label: `EQAC + SMH stay below ${SBR.combined.hard}%` }] : []),
     { id: "company-lt", label: `No company reaches ${SBR_SINGLE_COMPANY_LIMIT}% look-through`, status: st(lt.topCompany.pct >= SBR_SINGLE_COMPANY_LIMIT, lt.topCompany.pct >= SBR_SINGLE_COMPANY_WATCH), detail: `${lt.topCompany.name} is ${lt.topCompany.pct.toFixed(1)}% (watch ${SBR_SINGLE_COMPANY_WATCH}%, review ${SBR_SINGLE_COMPANY_LIMIT}%)` },
     { id: "industry-lt", label: `Technology-related industries stay below ${SBR_TECHNOLOGY_LIMIT}%`, status: st(lt.technologyPct >= SBR_TECHNOLOGY_LIMIT, lt.technologyPct >= SBR_TECHNOLOGY_WATCH), detail: `${lt.technologyPct.toFixed(1)}% (watch ${SBR_TECHNOLOGY_WATCH}%, review ${SBR_TECHNOLOGY_LIMIT}%)` },
     { id: "semiconductor-lt", label: `Semiconductors stay below ${SBR_SEMICONDUCTOR_LIMIT}%`, status: st(lt.semiconductorPct >= SBR_SEMICONDUCTOR_LIMIT, lt.semiconductorPct >= SBR_SEMICONDUCTOR_WATCH), detail: `${lt.semiconductorPct.toFixed(1)}% (watch ${SBR_SEMICONDUCTOR_WATCH}%, review ${SBR_SEMICONDUCTOR_LIMIT}%)` },

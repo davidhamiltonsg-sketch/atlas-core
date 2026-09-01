@@ -1,6 +1,7 @@
 import type { Constitution, ConstitutionFund } from "@/lib/constitutions"
 import type { DcaPlan, NextMove } from "@/lib/next-best-move"
-import { economicSleeveTicker } from "@/lib/instrument-identity"
+import { economicSleeveTicker, type SleeveScope } from "@/lib/instrument-identity"
+import { mandatedSleeveFor } from "@/lib/ratified/divergence"
 
 export interface GovernedPosition {
   ticker: string
@@ -17,12 +18,35 @@ export interface PortfolioDecision {
   legacyTickers: string[]
 }
 
-const LEGACY_ATLAS = new Set(["VT", "QQQM", "VWO", "SMH.US", "SMH_US", "SMH-US", "GBTC", "IB01", "IMID", "IWQU"])
+// Genuinely outside the book: nothing in either constitution governs these, and nothing maps
+// them into a sleeve.
+//
+// VWO, SMH.US and GBTC were on this list under v11 and are NOT any more. §5.6 maps each of
+// them into a mandated sleeve as a stand-in, and a vehicle in that map is never legacy — it is
+// a divergent member of a governed sleeve, held at original cost basis and NOT sold to force
+// compliance. Leaving them here would have been the failure this engine's own legacy branch
+// makes worst: it early-returns with NO contribution destination, so routing would have frozen
+// on the first run after v1.2 deployed, with three of the five sleeves misread as migration
+// remnants.
+const LEGACY_ATLAS = new Set(["VT", "QQQM", "SMH_US", "SMH-US", "IB01", "IMID", "IWQU"])
 // v11 Article VII: EQAC (and its alternate line EQQQ) and DBMFE are retired to legacy in
 // ATLAS ONLY — SBR still governs both, so the retirement set is constitution-scoped.
 const ATLAS_RETIRED = new Set(["EQAC", "EQQQ", "DBMFE"])
 const legacySetFor = (constitutionId: string) =>
   constitutionId === "atlas-core" ? new Set([...LEGACY_ATLAS, ...ATLAS_RETIRED]) : LEGACY_ATLAS
+
+/**
+ * A held row is legacy only if it is on the list AND §5.6 does not map it into a sleeve.
+ *
+ * The map wins. That ordering is the safeguard: adding a ticker to the legacy list can no
+ * longer strand a governed sleeve, because a vehicle the constitution recognises is never
+ * reclassified as a migration remnant by a hand-maintained set.
+ */
+function isLegacyRow(ticker: string, legacySet: ReadonlySet<string>, scope: SleeveScope): boolean {
+  const raw = ticker.trim().toUpperCase()
+  if (scope === "atlas-core" && mandatedSleeveFor(raw) !== null) return false
+  return legacySet.has(raw)
+}
 
 function move(severity: NextMove["severity"], ticker: string | null, action: string, what: string, why: string, color = "#38bdf8"): NextMove {
   return { severity, ticker, action, what, why, when: "At the next permitted dealing window.", color }
@@ -48,8 +72,9 @@ function allocationPlan(c: Constitution, monthly: number, selected: Constitution
 export function decidePortfolio(c: Constitution, positions: GovernedPosition[], monthly = c.monthlyContribution): PortfolioDecision {
   const total = positions.reduce((sum, p) => sum + Math.max(0, p.value), 0)
   const approved = new Map(c.funds.map((f) => [f.ticker, f]))
+  const scope: SleeveScope = c.id === "atlas-core" ? "atlas-core" : "silicon-brick-road"
   const legacySet = legacySetFor(c.id)
-  const legacyTickers = positions.filter((p) => p.value > 0 && legacySet.has(p.ticker.toUpperCase())).map((p) => p.ticker)
+  const legacyTickers = positions.filter((p) => p.value > 0 && isLegacyRow(p.ticker, legacySet, scope)).map((p) => p.ticker)
 
   if (total <= 0) {
     const core = c.funds[0]
@@ -67,13 +92,13 @@ export function decidePortfolio(c: Constitution, positions: GovernedPosition[], 
       legacyTickers,
       move: move("high", null, "Review the migration trades", `Keep ${legacyTickers.join(", ")} visible as legacy positions until their sale executions settle. Replacement purchases begin only from settled proceeds.`, "Historical cost basis and realised gains must remain attached to the original instruments; ticker renaming is prohibited.", "#d6a74f"),
       contribution: allocationPlan(c, monthly, c.funds
-        .slice().sort((a,b) => ((positions.filter(p => economicSleeveTicker(p.ticker) === a.ticker).reduce((s,p)=>s+p.actualPct,0))-a.target)-((positions.filter(p => economicSleeveTicker(p.ticker) === b.ticker).reduce((s,p)=>s+p.actualPct,0))-b.target))[0], "Migration cash remains unavailable until settlement; ordinary contributions still go to the furthest-underweight approved sleeve."),
+        .slice().sort((a,b) => ((positions.filter(p => economicSleeveTicker(p.ticker, scope) === a.ticker).reduce((s,p)=>s+p.actualPct,0))-a.target)-((positions.filter(p => economicSleeveTicker(p.ticker, scope) === b.ticker).reduce((s,p)=>s+p.actualPct,0))-b.target))[0], "Migration cash remains unavailable until settlement; ordinary contributions still go to the furthest-underweight approved sleeve."),
     }
   }
 
   const actual = new Map<string, number>()
   for (const p of positions) {
-    const sleeve = economicSleeveTicker(p.ticker)
+    const sleeve = economicSleeveTicker(p.ticker, scope)
     if (approved.has(sleeve)) actual.set(sleeve, (actual.get(sleeve) ?? 0) + p.actualPct)
   }
   const hardBreach = c.funds

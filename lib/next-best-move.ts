@@ -2,7 +2,7 @@ import {
   COMBINED_TECH_RULE,
   BITCOIN_TICKERS,
   BITCOIN_SLEEVE_TARGET_PCT,
-  BITCOIN_RUNOFF_TICKER,
+  BITCOIN_RUNOFF_TICKERS,
   BITCOIN_ACCUMULATION_TICKER,
   ACCUMULATION_PAIRS,
   applyBitcoinSleeve,
@@ -11,6 +11,7 @@ import {
 import { ATLAS_SPEC } from "@/lib/portfolio-spec"
 import { economicSleeveTicker, GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
 import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
+import { divergenceState, mandatedSleeveFor } from "@/lib/ratified/divergence"
 
 export type Severity = "critical" | "high" | "medium" | "low" | "none"
 export interface LiveMarketPos { price: number; lo52: number; hi52: number; histVolPct?: number }
@@ -34,7 +35,7 @@ export interface DcaAllocation {
 }
 export interface DcaPlan { allocations: DcaAllocation[]; headline: string; marketOverlayActive: boolean; overlayNote: string | null }
 
-export { BITCOIN_TICKERS, BITCOIN_SLEEVE_TARGET_PCT, BITCOIN_RUNOFF_TICKER, BITCOIN_ACCUMULATION_TICKER, applyBitcoinSleeve, applyEconomicSleeves }
+export { BITCOIN_TICKERS, BITCOIN_SLEEVE_TARGET_PCT, BITCOIN_RUNOFF_TICKERS, BITCOIN_ACCUMULATION_TICKER, applyBitcoinSleeve, applyEconomicSleeves }
 
 // Article II Bitcoin sleeve halving-cycle overlay — every consumer of this shared engine
 // (computeMarketAwareDca, computeNextBestMove, lib/ladder.ts's computeLadder via the latter,
@@ -42,7 +43,7 @@ export { BITCOIN_TICKERS, BITCOIN_SLEEVE_TARGET_PCT, BITCOIN_RUNOFF_TICKER, BITC
 // incoming positions through this, so no surface can ever disagree with the compliance
 // page's live cap (lib/governance-engine.ts).
 export function withDynamicBtcCap(positions: PositionInput[]): PositionInput[] {
-  const liveCap = getBitcoinSleeveHardCap()
+  const liveCap = getBitcoinSleeveHardCap("atlas-core")
   return positions.map((p) => (isBitcoinSleeveTicker(p.ticker) ? { ...p, hardCapPct: liveCap } : p))
 }
 
@@ -56,10 +57,10 @@ const floors = new Map(ATLAS_SPEC.funds.filter((f) => f.hardFloor != null).map((
 // combined ceiling judge this, not the single row, so a second exchange line of the same
 // ISIN can never read as "underweight" or "over target" on its own.
 function sleevePct(positions: PositionInput[], governedTicker: string) {
-  return positions.filter((p) => economicSleeveTicker(p.ticker) === governedTicker).reduce((s, p) => s + p.actualPct, 0)
+  return positions.filter((p) => economicSleeveTicker(p.ticker, "atlas-core") === governedTicker).reduce((s, p) => s + p.actualPct, 0)
 }
 function exposurePct(positions: PositionInput[], p: PositionInput) {
-  const sleeve = economicSleeveTicker(p.ticker)
+  const sleeve = economicSleeveTicker(p.ticker, "atlas-core")
   return governed.has(sleeve) ? sleevePct(positions, sleeve) : p.actualPct
 }
 /**
@@ -69,9 +70,9 @@ function exposurePct(positions: PositionInput[], p: PositionInput) {
  * against the sleeve's combined exposure would double-count BTC's weight.
  */
 function sleeveTargetPct(positions: PositionInput[], p: PositionInput) {
-  const sleeve = economicSleeveTicker(p.ticker)
+  const sleeve = economicSleeveTicker(p.ticker, "atlas-core")
   if (!governed.has(sleeve)) return p.targetPct
-  return positions.filter((q) => economicSleeveTicker(q.ticker) === sleeve).reduce((s, q) => s + q.targetPct, 0)
+  return positions.filter((q) => economicSleeveTicker(q.ticker, "atlas-core") === sleeve).reduce((s, q) => s + q.targetPct, 0)
 }
 /**
  * Rows new money may actually be routed to. Two sleeves migrate by accumulation: BTC is in
@@ -100,7 +101,7 @@ function buyRowFor(positions: PositionInput[], sleeve: string): PositionInput | 
 }
 function techPct(positions: PositionInput[]) {
   return positions
-    .filter((p) => (COMBINED_TECH_RULE.tickers as readonly string[]).includes(economicSleeveTicker(p.ticker)))
+    .filter((p) => (COMBINED_TECH_RULE.tickers as readonly string[]).includes(economicSleeveTicker(p.ticker, "atlas-core")))
     .reduce((s, p) => s + p.actualPct, 0)
 }
 /**
@@ -110,51 +111,94 @@ function techPct(positions: PositionInput[]) {
  * but only IBIT can receive the money).
  */
 function belowFloor(positions: PositionInput[]) {
+  // §5.6 binds here too. Floor routing outranks the combined-ceiling pause in the
+  // constitution's own priority order, but it does NOT outrank the eligibility restriction:
+  // a sleeve whose held vehicle diverges from the mandate cannot receive money for any
+  // reason, including being below its floor. The alternative — buying more of a vehicle you
+  // may be about to migrate away from, BECAUSE you hold too little of it — is precisely the
+  // outcome §5.6 exists to prevent. A divergent sleeve below its floor is a real defect that
+  // the divergence panel reports and that the 1 December decision resolves; it is not
+  // something a contribution may quietly fix.
+  const eligibleSleeves = new Set(divergenceState().contributionEligibleSleeves)
   return [...floors.entries()]
+    .filter(([sleeve]) => eligibleSleeves.has(sleeve))
     .map(([sleeve, floor]) => ({ sleeve, floor, pct: sleevePct(positions, sleeve), row: buyRowFor(positions, sleeve) }))
     .filter((c): c is typeof c & { row: PositionInput } => c.row !== null && c.pct < c.floor)
     .filter((c) => c.row.hardCapPct === null || c.pct < c.row.hardCapPct)
     .sort((a, b) => (a.pct - a.floor) - (b.pct - b.floor))[0] ?? null
 }
-function selectedHolding(positions: PositionInput[], opts: EngineOptions = {}) {
+/**
+ * The weight a sleeve would carry AFTER a contribution of `amount` lands in it.
+ *
+ * Both numerator and denominator move: the money is added to the sleeve AND to the portfolio.
+ * Checking the pre-trade weight instead lets a single contribution take a sleeve from
+ * comfortably inside its band to above its ceiling in one step — a breach the routing itself
+ * caused, which is the defect in every cap check that only asks "is it over now?".
+ */
+function pctAfterContribution(positions: PositionInput[], p: PositionInput, amount: number): number {
+  const total = positions.reduce((s, q) => s + Math.max(0, q.value), 0)
+  if (total + amount <= 0) return 0
+  const sleeve = economicSleeveTicker(p.ticker, "atlas-core")
+  const sleeveValue = positions
+    .filter((q) => economicSleeveTicker(q.ticker, "atlas-core") === sleeve)
+    .reduce((s, q) => s + Math.max(0, q.value), 0)
+  return ((sleeveValue + amount) / (total + amount)) * 100
+}
+
+function selectedHolding(positions: PositionInput[], opts: EngineOptions = {}, contribution = 0) {
+  // §5.6 — while the mandated book and the held book differ, new money reaches only the
+  // sleeves whose held vehicle matches the mandate. Read once, at the top, because it gates
+  // the floor branch as well as the deficit ranking below.
+  const divergence = divergenceState()
   const combined = techPct(positions)
   // v11: pausing at the soft/watch level would deadlock routing (combined target 25.2%
   // exceeds the 22% watch line by design) — additions pause only at the hard ceiling.
   const techPaused = combined >= COMBINED_TECH_RULE.hardCeiling
   // Floor routing outranks the combined-ceiling pause in the constitution's priority order.
   const floorFund = belowFloor(positions)
-  if (floorFund) return { selected: floorFund.row, techPaused, combined, floorRouted: true, floor: floorFund }
-  // Article VII (v11): VWO's settled proceeds route to VFEM before any other deficit, to keep
-  // the EM sleeve's time-out-of-market short. Statelessly approximated: while a VWO row still
-  // holds value (exit pending) and VFEM sits below target, VFEM takes contribution priority.
-  // Once VWO is fully sold, VFEM's 6% hard floor (handled above) carries the same intent.
-  // Never in tension with Article II: the hard-ceiling pause outranks the VFEM-first rule.
-  const vwoPending = !techPaused && positions.some((p) => p.ticker.toUpperCase() === "VWO" && p.value > 0)
-  if (vwoPending) {
-    const vfem = positions.find((p) => p.ticker === "VFEM" && governed.has("VFEM") && sleevePct(positions, "VFEM") < p.targetPct)
-    if (vfem) return { selected: vfem, techPaused, combined, floorRouted: false, floor: null }
-  }
+  if (floorFund) return { selected: floorFund.row, techPaused, combined, floorRouted: true, floor: floorFund, divergence }
+  // The v11 "VWO's settled proceeds route to VFEM first" rule is GONE, and its removal is the
+  // point rather than a simplification. Under v11 a held VWO row meant an exit was pending and
+  // the EM sleeve was about to be out of the market. Under §5.6 VWO IS the emerging-markets
+  // sleeve's held vehicle — a divergent stand-in, explicitly not sold to force compliance — so
+  // treating it as a pending exit would have fabricated a migration nobody has decided on, and
+  // would have front-run a decision that is due 1 December 2026 and is the owner's to make.
+
   // Eligibility and ranking both judge the SLEEVE, so the Bitcoin sleeve is reachable through
   // its accumulation row instead of being structurally unfundable between floor and target.
   // A look-through hard breach names the sleeve to stop feeding; excluding it here is what
   // makes the breach actually change routing rather than only raising an alert.
   const trimSleeve = opts.lookThroughBreach?.trimTicker
-    ? economicSleeveTicker(opts.lookThroughBreach.trimTicker)
+    ? economicSleeveTicker(opts.lookThroughBreach.trimTicker, "atlas-core")
     : null
+  // Once the decision is overdue this set is EMPTY: contributions stop, they do not route
+  // elsewhere.
+  const eligibleSleeves = new Set(divergence.contributionEligibleSleeves)
+
   const eligible = positions
     .filter((p) => isBuyable(positions, p) && sleeveTargetPct(positions, p) > 0)
-    .filter((p) => trimSleeve === null || economicSleeveTicker(p.ticker) !== trimSleeve)
-    .filter((p) => !(techPaused && (COMBINED_TECH_RULE.tickers as readonly string[]).includes(economicSleeveTicker(p.ticker))))
+    .filter((p) => eligibleSleeves.has(economicSleeveTicker(p.ticker, "atlas-core")))
+    .filter((p) => trimSleeve === null || economicSleeveTicker(p.ticker, "atlas-core") !== trimSleeve)
+    .filter((p) => !(techPaused && (COMBINED_TECH_RULE.tickers as readonly string[]).includes(economicSleeveTicker(p.ticker, "atlas-core"))))
     .filter((p) => p.hardCapPct === null || exposurePct(positions, p) < p.hardCapPct)
+    // Pre-trade: the contribution must not itself vault the sleeve through its ceiling.
+    .filter((p) => p.hardCapPct === null || contribution <= 0 || pctAfterContribution(positions, p, contribution) < p.hardCapPct)
     .sort((a, b) => (exposurePct(positions, a) - sleeveTargetPct(positions, a)) - (exposurePct(positions, b) - sleeveTargetPct(positions, b)))
-  return { selected: eligible[0] ?? positions.find((p) => p.ticker === core) ?? null, techPaused, combined, floorRouted: false, floor: null }
+
+  // No fallback to the core when §5.6 has paused contributions or filtered everything out.
+  // The v11 code fell back to VWRA unconditionally, which would quietly resume routing into
+  // the core on the very day the constitution says contributions stop.
+  const fallback = divergence.contributionsPaused
+    ? null
+    : positions.find((p) => p.ticker === core && eligibleSleeves.has(core)) ?? null
+  return { selected: eligible[0] ?? fallback, techPaused, combined, floorRouted: false, floor: null, divergence }
 }
 
 export function computeMarketAwareDca(raw: PositionInput[], monthlyAmount: number, opts: EngineOptions = {}): DcaPlan {
   const positions = withDynamicBtcCap(applyEconomicSleeves(raw))
   // The options argument was previously accepted and discarded, so a live look-through hard
   // breach could not stop this planner routing MORE money into the very sleeve driving it.
-  const { selected, techPaused, floorRouted, floor } = selectedHolding(positions, opts)
+  const { selected, techPaused, floorRouted, floor } = selectedHolding(positions, opts, monthlyAmount)
   const allocations = positions.map<DcaAllocation>((p) => ({
     ticker: p.ticker, name: p.name, color: p.color,
     amount: selected?.ticker === p.ticker ? monthlyAmount : 0,
@@ -175,33 +219,46 @@ export function computeMarketAwareDca(raw: PositionInput[], monthlyAmount: numbe
   }
 }
 
-export function computeNextBestMove(raw: PositionInput[], _monthlyAmount: number, opts: EngineOptions = {}): NextMove {
+export function computeNextBestMove(raw: PositionInput[], monthlyAmount: number, opts: EngineOptions = {}): NextMove {
   const positions = withDynamicBtcCap(applyEconomicSleeves(raw))
   if (!positions.some((p) => p.value > 0)) return { severity:"none",ticker:core,action:"Start with VWRA",what:"Invest the first contribution in VWRA.",why:"VWRA is the broad global core.",when:"At the next permitted dealing window.",color:"#7c3aed" }
   // Constitution priority order: 1) sleeve hard caps, 2) look-through hard limits,
   // 3) hard-floor routing, 4) combined satellite ceiling, then standard routing.
   // Caps judge the economic sleeve (row + alternate lines of the same instrument).
-  const hard = positions.filter((p) => p.hardCapPct !== null && exposurePct(positions, p) >= p.hardCapPct).sort((a,b)=>(exposurePct(positions,b)-(b.hardCapPct??100))-(exposurePct(positions,a)-(a.hardCapPct??100)))[0]
+  // Ranked by how far past its cap the sleeve sits, then by the row's OWN weight. The second
+  // key matters: caps are measured on the sleeve, so a breach is visible through every row in
+  // it — including one holding nothing. Without it the engine could name a run-off trust at
+  // 0% and emit "Pause BTC" while IBIT carried the entire breaching position, an instruction
+  // that is both wrong and impossible to act on.
+  const hard = positions
+    .filter((p) => p.hardCapPct !== null && exposurePct(positions, p) >= p.hardCapPct)
+    .sort((a,b)=>((exposurePct(positions,b)-(b.hardCapPct??100))-(exposurePct(positions,a)-(a.hardCapPct??100))) || (b.actualPct - a.actualPct))[0]
   if (hard) return { severity:"critical",ticker:hard.ticker,action:`Pause ${hard.ticker}`,what:`${hard.ticker} is ${exposurePct(positions, hard).toFixed(1)}%, above its ${hard.hardCapPct}% hard cap.`,why:"Hard caps require a documented correction; no automatic market order is created.",when:"At the next permitted review.",color:hard.color }
   if (opts.lookThroughBreach) {
-    const b=opts.lookThroughBreach, ticker=b.trimTicker ?? "SMH"
+    const b=opts.lookThroughBreach, ticker=b.trimTicker ?? COMBINED_TECH_RULE.tickers[0] ?? "VWRA"
     return { severity:"critical",ticker,action:`Pause ${ticker}`,what:`Refresh sources and correct ${b.label}, now ${b.pct.toFixed(1)}% versus its ${b.hard}% hard review level.`,why:"Look-through concentration overrides ticker-level comfort.",when:"Document the correction before trading.",color:"#ef4444" }
   }
   const floorFund = belowFloor(positions)
   if (floorFund) return { severity:"high",ticker:floorFund.row.ticker,action:`Route all new money to ${floorFund.row.ticker}`,what:`The ${floorFund.sleeve} sleeve is ${floorFund.pct.toFixed(1)}%, below its ${floorFund.floor}% hard floor.`,why:"A sleeve below its hard floor takes priority for every new contribution until the floor is restored.",when:"At the next permitted dealing window.",color:floorFund.row.color }
   const combined=techPct(positions)
-  if (combined >= COMBINED_TECH_RULE.hardCeiling) return { severity:"critical",ticker:"SMH",action:"Pause growth satellites",what:`${COMBINED_TECH_RULE.tickers.join(" plus ")} is ${combined.toFixed(1)}%, above the ${COMBINED_TECH_RULE.hardCeiling}% cap.`,why:"Overlapping technology exposure is governed as one risk.",when:"Route new cash to an eligible core holding.",color:"#ef4444" }
-  // Genuinely-legacy = a DIFFERENT instrument outside the plan (VT, VWO, QQQM, GBTC, …).
-  // An alternate exchange line of a governed instrument (EQQQ/SEMI — same ISIN) is
-  // governed exposure inside its sleeve, never a migration item.
-  const legacy=positions.filter((p)=>p.value>0 && !governed.has(p.ticker) && p.ticker!=="IBIT" && !GOVERNED_LINE_ALIASES[p.ticker])
+  if (combined >= COMBINED_TECH_RULE.hardCeiling) return { severity:"critical",ticker:COMBINED_TECH_RULE.tickers[0] ?? null,action:"Pause growth satellites",what:`${COMBINED_TECH_RULE.tickers.join(" plus ")} is ${combined.toFixed(1)}%, above the ${COMBINED_TECH_RULE.hardCeiling}% cap.`,why:"Overlapping technology exposure is governed as one risk.",when:"Route new cash to an eligible core holding.",color:"#ef4444" }
+  // Genuinely-legacy = a DIFFERENT instrument outside the plan (VT, QQQM, …).
+  //
+  // This is the branch that returns with NO contribution destination, so what it classifies
+  // decides whether routing works at all. Two things are NOT legacy: an alternate exchange
+  // line of a governed instrument (EQQQ/SMGB — same ISIN), and a §5.6 stand-in. On the first
+  // run after v1.2 the held book is NASDAQ SMH, VWO and a second bitcoin trust — none of them
+  // named in §5.1 — so classifying by "not in the spec's ticker list" would have frozen
+  // contribution routing on day one with three sleeves misread as migration remnants.
+  const legacy=positions.filter((p)=>p.value>0 && !governed.has(p.ticker) && mandatedSleeveFor(p.ticker)===null && !GOVERNED_LINE_ALIASES[p.ticker])
   if (legacy.length) return { severity:"high",ticker:null,action:"Complete legacy migration",what:`Keep ${legacy.map(p=>p.ticker).join(", ")} visible until sale executions settle.`,why:"History and cost basis must remain attached to the original instruments.",when:"Replacement buys use settled proceeds only.",color:"#d6a74f" }
-  const {selected,techPaused}=selectedHolding(positions,opts)
-  if (!selected) return { severity:"none",ticker:null,action:"Hold course",what:"No eligible contribution route is available.",why:"The DCA cash bank carries forward until a constitutional route opens.",when:"Review next month.",color:"#64748b" }
+  const {selected,techPaused,divergence}=selectedHolding(positions,opts,monthlyAmount)
+  if (divergence.contributionsPaused) return { severity:"critical",ticker:null,action:"Contributions are paused",what:`The §5.6 decision was due ${divergence.deadline} and has not been logged.`,why:"An overdue §5.6 decision is a Red defect: contributions stop until it is resolved. They do not route elsewhere.",when:"Log the decision — migrate the book to §5.1, or amend §5.1 with evidence.",color:"#ef4444" }
+  if (!selected) return { severity:"none",ticker:null,action:"Hold course",what:"No eligible contribution route is available.",why:`Contributions reach only ${divergence.contributionEligibleSleeves.join(" and ")} while §5.6 holds, and every eligible sleeve is at or above its ceiling. The DCA cash bank carries forward.`,when:"Review next month.",color:"#64748b" }
   // Report the sleeve's position, not the row's — otherwise the Bitcoin sleeve reads as its
   // accumulation row alone and understates how far the combined exposure sits from target.
   const sleeveNow=exposurePct(positions,selected), sleeveTarget=sleeveTargetPct(positions,selected)
-  const sleeveLabel=economicSleeveTicker(selected.ticker)
+  const sleeveLabel=economicSleeveTicker(selected.ticker, "atlas-core")
   const gap=sleeveNow-sleeveTarget
   return { severity:gap < -selected.toleranceBand ? "medium" : "none",ticker:selected.ticker,action:`Route cash to ${selected.ticker}`,what:`Direct the next contribution to ${selected.ticker}.`,why:`${sleeveLabel} is ${sleeveNow.toFixed(1)}% versus its ${sleeveTarget.toFixed(1)}% target.${techPaused?` ${COMBINED_TECH_RULE.tickers.join(" and ")} are paused by their combined hard ceiling.`:""}`,when:"At the next permitted dealing window.",color:selected.color }
 }

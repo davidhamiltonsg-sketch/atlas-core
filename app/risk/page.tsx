@@ -203,7 +203,7 @@ async function getRiskData(userId: string,isSbr=false) {
       targetPct: h.targetPct,
       toleranceBand: h.toleranceBand ?? 2.5,
       // Article II Bitcoin sleeve halving-cycle overlay — live-resolve BTC/IBIT/GBTC's cap.
-      hardCapPct: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : h.hardCapPct,
+      hardCapPct: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap("atlas-core") : h.hardCapPct,
       latestValue: latestDate ? dm.get(latestDate)!.value : 0,
       annualisedVol: annualise(stdDev(hReturns), Math.max(hAvgDays, 1)),
       dataPoints: sortedDates.length,
@@ -218,7 +218,7 @@ async function getRiskData(userId: string,isSbr=false) {
   const totalValue = holdingStats.reduce((s, h) => s + h.latestValue, 0)
   const sleeveValues = new Map<string, number>()
   for (const h of holdingStats) {
-    const k = economicSleeveTicker(h.ticker)
+    const k = economicSleeveTicker(h.ticker, "atlas-core")
     sleeveValues.set(k, (sleeveValues.get(k) ?? 0) + h.latestValue)
   }
   const weights = Array.from(sleeveValues.values()).map(v => totalValue > 0 ? v / totalValue : 0)
