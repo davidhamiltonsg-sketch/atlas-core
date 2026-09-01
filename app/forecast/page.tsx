@@ -7,7 +7,7 @@ import { getSession } from "@/lib/session"
 import { redirect } from "next/navigation"
 import { ForecastChartPanel, type ExtendedForecastPoint, type MilestoneMarker } from "@/components/charts/forecast-chart-panel"
 import { buildPortfolioTimeline, annualisedVolatility } from "@/lib/portfolio-metrics"
-import { constitutionIdForEmail, SILICON_BRICK_ROAD as SBR } from "@/lib/constitutions"
+import { constitutionIdForEmail, ATLAS_CORE, SILICON_BRICK_ROAD as SBR } from "@/lib/constitutions"
 import { ASSET_EXPECTED_RETURNS, FORECAST_BENCHMARKS_AS_OF, blendedGrowthRates, projectPortfolio, toReal, coneProjection, effectiveMonthlyRate, yearsToHorizon } from "@/lib/forecast"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { sbrBlendedGrowthRate } from "@/lib/sbr-forecast"
@@ -621,7 +621,7 @@ export default async function Forecast() {
                 { year: "2040", maxEquity: "90%", action: "Complete the 2040 portfolio review. Write a Distribution Plan — a document that says how you will draw money down from the portfolio in retirement." },
                 { year: "2041", maxEquity: "Review", action: "Confirm the 2045 use, currency and required amount before changing the growth portfolio." },
                 { year: "2042", maxEquity: "Review", action: "Create a separate liability-matched spending sleeve only for money likely to be used within three years." },
-                { year: "2043", maxEquity: "Review", action: "Fund the documented liability sleeve progressively; keep surplus capital under the v11.0 growth constitution." },
+                { year: "2043", maxEquity: "Review", action: `Fund the documented liability sleeve progressively; keep surplus capital under the v${ATLAS_CORE.version} growth constitution.` },
                 { year: "2044", maxEquity: "70%", action: "Final year of building the portfolio. Shift the focus from growth to keeping what you have safe and generating income." },
                 { year: "2045", maxEquity: "Per 2040 Review", action: "Retirement drawdown begins. Follow the Distribution Plan written in 2040." },
               ].map(({ year, maxEquity, action }) => (

@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { ATLAS_CORE } from "@/lib/constitutions"
 import { Shell } from "@/components/shell"
 import { Activity, AlertTriangle, FileBarChart2 } from "lucide-react"
 import { db } from "@/lib/db"
@@ -498,7 +499,7 @@ export default async function Dashboard() {
   const costBasisStale = d.holdingsRows.some(p => p.value > 0 && p.valuationStale)
 
   return (
-  <Shell title="Cockpit" subtitle="Atlas Core — Constitution v11.0" userName={session.name} isAdmin={session.role === "admin"}>
+  <Shell title="Cockpit" subtitle={`Atlas Core — Constitution v${ATLAS_CORE.version}`} userName={session.name} isAdmin={session.role === "admin"}>
 
     {/* Toolbar */}
     <div className="mb-5 flex flex-wrap items-start gap-2">

@@ -83,7 +83,7 @@ const ATLAS_AGENTS: AgentDef[] = [
       { t: 1720, level: "info", msg: "Verifying whole-share and settlement controls" },
       { t: 2280, level: "info", msg: "Compiling the governed action summary" },
     ],
-    result: { status: "done", line: { t: 2700, level: "ok", msg: "Constitution v11.0 controls loaded" } },
+    result: { status: "done", line: { t: 2700, level: "ok", msg: `Constitution v${ATLAS_CORE.version} controls loaded` } },
   },
   {
     id: "governance",
