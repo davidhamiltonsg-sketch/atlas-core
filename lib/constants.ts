@@ -107,60 +107,15 @@ export const BITCOIN_SLEEVE_TARGET_PCT = ATLAS_SPEC.funds.find((f) => f.ticker =
 export const ACCUMULATION_PAIRS: ReadonlyArray<{ runoff: string; accumulate: string }> =
   BITCOIN_RUNOFF_TICKERS.map((runoff) => ({ runoff, accumulate: BITCOIN_ACCUMULATION_TICKER }))
 
-/**
- * Apply the bitcoin-sleeve transition model: each run-off line's effective target is its own
- * current weight (zero buy and zero sell pressure), and IBIT's is whatever remains of the
- * sleeve target after them.
- *
- * Only transforms when IBIT and at least one run-off line are both present; otherwise the
- * positions pass through unchanged. Summing ALL run-off lines matters — with two trusts held,
- * subtracting only one would leave IBIT chasing a target the sleeve has already reached.
- */
-export function applyBitcoinSleeve<T extends { ticker: string; actualPct: number; targetPct: number }>(
-  positions: T[]
-): T[] {
-  const runoff = new Set<string>(BITCOIN_RUNOFF_TICKERS)
-  const runoffPct = positions.filter((p) => runoff.has(p.ticker)).reduce((s, p) => s + p.actualPct, 0)
-  const hasIbit = positions.some((p) => p.ticker === BITCOIN_ACCUMULATION_TICKER)
-  if (!hasIbit || runoffPct <= 0) return positions
-  return positions.map((p) => {
-    if (runoff.has(p.ticker)) return { ...p, targetPct: p.actualPct }
-    if (p.ticker === BITCOIN_ACCUMULATION_TICKER) {
-      return { ...p, targetPct: Math.max(0, BITCOIN_SLEEVE_TARGET_PCT - runoffPct) }
-    }
-    return p
-  })
-}
-
-/**
- * Generalized economic-sleeve transition model (identity over ticker):
- *  — Bitcoin: the Grayscale lines run off while IBIT accumulates toward the sleeve target
- *    (applyBitcoinSleeve above).
- *  — Governed-line aliases: the alias row is the SAME instrument (same ISIN) on another
- *    exchange line. It holds in place — effective target = its current weight, no buy or sell
- *    pressure — while the governed line accumulates toward the REMAINDER of the sleeve
- *    target, so the sleeve's combined weight is what gets judged against the constitution.
- * Storage, cost basis and history always retain the original instrument rows.
- */
-export function applyEconomicSleeves<T extends { ticker: string; actualPct: number; targetPct: number }>(
-  positions: T[]
-): T[] {
-  let out = applyBitcoinSleeve(positions)
-  for (const [alias, governedTicker] of Object.entries(GOVERNED_LINE_ALIASES)) {
-    const aliasActual = out.filter((p) => p.ticker === alias).reduce((s, p) => s + p.actualPct, 0)
-    if (aliasActual <= 0 || !out.some((p) => p.ticker === governedTicker)) continue
-    // The governed line's remainder is derived from the CONSTITUTIONAL target (spec), not
-    // the row's current targetPct — so the transform is idempotent: pages can bake the
-    // effective target into engine inputs and the engines can safely apply it again.
-    const sleeveTarget = TICKER_TARGETS[governedTicker]
-    out = out.map((p) =>
-      p.ticker === alias ? { ...p, targetPct: p.actualPct }
-      : p.ticker === governedTicker && sleeveTarget !== undefined ? { ...p, targetPct: Math.max(0, sleeveTarget - aliasActual) }
-      : p
-    )
-  }
-  return out
-}
+// The sleeve model — which rows make up a sleeve and what target each carries — moved to
+// lib/atlas-sleeves.ts. It was three separate mechanisms here (bitcoin pairs, governed-line
+// aliases, and nothing at all for §5.6's stand-ins), each resolving the sleeve's row BY NAME,
+// which is precisely what breaks when a sleeve's key is not any instrument's ticker.
+//
+// Re-exported so the ~10 existing call sites do not churn. This file keeps the DATA
+// (ACCUMULATION_PAIRS above, which answers buyability) and delegates the FUNCTION.
+export { applyEconomicSleeves, applyBitcoinSleeve, sleeveMandateTicker, judgeAtlasSleeves } from "@/lib/atlas-sleeves"
+export type { SleeveVerdict } from "@/lib/atlas-sleeves"
 
 /**
  * What a single monthly contribution costs to execute, in SGD, over and above the units.

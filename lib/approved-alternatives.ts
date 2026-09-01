@@ -9,6 +9,7 @@
 
 import { GOVERNED_LINE_ALIASES, economicSleeveTicker } from "@/lib/instrument-identity"
 import { ATLAS_SPEC } from "@/lib/portfolio-spec"
+import { sleeveMandateTicker } from "@/lib/atlas-sleeves"
 
 export interface AltVehicle {
   /** Pre-approved alternative tickers for this exposure. */
@@ -81,24 +82,37 @@ export function isActuallyUsSited(exposureId: string): boolean {
 // authoritative sale settles, and dropping it from the universe would flag any residual
 // units as "not in plan" the day the amendment took effect. It carries a 0% target, so
 // contribution routing simply never selects it.
-// v1.2: DERIVED from the spec rather than duplicated. The v11 list was a hand-maintained
-// second copy of the sleeve set, and a rename in one place and not the other is exactly how a
-// held position silently falls out of governed scope.
+// ─── PROVISIONING vs SCOPE — two different sets, previously one ──────────────
 //
-// It also carries the RETIRED tickers, and must: a sleeve dropped from the target set is not
-// an out-of-scope holding. §5.6 keeps divergent positions visible at original cost basis, and
-// dropping them from the universe would flag every one of them as "not in plan" on the day
-// v1.2 took effect — VWO, NASDAQ SMH and the second bitcoin trust included.
+// CORE_TICKERS is iterated by ensureCoreHoldings, which CREATES a Holding row for every entry
+// that does not exist. So every entry must be a value instrumentIdentity() can actually
+// return — otherwise the row is unreachable: created by provisioning, matched by no broker
+// line, permanently at zero.
+//
+// That is why this maps through sleeveMandateTicker rather than using the sleeve keys
+// directly. The semiconductor SLEEVE is named SMHLN, but the mandated INSTRUMENT is SMH
+// (IE00BMC38736), and "SMHLN" is a string instrumentIdentity can never emit. Seeding a row
+// under the sleeve name produced exactly that unreachable row.
+//
+// It also carries the RETIRED and STAND-IN tickers, and must: a sleeve dropped from the target
+// set is not an out-of-scope holding. §5.6 keeps divergent positions visible at original cost
+// basis, and dropping them would flag every one as "not in plan" the day v1.2 took effect —
+// VWO, NASDAQ SMH and the second bitcoin trust included.
 export const CORE_TICKERS = [
-  ...ATLAS_SPEC.funds.map((f) => f.ticker),
-  // Held stand-ins under §5.6, and lines retired by v1.2 that may still carry units.
-  "SMH", "SMH.US", "SMGB", "VWO", "VFEM", "BTC", "GBTC", "V", "DBMF", "DBMG", "FWRA",
+  ...ATLAS_SPEC.funds.map((f) => sleeveMandateTicker(f.ticker)),
+  // Held stand-ins under §5.6, alternate exchange lines, and lines retired by v1.2 that may
+  // still carry units.
+  "SMH.US", "SMGB", "VWO", "VFEM", "BTC", "GBTC", "V", "DBMF", "DBMG", "FWRA",
 ] as const
 
 // SBR-specific tickers: all UCITS/SGX from day one.
 export const SBR_TICKERS = ["VWRA", "EQAC", "SMH", "BTC", "DBMFE"] as const
 
 export const GOVERNANCE_UNIVERSE: ReadonlySet<string> = new Set<string>([
+  // Sleeve KEYS. Governed, but never provisioned — isUsSited and the look-through paths
+  // resolve through sleeve names, so SMHLN must be in scope even though no row is ever
+  // keyed on it.
+  ...ATLAS_SPEC.funds.map((f) => f.ticker),
   ...CORE_TICKERS,
   ...SBR_TICKERS,
   ...Object.keys(APPROVED_ALTERNATIVES),

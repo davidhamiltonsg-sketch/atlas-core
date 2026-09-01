@@ -20,8 +20,9 @@ import { LOOKTHROUGH_SECTOR_CAPS } from "../lib/look-through"
 import { CORE_DEFAULTS } from "../lib/core-holdings"
 import { SILICON_BRICK_ROAD as SBR, ATLAS_CORE } from "../lib/constitutions"
 import { grossEstateTax, nraEstateTax, NRA_UNIFIED_CREDIT_USD } from "../lib/us-estate-tax"
-import { GOVERNANCE_UNIVERSE, isUsSited } from "../lib/approved-alternatives"
-import { economicSleeveTicker } from "../lib/instrument-identity"
+import { GOVERNANCE_UNIVERSE, isUsSited, CORE_TICKERS } from "../lib/approved-alternatives"
+import { economicSleeveTicker, instrumentIdentity } from "../lib/instrument-identity"
+import { sleeveMandateTicker, applyEconomicSleeves } from "../lib/atlas-sleeves"
 import { RATIFIED_ATLAS } from "../lib/ratified/atlas-v1-2"
 import { divergenceState, mandatedSleeveFor, isDivergentVehicle } from "../lib/ratified/divergence"
 import { FUND_COMPANY_WEIGHTS, FUND_SECTOR_WEIGHTS, FUND_GEO_WEIGHTS } from "../lib/fund-weights"
@@ -44,9 +45,12 @@ for (const f of ATLAS_SPEC.funds) {
   // re-resolved against the halving cycle at render, and the stored ± is the tighter side of
   // an asymmetric band. Both derivations are pinned here so a surface cannot quietly pick a
   // different projection.
-  eq(`seed ${f.ticker} target`, CORE_DEFAULTS[f.ticker]?.targetPct, f.target)
-  eq(`seed ${f.ticker} hardCap`, CORE_DEFAULTS[f.ticker]?.hardCapPct, atlasStoredHardCapPct(f))
-  eq(`seed ${f.ticker} band`, CORE_DEFAULTS[f.ticker]?.toleranceBand, atlasStoredToleranceBand(f))
+  // Keyed by the INSTRUMENT that carries the sleeve, not by the sleeve key. SMHLN is a sleeve;
+  // SMH is the instrument, and "SMHLN" is a string instrumentIdentity can never emit.
+  const seedKey = sleeveMandateTicker(f.ticker)
+  eq(`seed ${f.ticker} target`, CORE_DEFAULTS[seedKey]?.targetPct, f.target)
+  eq(`seed ${f.ticker} hardCap`, CORE_DEFAULTS[seedKey]?.hardCapPct, atlasStoredHardCapPct(f))
+  eq(`seed ${f.ticker} band`, CORE_DEFAULTS[seedKey]?.toleranceBand, atlasStoredToleranceBand(f))
   eq(`target ${f.ticker}`, TICKER_TARGETS[f.ticker], f.target)
   eq(`hard-cap ${f.ticker}`, HARD_THRESHOLDS[f.ticker]?.high, atlasStoredHardCapPct(f))
   eq(`hard-floor ${f.ticker}`, HARD_THRESHOLDS[f.ticker]?.low, f.hardFloor ?? undefined)
@@ -247,6 +251,71 @@ eq("the contingent watch line agrees with the document to the nearest thousand",
   near(US_SITUS_PORTFOLIO_TRIGGERS.ifRevokedWatchPortfolioValueUsd, RATIFIED_ATLAS.estate.watchAtPortfolioUsd), true)
 eq("the contingent review line agrees with the document to the nearest thousand",
   near(US_SITUS_PORTFOLIO_TRIGGERS.ifRevokedReviewPortfolioValueUsd, RATIFIED_ATLAS.estate.reviewAtPortfolioUsd), true)
+
+// ── Sleeve keys are not instrument tickers ───────────────────────────────────
+//
+// The block that would have caught the whole defect family. A naive round-trip
+// (instrumentIdentity({symbol: T}).ticker === T) PASSES for "SMHLN", because an unknown symbol
+// falls through unchanged — so the check has to be driven from the lines the broker actually
+// sends, with the identifiers it actually sends.
+console.log("\nSleeve keys, instrument tickers, and what the broker can produce")
+
+const BROKER_LINES = [
+  { symbol: "VWRA", isin: "IE00BK5BQT80", exchange: "LSEETF" },
+  { symbol: "SMH",  isin: "IE00BMC38736", exchange: "LSE"    },  // the UCITS line  -> SMH
+  { symbol: "SMH",                        exchange: "NASDAQ" },  // the US fund     -> SMH.US
+  { symbol: "SMGB", isin: "IE00BMC38736", exchange: "LSE"    },
+  { symbol: "VFEA", isin: "IE00BK5BR733" },
+  { symbol: "VWO",                        exchange: "ARCA"   },
+  { symbol: "MMLP", isin: "IE00BKPTXQ89" },
+  { symbol: "IBIT", cusip: "46438F101"   },
+  { symbol: "BTC" },
+]
+const producible = new Set(BROKER_LINES.map((l) => instrumentIdentity(l).ticker))
+
+eq("no provisioned row carries a target under a ticker no broker line can produce",
+  CORE_TICKERS.filter((t) => (CORE_DEFAULTS[t]?.targetPct ?? 0) > 0 && !producible.has(t)), [])
+eq("every sleeve resolves to exactly one mandated instrument line",
+  ATLAS_SPEC.funds.map((f) => sleeveMandateTicker(f.ticker)), ["VWRA", "SMH", "VFEA", "MMLP", "IBIT"])
+eq("the semiconductor sleeve is named after a listing, not an instrument ticker",
+  [sleeveMandateTicker("SMHLN"), (CORE_TICKERS as readonly string[]).includes("SMHLN")], ["SMH", false])
+eq("a sleeve key is governed even when it is never provisioned",
+  ATLAS_SPEC.funds.filter((f) => !GOVERNANCE_UNIVERSE.has(f.ticker)).map((f) => f.ticker), [])
+
+// ── The live book, as IBKR reports it ────────────────────────────────────────
+//
+// Not a sleeve name in sight — which is the point. The routing fixtures elsewhere are written
+// in sleeve keys the broker never sends, so they cannot catch a target that lands on the wrong
+// row.
+console.log("\nThe live book: every held position is judged against a real target")
+
+const live = [
+  { ticker: "VWRA",   actualPct: 72.3, targetPct: 66 },
+  { ticker: "SMH.US", actualPct: 8.6,  targetPct: 0  },
+  { ticker: "VWO",    actualPct: 12.3, targetPct: 0  },
+  { ticker: "BTC",    actualPct: 4.4,  targetPct: 0  },
+  { ticker: "IBIT",   actualPct: 2.4,  targetPct: 8  },
+]
+const distributed = applyEconomicSleeves(live)
+const governedSleeves = new Set(ATLAS_SPEC.funds.map((f) => f.ticker))
+eq("no held position is judged against a zero target",
+  distributed.filter((p) => p.actualPct > 0.5 && p.targetPct === 0
+    && governedSleeves.has(economicSleeveTicker(p.ticker, "atlas-core"))).map((p) => p.ticker), [])
+
+for (const f of ATLAS_SPEC.funds) {
+  const members = distributed.filter((p) => economicSleeveTicker(p.ticker, "atlas-core") === f.ticker)
+  if (!members.length) continue
+  const standIn = members.filter((p) => p.ticker !== sleeveMandateTicker(f.ticker)).reduce((s, p) => s + p.actualPct, 0)
+  const round1 = (x: number) => Math.round(x * 10) / 10
+  // The members' effective targets reconstruct the sleeve's constitutional target — unless the
+  // stand-ins alone already exceed it, in which case they hold in place and the remainder is 0.
+  eq(`${f.ticker} effective targets reconstruct the sleeve target`,
+    round1(members.reduce((s, p) => s + p.targetPct, 0)), round1(Math.max(f.target, standIn)))
+}
+
+// Idempotence, pinned rather than assumed: pages bake the effective target into engine inputs
+// and the engines apply the same transform again.
+eq("applying the sleeve model twice changes nothing", applyEconomicSleeves(distributed), distributed)
 
 // ── §10 — governance periods ─────────────────────────────────────────────────
 console.log("\nSection 10 — governance periods")

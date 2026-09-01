@@ -135,14 +135,14 @@ describe("§5.6 matches the document's own divergence table", () => {
     // Every documented-divergent sleeve must have at least one stand-in vehicle mapped to it,
     // or the app would show it as compliant while the document says it is not.
     for (const sleeve of documented) {
-      const standIns = Object.values(HELD_TO_MANDATED_SLEEVE).filter((v) => v.sleeve === sleeve && v.divergent)
+      const standIns = Object.values(HELD_TO_MANDATED_SLEEVE).filter((v) => v.sleeve === sleeve && v.role === "stand_in")
       expect(standIns.length, `${sleeve} is documented divergent but has no stand-in vehicle`).toBeGreaterThan(0)
     }
   })
 
   it("leaves the compliant and unfunded sleeves with no stand-ins", () => {
     for (const sleeve of ["VWRA", "MMLP"]) {
-      const standIns = Object.values(HELD_TO_MANDATED_SLEEVE).filter((v) => v.sleeve === sleeve && v.divergent)
+      const standIns = Object.values(HELD_TO_MANDATED_SLEEVE).filter((v) => v.sleeve === sleeve && v.role === "stand_in")
       expect(standIns, `${sleeve} should have no stand-in vehicles`).toEqual([])
     }
   })
@@ -150,7 +150,7 @@ describe("§5.6 matches the document's own divergence table", () => {
   it("restricts contributions to sleeves whose held vehicle matches the mandate", () => {
     const eligible = divergenceState(on(2026, 9, 1)).contributionEligibleSleeves
     for (const sleeve of eligible) {
-      const standIns = Object.values(HELD_TO_MANDATED_SLEEVE).filter((v) => v.sleeve === sleeve && v.divergent)
+      const standIns = Object.values(HELD_TO_MANDATED_SLEEVE).filter((v) => v.sleeve === sleeve && v.role === "stand_in")
       // VWRA has no stand-in at all. IBIT does (the second trust), but the mandated vehicle
       // itself is held and §5.6 permits buying it — `bitcoin_contributions_buy: "IBIT only"`.
       expect(["VWRA", "IBIT"]).toContain(sleeve)

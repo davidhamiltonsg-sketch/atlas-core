@@ -3,7 +3,8 @@ import { CORE_TICKERS } from "@/lib/approved-alternatives"
 import { fetchFlexPositions, fetchFlexActivity, isForexRow, type FlexPosition } from "@/lib/ibkr-flex"
 import { constitutionIdForEmail, SILICON_BRICK_ROAD } from "@/lib/constitutions"
 import { CORE_DEFAULTS } from "@/lib/core-holdings"
-import { instrumentIdentity } from "@/lib/instrument-identity"
+import { instrumentIdentity, GOVERNED_LINE_ALIASES, type SleeveScope } from "@/lib/instrument-identity"
+import { mandatedSleeveFor } from "@/lib/ratified/divergence"
 import { recordDcaBankMovement } from "@/lib/dca-bank-service"
 import { portfolioOwner } from "@/lib/active-portfolio"
 import { ibkrCredentialsFor } from "@/lib/ibkr-config"
@@ -248,29 +249,95 @@ async function brokerPortfolioOwners(){
  * email-delivery webhook (app/api/webhooks/ibkr-flex-email) share one persistence path —
  * the webhook has no SendRequest/GetStatement round trip to make, it already has the XML.
  */
+/**
+ * Is this line genuinely outside the book, as opposed to a governed sleeve's stand-in?
+ *
+ * Atlas derives it: §5.6's map is the single statement of which vehicles belong to a sleeve,
+ * so anything it does not recognise — and that is not an alternate exchange line — is legacy.
+ * The v11 list this replaces was hardcoded, and after v1.2 it was wrong about three of its
+ * five entries.
+ *
+ * SBR keeps that hardcoded list unchanged, so SBR behaviour is provably untouched. None of its
+ * instruments appear in it, which is why it has always been effectively "always ACTIVE" there.
+ */
+const V11_LEGACY_TICKERS = ["VT", "QQQM", "VWO", "SMH.US", "GBTC"] as const
+function legacyForScope(scope: SleeveScope, ticker: string): boolean {
+  const t = ticker.trim().toUpperCase()
+  if (scope !== "atlas-core") return (V11_LEGACY_TICKERS as readonly string[]).includes(t)
+  return mandatedSleeveFor(t) === null && !GOVERNED_LINE_ALIASES[t]
+}
+
 export async function applyFlexPositionsForUser(userId: string, positions: FlexPosition[]): Promise<number> {
   let snapshots = 0
+  // Scope from the owner's own constitution — the same pattern ensureCoreHoldings and
+  // ensureSbrPresentation already use in this file. Sleeve names are book-specific from v1.2.
+  const owner = await db.user.findUnique({ where: { id: userId }, select: { email: true } })
+  const scope: SleeveScope = owner && constitutionIdForEmail(owner.email) === "silicon-brick-road"
+    ? "silicon-brick-road"
+    : "atlas-core"
   const usdSgdRate = await getCachedUsdSgdRate()
   const identified = positions.map((p) => ({ p, identity: instrumentIdentity({ symbol: p.symbol, isin: p.isin, cusip: p.cusip, exchange: p.exchange, conid: p.conid }) }))
-  const bySymbol = new Map(identified.flatMap((x) => [[x.identity.ticker, x], [x.identity.displayTicker, x]]))
   const holdings = await db.holding.findMany({ where: { userId }, include: { snapshots: { orderBy: { date: "desc" }, take: 1 } } })
+  const byTicker = new Map(holdings.map((h) => [h.ticker.toUpperCase(), h]))
+  const heldTickers = new Set(holdings.map((h) => h.ticker.toUpperCase()))
+
+  // Claim each broker position for EXACTLY ONE holding row.
+  //
+  // The map this replaces registered both identity.ticker AND displayTicker as keys, then
+  // iterated holdings — so one broker line could match two rows. That is not hypothetical: a
+  // NASDAQ SMH position resolves to identity "SMH.US" with display "SMH", and both are
+  // provisioned tickers. Both rows matched, and the loop then wrote `ticker: identity.ticker`
+  // on each — renaming the SMH row onto the SMH.US row that already existed. With the
+  // (userId, ticker) unique constraint live that is an uncaught UNIQUE violation that kills
+  // the sync; without it, both rows take the full position value and NAV double-counts.
+  //
+  // Preference order is deliberate: the FUNDED row wins over an exact identity match. Picking
+  // identity-first would claim an empty SMH.US row and leave a funded SMH row unmatched — and
+  // an unmatched row with units falls into the auto-close pass below, which overwrites an
+  // authoritative cost basis with an authoritative ZERO. Never trade a real position's history
+  // for a naming preference.
+  const assignment = new Map<string, (typeof identified)[number]>()
+  for (const x of identified) {
+    const candidates = [byTicker.get(x.identity.ticker.toUpperCase()), byTicker.get(x.identity.displayTicker.toUpperCase())]
+      .filter((h): h is NonNullable<typeof h> => h !== undefined)
+    const row = candidates.find((c) => (c.snapshots[0]?.units ?? 0) > 0) ?? candidates[0]
+    if (!row || assignment.has(row.id)) continue
+    assignment.set(row.id, x)
+  }
+
   const matchedHoldingIds = new Set<string>()
   for (const h of holdings) {
-    const matched = bySymbol.get(h.ticker.toUpperCase())
+    const matched = assignment.get(h.id)
     if (!matched) continue
     const { p: pos, identity } = matched
     matchedHoldingIds.add(h.id)
+    // Self-heal the ticker itself, not just presentation — a row seeded under an ambiguous
+    // symbol (e.g. "SMH" before its venue was known) must converge on the identity-resolved
+    // value once brokerage data confirms it, or every downstream consumer keyed off
+    // holding.ticker keeps reading the wrong instrument forever.
+    //
+    // UNLESS another row already holds that ticker. Renaming into an occupied key is the
+    // collision above; leaving the row where it is costs nothing (sleeve bucketing goes
+    // through economicSleeveTicker, which handles both spellings) and loses no data.
+    const wantsRename = identity.ticker.toUpperCase() !== h.ticker.toUpperCase()
+    const renameBlocked = wantsRename && heldTickers.has(identity.ticker.toUpperCase())
+    if (renameBlocked) {
+      console.warn(`[holdings-sync] ${h.ticker} resolves to ${identity.ticker}, which another row already holds — keeping the current ticker rather than colliding`)
+    }
     await db.holding.update({ where: { id: h.id }, data: {
-      // Self-heal the ticker itself, not just presentation — a row seeded under an
-      // ambiguous symbol (e.g. "SMH" before its venue was known) must converge on the
-      // identity-resolved value once brokerage data (ISIN/CUSIP/exchange) confirms it,
-      // or every downstream consumer keyed off holding.ticker (governance scope, sleeve
-      // bucketing, price lookup) keeps reading the wrong instrument forever.
-      ticker: identity.ticker,
+      ...(renameBlocked ? {} : { ticker: identity.ticker }),
       displayTicker: identity.displayTicker, instrumentKey: identity.instrumentKey,
       isin: identity.isin, cusip: identity.cusip, exchange: identity.exchange, ibkrConid: identity.ibkrConid,
-      instrumentStatus: ["VT", "QQQM", "VWO", "SMH.US", "GBTC"].includes(identity.ticker) ? "LEGACY" : "ACTIVE",
+      // A vehicle §5.6 maps into a governed sleeve is a DIVERGENT MEMBER of that sleeve, not a
+      // migration remnant. The v11 list hardcoded here marked VWO, SMH.US and GBTC legacy on
+      // every sync while ensureCoreHoldings set them back to ACTIVE — whichever ran last won.
+      // Scope-gated because this function serves both books; SBR keeps its existing behaviour.
+      instrumentStatus: legacyForScope(scope, identity.ticker) ? "LEGACY" : "ACTIVE",
     } })
+    if (!renameBlocked && wantsRename) {
+      heldTickers.delete(h.ticker.toUpperCase())
+      heldTickers.add(identity.ticker.toUpperCase())
+    }
     // positionValue/costBasis/unrealizedPnl are in the position's OWN trading currency, not
     // pre-converted to the account base currency despite the field names — confirmed against
     // a live account balance breakdown and real Flex XML (positionValue reproduces units ×

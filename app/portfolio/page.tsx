@@ -16,10 +16,10 @@ import { getSyncStatus, formatSyncStatus } from "@/lib/sync-status"
 import { money, convert } from "@/lib/money"
 import { AutoRefresh } from "@/components/auto-refresh"
 import { DriftNotifications } from "@/components/drift-notifications"
-import { HARD_THRESHOLDS } from "@/lib/constants"
 import { applyEconomicSleeves } from "@/lib/next-best-move"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
-import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
+import { judgeAtlasSleeves } from "@/lib/atlas-sleeves"
+import { isDivergentVehicle } from "@/lib/ratified/divergence"
 import { findDuplicateGroups, findSharedIdentityWarnings, foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { openPositionValuation } from "@/lib/valuation"
@@ -77,6 +77,18 @@ async function getPortfolioData(userId: string, governedTickers: string[]) {
     const key = economicSleeveTicker(h.ticker, "atlas-core")
     sleeveActual[key] = (sleeveActual[key] ?? 0) + (hasBalance ? ((h.snapshots[0]?.value ?? 0) / totalValue) * 100 : 0)
   }
+  // Every governed sleeve's verdict, computed from ATLAS_SPEC rather than from the rows.
+  //
+  // This replaces `h.ticker === sleeveKey ? HARD_THRESHOLDS[h.ticker] : undefined`, which made
+  // a sleeve's hard band reachable only through a row that happened to be NAMED after the
+  // sleeve. The semiconductor sleeve is SMHLN and its instrument is SMH, so no row ever
+  // satisfies that test and the §5.2 hard band went unenforced on this page entirely.
+  const sleeveVerdicts = judgeAtlasSleeves(
+    holdings.map((h) => ({
+      ticker: h.ticker,
+      actualPct: hasBalance ? ((h.snapshots[0]?.value ?? 0) / totalValue) * 100 : 0,
+    })),
+  )
 
   const rows = holdings.map((h) => {
       const latest = h.snapshots[0]
@@ -90,26 +102,26 @@ async function getPortfolioData(userId: string, governedTickers: string[]) {
       const tgt = effTarget[h.ticker] ?? h.targetPct
       const drift = hasBalance && !isLegacy ? actualPct - tgt : 0
       const withinBand = !hasBalance || isLegacy || Math.abs(drift) <= h.toleranceBand
-      // Hard thresholds judge the sleeve's COMBINED weight. Only the sleeve-head row
-      // (ticker === sleeve key) carries the §3 drift-trigger lookup — alias/accumulation
-      // rows are governed via their derived targets, mirroring the BTC/IBIT precedent.
-      const judged = sleeveActual[sleeveKey] ?? actualPct
-      // Article II Bitcoin sleeve halving-cycle overlay — live-resolve BTC/IBIT/GBTC's cap.
-      const liveHardCapPct = isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap("atlas-core") : h.hardCapPct
-      // Inclusive (>=/<=) — matches evaluateGovernance/evaluateFundLimits (see app/page.tsx).
-      const overCap = hasBalance && !isLegacy && liveHardCapPct !== null && judged >= liveHardCapPct
-      const ht = h.ticker === sleeveKey ? HARD_THRESHOLDS[h.ticker] : undefined
-      const isHard = hasBalance && !isLegacy && (overCap ||
-        (ht?.low !== undefined && judged <= ht.low) ||
-        (ht !== undefined && judged >= ht.high))
-      const isSoft = hasBalance && !isLegacy && !isHard && !withinBand
+      const verdict = sleeveVerdicts.get(sleeveKey)
+      // Hard thresholds judge the sleeve's COMBINED weight, and so does the soft band: the
+      // constitution has an opinion about the sleeve, not about which line happens to carry
+      // it. Every member row of a drifting sleeve therefore reports the same state.
+      const judged = verdict?.actualPct ?? sleeveActual[sleeveKey] ?? actualPct
+      const liveHardCapPct = verdict ? verdict.hardCapPct : h.hardCapPct
+      const overCap = hasBalance && !isLegacy && (verdict?.overCap ?? false)
+      const isHard = hasBalance && !isLegacy && (verdict?.isHard ?? false)
+      const isSoft = hasBalance && !isLegacy && !isHard && (verdict ? verdict.isSoft : !withinBand)
+      // §5.6: this line STANDS IN for the mandated vehicle, so its verdict is reached through
+      // a documented mapping rather than measured on the mandate itself.
+      const provisional = isDivergentVehicle(h.ticker) && value > 0
+      const contributionEligible = verdict?.contributionEligible ?? true
       const sparklineValues = h.snapshots.map(s => s.value)
 
       const cb = avgCostMap[h.ticker]
       const valuation=openPositionValuation({value,units:latest?.units??0,snapshotCostBasis:latest?.costBasis,snapshotUnrealizedPnl:latest?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate,costBasisAsOf:latest?.costBasisAsOf})
       const avgCostUsd=valuation.averagePriceInstrumentCurrency, unrealisedSgd=valuation.reconciles?valuation.unrealizedPnl:null, unrealisedPct=valuation.reconciles?valuation.unrealizedReturnPct:null
 
-      return { ...h, targetPct: tgt, hardCapPct: liveHardCapPct, latestSnapshot: latest ?? null, value, actualPct, drift, withinBand, overCap, isHard, isSoft, sparklineValues, avgCostUsd, unrealisedSgd, unrealisedPct, sleeveKey, isLegacy }
+      return { ...h, targetPct: tgt, hardCapPct: liveHardCapPct, latestSnapshot: latest ?? null, value, actualPct, drift, withinBand, overCap, isHard, isSoft, sparklineValues, avgCostUsd, unrealisedSgd, unrealisedPct, sleeveKey, isLegacy, provisional, contributionEligible, judged }
     })
     // Dead rows — no units, no value, and no (effective) governed target: SGOV, IWQU,
     // IMID, a run-off line that fully closed, or a zeroed erroneous row. Removed from
