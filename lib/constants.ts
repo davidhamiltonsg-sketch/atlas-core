@@ -162,6 +162,38 @@ export function applyEconomicSleeves<T extends { ticker: string; actualPct: numb
   return out
 }
 
+/**
+ * What a single monthly contribution costs to execute, in SGD, over and above the units.
+ *
+ * Two components, both real and both previously modelled as ZERO in app/next: the broker's
+ * per-order commission, and the cost of converting SGD into the instrument's trading currency.
+ *
+ * These are ESTIMATES, and they are set to err HIGH on purpose. The direction of error is not
+ * symmetric: reserving too little produces a buy instruction the account cannot settle — the
+ * debit lands over budget by exactly the fees, and the shortfall silently comes out of the
+ * next month's contribution. Reserving too much simply carries a few dollars forward in the
+ * DCA bank, which is what the bank is for.
+ *
+ * Basis: IBKR Singapore's published tiers put a single LSE or NASDAQ order in the low single
+ * digits of SGD at this contribution size, and an IDEALPRO conversion at a small percentage of
+ * value against a fixed minimum. Neither is confirmed against a live statement, so this is a
+ * planning input, not a quoted rate — refresh it from an actual trade confirmation at the next
+ * Quarterly Review, and treat any figure below it as the thing to investigate.
+ */
+export const EXECUTION_COST_RESERVE = {
+  /** Broker commission for one order, SGD. */
+  commissionSgd: 8,
+  /** FX conversion cost as a fraction of the converted amount, plus its own floor. */
+  fxSpreadFraction: 0.0005,
+  fxMinimumSgd: 4,
+} as const
+
+/** The SGD to hold back from a contribution before counting whole units. */
+export function executionCostReserveSgd(orderValueSgd: number): number {
+  const fx = Math.max(EXECUTION_COST_RESERVE.fxMinimumSgd, orderValueSgd * EXECUTION_COST_RESERVE.fxSpreadFraction)
+  return EXECUTION_COST_RESERVE.commissionSgd + fx
+}
+
 export const DCA_PARAMS = {
   // §7, read from the ratified document via ATLAS_SPEC rather than restated here.
   monthlyContribution:  ATLAS_SPEC.monthlyContribution,

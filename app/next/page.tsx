@@ -11,6 +11,7 @@ import { refreshedLookThroughData } from "@/lib/look-through-data"
 import { SILICON_BRICK_ROAD as SBR } from "@/lib/constitutions"
 import { ATLAS_SPEC, SBR_SPEC } from "@/lib/portfolio-spec"
 import { planWholeSharePurchases, type DcaPrice } from "@/lib/dca-cash-bank"
+import { executionCostReserveSgd } from "@/lib/constants"
 import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { money, convert } from "@/lib/money"
 import { formatCurrency } from "@/lib/utils"
@@ -132,7 +133,20 @@ async function getNextData(userId: string, constitutionId: string) {
       return [h.ticker, s && s.units > 0 && s.value > 0 ? s.value / s.units : 0]
     }),
   )
-  const prices: DcaPrice[] = [...sgdPriceOf].map(([ticker, price]) => ({ ticker, price, fxToBank: 1, commission: 0 }))
+  // fxToBank stays 1 because sgdPriceOf is ALREADY SGD (snapshot value / units), so the
+  // exchange rate is baked into the price. What was missing is the cost of EXECUTING the
+  // order — commission plus the SGD-to-trading-currency conversion — which this passed as 0.
+  //
+  // At zero the planner bought as many whole units as the raw cash allowed and produced an
+  // instruction the account could not settle: the debit landed over budget by exactly the
+  // fees, and the shortfall came out of the following month. planWholeSharePurchases has
+  // taken a commission since it was written; Atlas was the one caller passing nothing.
+  const prices: DcaPrice[] = [...sgdPriceOf].map(([ticker, price]) => ({
+    ticker,
+    price,
+    fxToBank: 1,
+    commission: executionCostReserveSgd(bankBalance + amountSgd),
+  }))
   const plan = planWholeSharePurchases(dca, prices, bankBalance, amountSgd)
   const instruction = plan.instructions.find((i) => i.ticker === move.ticker) ?? plan.instructions[0] ?? null
 

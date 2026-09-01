@@ -1,6 +1,7 @@
 import { ATLAS_CORE, SILICON_BRICK_ROAD } from "../lib/constitutions"
 import { decidePortfolio, type GovernedPosition } from "../lib/portfolio-engine-v2"
 import { planWholeSharePurchases } from "../lib/dca-cash-bank"
+import { executionCostReserveSgd } from "../lib/constants"
 import { ATLAS_SPEC, SBR_SPEC } from "../lib/portfolio-spec"
 import { computeSbrLookThrough } from "../lib/sbr-look-through"
 import { instrumentIdentity } from "../lib/instrument-identity"
@@ -10,6 +11,10 @@ function eq(label: string, got: unknown, expected: unknown) {
   if (JSON.stringify(got) !== JSON.stringify(expected)) {
     failures++; console.error(`  ✗ ${label}\n    expected ${JSON.stringify(expected)}\n    got      ${JSON.stringify(got)}`)
   } else console.log(`  ✓ ${label}`)
+}
+function ok(label: string, cond: boolean, detail = "") {
+  if (cond) console.log(`  ✓ ${label}`)
+  else { failures++; console.error(`  ✗ ${label}${detail ? `\n    ${detail}` : ""}`) }
 }
 function p(ticker: string, pct: number): GovernedPosition {
   return { ticker, name: ticker, color: "#fff", value: pct * 1000, actualPct: pct }
@@ -75,6 +80,24 @@ eq("the bitcoin floor takes contribution priority", [d.move.severity, d.move.tic
 
 const whole = planWholeSharePurchases(d.contribution, [{ ticker: "IBIT", price: 100, fxToBank: 1.5, commission: 5 }], 120, 3000)
 eq("whole-share bank reserves commission and carries remainder", [whole.instructions[0]?.units, whole.closingBank], [20, 115])
+
+// The execution-cost reserve must actually reduce the units when the leftover after buying
+// is smaller than the fees. Zeroing it — which is what app/next did — produces an instruction
+// the account cannot settle: the debit lands over budget by exactly the fees.
+{
+  const bank = 120, contribution = 4050, available = bank + contribution
+  const price = 96.9 // chosen so the unreserved plan leaves less than the reserve behind
+  const reserve = executionCostReserveSgd(available)
+  const unreserved = planWholeSharePurchases(d.contribution, [{ ticker: "IBIT", price, fxToBank: 1, commission: 0 }], bank, contribution)
+  const reserved = planWholeSharePurchases(d.contribution, [{ ticker: "IBIT", price, fxToBank: 1, commission: reserve }], bank, contribution)
+  ok("a zero reserve leaves less cash than the order costs to execute",
+    (unreserved.closingBank ?? 0) < reserve)
+  ok("the reserve buys one unit fewer rather than overdrawing",
+    (reserved.instructions[0]?.units ?? 0) === (unreserved.instructions[0]?.units ?? 0) - 1,
+    `unreserved ${unreserved.instructions[0]?.units} vs reserved ${reserved.instructions[0]?.units}`)
+  ok("the reserved plan's total debit fits inside the available cash",
+    (reserved.instructions[0]?.totalDebit ?? 0) <= available)
+}
 
 const tooSmall = planWholeSharePurchases(d.contribution, [{ ticker: "DBMFE", price: 1000, fxToBank: 1.5, commission: 5 }], 20, 100)
 eq("insufficient cash buys zero and carries all", [tooSmall.instructions.length, tooSmall.closingBank], [0, 120])

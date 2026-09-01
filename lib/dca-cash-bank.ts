@@ -4,6 +4,14 @@ export interface DcaPrice {
   ticker: string
   price: number
   fxToBank: number
+  /**
+   * Everything that must be paid ON TOP of the units, in BANK currency: broker commission
+   * plus the cost of converting bank currency into the instrument's trading currency.
+   *
+   * Not optional in practice. Passing 0 makes the planner buy as many whole units as the raw
+   * cash allows, which produces an instruction the account cannot actually settle — the debit
+   * lands over budget by exactly the fees, and the shortfall comes out of the next month.
+   */
   commission: number
 }
 
