@@ -3,6 +3,7 @@ import {
   divergenceState,
   mandatedSleeveFor,
   isDivergentVehicle,
+  mandatedInstrumentFor,
   HELD_TO_MANDATED_SLEEVE,
   DECISION_DEADLINE,
   DIVERGENCES,
@@ -124,6 +125,65 @@ describe("§5.6 vehicle mapping", () => {
     for (const [ticker, v] of Object.entries(HELD_TO_MANDATED_SLEEVE)) {
       expect(known.has(v.sleeve), `${ticker} maps to unknown sleeve ${v.sleeve}`).toBe(true)
     }
+  })
+})
+
+describe("§5.6 names the instrument line that carries each sleeve", () => {
+  it("resolves the semiconductor sleeve to a ticker, not to its own key", () => {
+    // The defect this function exists for. SMHLN is a sleeve identifier; the instrument is the
+    // Irish UCITS line, whose ticker is SMH. Nothing in instrumentIdentity can emit "SMHLN",
+    // so a row keyed on it is a phantom no sync path could ever write into.
+    expect(mandatedInstrumentFor("SMHLN")).toBe("SMH")
+  })
+
+  it("resolves each sleeve that IS its own instrument to itself", () => {
+    for (const sleeve of ["VWRA", "VFEA", "MMLP", "IBIT"]) {
+      expect(mandatedInstrumentFor(sleeve), sleeve).toBe(sleeve)
+    }
+  })
+
+  it("returns null for a sleeve v1.2 does not govern", () => {
+    // Callers fall back to the key, which preserves today's behaviour for retired Atlas
+    // sleeves and for everything SBR governs. Inventing an instrument here would be worse.
+    expect(mandatedInstrumentFor("EQAC")).toBeNull()
+    expect(mandatedInstrumentFor("A35")).toBeNull()
+    expect(mandatedInstrumentFor("AAPL")).toBeNull()
+  })
+
+  it("is the exact inverse of mandatedSleeveFor for the mandated vehicle", () => {
+    for (const sleeve of RATIFIED_SLEEVES.map((s) => s.ticker)) {
+      const instrument = mandatedInstrumentFor(sleeve)
+      expect(instrument, `${sleeve} has no mandated instrument`).not.toBeNull()
+      expect(mandatedSleeveFor(instrument!), instrument!).toBe(sleeve)
+    }
+  })
+
+  it("gives every sleeve exactly ONE mandated instrument", () => {
+    // Two mandates for one sleeve would make "which row carries the target" ambiguous, and the
+    // distribution loop would pick whichever the object happened to enumerate first.
+    for (const sleeve of RATIFIED_SLEEVES.map((s) => s.ticker)) {
+      const mandates = Object.entries(HELD_TO_MANDATED_SLEEVE)
+        .filter(([, v]) => v.sleeve === sleeve && v.role === "mandate")
+        .map(([ticker]) => ticker)
+      expect(mandates, sleeve).toHaveLength(1)
+    }
+  })
+
+  it("never names a stand-in as the mandated instrument", () => {
+    // The direction that is easy to get backwards and does not fail loudly: naming VWO the
+    // mandate for VFEA would make the vehicle §5.6 forbids buying the app's buy target.
+    for (const sleeve of RATIFIED_SLEEVES.map((s) => s.ticker)) {
+      const instrument = mandatedInstrumentFor(sleeve)
+      expect(isDivergentVehicle(instrument!), instrument!).toBe(false)
+    }
+  })
+
+  it("distinguishes the alternate exchange line from the mandate it shares an ISIN with", () => {
+    // SMGB is the GBP line of the SAME VanEck fund — governed exposure inside the sleeve, but
+    // not the mandated line. It must aggregate into SMHLN without becoming its mandate.
+    expect(mandatedSleeveFor("SMGB")).toBe("SMHLN")
+    expect(mandatedInstrumentFor("SMHLN")).not.toBe("SMGB")
+    expect(HELD_TO_MANDATED_SLEEVE["SMGB"].role).toBe("alternate_line")
   })
 })
 

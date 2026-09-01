@@ -58,8 +58,15 @@ export function sleeveMandateTicker(sleeve: string): string {
  * sleeve target (and the largest stand-in takes it when no mandated row exists yet). That is
  * the §5.6 posture stated arithmetically: a stand-in generates no signal in either direction,
  * and buying more of a vehicle you may be about to migrate away from never becomes the app's
- * advice. The members' effective targets always sum to the sleeve's own target, so no funded
- * row is ever judged against zero.
+ * advice. No funded row is ever judged against zero.
+ *
+ * The members' effective targets sum to `max(sleeveTarget, standInPct)` — the sleeve's own
+ * target in the ordinary case, and the stand-in total when the stand-ins ALONE already exceed
+ * it (SMH.US is 8.6% of the live book against a sleeve target of 8). The remainder clamps at
+ * zero because the alternative is handing the mandated line a negative target, which reads as
+ * a sell instruction on a row holding nothing. An over-target sleeve is still caught: the
+ * hard cap and soft band are judged on the sleeve's COMBINED weight by judgeAtlasSleeves,
+ * against the constitutional target, never against these redistributed row targets.
  *
  * IDEMPOTENT, and this matters: pages bake the effective target into engine inputs and the
  * engines apply it again. The transform reads only `actualPct` (never mutated) and the
