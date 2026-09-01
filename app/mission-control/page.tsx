@@ -12,7 +12,8 @@ import { refreshedLookThroughData } from "@/lib/look-through-data"
 import { blendedGrowthRates, projectPortfolio } from "@/lib/forecast"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { sbrBlendedGrowthRate } from "@/lib/sbr-forecast"
-import { SBR_SPEC } from "@/lib/portfolio-spec"
+import { SBR_SPEC, ATLAS_SPEC } from "@/lib/portfolio-spec"
+import { economicSleeveTicker } from "@/lib/instrument-identity"
 import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 import { buildPortfolioTimeline, annualisedVolatility } from "@/lib/portfolio-metrics"
 import { getCombinedTechCeiling } from "@/lib/cycle"
@@ -42,14 +43,14 @@ const SAMPLE_CONTEXT: PortfolioContext = {
   driftAlerts: 1,
   live: false,
   variant: "atlas",
-  holdings: [
-    { ticker: "VWRA", name: "Global equity core", pct: 60.2, color: "#4A9EFF" },
-    { ticker: "SMH", name: "UCITS semiconductor tilt", pct: 13.1, color: "#8B7FE8" },
-    { ticker: "VFEM", name: "Emerging markets tilt", pct: 12.1, color: "#C9A84C" },
-    { ticker: "MMLP", name: "Energy infrastructure", pct: 4, color: "#2ECC9A" },
-    { ticker: "BTC", name: "Bitcoin sleeve", pct: 5.6, color: "#E0913A" },
-    { ticker: "V", name: "Visa (single-stock)", pct: 5, color: "#E86FA8" },
-  ],
+  // Sample allocation for the unauthenticated preview. Weights derive from the spec so this
+  // cannot drift from the governed book the way the hand-typed v11 list did.
+  holdings: ATLAS_SPEC.funds.map((f) => ({
+    ticker: f.ticker,
+    name: ({ VWRA: "Global equity core", SMHLN: "UCITS semiconductor tilt", VFEA: "Emerging markets tilt", MMLP: "Midstream energy infrastructure", IBIT: "Bitcoin sleeve" } as Record<string, string>)[f.ticker] ?? f.ticker,
+    pct: f.target,
+    color: ({ VWRA: "#4A9EFF", SMHLN: "#8B7FE8", VFEA: "#C9A84C", MMLP: "#2ECC9A", IBIT: "#E0913A" } as Record<string, string>)[f.ticker] ?? "#64748b",
+  })),
 }
 
 // Silicon Brick Road sample — its four funds, plain-English names, SGD.
@@ -292,9 +293,11 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
     const vol = annualisedVolatility(timeline)
 
     // Tech ceiling
-    const vfemPct = positions.find(p => p.ticker === "VFEM")?.actualPct ?? 0
-    const smhPct = positions.find(p => p.ticker === "SMH")?.actualPct ?? 0
-    const techCeiling = getCombinedTechCeiling(vfemPct, smhPct)
+    // Measured on the SLEEVE, so a stand-in line (VWO for VFEA, NASDAQ SMH for SMH LN)
+    // counts toward the combined ceiling instead of reading as zero.
+    const sleevePct = (sleeve: string) =>
+      positions.filter(p => economicSleeveTicker(p.ticker, "atlas-core") === sleeve).reduce((s, p) => s + p.actualPct, 0)
+    const techCeiling = getCombinedTechCeiling(sleevePct("VFEA"), sleevePct("SMHLN"))
 
     // Trade counts
     const buyCount = trades.filter(t => t.type === "BUY").length
@@ -825,7 +828,7 @@ export default async function MissionControlPage() {
       : await loadAgentFindings(active.owner.id)
   }
 
-  const requiredTickers = ["VWRA", "SMH", "VFEM", "MMLP", "BTC", "V"]
+  const requiredTickers = ATLAS_SPEC.funds.map(f => f.ticker)
   const requiredLookThrough = await db.etfLookThrough.findMany({
         where: { ticker: { in: requiredTickers } },
         select: { ticker: true, updatedAt: true },
