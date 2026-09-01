@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
+import { YF_TICKER_MAP, YF_REVERSE_MAP } from "@/lib/yahoo-symbols"
 import { getSession } from "@/lib/session"
 import { fetchFlexPositions, fetchFlexActivity } from "@/lib/ibkr-flex"
 import { upsertSnapshotToday, ensureCoreHoldings, ensureSbrPresentation, importIbkrActivityForUser } from "@/lib/holdings-sync"
@@ -19,8 +20,6 @@ import { getCachedUsdSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-
 import { recordSyncAttempt } from "@/lib/sync-status"
 
 // Yahoo Finance ticker overrides for non-US instruments held by SBR users.
-const YF_TICKER_MAP: Record<string, string> = { VWRA: "VWRA.L", EQAC: "EQAC.L", SMH: "SMH.L", "SMH.US": "SMH", IBIT: "IBIT", BTC: "IBIT", DBMFE: "DBMFE.PA", VFEM: "VFEM.L", MMLP: "MMLP.L", "MMLP.US": "MMLP", V: "V" }
-const YF_REVERSE_MAP = Object.fromEntries(Object.entries(YF_TICKER_MAP).map(([k, v]) => [v, k]))
 // Tickers whose Yahoo Finance price is already in SGD (no USD→SGD conversion needed).
 const YF_SGD_PRICED = new Set<string>()
 
