@@ -9,6 +9,7 @@ import {
   DIVERGENCES,
 } from "@/lib/ratified/divergence"
 import { RATIFIED_SLEEVES } from "@/lib/ratified/atlas-v1-2"
+import { isActuallyUsSited, UCITS_TICKERS } from "@/lib/approved-alternatives"
 import type { SgtDate } from "@/lib/sgt-date"
 
 /** SGT calendar date, 1-based month for readability at the call site. */
@@ -215,6 +216,63 @@ describe("§5.6 matches the document's own divergence table", () => {
       // itself is held and §5.6 permits buying it — `bitcoin_contributions_buy: "IBIT only"`.
       expect(["VWRA", "IBIT"]).toContain(sleeve)
       if (sleeve === "VWRA") expect(standIns).toEqual([])
+    }
+  })
+})
+
+describe("§5.6 vehicles carry their own domicile into the estate base", () => {
+  const byRole = (role: string) =>
+    Object.entries(HELD_TO_MANDATED_SLEEVE).filter(([, v]) => v.role === role).map(([t]) => t)
+  const isUcitsName = (t: string) => (UCITS_TICKERS as readonly string[]).includes(t)
+
+  it("classifies every stand-in on its OWN ticker, never on its sleeve's", () => {
+    // THE REGRESSION THIS BLOCK EXISTS FOR. isUsSited resolves a ticker through
+    // economicSleeveTicker before the UCITS lookup. Under v1.2 VWO → VFEA and SMH.US → SMHLN,
+    // both Irish UCITS names — so two US-domiciled funds were classified Irish and USD 25,301
+    // (20.9% of the book) silently left the Article VII estate base.
+    const standIns = byRole("stand_in")
+    expect(standIns.length).toBeGreaterThan(0)
+    for (const ticker of standIns) {
+      expect(isActuallyUsSited(ticker), ticker).toBe(!isUcitsName(ticker))
+    }
+  })
+
+  it("still folds an alternate exchange line through its sleeve", () => {
+    // The resolution is CORRECT here and must not be removed: SMGB is the GBP listing of the
+    // same Irish fund as SMH, so reaching the sleeve reaches the same domicile. Removing the
+    // fold outright would push a governed UCITS line into the estate base — the inverse defect.
+    for (const ticker of byRole("alternate_line")) {
+      expect(isActuallyUsSited(ticker), ticker).toBe(false)
+    }
+  })
+
+  it("separates the alternate line from the stand-in in the SAME sleeve", () => {
+    // Asserted as a pair, because the two live in sleeve SMHLN together and a fix that treats
+    // them alike is wrong in one direction or the other whichever way it goes.
+    expect(isActuallyUsSited("SMGB")).toBe(false)   // GBP line of the Irish fund
+    expect(isActuallyUsSited("SMH")).toBe(false)    // the mandated Irish fund itself
+    expect(isActuallyUsSited("SMH.US")).toBe(true)  // NASDAQ VanEck — a different, US fund
+  })
+
+  it("keeps an Irish-domiciled stand-in OUT of the estate base", () => {
+    // VFEM is a stand-in for VFEA under v1.2 and is genuinely Irish (IE00B3VVMM84). It must
+    // stay out on its own name — which is what looking the raw ticker up preserves, and what
+    // a blanket "stand-ins are US-sited" shortcut would have broken.
+    expect(isActuallyUsSited("VFEM")).toBe(false)
+  })
+
+  it("puts the real held stand-ins back in the estate base", () => {
+    // The live book: VWO USD 14,944 and NASDAQ SMH USD 10,357.
+    expect(isActuallyUsSited("VWO")).toBe(true)
+    expect(isActuallyUsSited("SMH.US")).toBe(true)
+    // The bitcoin trusts were always US-sited and stay so — this fix changes nothing there.
+    expect(isActuallyUsSited("BTC")).toBe(true)
+    expect(isActuallyUsSited("GBTC")).toBe(true)
+  })
+
+  it("leaves every mandated vehicle's domicile unchanged", () => {
+    for (const ticker of byRole("mandate")) {
+      expect(isActuallyUsSited(ticker), ticker).toBe(!isUcitsName(ticker))
     }
   })
 })

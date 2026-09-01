@@ -10,6 +10,7 @@
 import { GOVERNED_LINE_ALIASES, economicSleeveTicker } from "@/lib/instrument-identity"
 import { ATLAS_SPEC } from "@/lib/portfolio-spec"
 import { sleeveMandateTicker } from "@/lib/atlas-sleeves"
+import { isDivergentVehicle } from "@/lib/ratified/divergence"
 
 export interface AltVehicle {
   /** Pre-approved alternative tickers for this exposure. */
@@ -47,9 +48,25 @@ export function isUsSited(ticker: string): boolean {
   // about the instrument, not a governed rule — but the two constitutions name their sleeves
   // differently, so resolving in one book alone would leave the other's names unrecognised and
   // default a perfectly good Irish UCITS line into the estate-tax base.
+  //
+  // A STAND-IN IS NEVER FOLDED THROUGH ITS SLEEVE, and this is the whole subtlety. The
+  // resolution above is right for an ALTERNATE LINE — SMGB is the GBP listing of the same
+  // Irish fund as SMH, so reaching the sleeve reaches the same domicile. A §5.6 stand-in is a
+  // DIFFERENT fund with its own domicile: VWO and SMH.US are US-domiciled and stand in for
+  // sleeves named VFEA and SMHLN, both of which are Irish UCITS names. Folding them through
+  // classified USD 25,301 — 20.9% of the book — as Irish, quietly removing it from the
+  // Article VII estate base at the moment v1.2 took effect. HELD_TO_MANDATED_SLEEVE already
+  // states this per row ("SMH.US is a different fund, US-sited, standing in for the mandate");
+  // this is that sentence made executable.
+  //
+  // The raw ticker is still looked up, which is what keeps VFEM correct: it is a stand-in for
+  // VFEA under v1.2 AND genuinely Irish-domiciled (IE00B3VVMM84), so it must stay out of the
+  // estate base on its own name rather than on its sleeve's.
   const raw = ticker.trim().toUpperCase()
-  const sleeves = [raw, economicSleeveTicker(raw, "atlas-core"), economicSleeveTicker(raw, "silicon-brick-road")]
-  return !sleeves.some((s) => (UCITS_TICKERS as readonly string[]).includes(s))
+  const names = isDivergentVehicle(raw)
+    ? [raw]
+    : [raw, economicSleeveTicker(raw, "atlas-core"), economicSleeveTicker(raw, "silicon-brick-road")]
+  return !names.some((s) => (UCITS_TICKERS as readonly string[]).includes(s))
 }
 
 /**
