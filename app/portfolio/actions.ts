@@ -10,7 +10,8 @@ import { activePortfolioContext } from "@/lib/active-portfolio"
 import Anthropic from "@anthropic-ai/sdk"
 import { SBR_SPEC, ATLAS_SPEC } from "@/lib/portfolio-spec"
 import { assertCanMutateOwner } from "@/lib/mutation-auth"
-import { economicSleeveTicker, instrumentIdentity } from "@/lib/instrument-identity"
+import { economicSleeveTicker, instrumentIdentity, GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
+import { mandatedSleeveFor } from "@/lib/ratified/divergence"
 import { GOVERNANCE_UNIVERSE } from "@/lib/approved-alternatives"
 import { valueConsistentPrice } from "@/lib/unit-price"
 import { findDuplicateGroups } from "@/lib/holding-duplicates"
@@ -75,8 +76,12 @@ export async function updateHoldingsManually(
 // returns those rows as `needsConfirmation` instead of writing. The owner re-applies
 // them explicitly with confirmed: true. SBR keeps its hard whitelist (never bypassed).
 const SBR_ALLOWED_TICKERS = new Set(SBR_SPEC.funds.map(f=>f.ticker))
-// Constitutionally recognized transition instruments (migration engine's legacy identities).
-const ATLAS_KNOWN_LEGACY = ["VT", "QQQM", "VWO", "SMH.US", "GBTC"] as const
+// Genuinely outside the book. NOT the §5.6 stand-ins: VWO, SMH.US and GBTC used to be on this
+// list, and under v1.2 they are divergent members of governed sleeves — held at original cost
+// basis, counted in their sleeve's weight, and explicitly not migration items.
+const ATLAS_KNOWN_LEGACY = ["VT", "QQQM"] as const
+/** A held line is legacy only when §5.6 does not map it into a sleeve. */
+const isAtlasLegacyTicker = (t: string) => mandatedSleeveFor(t) === null && !GOVERNED_LINE_ALIASES[t.trim().toUpperCase()]
 const UNIT_DELTA_LIMIT = 5   // flag a >5× (or <1/5×) unit change on an existing holding
 const TOTAL_DELTA_LIMIT = 3  // flag an import that moves the portfolio total >3× either way
 
@@ -241,7 +246,7 @@ export async function correctPositions(
     })
     // A zeroed row outside the governed universe closes (drops out of display); governed
     // rows stay ACTIVE as the target architecture even at zero.
-    if (c.units === 0 && !governedSet.has(economicSleeveTicker(holding.ticker))) {
+    if (c.units === 0 && !governedSet.has(economicSleeveTicker(holding.ticker, "atlas-core"))) {
       await db.holding.update({ where: { id: holding.id }, data: { instrumentStatus: "CLOSED" } })
     }
     await db.governanceLog.create({
@@ -341,7 +346,7 @@ export async function removeErroneousPosition(holdingId: string): Promise<{ succ
   if (!holding) return { error: "Holding not found." }
   const governedTickers = active.constitutionId === "silicon-brick-road" ? SBR_SPEC.funds.map((f) => f.ticker) : ATLAS_SPEC.funds.map((f) => f.ticker)
   const governedSet = new Set<string>(governedTickers)
-  if (holding.targetPct > 0 || governedSet.has(economicSleeveTicker(holding.ticker))) {
+  if (holding.targetPct > 0 || governedSet.has(economicSleeveTicker(holding.ticker, "atlas-core"))) {
     return { error: "Only non-governed rows can be corrected. Governed positions change through contributions and documented trades." }
   }
 
@@ -522,7 +527,7 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
         await db.holding.update({ where: { id: holding.id }, data: {
           ticker: identity.ticker, displayTicker: identity.displayTicker, instrumentKey: identity.instrumentKey,
           isin: identity.isin, cusip: identity.cusip, exchange: identity.exchange, ibkrConid: identity.ibkrConid,
-          instrumentStatus: (ATLAS_KNOWN_LEGACY as readonly string[]).includes(identity.ticker) ? "LEGACY" : "ACTIVE",
+          instrumentStatus: isAtlasLegacyTicker(identity.ticker) ? "LEGACY" : "ACTIVE",
         } })
         // Keep the in-memory row consistent with the write above — the reconcile block
         // below re-derives dbTickers/posMap lookups from this same `holdings` array, and

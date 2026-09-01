@@ -1,7 +1,12 @@
 "use client"
 
 import { Badge } from "@/components/ui/badge"
-import { BITCOIN_CYCLE_HARD_CAP, type BitcoinCyclePhase } from "@/lib/bitcoin-cycle"
+import { ATLAS_BITCOIN_CYCLE_HARD_CAP, type BitcoinCyclePhase } from "@/lib/bitcoin-cycle"
+
+// The badge only ever renders on Atlas surfaces. Named explicitly rather than through a
+// book-agnostic constant, because the two constitutions now carry different caps and a shared
+// name would silently show SBR's ceiling on an Atlas page.
+const BITCOIN_CYCLE_HARD_CAP = ATLAS_BITCOIN_CYCLE_HARD_CAP
 
 export type { BitcoinCyclePhase }
 

@@ -84,7 +84,7 @@ async function getSbrData(userId: string) {
       // Article II Bitcoin sleeve halving-cycle overlay — stored hardCapPct is only the
       // "normal"-phase baseline; live-resolve it so this row can never disagree with the
       // compliance page (lib/sbr-governance.ts).
-      hardCap: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : h.hardCapPct,
+      hardCap: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap("silicon-brick-road") : h.hardCapPct,
       floor: fund?.floor, latestPrice: live?.price || h.snapshots[0]?.price || 0, hi52: live?.hi52 || 0,
     }
   })

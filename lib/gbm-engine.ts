@@ -1,3 +1,4 @@
+import { RATIFIED_ATLAS } from "@/lib/ratified/atlas-v1-2"
 // Shared GBM Monte Carlo engine for the Atlas Core and Silicon Brick Road probability
 // engines. Previously this math (Cholesky decomposition, seeded RNG, correlated draws, the
 // simulation loop, and the canvas fan-chart renderer) was duplicated near-verbatim across
@@ -25,32 +26,103 @@ export interface Milestone {
   color: string
 }
 
-// ── Planning-assumption market data ─────────────────────────────────────────────
-// Volatility and pairwise correlation are explicit external planning inputs, not
-// constitution-governed thresholds (those live in lib/portfolio-spec.ts) — kept here once
-// instead of duplicated per engine. A ticker missing from ASSET_CORRELATION correlates at
-// 0.08 with everything except itself (matches the previous engines' fallback for new tickers).
-// v11 additions (VFEM, MMLP, V) are set from MEASURED 2020–2026 weekly correlations on
-// synchronized US-listed proxies (VT/VWO/MLPX/V, AlphaVantage, Aug 2026), lightly rounded
-// and vol-buffered upward the same way the pre-existing rows are (e.g. VWRA 16 vs ~15.5
-// measured). Never mix LSE and NYSE closes when refreshing these — the asynchronous-close
-// artifact suppresses every cross-exchange correlation toward zero (v11 Art. IX finding).
+// ── Market data: measured where it exists, assumed where it does not ─────────
+//
+// Volatility and pairwise correlation are external planning inputs, not constitution-governed
+// thresholds (those live in lib/portfolio-spec.ts).
+//
+// The ATLAS rows are now MEASURED and RATIFIED. v1.2 §9 ships a 5x5 correlation matrix and
+// annualised volatilities computed from IBKR real daily price history — 372 overlapping
+// trading days ending 28 August 2026 — so the forecast reads them from the document instead
+// of from the hand-tuned estimates that used to sit here. Those estimates were never wrong on
+// purpose; they simply had no source anyone could check, and one of them (DBMF) was missing
+// entirely, so it silently fell back to the 0.08 default and modelled a diversifier as almost
+// uncorrelated with everything.
+//
+// The SBR rows remain hand-set planning assumptions, and are labelled as such. SBR's own
+// constitution ships no measured matrix, and inventing one from Atlas's would import a
+// different book's history into a different portfolio.
+//
+// Never mix LSE and NYSE closes when refreshing any of these — the asynchronous-close
+// artifact suppresses every cross-exchange correlation toward zero.
+const RATIFIED_VOL: Record<string, number> = Object.fromEntries(
+  RATIFIED_ATLAS.correlation.assets.map((t, i) => [t, RATIFIED_ATLAS.correlation.annualisedVol[i]]),
+)
+
 export const ASSET_VOLATILITY: Record<string, number> = {
-  VWRA: 0.16, EQAC: 0.23, SMH: 0.30, BTC: 0.70, DBMFE: 0.135, A35: 0.08,
-  VFEM: 0.18, MMLP: 0.23, V: 0.23,
+  // Measured (v1.2 §9).
+  ...RATIFIED_VOL,
+  // Planning assumptions — SBR's book, and the Atlas lines §5.6 currently holds as stand-ins.
+  // A stand-in is modelled on the sleeve it stands in for: the exposure is what the forecast
+  // is projecting, and using a different figure would model a book nobody holds.
+  EQAC: 0.23, DBMFE: 0.135, A35: 0.08,
+  SMH: RATIFIED_VOL.SMHLN, "SMH.US": RATIFIED_VOL.SMHLN, SMGB: RATIFIED_VOL.SMHLN,
+  VWO: RATIFIED_VOL.VFEA, VFEM: RATIFIED_VOL.VFEA,
+  BTC: RATIFIED_VOL.IBIT, GBTC: RATIFIED_VOL.IBIT,
+  FWRA: RATIFIED_VOL.VWRA,
 }
 
-export const ASSET_CORRELATION: Record<string, Record<string, number>> = {
-  VWRA:  { VWRA: 1.00, EQAC: 0.88, SMH: 0.78, BTC: 0.30, DBMFE: 0.00, A35: 0.30, VFEM: 0.80, MMLP: 0.40, V: 0.60 },
-  EQAC:  { VWRA: 0.88, EQAC: 1.00, SMH: 0.82, BTC: 0.35, DBMFE: 0.00, A35: 0.15, VFEM: 0.65, MMLP: 0.25, V: 0.40 },
-  SMH:   { VWRA: 0.78, EQAC: 0.82, SMH: 1.00, BTC: 0.35, DBMFE: 0.00, A35: 0.10, VFEM: 0.66, MMLP: 0.20, V: 0.32 },
-  BTC:   { VWRA: 0.30, EQAC: 0.35, SMH: 0.35, BTC: 1.00, DBMFE: 0.00, A35: 0.05, VFEM: 0.27, MMLP: 0.20, V: 0.17 },
-  DBMFE: { VWRA: 0.00, EQAC: 0.00, SMH: 0.00, BTC: 0.00, DBMFE: 1.00, A35: 0.00, VFEM: 0.00, MMLP: 0.00, V: 0.00 },
-  A35:   { VWRA: 0.30, EQAC: 0.15, SMH: 0.10, BTC: 0.05, DBMFE: 0.00, A35: 1.00, VFEM: 0.15, MMLP: 0.05, V: 0.15 },
-  VFEM:  { VWRA: 0.80, EQAC: 0.65, SMH: 0.66, BTC: 0.27, DBMFE: 0.00, A35: 0.15, VFEM: 1.00, MMLP: 0.26, V: 0.34 },
-  MMLP:  { VWRA: 0.40, EQAC: 0.25, SMH: 0.20, BTC: 0.20, DBMFE: 0.00, A35: 0.05, VFEM: 0.26, MMLP: 1.00, V: 0.23 },
-  V:     { VWRA: 0.60, EQAC: 0.40, SMH: 0.32, BTC: 0.17, DBMFE: 0.00, A35: 0.15, VFEM: 0.34, MMLP: 0.23, V: 1.00 },
+/** The ratified 5x5, expanded to the sleeve-name-and-stand-in keys the engine is handed. */
+function ratifiedCorrelation(): Record<string, Record<string, number>> {
+  const { assets, matrix } = RATIFIED_ATLAS.correlation
+  // Every held or historical line that belongs to a mandated sleeve, so a stand-in
+  // correlates exactly as its sleeve does rather than falling through to the 0.08 default.
+  const alias: Record<string, string> = {
+    SMH: "SMHLN", "SMH.US": "SMHLN", SMGB: "SMHLN",
+    VWO: "VFEA", VFEM: "VFEA",
+    BTC: "IBIT", GBTC: "IBIT",
+    FWRA: "VWRA",
+  }
+  const keys = [...assets, ...Object.keys(alias)]
+  const rowOf = (t: string) => assets.indexOf(alias[t] ?? t)
+  const out: Record<string, Record<string, number>> = {}
+  for (const a of keys) {
+    out[a] = {}
+    for (const b of keys) {
+      // Two lines of the SAME sleeve are the same exposure, so they correlate at 1 — not at
+      // whatever the sleeve's self-correlation row happens to say about a different asset.
+      out[a][b] = (alias[a] ?? a) === (alias[b] ?? b) ? 1 : matrix[rowOf(a)][rowOf(b)]
+    }
+  }
+  return out
 }
+
+const SBR_CORRELATION: Record<string, Record<string, number>> = {
+  EQAC:  { EQAC: 1.00, DBMFE: 0.00, A35: 0.15 },
+  DBMFE: { EQAC: 0.00, DBMFE: 1.00, A35: 0.00 },
+  A35:   { EQAC: 0.15, DBMFE: 0.00, A35: 1.00 },
+}
+
+/** Cross-book pairs the ratified matrix does not cover, kept from the previous estimates. */
+const CROSS_BOOK: Record<string, Record<string, number>> = {
+  VWRA:  { EQAC: 0.88, DBMFE: 0.00, A35: 0.30 },
+  SMHLN: { EQAC: 0.82, DBMFE: 0.00, A35: 0.10 },
+  VFEA:  { EQAC: 0.65, DBMFE: 0.00, A35: 0.15 },
+  MMLP:  { EQAC: 0.25, DBMFE: 0.00, A35: 0.05 },
+  IBIT:  { EQAC: 0.35, DBMFE: 0.00, A35: 0.05 },
+}
+
+export const ASSET_CORRELATION: Record<string, Record<string, number>> = (() => {
+  const ratified = ratifiedCorrelation()
+  const out: Record<string, Record<string, number>> = {}
+  for (const [a, row] of Object.entries(ratified)) out[a] = { ...row }
+  for (const [a, row] of Object.entries(SBR_CORRELATION)) out[a] = { ...(out[a] ?? {}), ...row }
+  // Symmetrise the cross-book estimates so the matrix stays valid for a Cholesky
+  // decomposition — an asymmetric correlation matrix is not a correlation matrix.
+  for (const [atlas, row] of Object.entries(CROSS_BOOK)) {
+    for (const [sbr, v] of Object.entries(row)) {
+      out[atlas] = { ...(out[atlas] ?? {}), [sbr]: v }
+      out[sbr] = { ...(out[sbr] ?? {}), [atlas]: v }
+      // And to every alias of that Atlas sleeve, or a stand-in would fall back to 0.08.
+      for (const [alias, sleeve] of Object.entries({ SMH: "SMHLN", "SMH.US": "SMHLN", SMGB: "SMHLN", VWO: "VFEA", VFEM: "VFEA", BTC: "IBIT", GBTC: "IBIT", FWRA: "VWRA" })) {
+        if (sleeve !== atlas) continue
+        out[alias] = { ...(out[alias] ?? {}), [sbr]: v }
+        out[sbr] = { ...(out[sbr] ?? {}), [alias]: v }
+      }
+    }
+  }
+  return out
+})()
 
 function buildCorrelationMatrix(tickers: string[]): number[][] {
   return tickers.map(a =>

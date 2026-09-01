@@ -219,6 +219,51 @@ export const RATIFIED_CONTRIBUTIONS = {
   startingCapitalUsd: num(doc.contributions.starting_capital, "contributions.starting_capital"),
 } as const
 
+// ── risk and return measurements (§9) ────────────────────────────────────────
+//
+// Measured, not assumed: §9's source line is "IBKR real daily price history, 372 overlapping
+// trading days ending 2026-08-28". lib/gbm-engine.ts currently carries hand-written
+// volatility and correlation guesses with no spec link; these are the ratified replacements.
+
+export const RATIFIED_RISK = {
+  expectedReturn: num(doc.risk_metrics.expected_return, "risk_metrics.expected_return"),
+  volCalm: num(doc.risk_metrics.vol_calm, "risk_metrics.vol_calm"),
+  volCorrFloored: num(doc.risk_metrics.vol_corr_floored_075, "risk_metrics.vol_corr_floored_075"),
+  hhiTargetWeights: num(doc.risk_metrics.hhi_target_weights, "risk_metrics.hhi_target_weights"),
+  var95Normal1y: num(doc.risk_metrics.var95_normal_1y, "risk_metrics.var95_normal_1y"),
+  cvar95Normal1y: num(doc.risk_metrics.cvar95_normal_1y, "risk_metrics.cvar95_normal_1y"),
+  blendedTer: num(doc.risk_metrics.blended_ter, "risk_metrics.blended_ter"),
+  source: doc.risk_metrics.source,
+} as const
+
+export const RATIFIED_CORRELATION = {
+  assets: doc.correlation_matrix.assets as readonly string[],
+  /** Annualised, as DECIMALS (0.1629), matching how the forecast engine consumes vol. */
+  annualisedVol: doc.correlation_matrix.annualized_vol as readonly number[],
+  matrix: doc.correlation_matrix.matrix as readonly (readonly number[])[],
+} as const
+
+/**
+ * Each sleeve's contribution to the portfolio's expected return, in PERCENTAGE POINTS.
+ *
+ * Sums to RATIFIED_RISK.expectedReturn * 100 by construction, which is what makes it usable
+ * to recover a per-sleeve expectation: contribution / target weight. Asserted in the tests.
+ */
+export const RATIFIED_RETURN_CONTRIBUTION_PTS: Readonly<Record<string, number>> = Object.fromEntries(
+  Object.entries(doc.return_contribution_pts).map(([k, v]) => [k, num(v, `return_contribution_pts.${k}`)]),
+)
+
+/** Each sleeve's share of portfolio VARIANCE. Presentation only — computed nowhere in the app. */
+export const RATIFIED_VARIANCE_CONTRIBUTION: Readonly<Record<string, number>> = Object.fromEntries(
+  Object.entries(doc.variance_contribution).map(([k, v]) => [k, num(v, `variance_contribution.${k}`)]),
+)
+
+export const RATIFIED_STRESS_SCENARIOS = Object.entries(doc.stress_scenarios).map(([key, v]) => ({
+  key,
+  value: num((v as { value: unknown }).value, `stress_scenarios.${key}.value`),
+  method: (v as { method: string }).method,
+}))
+
 // ── governance (§10) ─────────────────────────────────────────────────────────
 
 /**
@@ -317,6 +362,11 @@ export const RATIFIED_ATLAS = {
   estate: RATIFIED_ESTATE,
   bitcoinCycleCaps: BITCOIN_CYCLE_CAPS,
   implementation: RATIFIED_IMPLEMENTATION,
+  risk: RATIFIED_RISK,
+  correlation: RATIFIED_CORRELATION,
+  returnContributionPts: RATIFIED_RETURN_CONTRIBUTION_PTS,
+  varianceContribution: RATIFIED_VARIANCE_CONTRIBUTION,
+  stressScenarios: RATIFIED_STRESS_SCENARIOS,
 } as const
 
 export function ratifiedSleeve(ticker: string): RatifiedSleeve | undefined {

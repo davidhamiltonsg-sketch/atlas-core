@@ -8,7 +8,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { GOVERNED_LINE_ALIASES, economicSleeveTicker } from "@/lib/instrument-identity"
-import { V11_1_ADMITTED_TICKERS, V11_1_UCITS_TICKERS, amendmentAdditionsInForce } from "@/lib/pending-amendment"
+import { ATLAS_SPEC } from "@/lib/portfolio-spec"
+import { sleeveMandateTicker } from "@/lib/atlas-sleeves"
 
 export interface AltVehicle {
   /** Pre-approved alternative tickers for this exposure. */
@@ -18,9 +19,8 @@ export interface AltVehicle {
 }
 
 export const APPROVED_ALTERNATIVES: Record<string, AltVehicle> = {
-  EQAC: { tickers: ["CNDX"],  reason: "CNDX is an approved alternative Nasdaq-100 UCITS vehicle, subject to implementation review." },
-  BTC:  { tickers: ["IBIT"],  reason: "IBIT is the approved Atlas vehicle. GBTC is aggregated during migration; price recovery is never a timing rule." },
-  IBIT: { tickers: [],        reason: "Retain as the governed Bitcoin vehicle, subject to the combined 5.6% target and the cycle-aware cap." },
+  EQAC: { tickers: ["CNDX"],  reason: "CNDX is an approved alternative Nasdaq-100 UCITS vehicle, subject to implementation review. SBR-governed; Atlas retired it at v11." },
+  IBIT: { tickers: [],        reason: "The governed bitcoin vehicle, and under v1.2 §5.4 the ONLY one. A second trust is held alongside it — see §5.6; that is a divergence to resolve, not an approved alternative." },
 }
 
 // Irish-UCITS alternatives (NOT US-sited → outside US estate tax). IBIT is excluded:
@@ -36,21 +36,35 @@ export const APPROVED_ALTERNATIVES: Record<string, AltVehicle> = {
 // not a governed rule: neither carries US estate surface whether or not v11.1 is ever
 // adopted, and defaulting an Irish or Luxembourg fund into the Article VII estate-tax
 // base would overstate real exposure — the fail-safe direction runs the wrong way here.
-export const UCITS_TICKERS = ["VWRA", "EQAC", "SMH", "DBMFE", "CNDX", "VFEM", "MMLP", "SMGB", "EQQQ", "DBMG", ...V11_1_UCITS_TICKERS] as const
+export const UCITS_TICKERS = ["VWRA", "EQAC", "SMH", "SMHLN", "DBMFE", "CNDX", "VFEM", "VFEA", "MMLP", "SMGB", "EQQQ", "DBMG", "FWRA", "DBMF"] as const
 
 /** Is this ticker a US-sited asset (relevant to US estate-tax exposure)? */
 export function isUsSited(ticker: string): boolean {
   // Resolve the alternate exchange line to its governed sleeve BEFORE the lookup, so a
   // future alias cannot default into the estate-tax base just by not being enumerated.
-  const sleeve = economicSleeveTicker(ticker)
-  return !(UCITS_TICKERS as readonly string[]).includes(sleeve)
+  //
+  // Resolved in BOTH books, and US-sited only if neither says otherwise. Domicile is a fact
+  // about the instrument, not a governed rule — but the two constitutions name their sleeves
+  // differently, so resolving in one book alone would leave the other's names unrecognised and
+  // default a perfectly good Irish UCITS line into the estate-tax base.
+  const raw = ticker.trim().toUpperCase()
+  const sleeves = [raw, economicSleeveTicker(raw, "atlas-core"), economicSleeveTicker(raw, "silicon-brick-road")]
+  return !sleeves.some((s) => (UCITS_TICKERS as readonly string[]).includes(s))
 }
 
 /**
  * Is this ticker actually US-sited for estate-tax purposes?
- * The Irish-domiciled UCITS lines (VWRA, FWRA, SMH/SMGB, EQAC/EQQQ, CNDX, VFEM, MMLP) and the
- * Luxembourg lines (DBMFE, DBMF) are not US-sited. BTC and IBIT are (US-domiciled ETF /
- * US-situs asset), as is Visa, and both are marked `usSitus: true` in ATLAS_SPEC.
+ *
+ * The Irish-domiciled UCITS lines (VWRA, FWRA, SMH/SMGB, EQAC/EQQQ, CNDX, VFEM, VFEA, MMLP)
+ * and the Luxembourg lines (DBMFE, DBMF) are not. The bitcoin trusts are US-domiciled, so
+ * this returns true for them — deliberately, and in tension with A-ESTATE-1.
+ *
+ * A-ESTATE-1 (§11) holds IBIT to be NON-US-situs: a Delaware statutory grantor trust whose
+ * sole asset is bitcoin, so situs follows the underlying, and bitcoin is not stock of a
+ * domestic corporation under IRC §2104(a). That is OWNER POLICY, not IRS guidance and not a
+ * filed 706-NA position — which is why the DOMICILE answer here stays "US-sited" and the
+ * policy reading lives in ATLAS_SPEC's usSitus / usSitusIfRevoked pair. Collapsing the two
+ * would make the assumption invisible the moment it was relied on.
  */
 export function isActuallyUsSited(exposureId: string): boolean {
   return isUsSited(exposureId)
@@ -68,12 +82,37 @@ export function isActuallyUsSited(exposureId: string): boolean {
 // authoritative sale settles, and dropping it from the universe would flag any residual
 // units as "not in plan" the day the amendment took effect. It carries a 0% target, so
 // contribution routing simply never selects it.
-export const CORE_TICKERS = ["VWRA", "SMH", "VFEM", "MMLP", "BTC", "V", "DBMF"] as const
+// ─── PROVISIONING vs SCOPE — two different sets, previously one ──────────────
+//
+// CORE_TICKERS is iterated by ensureCoreHoldings, which CREATES a Holding row for every entry
+// that does not exist. So every entry must be a value instrumentIdentity() can actually
+// return — otherwise the row is unreachable: created by provisioning, matched by no broker
+// line, permanently at zero.
+//
+// That is why this maps through sleeveMandateTicker rather than using the sleeve keys
+// directly. The semiconductor SLEEVE is named SMHLN, but the mandated INSTRUMENT is SMH
+// (IE00BMC38736), and "SMHLN" is a string instrumentIdentity can never emit. Seeding a row
+// under the sleeve name produced exactly that unreachable row.
+//
+// It also carries the RETIRED and STAND-IN tickers, and must: a sleeve dropped from the target
+// set is not an out-of-scope holding. §5.6 keeps divergent positions visible at original cost
+// basis, and dropping them would flag every one as "not in plan" the day v1.2 took effect —
+// VWO, NASDAQ SMH and the second bitcoin trust included.
+export const CORE_TICKERS = [
+  ...ATLAS_SPEC.funds.map((f) => sleeveMandateTicker(f.ticker)),
+  // Held stand-ins under §5.6, alternate exchange lines, and lines retired by v1.2 that may
+  // still carry units.
+  "SMH.US", "SMGB", "VWO", "VFEM", "BTC", "GBTC", "V", "DBMF", "DBMG", "FWRA",
+] as const
 
 // SBR-specific tickers: all UCITS/SGX from day one.
 export const SBR_TICKERS = ["VWRA", "EQAC", "SMH", "BTC", "DBMFE"] as const
 
 export const GOVERNANCE_UNIVERSE: ReadonlySet<string> = new Set<string>([
+  // Sleeve KEYS. Governed, but never provisioned — isUsSited and the look-through paths
+  // resolve through sleeve names, so SMHLN must be in scope even though no row is ever
+  // keyed on it.
+  ...ATLAS_SPEC.funds.map((f) => f.ticker),
   ...CORE_TICKERS,
   ...SBR_TICKERS,
   ...Object.keys(APPROVED_ALTERNATIVES),
@@ -81,11 +120,6 @@ export const GOVERNANCE_UNIVERSE: ReadonlySet<string> = new Set<string>([
   // Alternate exchange lines of governed instruments (same ISIN — EQQQ is EQAC,
   // SMGB is SMH). Identity over ticker: these are IN scope, never "not in plan".
   ...Object.keys(GOVERNED_LINE_ALIASES),
-  // v11.1's FWRA and DBMF enter the governed universe only on ratification. Until then
-  // a live holding in either is correctly flagged as requiring a documented transition:
-  // no constitution in force admits it, and silently treating a proposal as governed is
-  // exactly the drift Article VI exists to prevent.
-  ...(amendmentAdditionsInForce() ? V11_1_ADMITTED_TICKERS : []),
 ])
 
 /** Is this ticker part of the governed policy universe (core, buffer, or approved alternative)? */
@@ -96,7 +130,10 @@ export function isInScope(ticker: string): boolean {
 // Reverse map: an alternative ticker → the core position it stands in for.
 export const ALTERNATIVE_TO_CORE: Record<string, string> = {
   CNDX: "EQAC",
-  IBIT: "BTC",
+  // v1.2 inverts what v11 said here. IBIT is no longer an "alternative to BTC" — it IS the
+  // mandated bitcoin vehicle, and the Grayscale lines are what stand in for it.
+  BTC: "IBIT",
+  GBTC: "IBIT",
 }
 
 /** The core exposure a ticker represents (itself if it's already a core ticker). */

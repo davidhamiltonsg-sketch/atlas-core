@@ -1,29 +1,30 @@
 /**
  * Portfolio Spec contract check — the single-source guarantee.
  *
- * Asserts that every consumer of a governed rule number matches lib/portfolio-spec.ts:
+ * Asserts that every consumer of a governed rule number matches lib/portfolio-spec.ts, which
+ * under v1.2 reads those numbers from the ratified document rather than carrying copies:
  *   Atlas  — TICKER_TARGETS / HARD_THRESHOLDS / COMBINED_TECH_RULE / look-through caps and the
  *            DB seed (CORE_DEFAULTS) are DERIVED from ATLAS_SPEC (this pins the derivation).
  *   SBR    — the SILICON_BRICK_ROAD registry numbers are PINNED to SBR_SPEC.
  * If any of them drift from the spec, this fails. Pure constant comparison — no DB, no network.
  *
+ * The §10.5 hash itself is NOT checked here. scripts/check-integrity.ts does that, standalone
+ * and first in both `build` and `check`, so a mis-hashed document produces one legible line
+ * instead of an arbitrary failure inside the assertions that all derive from it.
+ *
  * Run:  npx tsx scripts/check-spec.ts   (or: npm run check:spec)
  */
-import { ATLAS_SPEC, SBR_SPEC, GOVERNANCE_PERIODS, MAX_GOVERNANCE_PERIOD_DAYS } from "../lib/portfolio-spec"
-import { TICKER_TARGETS, HARD_THRESHOLDS, COMBINED_TECH_RULE, DCA_PARAMS } from "../lib/constants"
+import { ATLAS_SPEC, SBR_SPEC, GOVERNANCE_PERIODS, atlasStoredHardCapPct, atlasStoredToleranceBand, atlasHardCapPct, atlasSoftBand } from "../lib/portfolio-spec"
+import { TICKER_TARGETS, HARD_THRESHOLDS, COMBINED_TECH_RULE, DCA_PARAMS, ACCUMULATION_PAIRS, OPERATING_ASSUMPTIONS, US_SITUS_PORTFOLIO_TRIGGERS } from "../lib/constants"
 import { LOOKTHROUGH_SECTOR_CAPS } from "../lib/look-through"
 import { CORE_DEFAULTS } from "../lib/core-holdings"
 import { SILICON_BRICK_ROAD as SBR, ATLAS_CORE } from "../lib/constitutions"
 import { grossEstateTax, nraEstateTax, NRA_UNIFIED_CREDIT_USD } from "../lib/us-estate-tax"
-import { OPERATING_ASSUMPTIONS } from "../lib/constants"
-import {
-  ATLAS_SPEC_V11_1, V11_1_AMENDMENT, V11_1_TARGET_DELTAS, V11_1_ADMITTED_TICKERS,
-  AMENDMENT_STATUS, RATIFICATION_OVERRIDE, amendmentState, amendmentAdditionsInForce, addDays,
-} from "../lib/pending-amendment"
-import { ACCUMULATION_PAIRS } from "../lib/constants"
-import { REDESIGN_LEDGER, redesignBudget } from "../lib/redesign-budget"
-import { GOVERNANCE_UNIVERSE, isUsSited } from "../lib/approved-alternatives"
-import { economicSleeveTicker } from "../lib/instrument-identity"
+import { GOVERNANCE_UNIVERSE, isUsSited, CORE_TICKERS } from "../lib/approved-alternatives"
+import { economicSleeveTicker, instrumentIdentity } from "../lib/instrument-identity"
+import { sleeveMandateTicker, applyEconomicSleeves } from "../lib/atlas-sleeves"
+import { RATIFIED_ATLAS } from "../lib/ratified/atlas-v1-2"
+import { divergenceState, mandatedSleeveFor, isDivergentVehicle } from "../lib/ratified/divergence"
 import { FUND_COMPANY_WEIGHTS, FUND_SECTOR_WEIGHTS, FUND_GEO_WEIGHTS } from "../lib/fund-weights"
 
 let failures = 0
@@ -40,23 +41,29 @@ console.log("Portfolio Spec — single-source contract check\n")
 // ── Atlas Core: constants + seed derive from ATLAS_SPEC ───────────────────────
 console.log("Atlas Core — derived from ATLAS_SPEC")
 for (const f of ATLAS_SPEC.funds) {
-  // DB seed carries every governed ticker incl. SGOV
-  eq(`seed ${f.ticker} target`, CORE_DEFAULTS[f.ticker]?.targetPct, f.target)
-  eq(`seed ${f.ticker} hardCap`, CORE_DEFAULTS[f.ticker]?.hardCapPct, f.hardCap)
-  eq(`seed ${f.ticker} band`, CORE_DEFAULTS[f.ticker]?.toleranceBand, f.band)
-  if (f.ticker === "SGOV") continue // SGOV is a buffer, not a target/threshold row
+  // The DB seed and the static registry store a BASELINE, not a live verdict: IBIT's cap is
+  // re-resolved against the halving cycle at render, and the stored ± is the tighter side of
+  // an asymmetric band. Both derivations are pinned here so a surface cannot quietly pick a
+  // different projection.
+  // Keyed by the INSTRUMENT that carries the sleeve, not by the sleeve key. SMHLN is a sleeve;
+  // SMH is the instrument, and "SMHLN" is a string instrumentIdentity can never emit.
+  const seedKey = sleeveMandateTicker(f.ticker)
+  eq(`seed ${f.ticker} target`, CORE_DEFAULTS[seedKey]?.targetPct, f.target)
+  eq(`seed ${f.ticker} hardCap`, CORE_DEFAULTS[seedKey]?.hardCapPct, atlasStoredHardCapPct(f))
+  eq(`seed ${f.ticker} band`, CORE_DEFAULTS[seedKey]?.toleranceBand, atlasStoredToleranceBand(f))
   eq(`target ${f.ticker}`, TICKER_TARGETS[f.ticker], f.target)
-  eq(`hard-cap ${f.ticker}`, HARD_THRESHOLDS[f.ticker]?.high, f.hardCap)
-  eq(`drift-low ${f.ticker}`, HARD_THRESHOLDS[f.ticker]?.low, f.driftLow)
-  eq(`amber-high ${f.ticker}`, HARD_THRESHOLDS[f.ticker]?.amberHigh, f.amberHigh)
+  eq(`hard-cap ${f.ticker}`, HARD_THRESHOLDS[f.ticker]?.high, atlasStoredHardCapPct(f))
+  eq(`hard-floor ${f.ticker}`, HARD_THRESHOLDS[f.ticker]?.low, f.hardFloor ?? undefined)
 }
 eq("Atlas registry tickers", ATLAS_CORE.funds.map(f => f.ticker), ATLAS_SPEC.funds.map(f => f.ticker))
 for (const f of ATLAS_SPEC.funds) {
   const r = ATLAS_CORE.funds.find(x => x.ticker === f.ticker)
-  eq(`Atlas ${f.ticker} registry`, [r?.target, r?.rangeLow, r?.rangeHigh, r?.hardCap, r?.floor ?? null], [f.target, f.target-f.band, f.target+f.band, f.hardCap, f.hardFloor ?? null])
+  // rangeLow/rangeHigh are the ratified band's OWN edges — never target ± a symmetric number.
+  eq(`Atlas ${f.ticker} registry`, [r?.target, r?.rangeLow, r?.rangeHigh, r?.hardCap, r?.floor ?? null],
+    [f.target, f.soft.low, f.soft.high, atlasStoredHardCapPct(f), f.hardFloor ?? null])
   eq(`Atlas ${f.ticker} identity`, [f.isin ?? null, f.cusip ?? null], [
-    ({VWRA:"IE00BK5BQT80",SMH:"IE00BMC38736",VFEM:"IE00B3VVMM84",MMLP:"IE00BKPTXQ89",DBMF:"LU2951555585"} as Record<string,string>)[f.ticker] ?? null,
-    ({BTC:"46438F101",V:"92826C839"} as Record<string,string>)[f.ticker] ?? null,
+    ({VWRA:"IE00BK5BQT80",SMHLN:"IE00BMC38736",VFEA:"IE00BK5BR733",MMLP:"IE00BKPTXQ89"} as Record<string,string>)[f.ticker] ?? null,
+    ({IBIT:"46438F101"} as Record<string,string>)[f.ticker] ?? null,
   ])
 }
 eq("combined tech soft", COMBINED_TECH_RULE.softCeiling, ATLAS_SPEC.combinedTech.soft)
@@ -66,6 +73,8 @@ eq("Atlas currency (registry)", ATLAS_CORE.currency, ATLAS_SPEC.currency)
 eq("Atlas monthly", DCA_PARAMS.monthlyContribution, ATLAS_SPEC.monthlyContribution)
 eq("Atlas January boost", DCA_PARAMS.annualJanuaryBoost, ATLAS_SPEC.annualJanuaryBoost)
 eq("Atlas horizon", DCA_PARAMS.horizonYear, ATLAS_SPEC.horizonYear)
+eq("Atlas registry version derives from the document", ATLAS_CORE.version, RATIFIED_ATLAS.version)
+eq("Atlas served document is the ratified one", ATLAS_CORE.docPath, `/downloads/atlas-core-constitution-v${RATIFIED_ATLAS.version}.html`)
 for (const [k, v] of Object.entries(ATLAS_SPEC.lookThroughSectors)) {
   eq(`look-through ${k}`, [LOOKTHROUGH_SECTOR_CAPS[k]?.soft, LOOKTHROUGH_SECTOR_CAPS[k]?.hard], [v.soft, v.hard])
 }
@@ -105,190 +114,233 @@ for (const p of SBR_SPEC.phases) {
   eq(`SBR phase ${p.key} range`, [rp?.min, rp?.max], [p.min, p.max])
 }
 
-// ── v11.1 — RATIFIED 19 Aug 2026 by owner override of Article VI ─────────────
-// The separation this block used to enforce (proposal must not touch policy) has been
-// deliberately collapsed by the owner. What it enforces now is the opposite and equally
-// important property: the live spec must match the ratified document EXACTLY, and the app
-// must keep saying how adoption happened. An override that quietly becomes indistinguishable
-// from compliance is the failure mode this file exists to prevent.
-console.log("\nConstitution v11.1 — ratified, with Article VI overridden")
+// ── v1.2 — the ratified rule set, and that nothing paraphrases it ────────────
+//
+// The v11 blocks this replaces asserted that a hand-transcribed proposal matched a
+// hand-transcribed spec. Under v1.2 both sides of that comparison come from the same file, so
+// what is worth asserting changes: not "do the two copies agree" but "is the derivation
+// faithful, and is the rule set internally coherent".
+console.log("\nConstitution v1.2 — the ratified rule set")
 
-eq("in-force constitution is v11.4", ATLAS_CORE.version, "11.4")
-eq("amendment is ratified", [AMENDMENT_STATUS, V11_1_AMENDMENT.ratifiedOn], ["ratified", RATIFICATION_OVERRIDE.ratifiedOn])
-eq("ratification additions are in force", amendmentAdditionsInForce(), true)
-
-// 1. The live spec IS the ratified document — every target, band and hard bound, row for row.
-//    Retired rows (target 0) are excluded from the comparison: they are held-until-settled
-//    carriers, not part of the target set the document defines.
-const activeFunds = ATLAS_SPEC.funds.filter((f) => f.target > 0)
-eq("live spec matches the ratified v11.1 rule set",
-  activeFunds.map((f) => [f.ticker, f.target, f.band, f.hardFloor ?? null, f.hardCap]),
-  ATLAS_SPEC_V11_1.funds.map((f) => [f.ticker === "FWRA" ? "VWRA" : f.ticker, f.target, f.band, f.hardFloor, f.hardCap]))
-eq("live targets sum to 100", Math.round(ATLAS_SPEC.funds.reduce((s, f) => s + f.target, 0) * 10) / 10, 100)
-eq("SMH + VFEM sit exactly on the combined soft ceiling",
+eq("in-force constitution is v1.2", ATLAS_CORE.version, "1.2")
+eq("the spec carries the document's own hash", ATLAS_SPEC.contentHash, RATIFIED_ATLAS.contentHash)
+eq("every sleeve derives from the document, in its order",
+  ATLAS_SPEC.funds.map((f) => [f.ticker, f.target, f.soft.low, f.soft.high, f.hardFloor]),
+  RATIFIED_ATLAS.sleeves.map((s) => [s.ticker, s.target, s.soft.low, s.soft.high, s.hardFloor]))
+eq("targets sum to exactly 100", ATLAS_SPEC.funds.reduce((s, f) => s + f.target, 0), 100)
+eq("SMHLN + VFEA equal the document's combined TARGET, not its watch line",
   ATLAS_SPEC.funds.filter((f) => (ATLAS_SPEC.combinedTech.tickers as readonly string[]).includes(f.ticker)).reduce((s, f) => s + f.target, 0),
-  ATLAS_SPEC.combinedTech.soft)
+  ATLAS_SPEC.combinedTech.target)
+// The combined pair sits exactly ON its target, so treating the target as a soft ceiling
+// would put the book permanently on its own warning line. The watch is the soft ceiling.
+eq("the combined watch line sits above the combined target",
+  ATLAS_SPEC.combinedTech.soft > ATLAS_SPEC.combinedTech.target, true)
+eq("the combined hard cap sits above the watch line",
+  ATLAS_SPEC.combinedTech.hard > ATLAS_SPEC.combinedTech.soft, true)
 
-// 2. Every delta the document promised actually landed, and none of them landed twice.
-for (const d of V11_1_TARGET_DELTAS) {
-  const liveTicker = d.ticker === "FWRA" ? "VWRA" : d.ticker
-  const live = ATLAS_SPEC.funds.find((f) => f.ticker === liveTicker)
-  eq(`delta ${d.sleeve} landed at its v11.1 weight`, live?.target ?? 0, d.to)
-}
-
-// 3. Band geometry survived ratification — the clip the owner directed, not the drafted bands.
+// Bands. Three of five are asymmetric, which is the whole reason `band: number` was deleted:
+// a single ± cannot represent any of them, and a derived midpoint would widen the tight side.
 for (const f of ATLAS_SPEC.funds) {
-  const escapesFloor = f.hardFloor !== null && f.hardFloor !== undefined && f.target - f.band < f.hardFloor
-  const escapesCap = f.hardCap !== null && f.target + f.band > f.hardCap
-  eq(`${f.ticker} soft band sits inside its own hard floor and cap`, [escapesFloor, escapesCap], [false, false])
+  eq(`${f.ticker} target sits inside its own soft band`,
+    [f.target >= f.soft.low, f.target <= f.soft.high], [true, true])
+  if (f.hardFloor !== null) {
+    eq(`${f.ticker} soft floor sits at or above its hard floor`, f.soft.low >= f.hardFloor, true)
+  }
 }
-eq("the corrected core and semiconductor bands are the ratified ones",
-  [ATLAS_SPEC.funds.find((f) => f.ticker === "VWRA")?.band, ATLAS_SPEC.funds.find((f) => f.ticker === "SMH")?.band], [2.4, 2])
+eq("three sleeves are asymmetric — a symmetric band cannot represent this rule set",
+  ATLAS_SPEC.funds.filter((f) => (f.target - f.soft.low) !== (f.soft.high - f.target)).map((f) => f.ticker),
+  ["VFEA", "MMLP", "IBIT"])
 
-// 4. The override is recorded and stays visible. If someone later "cleans up" the record,
-//    or the gates silently start reading as met, these fail.
-eq("adoption is recorded as an override, not as compliance", RATIFICATION_OVERRIDE.compliantRouteAvailable, false)
-eq("the overridden article is named", RATIFICATION_OVERRIDE.articleOverridden, "VI")
-const atAdoption = amendmentState(new Date(`${RATIFICATION_OVERRIDE.ratifiedOn}T00:00:00Z`))
-eq("the app reports the amendment as adopted under override", atAdoption.adoptedWithOverride, true)
-eq("both time-based gates were unmet at adoption",
-  atAdoption.unmet, [`${V11_1_AMENDMENT.coolingOffDays}-day cooling-off`, `${V11_1_AMENDMENT.moratoriumDays}-day redesign moratorium`])
-eq("the moratorium remains unmet on its own terms until 15 Nov",
-  amendmentState(new Date("2026-11-14T00:00:00Z")).gates.find((g) => g.id === "moratorium")?.met, false)
-eq("a documented trigger still does not clear the 90-day limb", V11_1_AMENDMENT.documentedTrigger, null)
+// §5.3 — the cycle overlay, and the clamp that keeps the soft band inside it.
+console.log("\nSection 5.3 — the bitcoin cycle overlay")
+const ibit = ATLAS_SPEC.funds.find((f) => f.ticker === "IBIT")!
+eq("IBIT's cap is cycle-dependent and cannot be read as a plain number", ibit.hardCap.kind, "cycle")
+eq("the cycle caps are 12 / 10 / 8",
+  [atlasHardCapPct(ibit, "post_halving_bull"), atlasHardCapPct(ibit, "normal"), atlasHardCapPct(ibit, "bear_risk_off")],
+  [12, 10, 8])
+for (const phase of ["post_halving_bull", "normal", "bear_risk_off"] as const) {
+  for (const f of ATLAS_SPEC.funds) {
+    const cap = atlasHardCapPct(f, phase)
+    if (cap === null) continue
+    eq(`${f.ticker} clamped soft top stays inside its ${phase} cap`, atlasSoftBand(f, phase).high <= cap, true)
+  }
+}
+// The clamp must actually bite somewhere, or it is passing by doing nothing.
+eq("the clamp bites in the bear phase, and only there",
+  [atlasSoftBand(ibit, "normal").high, atlasSoftBand(ibit, "bear_risk_off").high], [10, 8])
+eq("the clamp only ever restricts", atlasSoftBand(ibit, "bear_risk_off").high < ibit.soft.high, true)
 
-// 5. Instruments. FWRA now folds into the core sleeve and DBMF is governed; the core is
-//    keyed on VWRA so the held line is not orphaned, and new money routes to FWRA.
-for (const t of V11_1_ADMITTED_TICKERS) {
+// §5.4 / §5.6 — the vehicle map. This is the block that would have caught the silent
+// USD 5,353 drop: renaming the sleeve to IBIT without an explicit BTC alias.
+console.log("\nSections 5.4 and 5.6 — vehicles and divergence")
+eq("the second bitcoin trust folds into the IBIT sleeve", economicSleeveTicker("BTC", "atlas-core"), "IBIT")
+eq("GBTC folds into the IBIT sleeve too", economicSleeveTicker("GBTC", "atlas-core"), "IBIT")
+eq("IBIT is its own sleeve, not an alternative to something else", economicSleeveTicker("IBIT", "atlas-core"), "IBIT")
+eq("NASDAQ SMH stands in for the mandated UCITS line", economicSleeveTicker("SMH.US", "atlas-core"), "SMHLN")
+eq("the mandated UCITS line IS the sleeve", economicSleeveTicker("SMH", "atlas-core"), "SMHLN")
+eq("SMGB folds into the same sleeve", economicSleeveTicker("SMGB", "atlas-core"), "SMHLN")
+eq("VWO stands in for VFEA", economicSleeveTicker("VWO", "atlas-core"), "VFEA")
+eq("SEMI is never folded into the semiconductor sleeve — it is iShares, not VanEck", economicSleeveTicker("SEMI", "atlas-core"), "SEMI")
+eq("Martin Midstream is not the MMLP sleeve", mandatedSleeveFor("MMLP.US"), null)
+// Divergent vs mandated is stated per vehicle. Inferring it from a ticker/sleeve name
+// mismatch would mark the compliant UCITS line provisional.
+eq("stand-ins are marked divergent",
+  ["SMH.US", "VWO", "BTC", "GBTC"].map(isDivergentVehicle), [true, true, true, true])
+eq("mandated vehicles are not",
+  ["VWRA", "SMH", "SMGB", "VFEA", "IBIT", "MMLP"].map(isDivergentVehicle), [false, false, false, false, false, false])
+
+// Every sleeve must be REACHABLE from some held ticker, or a position silently leaves scope.
+for (const f of ATLAS_SPEC.funds) {
+  eq(`${f.ticker} is reachable from at least one ticker`, economicSleeveTicker(f.ticker, "atlas-core"), f.ticker)
+  eq(`${f.ticker} is in the governed universe`, GOVERNANCE_UNIVERSE.has(f.ticker), true)
+}
+// Retired and stand-in lines must STAY in the universe. Dropping them would flag every one of
+// them as "not in plan" on the day v1.2 took effect — which is precisely the set §5.6 says to
+// keep visible at original cost basis.
+for (const t of ["SMH", "SMH.US", "VWO", "VFEM", "BTC", "GBTC", "V", "DBMF", "FWRA"]) {
+  eq(`${t} remains in the governed universe rather than falling out of scope`, GOVERNANCE_UNIVERSE.has(t), true)
+}
+for (const t of ["VWRA", "SMHLN", "VFEA", "MMLP"]) {
   eq(`${t} is not US-sited`, isUsSited(t), false)
-  eq(`${t} is classified for look-through`, [t in FUND_COMPANY_WEIGHTS, t in FUND_SECTOR_WEIGHTS, t in FUND_GEO_WEIGHTS], [true, true, true])
-  eq(`${t} is in the governed universe`, GOVERNANCE_UNIVERSE.has(t), true)
 }
-eq("FWRA folds into the VWRA core sleeve", economicSleeveTicker("FWRA"), "VWRA")
-eq("FWRA mirrors VWRA's composition", FUND_SECTOR_WEIGHTS.FWRA, FUND_SECTOR_WEIGHTS.VWRA)
-eq("the core sleeve is keyed on the HELD line, so no live holding is orphaned",
-  ATLAS_SPEC.funds.some((f) => f.ticker === "VWRA"), true)
-eq("new core money routes to FWRA, not the run-off line",
-  ACCUMULATION_PAIRS.find((x) => x.runoff === "VWRA")?.accumulate, "FWRA")
-eq("the Bitcoin accumulation pair is unchanged",
-  ACCUMULATION_PAIRS.find((x) => x.runoff === "BTC")?.accumulate, "IBIT")
-// DBMG (LSE) and DBMF (Paris) are one ISIN on two venues; SEMI is a DIFFERENT fund entirely.
-eq("DBMG folds into the DBMF sleeve", economicSleeveTicker("DBMG"), "DBMF")
-eq("SEMI is never folded into SMH — it is iShares, not VanEck", economicSleeveTicker("SEMI"), "SEMI")
+eq("mandated sleeves are classified for look-through",
+  ATLAS_SPEC.funds.map((f) => f.ticker in FUND_COMPANY_WEIGHTS && f.ticker in FUND_SECTOR_WEIGHTS && f.ticker in FUND_GEO_WEIGHTS),
+  ATLAS_SPEC.funds.map(() => true))
 
-// 6. MMLP is retired to a 0% target but must remain a GOVERNED row. Deleting it from the
-//    spec would make any residual unit a "legacy migration" item, and that branch of
-//    computeNextBestMove returns early with no contribution destination — freezing routing
-//    entirely while a single unit is held. Retired must never mean unroutable.
-const mmlp = ATLAS_SPEC.funds.find((f) => f.ticker === "MMLP")
-eq("MMLP is retired to a 0% target", mmlp?.target, 0)
-eq("MMLP is still a governed row, so a residual holding is not treated as legacy", Boolean(mmlp), true)
-eq("MMLP keeps its hard cap so a retired sleeve cannot quietly grow", mmlp?.hardCap, 8)
-eq("MMLP remains in the governed universe", GOVERNANCE_UNIVERSE.has("MMLP"), true)
-eq("no retired row is a contribution target", ATLAS_SPEC.funds.filter((f) => f.target === 0).map((f) => f.ticker), ["MMLP"])
+// The accumulation model. v1.2 has exactly one pair-set: the Grayscale lines running off into
+// IBIT. The v11.1 core pair (VWRA -> FWRA) is gone, because v1.2 mandates VWRA itself.
+eq("the Grayscale lines accumulate into IBIT",
+  ACCUMULATION_PAIRS.map((p) => [p.runoff, p.accumulate]), [["BTC", "IBIT"], ["GBTC", "IBIT"]])
+eq("there is no core accumulation pair — VWRA is the mandate, not a run-off line",
+  ACCUMULATION_PAIRS.some((p) => p.runoff === "VWRA"), false)
 
+// The deadline ladder. Injected dates, because a rule that only fires on a wall clock cannot
+// be verified before the day it matters.
+eq("the divergence decision is due 1 Dec 2026", divergenceState({ y: 2026, m: 10, d: 30 }).deadline, "2026-12-01")
+eq("contributions continue the day before the deadline",
+  [divergenceState({ y: 2026, m: 10, d: 30 }).phase, divergenceState({ y: 2026, m: 10, d: 30 }).contributionsPaused], ["open", false])
+eq("contributions continue ON the deadline — the decision day is still available",
+  [divergenceState({ y: 2026, m: 11, d: 1 }).phase, divergenceState({ y: 2026, m: 11, d: 1 }).contributionsPaused], ["due", false])
+eq("contributions STOP the day after",
+  [divergenceState({ y: 2026, m: 11, d: 2 }).phase, divergenceState({ y: 2026, m: 11, d: 2 }).contributionsPaused], ["red", true])
+eq("nothing is eligible once the decision is overdue",
+  divergenceState({ y: 2026, m: 11, d: 2 }).contributionEligibleSleeves, [])
+eq("eligibility is restricted to matching sleeves while the divergence holds",
+  divergenceState({ y: 2026, m: 8, d: 1 }).contributionEligibleSleeves, ["VWRA", "IBIT"])
+eq("verdicts are disclosed as provisional", divergenceState({ y: 2026, m: 8, d: 1 }).verdictsProvisional, true)
 
-// ── v11.2 — Article VI governance periods ────────────────────────────────────
-// The cooling-off was prose in six places until v11.2. Now it is a number, and these
-// checks are what stop it going back to prose.
-console.log("\nConstitution v11.2 — Article VI periods")
+// §11 — the estate assumption, and the division that would otherwise be by zero.
+console.log("\nSection 11 — the estate assumption")
+eq("the standing US-situs weight is zero under A-ESTATE-1", OPERATING_ASSUMPTIONS.permanentUsSitusWeightPct, 0)
+eq("the contingent weight is the whole IBIT sleeve", OPERATING_ASSUMPTIONS.contingentUsSitusWeightPct, ibit.target)
+// A zero weight has no portfolio-value trigger. Rendering Infinity as a number would be worse
+// than saying "not applicable", which is what null means here.
+eq("no portfolio value reaches the trigger at a zero standing weight",
+  [US_SITUS_PORTFOLIO_TRIGGERS.watchPortfolioValueUsd, US_SITUS_PORTFOLIO_TRIGGERS.reviewPortfolioValueUsd], [null, null])
+// The document states these directly (§11: 562,000 and 675,000). Computing them and checking
+// agreement is stronger than copying them — it proves the app's arithmetic matches the
+// document's rather than merely repeating its output.
+//
+// Agreement to the nearest THOUSAND, not exactly: 45,000 / 0.08 is 562,500 and the document
+// rounds down to 562,000. That is the document's presentation choice, not a different rule,
+// and asserting exact equality would force the app to reproduce a rounding rather than the
+// calculation. A tighter tolerance would fail on presentation; a looser one would stop
+// catching a real weight change — an IBIT target of 8.1% moves the line to 555,556.
+const near = (a: number | null, b: number) => a !== null && Math.abs(a - b) <= 1000
+eq("the contingent watch line agrees with the document to the nearest thousand",
+  near(US_SITUS_PORTFOLIO_TRIGGERS.ifRevokedWatchPortfolioValueUsd, RATIFIED_ATLAS.estate.watchAtPortfolioUsd), true)
+eq("the contingent review line agrees with the document to the nearest thousand",
+  near(US_SITUS_PORTFOLIO_TRIGGERS.ifRevokedReviewPortfolioValueUsd, RATIFIED_ATLAS.estate.reviewAtPortfolioUsd), true)
 
-// v11.3: the ceiling is the rule. Checking each period against it — rather than against a
-// hardcoded 7 — is what makes "no waiting period may exceed 7 days" enforceable rather than
-// merely stated, and what stops a future period reintroducing a long wait unnoticed.
-eq("cooling-off is 7 days", GOVERNANCE_PERIODS.coolingOffDays, 7)
-eq("the redesign moratorium is 7 days", GOVERNANCE_PERIODS.redesignMoratoriumDays, 7)
+// ── Sleeve keys are not instrument tickers ───────────────────────────────────
+//
+// The block that would have caught the whole defect family. A naive round-trip
+// (instrumentIdentity({symbol: T}).ticker === T) PASSES for "SMHLN", because an unknown symbol
+// falls through unchanged — so the check has to be driven from the lines the broker actually
+// sends, with the identifiers it actually sends.
+console.log("\nSleeve keys, instrument tickers, and what the broker can produce")
+
+const BROKER_LINES = [
+  { symbol: "VWRA", isin: "IE00BK5BQT80", exchange: "LSEETF" },
+  { symbol: "SMH",  isin: "IE00BMC38736", exchange: "LSE"    },  // the UCITS line  -> SMH
+  { symbol: "SMH",                        exchange: "NASDAQ" },  // the US fund     -> SMH.US
+  { symbol: "SMGB", isin: "IE00BMC38736", exchange: "LSE"    },
+  { symbol: "VFEA", isin: "IE00BK5BR733" },
+  { symbol: "VWO",                        exchange: "ARCA"   },
+  { symbol: "MMLP", isin: "IE00BKPTXQ89" },
+  { symbol: "IBIT", cusip: "46438F101"   },
+  { symbol: "BTC" },
+]
+const producible = new Set(BROKER_LINES.map((l) => instrumentIdentity(l).ticker))
+
+eq("no provisioned row carries a target under a ticker no broker line can produce",
+  CORE_TICKERS.filter((t) => (CORE_DEFAULTS[t]?.targetPct ?? 0) > 0 && !producible.has(t)), [])
+eq("every sleeve resolves to exactly one mandated instrument line",
+  ATLAS_SPEC.funds.map((f) => sleeveMandateTicker(f.ticker)), ["VWRA", "SMH", "VFEA", "MMLP", "IBIT"])
+eq("the semiconductor sleeve is named after a listing, not an instrument ticker",
+  [sleeveMandateTicker("SMHLN"), (CORE_TICKERS as readonly string[]).includes("SMHLN")], ["SMH", false])
+eq("a sleeve key is governed even when it is never provisioned",
+  ATLAS_SPEC.funds.filter((f) => !GOVERNANCE_UNIVERSE.has(f.ticker)).map((f) => f.ticker), [])
+
+// ── The live book, as IBKR reports it ────────────────────────────────────────
+//
+// Not a sleeve name in sight — which is the point. The routing fixtures elsewhere are written
+// in sleeve keys the broker never sends, so they cannot catch a target that lands on the wrong
+// row.
+console.log("\nThe live book: every held position is judged against a real target")
+
+const live = [
+  { ticker: "VWRA",   actualPct: 72.3, targetPct: 66 },
+  { ticker: "SMH.US", actualPct: 8.6,  targetPct: 0  },
+  { ticker: "VWO",    actualPct: 12.3, targetPct: 0  },
+  { ticker: "BTC",    actualPct: 4.4,  targetPct: 0  },
+  { ticker: "IBIT",   actualPct: 2.4,  targetPct: 8  },
+]
+const distributed = applyEconomicSleeves(live, "atlas-core")
+const governedSleeves = new Set(ATLAS_SPEC.funds.map((f) => f.ticker))
+eq("no held position is judged against a zero target",
+  distributed.filter((p) => p.actualPct > 0.5 && p.targetPct === 0
+    && governedSleeves.has(economicSleeveTicker(p.ticker, "atlas-core"))).map((p) => p.ticker), [])
+
+for (const f of ATLAS_SPEC.funds) {
+  const members = distributed.filter((p) => economicSleeveTicker(p.ticker, "atlas-core") === f.ticker)
+  if (!members.length) continue
+  const standIn = members.filter((p) => p.ticker !== sleeveMandateTicker(f.ticker)).reduce((s, p) => s + p.actualPct, 0)
+  const round1 = (x: number) => Math.round(x * 10) / 10
+  // The members' effective targets reconstruct the sleeve's constitutional target — unless the
+  // stand-ins alone already exceed it, in which case they hold in place and the remainder is 0.
+  eq(`${f.ticker} effective targets reconstruct the sleeve target`,
+    round1(members.reduce((s, p) => s + p.targetPct, 0)), round1(Math.max(f.target, standIn)))
+}
+
+// Idempotence, pinned rather than assumed: pages bake the effective target into engine inputs
+// and the engines apply the same transform again.
+eq("applying the sleeve model twice changes nothing", applyEconomicSleeves(distributed, "atlas-core"), distributed)
+
+// ── §10 — governance periods ─────────────────────────────────────────────────
+console.log("\nSection 10 — governance periods")
+
+eq("cooling-off is 30 days", GOVERNANCE_PERIODS.coolingOffDays, 30)
+eq("the target-weight moratorium is 90 days", GOVERNANCE_PERIODS.redesignMoratoriumDays, 90)
+eq("one full redesign per calendar year", GOVERNANCE_PERIODS.redesignsPerCalendarYear, 1)
 eq("the 72-hour unscheduled-sale wait is unchanged", GOVERNANCE_PERIODS.unscheduledSaleCoolingHours, 72)
-for (const [name, days] of [
-  ["cooling-off", GOVERNANCE_PERIODS.coolingOffDays],
-  ["redesign moratorium", GOVERNANCE_PERIODS.redesignMoratoriumDays],
-  ["unscheduled-sale wait", GOVERNANCE_PERIODS.unscheduledSaleCoolingHours / 24],
-] as const) {
-  eq(`${name} is within the ${MAX_GOVERNANCE_PERIOD_DAYS}-day ceiling`, days <= MAX_GOVERNANCE_PERIOD_DAYS, true)
-}
+eq("every period derives from the document",
+  [GOVERNANCE_PERIODS.coolingOffDays, GOVERNANCE_PERIODS.redesignMoratoriumDays, GOVERNANCE_PERIODS.redesignsPerCalendarYear],
+  [RATIFIED_ATLAS.governance.coolingOffDays, RATIFIED_ATLAS.governance.targetWeightMoratoriumDays, RATIFIED_ATLAS.governance.redesignsPerCalendarYear])
+eq("the external reserve floor is SGD 25,000", OPERATING_ASSUMPTIONS.externalReserveSgdMinimum, 25_000)
+// The floor has TWO limbs and the app enforces only the fixed one. Asserting the rule text is
+// carried alongside the number keeps that gap visible instead of implied.
+eq("the opex limb of the reserve rule is stated, not silently dropped",
+  OPERATING_ASSUMPTIONS.externalReserveRule.includes("3 months"), true)
 
-// Every surface that STATES the period must derive it. A literal "30-day cooling-off"
-// surviving anywhere is the exact failure this block exists to catch.
+// Every surface that STATES a period must derive it. A literal surviving anywhere is the
+// exact failure this block exists to catch.
 for (const [label, text] of [
-  ["Atlas rule card", ATLAS_CORE.rules.find((r) => r.title === "Evidence before change")?.description ?? ""],
+  ["Atlas rule card", ATLAS_CORE.rules.find((r) => r.title === "Evidence before change, and thirty days to sit with it")?.description ?? ""],
   ["SBR rule card", SBR.rules.find((r) => r.title === "Changes require evidence and cooling-off")?.description ?? ""],
 ] as const) {
   eq(`${label} states the live cooling-off`, text.includes(`${GOVERNANCE_PERIODS.coolingOffDays}-day cooling-off`), true)
-  eq(`${label} carries no stale 30-day claim as the operative rule`, /requires? a written case[^.]*30-day/.test(text), false)
 }
-eq("both constitutions carry the same cooling-off — 'across all areas'",
-  [ATLAS_CORE.rules.some((r) => r.description.includes(`${GOVERNANCE_PERIODS.coolingOffDays}-day cooling-off`)),
-   SBR.rules.some((r) => r.description.includes(`${GOVERNANCE_PERIODS.coolingOffDays}-day cooling-off`))], [true, true])
-
-// Expiries must be DERIVED from their period, never hand-typed alongside it.
-eq("v11.1 cooling-off expiry derives from its own filed-under period",
-  V11_1_AMENDMENT.coolingOffEndsOn, addDays(V11_1_AMENDMENT.evidenceFiledOn, V11_1_AMENDMENT.coolingOffDays))
-eq("v11.1 moratorium expiry derives from its own filed-under period",
-  V11_1_AMENDMENT.moratoriumEndsOn, addDays(V11_1_AMENDMENT.lastRuleChangeOn, V11_1_AMENDMENT.moratoriumDays))
-// Same protection as the cooling-off: v11.3 cut the live moratorium 90 -> 7. If v11.1
-// tracked that, its expiry would jump from 15 Nov back to 24 Aug and the override would
-// restate itself from 88 days early to 5. Both of v11.1's periods stay pinned.
-eq("v11.1 remains judged against the moratorium in force when it was filed", V11_1_AMENDMENT.moratoriumDays, 90)
-eq("v11.1's filed-under moratorium is NOT the current one",
-  (V11_1_AMENDMENT.moratoriumDays as number) !== (GOVERNANCE_PERIODS.redesignMoratoriumDays as number), true)
-eq("the override record still names the 90-day moratorium",
-  RATIFICATION_OVERRIDE.gatesUnmetAtAdoption[1].startsWith("90-day"), true)
-
-// A rule change must not re-answer a past compliance question. v11.1 was filed under the
-// 30-day rule and stays measured against it; if this ever tracks the live constant, the
-// v11.1 override silently shrinks from 29 days early to 6 and the record becomes a lie.
-eq("v11.1 remains judged against the period in force when it was filed", V11_1_AMENDMENT.coolingOffDays, 30)
-// Widened to number on purpose: TS narrows both to literals and calls the comparison
-// unintentional, which is precisely the assertion being made — they must NOT be equal.
-eq("v11.1's filed-under period is NOT the current one",
-  (V11_1_AMENDMENT.coolingOffDays as number) !== (GOVERNANCE_PERIODS.coolingOffDays as number), true)
-eq("the override record is a fixed historical string, not a recomputation",
-  RATIFICATION_OVERRIDE.gatesUnmetAtAdoption[0].startsWith("30-day cooling-off"), true)
-
-// The decision does not unblock v11.1 — the moratorium was always the binding limb.
-eq("shortening the cooling-off does not clear the moratorium",
-  amendmentState(new Date("2026-09-01T00:00:00Z")).gates.find((g) => g.id === "moratorium")?.met, false)
-eq("the moratorium still binds the day before it expires",
-  amendmentState(new Date("2026-11-14T00:00:00Z")).blockedBy, `${V11_1_AMENDMENT.moratoriumDays}-day redesign moratorium`)
-
-// ── v11.4 — the rate limit, split from the wait ──────────────────────────────
-console.log("\nConstitution v11.4 — redesign budget")
-
-eq("four discretionary redesigns per rolling year", GOVERNANCE_PERIODS.redesignsPerRollingYear, 4)
-eq("spacing and latency stay at the ceiling", GOVERNANCE_PERIODS.redesignMoratoriumDays, MAX_GOVERNANCE_PERIOD_DAYS)
-// The budget is NOT a waiting period, so it is deliberately exempt from the day ceiling.
-// Asserting that explicitly stops a future reader "fixing" it down to 7.
-// Widened to number: TS narrows both to literals and calls the comparison unintentional,
-// which is exactly the assertion — the budget is a COUNT and must not be confused with,
-// or "corrected" down to, the day ceiling.
-eq("the budget is a count, not a period, and is not the day ceiling",
-  (GOVERNANCE_PERIODS.redesignsPerRollingYear as number) > 0
-  && (GOVERNANCE_PERIODS.redesignsPerRollingYear as number) !== (MAX_GOVERNANCE_PERIOD_DAYS as number), true)
-
-// Every non-consuming ledger entry must ARGUE its exemption. An unexplained zero is how a
-// budget quietly stops binding.
-for (const e of REDESIGN_LEDGER) {
-  eq(`ledger ${e.version} ${e.on} states an exemption when it does not consume a slot`,
-    e.consumesSlot ? true : Boolean(e.exemption), true)
-}
-const atToday = redesignBudget(new Date("2026-08-19T00:00:00Z"))
-eq("two slots consumed to date (v11.0 and v11.1)", atToday.consumed, 2)
-eq("two slots remain", atToday.remaining, 2)
-eq("spacing blocks a further redesign today", [atToday.spacingMet, atToday.blockedBy], [false, "minimum spacing"])
-eq("the next redesign is permitted one week after the last", atToday.nextPermittedOn, "2026-08-26")
-// Rolling, not calendar: v11.0 (17 Aug 2026) must age out during Aug 2027, not on 1 Jan.
-eq("the window rolls — v11.0 still counts on 31 Dec 2026",
-  redesignBudget(new Date("2026-12-31T00:00:00Z")).consumed, 2)
-// Both boundaries pinned. v11.0 (17 Aug 2026) ages out first; v11.1 (19 Aug 2026) is
-// exactly 365 days old on 19 Aug 2027 and has aged out by then, not on it.
-eq("the window rolls — v11.0 aged out, v11.1 still counts on 18 Aug 2027",
-  redesignBudget(new Date("2027-08-18T00:00:00Z")).consumed, 1)
-eq("the window rolls — both aged out on 19 Aug 2027",
-  redesignBudget(new Date("2027-08-19T00:00:00Z")).consumed, 0)
-// Procedural amendments are free by design. Pinned so the gap stays visible rather than
-// being discovered later as a surprise.
-eq("v11.2, v11.3 and v11.4 consumed no slots",
-  REDESIGN_LEDGER.filter((e) => ["11.2", "11.3", "11.4"].includes(e.version)).every((e) => !e.consumesSlot), true)
 
 // ── Summary ───────────────────────────────────────────────────────────────────
 console.log(`\n${"─".repeat(54)}`)

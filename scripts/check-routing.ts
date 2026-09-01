@@ -13,6 +13,7 @@
 import { computeNextBestMove, computeMarketAwareDca, type PositionInput } from "../lib/next-best-move"
 import { ATLAS_SPEC } from "../lib/portfolio-spec"
 import { ACCUMULATION_PAIRS } from "../lib/constants"
+import { economicSleeveTicker } from "../lib/instrument-identity"
 
 let failures = 0
 let passes = 0
@@ -31,20 +32,27 @@ const pos = (ticker: string, actualPct: number, targetPct: number, hardCapPct: n
   actualPct, targetPct, hardCapPct, toleranceBand: 1.5, latestPrice: 100,
 })
 
-/** The book as it stands under v11.1 targets, parameterised on the bits under test. */
+/**
+ * The book under v1.2 targets, parameterised on the bits under test.
+ *
+ * MMLP is included at its 4% target — v1.2 RESTORES the sleeve v11.1 had retired — and the
+ * second bitcoin trust (ticker BTC) sits at zero unless a test funds it.
+ *
+ * Note what §5.6 does to every assertion below: while the held book diverges from the
+ * mandated one, contributions reach only VWRA and IBIT. SMHLN and VFEA appear here so the
+ * weights are real, but they are never destinations, and a check that expected them to be
+ * would be testing the fixture rather than the constitution.
+ */
 function book(over: Partial<Record<string, number>> = {}): PositionInput[] {
-  const a = { VWRA: 57.4, SMH: 10, VFEM: 12, IBIT: 5.6, V: 5, DBMF: 10, MMLP: 0, FWRA: 0, ...over }
+  const a = { VWRA: 66, SMHLN: 8, VFEA: 14, IBIT: 8, BTC: 0, MMLP: 4, ...over }
   const rows: PositionInput[] = [
-    pos("VWRA", a.VWRA!, 57.4, 70),
-    pos("SMH", a.SMH!, 10, 18),
-    pos("VFEM", a.VFEM!, 12, 18),
-    pos("BTC", 0, 5.6, 8),
-    pos("IBIT", a.IBIT!, 0, 8),
-    pos("V", a.V!, 5, 6),
-    pos("DBMF", a.DBMF!, 10, 15),
+    pos("VWRA", a.VWRA!, 66, 75),
+    pos("SMHLN", a.SMHLN!, 8, 12),
+    pos("VFEA", a.VFEA!, 14, 18),
+    pos("BTC", a.BTC!, 8, 10),
+    pos("IBIT", a.IBIT!, 0, 10),
   ]
-  if (a.MMLP! > 0) rows.push(pos("MMLP", a.MMLP!, 0, 8))
-  if (a.FWRA! > 0) rows.push(pos("FWRA", a.FWRA!, 0, 70))
+  if (a.MMLP! > 0) rows.push(pos("MMLP", a.MMLP!, 4, 8))
   return rows
 }
 
@@ -53,13 +61,30 @@ console.log("Contribution routing — behavioural contract check\n")
 // ── The regression this file exists for ──────────────────────────────────────
 // A retired sleeve still held must never freeze routing. MMLP carries a 0% target, so it
 // is governed (not legacy) and is never itself a destination.
-console.log("Retired sleeves must not freeze routing")
+console.log("Held rows outside the target set must not freeze routing")
 {
-  const withResidual = book({ MMLP: 4, VWRA: 53.4, DBMF: 10 })
+  // The v1.2 shape of the same hazard: three sleeves are held through §5.6 stand-ins that
+  // §5.1 does not name. If those read as legacy migration items, the legacy branch returns
+  // early with no destination and every contribution freezes on the first run after deploy.
+  const standIns = [
+    pos("VWRA", 62, 66, 75),
+    pos("SMH.US", 8, 8, 12),
+    pos("VWO", 14, 14, 18),
+    pos("BTC", 5, 8, 10),
+    pos("IBIT", 3, 0, 10),
+  ]
+  const standInMove = computeNextBestMove(standIns, 3000)
+  ok("a book held entirely through §5.6 stand-ins still yields a destination",
+    standInMove.ticker !== null, `got action "${standInMove.action}" with ticker null`)
+  ok("and the destination is an eligible sleeve, not a divergent one",
+    standInMove.ticker === null || ["VWRA", "IBIT"].includes(standInMove.ticker), `got ${standInMove.ticker}`)
+
+  const withResidual = book({ MMLP: 4, VWRA: 62 })
   const move = computeNextBestMove(withResidual, 3000)
-  ok("a residual MMLP holding still yields a contribution destination", move.ticker !== null,
+  ok("a fully-weighted book still yields a contribution destination", move.ticker !== null,
     `got action "${move.action}" with ticker null`)
-  ok("the destination is never the retired sleeve", move.ticker !== "MMLP")
+  // MMLP is mandated but its held vehicle is nothing at all, so §5.6 keeps it ineligible.
+  ok("the destination is never an ineligible sleeve", move.ticker !== "MMLP")
   const plan = computeMarketAwareDca(withResidual, 3000)
   ok("the DCA plan funds something rather than banking the month",
     plan.allocations.some((x) => x.amount > 0), `headline: ${plan.headline}`)
@@ -70,51 +95,92 @@ console.log("Retired sleeves must not freeze routing")
 // ── Accumulation pairs: run-off rows are held, never bought ──────────────────
 console.log("\nAccumulation pairs route to the accumulating line")
 {
-  // Bitcoin: BTC in run-off at zero, IBIT carrying the sleeve and underweight.
-  const m = computeNextBestMove(book({ IBIT: 3, VWRA: 60 }), 3000)
-  eq("an underweight Bitcoin sleeve routes to IBIT, not the BTC run-off row", m.ticker, "IBIT")
+  // Bitcoin: the second trust in run-off at zero, IBIT carrying the sleeve and underweight.
+  const m = computeNextBestMove(book({ IBIT: 3, VWRA: 71 }), 3000)
+  eq("an underweight bitcoin sleeve routes to IBIT, not to a run-off trust", m.ticker, "IBIT")
 }
 {
-  // Core: once an FWRA line exists, new core money goes there and never to held VWRA.
-  const withFwra = book({ VWRA: 40, FWRA: 5, DBMF: 10, SMH: 10, VFEM: 12, IBIT: 5.6, V: 5 })
-  const m = computeNextBestMove(withFwra, 3000)
-  eq("core money routes to FWRA when the line exists", m.ticker, "FWRA")
+  // With the second trust held, the sleeve's weight is BOTH rows — but only IBIT may be
+  // bought, and §5.4 says so directly.
+  const m = computeNextBestMove(book({ IBIT: 2, BTC: 2, VWRA: 70 }), 3000)
+  ok("new bitcoin money never reaches a run-off trust", m.ticker !== "BTC" && m.ticker !== "GBTC", `got ${m.ticker}`)
 }
 {
-  // Before any FWRA line exists the core must still be fundable, or the sleeve would be
-  // structurally unreachable between its floor and its target.
-  const m = computeNextBestMove(book({ VWRA: 50, DBMF: 10, SMH: 10, VFEM: 12, IBIT: 5.6, V: 5 }), 3000)
-  ok("the core is still fundable before an FWRA line exists", m.ticker === "VWRA",
+  // The core must stay fundable. It is one of only two eligible sleeves under §5.6, so if it
+  // were unreachable the app would have almost nowhere to route.
+  const m = computeNextBestMove(book({ VWRA: 60, SMHLN: 9, VFEA: 16, MMLP: 7, IBIT: 8 }), 3000)
+  ok("the core is fundable when it is the furthest below target", m.ticker === "VWRA",
     `got ${m.ticker} / ${m.action}`)
 }
 
 // ── Hard floors and caps ─────────────────────────────────────────────────────
 console.log("\nHard floors and caps behave as the constitution states")
 {
-  const m = computeNextBestMove(book({ DBMF: 2, VWRA: 65.4 }), 3000)
-  eq("a trend sleeve below its 5% floor takes contribution priority", m.ticker, "DBMF")
+  const m = computeNextBestMove(book({ IBIT: 2, VWRA: 72 }), 3000)
+  eq("the bitcoin sleeve below its 3% floor takes contribution priority", m.ticker, "IBIT")
   ok("and is reported as a floor breach", /hard floor/.test(m.what), m.what)
 }
 {
-  // The sleeve has a floor but no position row yet — the real state of the account today.
-  // This must degrade to normal routing, not crash and not return a null destination.
-  const noDbmfRow = book().filter((p) => p.ticker !== "DBMF")
-  const m = computeNextBestMove(noDbmfRow, 3000)
-  ok("a floored sleeve with no position row does not strand routing", m.ticker !== null,
+  // A floored sleeve whose held vehicle DIVERGES is ineligible even when it is below its
+  // floor. Buying more of a vehicle you may be about to migrate away from, BECAUSE you hold
+  // too little of it, is the outcome §5.6 exists to prevent — so this must route elsewhere
+  // rather than fund the divergent sleeve.
+  const m = computeNextBestMove(book({ SMHLN: 3, VWRA: 71 }), 3000)
+  ok("a divergent sleeve below its floor is not funded", m.ticker !== "SMHLN", `got ${m.ticker}`)
+  ok("and routing still finds a destination", m.ticker !== null, `got action "${m.action}"`)
+}
+{
+  // The mandated sleeve with no position row at all — MMLP today. Must degrade to normal
+  // routing, not crash and not return a null destination.
+  const noMmlpRow = book().filter((p) => p.ticker !== "MMLP")
+  const m = computeNextBestMove(noMmlpRow, 3000)
+  ok("a mandated sleeve with no position row does not strand routing", m.ticker !== null,
     `got action "${m.action}" with ticker null`)
 }
 {
-  const m = computeNextBestMove(book({ VWRA: 72, DBMF: 5 }), 3000)
+  const m = computeNextBestMove(book({ VWRA: 76, IBIT: 4 }), 3000)
   eq("a sleeve above its hard cap pauses rather than sells", m.severity, "critical")
   ok("and the instruction is a pause, never a sale", /^Pause/.test(m.action) && !/sell/i.test(m.action), m.action)
+  eq("and it names the sleeve, not whichever row happened to sort first", m.ticker, "VWRA")
+}
+{
+  // The cap is measured on the SLEEVE, so a breach can be detected through a row that holds
+  // nothing. Naming that row produces "Pause BTC" for a trust at 0% while IBIT carries the
+  // whole 16% — an instruction that is both wrong and impossible to act on.
+  const m = computeNextBestMove(book({ VWRA: 58, IBIT: 16 }), 3000)
+  eq("a sleeve breach names a row that actually holds the position", m.ticker, "IBIT")
+}
+{
+  // Pre-trade: a contribution must not itself vault a sleeve through its ceiling. IBIT at
+  // 9.6% of a 100k book is inside its 10% cap; a 3,000 contribution would take it to 12.0%.
+  const nearCap = [
+    pos("VWRA", 66, 66, 75),
+    pos("SMHLN", 8, 8, 12),
+    pos("VFEA", 14, 14, 18),
+    pos("MMLP", 2.4, 4, 8),
+    pos("BTC", 0, 8, 10),
+    pos("IBIT", 9.6, 0, 10),
+  ]
+  const m = computeNextBestMove(nearCap, 3000)
+  ok("a contribution cannot vault a sleeve through its hard cap", m.ticker !== "IBIT",
+    `routed ${m.ticker}: a 3,000 contribution would take the sleeve past its ceiling`)
 }
 
 // ── The spec's own shape ─────────────────────────────────────────────────────
 console.log("\nSpec shape the engine depends on")
-eq("every accumulation run-off row exists in the spec",
-  ACCUMULATION_PAIRS.filter((x) => !ATLAS_SPEC.funds.some((f) => f.ticker === x.runoff)).map((x) => x.runoff), [])
-eq("no accumulating line is itself a spec row (it aggregates into its sleeve)",
-  ACCUMULATION_PAIRS.filter((x) => ATLAS_SPEC.funds.some((f) => f.ticker === x.accumulate)).map((x) => x.accumulate), [])
+// v1.2 INVERTS the v11 shape of this pair, and the inversion is the whole migration hazard.
+// Under v11 the sleeve was keyed on the RUN-OFF row (BTC) and IBIT aggregated into it; under
+// §5.4 the sleeve is keyed on the MANDATED row (IBIT) and the trusts aggregate into it. The
+// two assertions below are therefore the mirror images of the ones they replace — and if they
+// were left as they were, they would have passed only by requiring exactly the wrong shape.
+eq("every accumulating line IS a spec row — it is the mandated vehicle",
+  ACCUMULATION_PAIRS.filter((x) => !ATLAS_SPEC.funds.some((f) => f.ticker === x.accumulate)).map((x) => x.accumulate), [])
+eq("no run-off row is itself a spec row (it aggregates into its sleeve)",
+  ACCUMULATION_PAIRS.filter((x) => ATLAS_SPEC.funds.some((f) => f.ticker === x.runoff)).map((x) => x.runoff), [])
+// And every run-off row must still resolve INTO a governed sleeve, or its value silently
+// leaves the book — the USD 5,353 failure mode.
+eq("every run-off row resolves into a governed sleeve",
+  ACCUMULATION_PAIRS.filter((x) => economicSleeveTicker(x.runoff, "atlas-core") !== x.accumulate).map((x) => x.runoff), [])
 
 console.log(`\n${"─".repeat(54)}`)
 if (failures === 0) { console.log(`  All ${passes} routing checks passed ✓`); process.exit(0) }

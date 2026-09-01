@@ -11,7 +11,7 @@ import { constitutionIdForEmail, SILICON_BRICK_ROAD as SBR } from "@/lib/constit
 import { ASSET_EXPECTED_RETURNS, FORECAST_BENCHMARKS_AS_OF, blendedGrowthRates, projectPortfolio, toReal, coneProjection, effectiveMonthlyRate, yearsToHorizon } from "@/lib/forecast"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { sbrBlendedGrowthRate } from "@/lib/sbr-forecast"
-import { SBR_SPEC } from "@/lib/portfolio-spec"
+import { SBR_SPEC, ATLAS_SPEC } from "@/lib/portfolio-spec"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { applyEconomicSleeves } from "@/lib/next-best-move"
 import { computeLookThrough } from "@/lib/look-through"
@@ -65,6 +65,7 @@ async function getForecastData(userId: string) {
   // Real governance state. Both compliance banners on this page were hardcoded green with
   // literal "All governance rules satisfied" copy and no state that could ever change them —
   // the exact defect the compliance page documents as fixed in its own header comment.
+  // Atlas scope: Forecast returns SbrForecast before getForecastData runs for an SBR book.
   const positions = applyEconomicSleeves(holdings.map((h) => {
     const value = h.snapshots[h.snapshots.length - 1]?.value ?? 0
     return {
@@ -73,7 +74,7 @@ async function getForecastData(userId: string) {
       targetPct: h.targetPct,
       toleranceBand: h.toleranceBand ?? 2.5,
     }
-  }))
+  }), "atlas-core")
   const refreshedLt = await refreshedLookThroughData()
   const lookThrough = computeLookThrough(positions, new Date(), refreshedLt.updatedAt, refreshedLt.weights)
   const govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough })
@@ -621,7 +622,7 @@ export default async function Forecast() {
                 { year: "2040", maxEquity: "90%", action: "Complete the 2040 portfolio review. Write a Distribution Plan — a document that says how you will draw money down from the portfolio in retirement." },
                 { year: "2041", maxEquity: "Review", action: "Confirm the 2045 use, currency and required amount before changing the growth portfolio." },
                 { year: "2042", maxEquity: "Review", action: "Create a separate liability-matched spending sleeve only for money likely to be used within three years." },
-                { year: "2043", maxEquity: "Review", action: "Fund the documented liability sleeve progressively; keep surplus capital under the v11.0 growth constitution." },
+                { year: "2043", maxEquity: "Review", action: `Fund the documented liability sleeve progressively; keep surplus capital under the v${ATLAS_SPEC.version} growth constitution.` },
                 { year: "2044", maxEquity: "70%", action: "Final year of building the portfolio. Shift the focus from growth to keeping what you have safe and generating income." },
                 { year: "2045", maxEquity: "Per 2040 Review", action: "Retirement drawdown begins. Follow the Distribution Plan written in 2040." },
               ].map(({ year, maxEquity, action }) => (
@@ -637,7 +638,7 @@ export default async function Forecast() {
         <div className="px-5 py-3 border-t border-border bg-muted/20">
           <p className="text-[11px] text-muted-foreground">
             <span className="font-semibold text-foreground">Sell-down order when drawing down:</span>{" "}
-            Liability-matched external cash first → Bitcoin → SMH → VFEM → VWRA; MMLP remains a diversifier, not guaranteed capital, and Visa exits only on a documented thesis break.
+            Liability-matched external cash first → bitcoin → SMH LN → VFEA → VWRA; MMLP remains a diversifier, not guaranteed capital. No position is sold on a market fall alone — an exit needs a documented thesis break.
             This sells the highest-concentration and highest-volatility positions first,
             keeping the broadest and cheapest holdings longest.
           </p>

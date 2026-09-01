@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest"
 import { evaluateFundLimits, evaluateCombinedSleeve, sleeveActuals } from "@/lib/governance-engine"
+
+// These fixtures are SBR's book — VWRA / EQAC / SMH / BTC / DBMFE — so they are judged in
+// SBR's sleeve namespace. Sleeve names became constitution-specific at Atlas v1.2: resolving
+// this fixture in Atlas's namespace would fold its SMH into an SMHLN sleeve and its BTC into
+// an IBIT sleeve, leaving both funds reading 0% against their own floors. That is exactly the
+// silent cross-book failure the scope parameter exists to make impossible.
+const SBR = "silicon-brick-road" as const
 import type { ConstitutionFund, Constitution } from "@/lib/constitutions"
 
 const FUNDS: ConstitutionFund[] = [
@@ -17,19 +24,19 @@ function pos(overrides: Record<string, number>) {
 
 describe("evaluateFundLimits — boundary inclusivity", () => {
   it("treats a sleeve sitting exactly on its hard cap as a breach", () => {
-    const result = evaluateFundLimits(FUNDS, pos({ SMH: 10, VWRA: 65 }))
+    const result = evaluateFundLimits(FUNDS, pos({ SMH: 10, VWRA: 65 }), SBR)
     expect(result.status).toBe("breach")
   })
   it("treats a sleeve sitting exactly on its floor as a breach", () => {
-    const result = evaluateFundLimits(FUNDS, pos({ SMH: 2, VWRA: 73 }))
+    const result = evaluateFundLimits(FUNDS, pos({ SMH: 2, VWRA: 73 }), SBR)
     expect(result.status).toBe("breach")
   })
   it("passes comfortably inside the band", () => {
-    const result = evaluateFundLimits(FUNDS, pos({}))
+    const result = evaluateFundLimits(FUNDS, pos({}), SBR)
     expect(result.status).toBe("ok")
   })
   it("watches a fund outside its soft band but inside hard limits", () => {
-    const result = evaluateFundLimits(FUNDS, pos({ EQAC: 13, VWRA: 67 }))
+    const result = evaluateFundLimits(FUNDS, pos({ EQAC: 13, VWRA: 67 }), SBR)
     expect(result.status).toBe("watch")
   })
 })
@@ -45,7 +52,7 @@ describe("evaluateFundLimits — unheld floor fund", () => {
       { ticker: "SMH", actualPct: 5 },
       { ticker: "DBMFE", actualPct: 10 },
     ]
-    const result = evaluateFundLimits(FUNDS, positions)
+    const result = evaluateFundLimits(FUNDS, positions, SBR)
     expect(result.status).toBe("breach")
     expect(result.detail).toContain("BTC")
   })
@@ -61,7 +68,7 @@ describe("evaluateFundLimits — alias consolidation", () => {
       { ticker: "BTC", actualPct: 5 },
       { ticker: "DBMFE", actualPct: 10 },
     ]
-    const result = evaluateFundLimits(FUNDS, positions)
+    const result = evaluateFundLimits(FUNDS, positions, SBR)
     expect(result.status).toBe("breach")
   })
 })
@@ -69,22 +76,22 @@ describe("evaluateFundLimits — alias consolidation", () => {
 describe("evaluateCombinedSleeve", () => {
   const combined: NonNullable<Constitution["combined"]> = { tickers: ["EQAC", "SMH"], warning: 18.75, hard: 25, resume: 18.75, label: "Combined EQAC + SMH ceiling" }
   it("breaches exactly at the hard ceiling", () => {
-    const result = evaluateCombinedSleeve(combined, pos({ EQAC: 20, SMH: 5, VWRA: 65 }))
+    const result = evaluateCombinedSleeve(combined, pos({ EQAC: 20, SMH: 5, VWRA: 65 }), SBR)
     expect(result.status).toBe("breach")
   })
   it("watches between warning and hard", () => {
-    const result = evaluateCombinedSleeve(combined, pos({ EQAC: 15, SMH: 5, VWRA: 70 }))
+    const result = evaluateCombinedSleeve(combined, pos({ EQAC: 15, SMH: 5, VWRA: 70 }), SBR)
     expect(result.status).toBe("watch")
   })
   it("ok comfortably under warning", () => {
-    const result = evaluateCombinedSleeve(combined, pos({}))
+    const result = evaluateCombinedSleeve(combined, pos({}), SBR)
     expect(result.status).toBe("ok")
   })
 })
 
 describe("sleeveActuals", () => {
   it("sums IBIT into BTC and SMH.L into SMH", () => {
-    const m = sleeveActuals([{ ticker: "IBIT", actualPct: 3 }, { ticker: "BTC", actualPct: 2 }, { ticker: "SMH.L", actualPct: 5 }])
+    const m = sleeveActuals([{ ticker: "IBIT", actualPct: 3 }, { ticker: "BTC", actualPct: 2 }, { ticker: "SMH.L", actualPct: 5 }], SBR)
     expect(m.get("BTC")).toBeCloseTo(5, 5)
     expect(m.get("SMH")).toBeCloseTo(5, 5)
   })

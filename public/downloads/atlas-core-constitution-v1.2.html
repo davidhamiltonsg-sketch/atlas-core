@@ -1,0 +1,1266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas Core — Investment Constitution v1.2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#050710; --panel:#0d111c; --panel-raised:#131828; --line:#1d2536; --line-soft:#161d2c;
+  --text:#edeff3; --text-dim:#c7ccd6; --muted:#8890a3; --faint:#565f76;
+  --accent:#a897ff; --accent-dim:#3a3070; --accent-wash:#1a1740;
+  --gold:#c9a668; --gold-dim:#5c4c30;
+  --mint:#5fd9c0; --coral:#ff8f8f;
+  --vwra:#8aa4ff; --smh:#d68bff; --vfea:#5fd9c0; --mmlp:#e0ac6c; --ibit:#f0c25e;
+  --serif:'Newsreader',Georgia,'Times New Roman',serif;
+  --sans:'Inter','Inter Tight',Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:
+    radial-gradient(ellipse 1000px 560px at 88% -6%, #241d5240 0%, transparent 58%),
+    radial-gradient(ellipse 800px 420px at 2% 4%, #0f2f2e35 0%, transparent 55%),
+    var(--ink);
+  color:var(--text-dim);
+  font-family:var(--sans);
+  font-feature-settings:'tnum' 1,'cv05' 1;
+  font-variant-numeric:tabular-nums;
+  line-height:1.68;font-size:15.5px;
+  -webkit-font-smoothing:antialiased;
+}
+.page{max-width:1220px;margin:auto;padding:0 40px 120px;position:relative}
+/* fine grain, for tactility rather than flatness */
+.page:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.035;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+h1,h2,h3{font-family:var(--serif);font-weight:400;letter-spacing:-.015em;color:var(--text)}
+h1,h2{font-optical-sizing:auto}
+p,li,td,th{color:var(--text-dim)}
+b,strong{font-weight:600}
+
+.top{position:sticky;top:0;z-index:20;height:68px;display:flex;align-items:center;justify-content:space-between;
+  background:#050710e6;backdrop-filter:blur(20px);border-bottom:1px solid var(--line-soft)}
+.brand{font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.04em;color:var(--text)}
+.brand span{color:var(--faint);font-weight:500;margin-left:2px}
+.top nav{display:flex;gap:2px}
+.top nav a{color:var(--muted);text-decoration:none;font-size:12px;font-weight:500;padding:8px 13px;border-radius:8px;transition:color .15s,background .15s}
+.top nav a:hover{color:var(--text);background:var(--panel)}
+
+.hero{padding:104px 0 44px;position:relative;max-width:800px}
+.hero .kicker{font-family:var(--sans);color:var(--gold);font-size:12.5px;font-weight:600;letter-spacing:.05em;margin-bottom:24px;
+  display:flex;align-items:center;gap:10px}
+.hero .kicker:before{content:"";width:26px;height:1px;background:var(--gold-dim)}
+.hero h1{font-size:clamp(38px,5.2vw,62px);line-height:1.09;margin:0 0 26px;max-width:740px;font-weight:400}
+.hero p{font-size:17.5px;color:var(--muted);max-width:600px;margin:0;line-height:1.65}
+
+.headline-stats{display:grid;grid-template-columns:repeat(4,1fr);margin:44px 0 64px;
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.headline-stats div{padding:26px 4px 22px 0;border-right:1px solid var(--line)}
+.headline-stats div:last-child{border-right:none}
+.headline-stats .num{font-family:var(--serif);font-size:30px;color:var(--text);margin-top:8px;letter-spacing:-.01em}
+.headline-stats .lbl{font-size:11.5px;color:var(--faint);letter-spacing:.02em}
+
+.layout{display:grid;grid-template-columns:216px 1fr;gap:64px;align-items:start}
+.toc{position:sticky;top:100px;font-size:13px;padding-bottom:60px}
+.toc-group{margin-bottom:22px}
+.toc-group .g{font-family:var(--sans);color:var(--faint);font-size:10px;font-weight:600;letter-spacing:.09em;margin-bottom:10px}
+.toc a{display:block;color:var(--muted);text-decoration:none;padding:4.5px 0;border-left:1.5px solid transparent;
+  padding-left:12px;margin-left:-13px;transition:color .15s,border-color .15s}
+.toc a:hover{color:var(--text);border-left-color:var(--accent)}
+.toc a.sub{padding-left:24px;font-size:12px;color:var(--faint)}
+.toc a.sub:hover{color:var(--muted)}
+
+.content{min-width:0}
+.part{position:relative;padding:76px 0 6px;border-top:1px solid var(--line);isolation:isolate}
+.part:first-child{border-top:none;padding-top:0}
+.part-num{position:absolute;top:-6px;left:-14px;font-family:var(--serif);font-weight:300;font-size:168px;
+  line-height:1;color:var(--accent-dim);z-index:-1;user-select:none;pointer-events:none;letter-spacing:-.04em}
+.part h2{font-size:33px;margin:8px 0 12px;position:relative}
+.part .lede{color:var(--muted);font-size:15.5px;max-width:600px;margin:0 0 38px;position:relative}
+
+.sub{margin:38px 0}
+.sub h3{font-size:20px;color:var(--text);margin:0 0 6px;display:flex;align-items:baseline;gap:12px;font-weight:400}
+.sub h3 .n{font-family:var(--sans);color:var(--accent);font-size:12.5px;font-weight:600;letter-spacing:.03em;
+  background:var(--accent-wash);padding:3px 8px;border-radius:5px}
+.sub p{max-width:680px}
+
+table{width:100%;border-collapse:collapse;margin:20px 0;font-size:13.5px}
+th{text-align:left;color:var(--faint);font-size:10.5px;letter-spacing:.05em;font-weight:600;
+  text-transform:uppercase;padding:11px 14px;border-bottom:1px solid var(--line)}
+td{padding:12px 14px;border-bottom:1px solid var(--line-soft);vertical-align:top;font-variant-numeric:tabular-nums}
+td b{color:var(--text);font-weight:600}
+td small{display:block;color:var(--faint);font-size:11.5px;margin-top:5px;line-height:1.55;font-style:italic}
+tr:last-child td{border-bottom:none}
+.section-hdr{background:var(--panel);color:var(--gold);font-size:10.5px;letter-spacing:.07em;font-weight:600;
+  text-transform:uppercase;padding:10px 14px;border-bottom:1px solid var(--line)}
+
+.callout{background:linear-gradient(135deg,var(--panel-raised),var(--panel));border-left:2px solid var(--accent);
+  padding:18px 20px;margin:20px 0;font-size:14px;border-radius:2px 10px 10px 2px}
+.callout b.tag{display:block;font-family:var(--serif);font-style:italic;color:var(--accent);font-size:15px;
+  font-weight:500;margin-bottom:7px;letter-spacing:0}
+.callout.warn{border-left-color:var(--gold);background:linear-gradient(135deg,#1c1710,var(--panel))}
+.callout.warn b.tag{color:var(--gold)}
+
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:26px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--accent-dim);
+  padding:22px 22px 18px}
+.card h4{margin:0 0 3px;font:600 14px var(--sans);color:var(--text);letter-spacing:-.005em}
+.card .sub-lbl{font-family:var(--serif);font-style:italic;color:var(--muted);font-size:12.5px;margin:0 0 14px}
+.card svg{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:7px;height:7px;border-radius:1.5px;margin-right:7px;vertical-align:1px}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin:22px 0;background:var(--line)}
+.kpi-row div{background:var(--panel);padding:17px 16px}
+.kpi-row small{color:var(--faint);font-size:10px;letter-spacing:.04em;text-transform:uppercase}
+.kpi-row b{display:block;font-size:22px;margin-top:6px;font-family:var(--serif);color:var(--text);font-weight:500}
+
+.signature{border:1px solid var(--accent-dim);background:linear-gradient(150deg,#171340,var(--panel) 60%);
+  padding:38px 40px;margin-top:70px;position:relative}
+.signature:before{content:"§";position:absolute;top:20px;right:32px;font-family:var(--serif);font-size:64px;
+  color:var(--accent-dim);opacity:.6}
+.footer{color:var(--faint);font-size:11.5px;padding-top:26px;margin-top:34px;border-top:1px solid var(--line);
+  font-style:italic;font-family:var(--serif)}
+code{background:var(--panel);padding:2px 7px;border-radius:4px;font-size:.86em;color:var(--mint);
+  font-family:'Inter Tight',monospace;font-style:normal}
+
+@media(max-width:860px){
+  .layout{grid-template-columns:1fr}
+  .toc{position:static}
+  .cards,.headline-stats,.kpi-row{grid-template-columns:1fr 1fr}
+  .top nav{display:none}
+  .part-num{font-size:96px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">ATLAS CORE <span>· Investment Constitution v1.2</span></div>
+  <nav>
+    <a href="#s2">Personal</a><a href="#s5">Construction</a><a href="#s8">Returns</a>
+    <a href="#s9">Risk</a><a href="#s12-1">Master rules</a>
+  </nav>
+</header>
+
+<main class="page">
+
+<section class="hero">
+  <div class="kicker">Owner-governed investment policy · ratified 1 September 2026 · v1.1: §6 recalculated from issuer holdings · v1.2: implementation state disclosed, interim safeguards adopted (§5.6)</div>
+  <h1>One book, five vehicles, one number that matters in 2045.</h1>
+  <p>This document is the complete governing policy for Atlas Core — David Hamilton's long-horizon retirement portfolio. Every weight, band, cap, and rule the app needs to run this book lives here, in one place, in one numbering scheme.</p>
+</section>
+
+<div class="headline-stats">
+  <div><div class="lbl">Expected annual return</div><div class="num">7.76%</div></div>
+  <div><div class="lbl">Volatility (calm)</div><div class="num">16.8%</div></div>
+  <div><div class="lbl">Horizon</div><div class="num">2045</div></div>
+  <div><div class="lbl">Median destination</div><div class="num">$2.34m</div></div>
+</div>
+
+<script type="application/json" id="atlas-core-state" data-schema-version="1" data-doc-version="1.2" data-as-of="2026-09-01">
+{
+  "document_version": "1.2",
+  "ratified": "2026-09-01",
+  "principal": "David Hamilton",
+  "authority_note": "This block is the machine-readable mirror of every rule in this document. Prose is authoritative -- if the two ever disagree, that is an Amber operational defect under Section 10, correctable at the next Quarterly review. This block should never be edited without also editing the matching prose in the same commit. See Section 10.5 for how this block's integrity is verified.",
+  "section_index": {
+    "1": "Purpose",
+    "2": "Personal",
+    "3": "Risk appetite and horizon",
+    "4": "Investment thesis",
+    "5": "Portfolio construction",
+    "6": "Holdings and look-through",
+    "7": "Contributions",
+    "8": "Returns and destination",
+    "9": "Risk",
+    "10": "Behaviour and governance",
+    "11": "Estate and death path",
+    "12": "Appendix"
+  },
+  "integrity_check": {
+    "algorithm": "SHA-256",
+    "canonicalization": "JSON-serialise every key in this block except 'integrity_check' and 'changelog', keys sorted alphabetically at every level, compact separators (no whitespace), UTF-8 encoding",
+    "content_hash": "7e7bee7701186d551caa07069bec074e03260322cbc30efafe1ab13c42c5f828",
+    "rule": "Recompute this hash from the JSON as actually loaded and compare against content_hash before trusting the file. A mismatch is a hard stop: refuse to display targets or route a contribution until a human reconciles the difference. The Principal regenerates this hash in the same edit as any change to a rule-bearing value -- never as an afterthought. See Section 10.5.",
+    "generated": "2026-09-01"
+  },
+  "personal": {
+    "role": "Director, APAC Regional Chief Administrative Officer, BNY, Global Payments & Trade",
+    "citizenship": "Australian",
+    "tax_residency": "Singapore",
+    "us_person_status": "Non-Resident Alien (NRA)",
+    "domicile": "Singapore",
+    "spending_currency": "SGD",
+    "portfolio_currency": "USD",
+    "horizon_end": "2045-09-01",
+    "risk_tolerance": "high"
+  },
+  "targets": {
+    "VWRA": {
+      "target": 0.66,
+      "soft_band": [
+        0.61,
+        0.71
+      ],
+      "hard": [
+        0.58,
+        0.75
+      ]
+    },
+    "SMHLN": {
+      "target": 0.08,
+      "soft_band": [
+        0.06,
+        0.1
+      ],
+      "hard": [
+        0.05,
+        0.12
+      ]
+    },
+    "VFEA": {
+      "target": 0.14,
+      "soft_band": [
+        0.11,
+        0.16
+      ],
+      "hard": [
+        0.08,
+        0.18
+      ]
+    },
+    "MMLP": {
+      "target": 0.04,
+      "soft_band": [
+        0.03,
+        0.06
+      ],
+      "hard": [
+        0.0,
+        0.08
+      ]
+    },
+    "IBIT": {
+      "target": 0.08,
+      "soft_band": [
+        0.05,
+        0.1
+      ],
+      "hard_floor": 0.03,
+      "hard_cap": "cycle-dependent, see bitcoin_cycle_caps"
+    }
+  },
+  "bitcoin_cycle_caps": {
+    "post_halving_bull": {
+      "months_post_halving": [
+        12,
+        24
+      ],
+      "hard_cap": 0.12
+    },
+    "normal": {
+      "trigger": "no active bear signal",
+      "hard_cap": 0.1,
+      "current_phase": true
+    },
+    "bear_risk_off": {
+      "trigger": "drawdown >50% from cycle high",
+      "hard_cap": 0.08
+    }
+  },
+  "combined_ceilings": {
+    "SMHLN_plus_VFEA": {
+      "target": 0.22,
+      "watch": 0.24,
+      "hard_cap": 0.28
+    }
+  },
+  "concentration_watches": {
+    "single_company_pct": {
+      "watch": 0.07,
+      "hard_review": 0.09
+    },
+    "information_technology_pct": {
+      "watch": 0.45,
+      "hard_review": 0.5
+    },
+    "semiconductors_pct": {
+      "watch": 0.25,
+      "hard_review": 0.3
+    },
+    "united_states_pct": {
+      "watch": 0.7,
+      "hard_review": 0.75
+    },
+    "source_staleness_days": {
+      "watch": 35,
+      "hard_review": 75
+    }
+  },
+  "current_lookthrough": {
+    "combined_TSMC_pct": 0.0436,
+    "combined_NVDA_pct": 0.0383,
+    "combined_AAPL_pct": 0.028,
+    "largest_single_company": "TSMC",
+    "confidence_single_company": "verified: VanEck all-holdings file cross-checked against MarketVector index composition (SMH LN leg); Vanguard disclosed per-holding weights (VWRA/VFEA legs)",
+    "us_pct": 0.498,
+    "information_technology_pct": 0.319,
+    "semiconductors_pct": 0.204,
+    "confidence_sector_country_aggregates": "calculated: full per-holding aggregation from issuer data (US, IT); semiconductors derived via explicit curated entity list",
+    "computed": "2026-09-01",
+    "holdings_as_of": {
+      "VWRA": "2026-07-31",
+      "VFEA": "2026-07-31",
+      "SMHLN": "2026-08-28",
+      "MMLP": "2026-06-30"
+    },
+    "engine": "Atlas Look-Through Engine v1.0 (atlas_lookthrough.py); output atlas_lookthrough.json",
+    "as_of": "2026-09-01"
+  },
+  "contributions": {
+    "currency": "USD",
+    "monthly": 3000,
+    "annual_lump": 20000,
+    "annual_total": 56000,
+    "routing_rule": "furthest_below_target",
+    "starting_capital": 124011,
+    "starting_capital_asof": "2026-09-01"
+  },
+  "risk_metrics": {
+    "expected_return": 0.0776,
+    "vol_calm": 0.168,
+    "vol_corr_floored_075": 0.202,
+    "sharpe_rf_004": 0.223,
+    "hhi_target_weights": 0.47,
+    "var95_normal_1y": 0.199,
+    "cvar95_normal_1y": 0.27,
+    "var99_studentt5_1y": 0.361,
+    "cvar99_studentt5_1y": 0.503,
+    "blended_ter": 0.0018,
+    "source": "IBKR real daily price history, 372 overlapping trading days ending 2026-08-28"
+  },
+  "correlation_matrix": {
+    "assets": [
+      "VWRA",
+      "SMHLN",
+      "VFEA",
+      "MMLP",
+      "IBIT"
+    ],
+    "annualized_vol": [
+      0.1629,
+      0.434,
+      0.2027,
+      0.2414,
+      0.5246
+    ],
+    "matrix": [
+      [
+        1.0,
+        0.43,
+        0.54,
+        0.18,
+        0.31
+      ],
+      [
+        0.43,
+        1.0,
+        0.71,
+        -0.05,
+        0.37
+      ],
+      [
+        0.54,
+        0.71,
+        1.0,
+        -0.07,
+        0.35
+      ],
+      [
+        0.18,
+        -0.05,
+        -0.07,
+        1.0,
+        0.02
+      ],
+      [
+        0.31,
+        0.37,
+        0.35,
+        0.02,
+        1.0
+      ]
+    ]
+  },
+  "variance_contribution": {
+    "VWRA": 0.58,
+    "SMHLN": 0.14,
+    "VFEA": 0.13,
+    "MMLP": 0.01,
+    "IBIT": 0.15
+  },
+  "return_contribution_pts": {
+    "VWRA": 4.63,
+    "SMHLN": 0.77,
+    "VFEA": 1.12,
+    "MMLP": 0.26,
+    "IBIT": 0.98
+  },
+  "stress_scenarios": {
+    "2022_style": {
+      "value": -0.278,
+      "method": "real fund/index data: VWRA/SMH/VFEA from IBKR, Alerian Midstream Energy Index +19.55% in 2022, Bitcoin documented ~-65% 2022 drawdown"
+    },
+    "covid_2020": {
+      "value": -0.368,
+      "method": "index-level proxy, Feb-Mar 2020 (no live vehicle has price history reaching that far back)"
+    },
+    "gfc_ibit_excluded": {
+      "value": -0.507,
+      "method": "index-level proxy, Oct 2007-Mar 2009; Bitcoin did not exist, excluded"
+    },
+    "gfc_ibit_proxied": {
+      "value": -0.551,
+      "method": "as above, IBIT proxied at semiconductor-equivalent beta"
+    }
+  },
+  "monte_carlo_2045": {
+    "paths": 20000,
+    "seed": 20260901,
+    "horizon_years": 19,
+    "p5": 1113000,
+    "p25": 1687000,
+    "p50": 2344000,
+    "p75": 3355000,
+    "p95": 6171000,
+    "mean": 2899590,
+    "median_max_drawdown": -0.297,
+    "p5_max_drawdown": -0.494,
+    "total_contributed": 1064000
+  },
+  "estate": {
+    "assumption_id": "A-ESTATE-1",
+    "assumption": "IBIT is non-US situs: Delaware statutory grantor trust whose sole asset is bitcoin; grantor-trust situs follows the underlying asset, and bitcoin is not stock of a domestic corporation under IRC section 2104(a)",
+    "status": "owner policy, not IRS guidance, not a 706-NA filing position",
+    "standing_us_situs_if_holds": 0.0,
+    "contingent_us_situs_stack_if_revoked": [
+      "IBIT"
+    ],
+    "revocation_routing": "same-day switch of new Bitcoin contributions to BITC",
+    "watch_ibit_value_usd": 45000,
+    "watch_at_portfolio_usd": 562000,
+    "review_ibit_value_usd": 54000,
+    "review_at_portfolio_usd": 675000,
+    "us_situs_note": "standing_zero_applies_to_mandated_book_only_pending_5_6"
+  },
+  "drawdown_response": [
+    {
+      "from_pct": 0.1,
+      "status": "normal",
+      "action": "contribution engine unchanged"
+    },
+    {
+      "from_pct": 0.2,
+      "status": "amber",
+      "action": "re-read Section 4 thesis criteria; no discretionary sales"
+    },
+    {
+      "from_pct": 0.3,
+      "status": "amber",
+      "action": "monthly checks only"
+    },
+    {
+      "from_pct": 0.4,
+      "status": "red",
+      "action": "no sale absent a Section 4 thesis-break finding"
+    }
+  ],
+  "governance": {
+    "review_cadence": [
+      "monthly",
+      "quarterly",
+      "annual"
+    ],
+    "amendment_requires": [
+      "written_evidence",
+      "version_increment",
+      "cooling_off_30_days_except_emergency"
+    ],
+    "target_weight_moratorium_days": 90,
+    "redesign_cap_per_calendar_year": 1,
+    "close_by_facts_deadline": "2031-09-01",
+    "external_reserve_floor_sgd": 25000,
+    "external_reserve_rule": "max(SGD 25000, 3 months documented household opex), held outside Atlas",
+    "discretionary_sale_cooling_off_hours": 72,
+    "mmlp_kill_switch": {
+      "aum_floor_usd": 50000000,
+      "consecutive_month_ends": 2,
+      "spread_ceiling_pct": 0.008,
+      "review_days": 14
+    },
+    "amendment_effectiveness": {
+      "correction_of_fact": "effective_on_logging",
+      "rule_value_change": "effective_after_30d_cooling_off",
+      "restrictive_interim_safeguard": "effective_on_logging_permanent_rule_needs_full_process"
+    }
+  },
+  "changelog": [
+    {
+      "version": "1.0",
+      "date": "2026-09-01",
+      "type": "ratification",
+      "summary": "Standalone constitution. Five-vehicle book: VWRA 66 / SMH LN 8 / VFEA 14 / MMLP 4 / IBIT 8. All figures independently verified against real market data as of 1 Sep 2026."
+    },
+    {
+      "version": "1.1",
+      "date": "2026-09-01",
+      "type": "amendment",
+      "summary": "Section 6 recalculated from full issuer/index-provider holdings via the Atlas Look-Through Engine. Corrections: v1.0 SMH LN internals used the NASDAQ-listed SMH's weights, not the UCITS fund's 10%-capped ESG index (NVDA 4.72%->3.83% of Atlas; TSMC 4.36% now the largest single name); v1.0's named MMLP lines did not match the AEDW index (largest lines are MPLX/ENB ~9.9% of fund each, no ETN constituent). Aggregates recomputed: US 49.8%, Information Technology 31.9%, Semiconductors 20.4% (was estimated ~17%). No targets, bands, caps, or thresholds changed."
+    },
+    {
+      "version": "1.2",
+      "date": "2026-09-01",
+      "type": "disclosure_amendment",
+      "summary": "Section 5.6 added: on-ratification vehicle divergence disclosed from IBKR reconciliation (US-listed SMH not SMH LN; VWO not VFEA; MMLP unfunded; second bitcoin trust alongside IBIT violating 5.4). Interim safeguards: 7.1 routing restricted to VWRA/IBIT; no divergent position sold; verdicts via vehicle mapping marked provisional. Decision deadline 1 Dec 2026 (migrate vs amend; amend path reopens Section 11). 11.1 US-situs claim scoped to mandated book. Determination sources added to 5.3/5.5. Effective-date convention added to 10.4. No target weight changed; no rule relaxed."
+    }
+  ],
+  "implementation_state": {
+    "as_of": "2026-09-01",
+    "source": "IBKR confirmed positions via Atlas Look-Through Engine v1.1",
+    "nlv_usd": 124964.37,
+    "divergences": [
+      {
+        "sleeve": "SMHLN",
+        "mandated": "SMH LN (UCITS, IE00BMC38736)",
+        "held": "SMH (NASDAQ-listed)",
+        "value_usd": 10578.82,
+        "status": "divergent"
+      },
+      {
+        "sleeve": "VFEA",
+        "mandated": "VFEA (IE00BK5BR733)",
+        "held": "VWO (US-listed, FTSE EM All Cap)",
+        "value_usd": 14829.85,
+        "status": "divergent"
+      },
+      {
+        "sleeve": "MMLP",
+        "mandated": "MMLP (IE00BKPTXQ89)",
+        "held": null,
+        "value_usd": 0,
+        "status": "unfunded"
+      },
+      {
+        "sleeve": "IBIT",
+        "mandated": "IBIT only per 5.4",
+        "held": "IBIT + second bitcoin trust",
+        "value_usd": 8327.24,
+        "status": "divergent_5_4"
+      },
+      {
+        "sleeve": "VWRA",
+        "mandated": "VWRA (IE00BK5BQT80)",
+        "held": "VWRA",
+        "value_usd": 88766.08,
+        "status": "compliant"
+      }
+    ],
+    "interim_rules": {
+      "contribution_eligible_sleeves": [
+        "VWRA",
+        "IBIT"
+      ],
+      "bitcoin_contributions_buy": "IBIT only",
+      "divergent_positions_sold": false,
+      "verdicts_via_vehicle_mapping": "provisional"
+    },
+    "resolution": {
+      "decision_deadline": "2026-12-01",
+      "paths": [
+        "migrate_to_5_1_book",
+        "amend_5_1_with_evidence_and_reopen_11"
+      ],
+      "second_btc_vehicle": "divest_per_5_4_or_written_situs_analysis",
+      "overdue_consequence": "red_defect_contributions_pause_from_2026-12-02"
+    }
+  }
+}
+</script>
+
+<div class="layout">
+<nav class="toc">
+  <div class="toc-group"><div class="g">FOUNDATION</div>
+    <a href="#s1">1 · Purpose</a>
+    <a href="#s2">2 · Personal</a>
+    <a href="#s3">3 · Risk appetite &amp; horizon</a>
+    <a href="#s4">4 · Investment thesis</a>
+  </div>
+  <div class="toc-group"><div class="g">THE PORTFOLIO</div>
+    <a href="#s5">5 · Construction</a>
+    <a href="#s6">6 · Holdings &amp; look-through</a>
+    <a href="#s7">7 · Contributions</a>
+  </div>
+  <div class="toc-group"><div class="g">OUTCOMES</div>
+    <a href="#s8">8 · Returns &amp; destination</a>
+    <a href="#s9">9 · Risk</a>
+  </div>
+  <div class="toc-group"><div class="g">GOVERNING IT</div>
+    <a href="#s10">10 · Behaviour &amp; governance</a>
+    <a href="#s11">11 · Estate &amp; death path</a>
+    <a href="#s12">12 · Appendix</a>
+    <a class="sub" href="#s12-1">↳ 12.1 Master rules table</a>
+    <a class="sub" href="#s12-2">↳ 12.2 Glossary</a>
+  </div>
+</nav>
+
+<div class="content">
+
+<!-- ============ PART 1-4 : FOUNDATION ============ -->
+<section class="part" id="s1">
+<div class="part-num">1</div>
+<h2>Purpose</h2>
+<p class="lede">What this document is, and how it should be used.</p>
+
+<p>Atlas Core is a long-horizon retirement portfolio, held at Interactive Brokers, targeting 1 September 2045. This Constitution is its complete governing policy: the target weights, the reasoning behind them, the rules for adding money, the rules for behaving under stress, and the facts a cockpit application needs to visualise and manage the book without guessing.</p>
+
+<div class="callout">
+<b class="tag">How to read this document</b>
+Targets are planning assumptions, not promises. If the cockpit application and this document ever disagree, the application should stop the affected action and treat the document as correct — never the reverse. A machine-readable copy of every rule sits in the <code>#atlas-core-state</code> block above; it is a convenience export of the prose below, not a second source of truth, and its integrity is independently checkable — see Section 10.5.
+</div>
+</section>
+
+<section class="part" id="s2">
+<div class="part-num">2</div>
+<h2>Personal</h2>
+<p class="lede">Who this portfolio belongs to, and the facts that shape it.</p>
+
+<table>
+<tr><td style="width:220px"><b>Principal</b></td><td>David Hamilton</td></tr>
+<tr><td><b>Role</b></td><td>Director, APAC Regional Chief Administrative Officer, BNY (Bank of New York Mellon), Global Payments &amp; Trade</td></tr>
+<tr><td><b>Citizenship</b></td><td>Australian</td></tr>
+<tr><td><b>Tax residency</b></td><td>Singapore</td></tr>
+<tr><td><b>US person status</b></td><td>Non-Resident Alien (NRA) — this is why the estate rules in Section 11 exist</td></tr>
+<tr><td><b>Spending currency</b></td><td>SGD</td></tr>
+<tr><td><b>Portfolio currency</b></td><td>USD</td></tr>
+<tr><td><b>Account</b></td><td>Interactive Brokers, held individually</td></tr>
+</table>
+
+<p>David is a career risk-and-governance professional working in APAC banking, currently based in Singapore. That background shapes this document as much as the portfolio itself: the emphasis on documented rules, falsifiable thesis conditions, and a distinction between what is verified and what is assumed is deliberate, not decorative.</p>
+</section>
+
+<section class="part" id="s3">
+<div class="part-num">3</div>
+<h2>Risk appetite and horizon</h2>
+<p class="lede">Why this book can carry the volatility it carries.</p>
+
+<div class="sub">
+<h3><span class="n">3.1</span> Horizon</h3>
+<p>Nineteen years, from ratification (1 September 2026) to the target date of 1 September 2045. This is long enough to hold through more than one full market cycle, which is the entire justification for the equity- and growth-asset-heavy construction in Section 5. A shorter horizon would require a materially different book.</p>
+</div>
+
+<div class="sub">
+<h3><span class="n">3.2</span> Stated risk tolerance</h3>
+<p>High. This is an explicit, deliberate choice, not a default. It is expressed through three structural decisions: no allocation to cash or bonds as a permanent sleeve, a meaningful allocation to a genuinely volatile asset (Bitcoin, 8% target), and a behavioural rule set (Section 10) built to survive drawdowns of 40%+ without forcing a sale — because a 53%+ peak-to-trough loss is a realistic outcome for this book (Section 9.4), not a tail case to be waved away.</p>
+</div>
+
+<div class="sub">
+<h3><span class="n">3.3</span> What high risk tolerance does <em>not</em> mean</h3>
+<p>It does not mean no rules. Every position in this book has a specific, falsifiable condition under which it would be sold (Section 4). It does not mean no reserve — an external SGD cash reserve exists specifically so that market drawdowns never force a sale to fund living expenses (Section 10.5). High risk tolerance describes the portfolio's market exposure, not the discipline around it.</p>
+</div>
+</section>
+
+<section class="part" id="s4">
+<div class="part-num">4</div>
+<h2>Investment thesis</h2>
+<p class="lede">Why each position exists, and the specific condition that would end it. A position is sold only when its thesis breaks — never on price alone.</p>
+
+<table>
+<thead><tr><th style="width:120px">Position</th><th>Why it's held</th><th>Thesis is broken when</th></tr></thead>
+<tbody>
+<tr><td><b>VWRA</b></td><td>The core. A single global equity index captures the return of the world's productive economy without requiring a view on which country or sector wins next.</td><td>No realistic break condition — this is the default holding for global capital, not a conviction call.</td></tr>
+<tr><td><b>SMH LN</b></td><td>A bounded tilt toward semiconductors, the physical infrastructure underneath the AI/compute buildout — a real, identifiable growth driver with a name and a supply chain, not a story.</td><td>A capex reversal sustained three or more consecutive quarters across major foundries and fabless leaders, plus a structural decline in AI/compute demand — not a single inventory correction.</td></tr>
+<tr><td><b>VFEA</b></td><td>Dedicated emerging-market exposure beyond what VWRA alone provides — added because it raises expected return without adding US or semiconductor concentration.</td><td>A sustained multi-year structural shift that permanently impairs EM growth differentials — not a single weak year or a strong-dollar cycle.</td></tr>
+<tr><td><b>MMLP</b></td><td>A small, genuinely diversifying real-asset sleeve. Its real correlation to every other holding is at or below zero (Section 9.3) — it is one of the only positions in this book that reliably does something different when the rest of the portfolio falls.</td><td>Renewed leverage buildup in the closed-end MLP complex, or a structural decline in North American pipeline volumes.</td></tr>
+<tr><td><b>IBIT (Bitcoin)</b></td><td>The remaining high-expected-return, high-volatility sleeve. Its role is return, not diversification — its real correlation to the rest of the book is meaningfully positive (Section 9.3).</td><td>A protocol-level vulnerability that is not remediated, a multi-sovereign coordinated reversal of adoption, or displacement by a demonstrably superior network. Vehicle failure alone is not a thesis break — migrate IBIT → BITC → BTCW → IB1T in that order.</td></tr>
+</tbody>
+</table>
+<p style="font-size:13px">A broken-thesis finding requires a written, dated note logged before any resulting sale — logging the finding and executing the sale are two separate, sequential steps, because writing the reasoning down before acting is what actually distinguishes a thesis-based decision from a price-based one rationalised after the fact. If the note can only be written after the position has already been sold, it isn't governing the decision — it's just describing one already made on price alone.</p>
+</section>
+
+<!-- ============ PART 5-7 : THE PORTFOLIO ============ -->
+<section class="part" id="s5">
+<div class="part-num">5</div>
+<h2>Portfolio construction</h2>
+<p class="lede">Five vehicles, their target weights, and the bands and overlays that govern them.</p>
+
+<div class="kpi-row">
+<div><small>Expected return</small><b>7.76%</b></div>
+<div><small>Volatility (calm)</small><b>16.8%</b></div>
+<div><small>Sharpe (rf 4%)</small><b>0.223</b></div>
+<div><small>US-situs — mandated book (§5.6)</small><b>0%</b></div>
+</div>
+
+<div class="cards">
+<div class="card">
+<h4>Target allocation</h4>
+<p class="sub-lbl">Five vehicles, ratified 1 Sep 2026</p>
+<svg viewBox="0 0 320 220">
+<circle cx="118" cy="110" r="74" fill="none" stroke="#171e2d" stroke-width="26"/>
+<circle cx="118" cy="110" r="74" fill="none" stroke="var(--vwra)" stroke-width="26" stroke-dasharray="306.9 158.1" stroke-dashoffset="0" transform="rotate(-90 118 110)"/>
+<circle cx="118" cy="110" r="74" fill="none" stroke="var(--smh)" stroke-width="26" stroke-dasharray="37.2 427.8" stroke-dashoffset="-306.9" transform="rotate(-90 118 110)"/>
+<circle cx="118" cy="110" r="74" fill="none" stroke="var(--vfea)" stroke-width="26" stroke-dasharray="65.1 399.9" stroke-dashoffset="-344.1" transform="rotate(-90 118 110)"/>
+<circle cx="118" cy="110" r="74" fill="none" stroke="var(--mmlp)" stroke-width="26" stroke-dasharray="18.6 446.4" stroke-dashoffset="-409.2" transform="rotate(-90 118 110)"/>
+<circle cx="118" cy="110" r="74" fill="none" stroke="var(--ibit)" stroke-width="26" stroke-dasharray="37.2 427.8" stroke-dashoffset="-427.8" transform="rotate(-90 118 110)"/>
+<text x="118" y="104" text-anchor="middle" fill="#fff" font-family="Newsreader" font-size="25" font-weight="300">66%</text>
+<text x="118" y="123" text-anchor="middle" fill="#8890a3" font-size="9" letter-spacing="1">VWRA CORE</text>
+</svg>
+<div class="legend">
+<span><i style="background:var(--vwra)"></i>VWRA 66%</span>
+<span><i style="background:var(--smh)"></i>SMH LN 8%</span>
+<span><i style="background:var(--vfea)"></i>VFEA 14%</span>
+<span><i style="background:var(--mmlp)"></i>MMLP 4%</span>
+<span><i style="background:var(--ibit)"></i>IBIT 8%</span>
+</div>
+</div>
+
+<div class="card">
+<h4>Variance contribution</h4>
+<p class="sub-lbl">Who actually produces the 16.8% volatility</p>
+<svg viewBox="0 0 320 210">
+<g font-family="Inter" font-size="11" fill="#8890a3">
+<text x="0" y="20">VWRA</text><text x="292" y="20" text-anchor="end" fill="#fff">58%</text>
+<rect x="0" y="26" width="292" height="10" rx="5" fill="#171e2d"/>
+<rect x="0" y="26" width="169" height="10" rx="5" fill="var(--vwra)"/>
+<text x="0" y="56" fill="#8890a3">IBIT</text><text x="292" y="56" text-anchor="end" fill="#fff">15%</text>
+<rect x="0" y="62" width="292" height="10" rx="5" fill="#171e2d"/>
+<rect x="0" y="62" width="44" height="10" rx="5" fill="var(--ibit)"/>
+<text x="0" y="92" fill="#8890a3">SMH LN</text><text x="292" y="92" text-anchor="end" fill="#fff">14%</text>
+<rect x="0" y="98" width="292" height="10" rx="5" fill="#171e2d"/>
+<rect x="0" y="98" width="41" height="10" rx="5" fill="var(--smh)"/>
+<text x="0" y="128" fill="#8890a3">VFEA</text><text x="292" y="128" text-anchor="end" fill="#fff">13%</text>
+<rect x="0" y="134" width="292" height="10" rx="5" fill="#171e2d"/>
+<rect x="0" y="134" width="38" height="10" rx="5" fill="var(--vfea)"/>
+<text x="0" y="164" fill="#8890a3">MMLP</text><text x="292" y="164" text-anchor="end" fill="#fff">1%</text>
+<rect x="0" y="170" width="292" height="10" rx="5" fill="#171e2d"/>
+<rect x="0" y="170" width="3" height="10" rx="5" fill="var(--mmlp)"/>
+</g>
+</svg>
+<p style="font-size:11.5px;color:var(--muted);margin:14px 0 0">MMLP sits at 4% of weight but only 1% of variance — its correlation to the rest of the book is near zero. Weight and risk are not the same number anywhere on this book.</p>
+</div>
+</div>
+
+<div class="sub">
+<h3><span class="n">5.1</span> Approved vehicles</h3>
+<table>
+<thead><tr><th>Vehicle</th><th>Target</th><th>Soft band</th><th>Hard floor / cap</th></tr></thead>
+<tbody>
+<tr><td><b>VWRA</b><small>Vanguard FTSE All-World UCITS ETF (USD) Accumulating · IE00BK5BQT80 · Ireland · LSE · OCF 0.14%</small></td><td>66%</td><td>61–71%</td><td>58% / 75%</td></tr>
+<tr><td><b>SMH LN</b><small>VanEck Semiconductor UCITS ETF · IE00BMC38736 · Ireland · LSE, USD line only — never the NASDAQ-listed SMH</small></td><td>8%</td><td>6–10%</td><td>5% / 12%</td></tr>
+<tr><td><b>VFEA</b><small>Vanguard FTSE Emerging Markets UCITS ETF (USD) Accumulating · IE00BK5BR733 · Ireland · LSE · TER 0.17%</small></td><td>14%</td><td>11–16%</td><td>8% / 18%</td></tr>
+<tr><td><b>MMLP</b><small>HANetf Alerian Midstream Energy Dividend UCITS ETF · IE00BKPTXQ89 · Ireland · LSE, USD · ~USD 77m AUM</small></td><td>4%</td><td>3–6%</td><td>0% / 8%</td></tr>
+<tr><td><b>IBIT</b><small>iShares Bitcoin Trust · CUSIP 46438F101 · Delaware grantor trust · NASDAQ. Door vehicle: BITC · GB00BLD4ZL17 · Jersey · LSE, USD</small></td><td>8%</td><td>5–10%</td><td>3% / cycle-dependent, see 5.3</td></tr>
+</tbody>
+</table>
+<div class="callout">
+<b class="tag">Why bands exist, and why they're two-tiered</b>
+A target alone gives no guidance on how much drift is normal versus a problem — every band exists to answer that. The soft band is set wide enough to absorb ordinary market movement without triggering anything: VWRA can swing five percentage points either side of target purely from relative price moves between VWRA and the other four sleeves, with no action required. The hard floor and cap sit further out again, and mark the point where drift stops looking like noise and starts looking like something that needs a documented reason. The two-tier structure exists specifically so that "worth watching" and "needs a decision" are never the same trigger. Existing units are never sold solely to force a band back into line, because a soft- or hard-band breach on its own is a labelling problem, not a thesis problem — selling winners or losers on a band alone would create real transaction costs and tax events to fix something that new contributions alone can usually fix for free (Section 7.1).
+</div>
+</div>
+
+<div class="sub">
+<h3><span class="n">5.2</span> Combined SMH LN + VFEA ceiling</h3>
+<p>These two sleeves have a real measured correlation of 0.71 (Section 9.3) — high enough that they behave more like one position than two, and governing them only individually would miss that. Target 22% is simply the sum of their individual targets (8% + 14%); watch at 24% and hard cap at 28% give roughly the same proportional headroom above target that each sleeve gets individually, applied to their combined size instead of duplicating it twice. Above the hard cap, new additions to either sleeve pause until the combined share is back at or below 24% — a single breach point for what is, in risk terms, a single exposure.</p>
+</div>
+
+<div class="sub">
+<h3><span class="n">5.3</span> Bitcoin cycle-cap overlay</h3>
+<p>The IBIT target (8%) and soft band (5–10%) never change — the case for holding Bitcoin (Section 4) doesn't depend on where the halving cycle sits. Only the hard cap flexes, because Bitcoin's realised volatility genuinely is different across cycle phases, and a single static cap would be wrong in both directions: too tight during a legitimate post-halving expansion, too loose heading into a drawdown phase where a large position becomes disproportionately risky exactly when it's grown largest on paper.</p>
+<table>
+<thead><tr><th>Phase</th><th>Trigger</th><th>Hard cap</th></tr></thead>
+<tbody>
+<tr><td>Post-halving bull</td><td>12–24 months post-halving</td><td>12%</td></tr>
+<tr><td>Normal <small style="color:var(--mint)">(current phase)</small></td><td>No active bear signal</td><td>10%</td></tr>
+<tr><td>Bear / risk-off</td><td>Drawdown &gt;50% from cycle high</td><td>8%</td></tr>
+</tbody>
+</table>
+<p style="font-size:13px">Never trim for being large below the phase cap, and never sell on a loss alone — only on a Section 4 thesis-break finding. Both rules exist for the same reason: price alone carries no information about whether the reason for holding the position has actually changed, and selling on price alone is exactly the behaviour the thesis-first discipline in Section 4 was built to prevent.</p>
+<p style="font-size:13px"><b>Phase determination:</b> halving dates are public protocol events (most recent April 2024; next expected 2028). The active phase is determined by the Principal at each Quarterly review (Section 10.2) and logged in the review pack; the bear trigger is measured as a &gt;50% drawdown from cycle high on daily closing prices from the primary listing, via IBKR market data. The phase in force is whatever the last logged determination says — never an unlogged intraday judgment.</p>
+</div>
+
+<div class="sub">
+<h3><span class="n">5.4</span> One live Bitcoin vehicle</h3>
+<p>Buy and hold IBIT only. Do not split the sleeve across vehicles — holding the same underlying asset through two tickers makes every cap and concentration check in this document ambiguous (does an 8% cap mean 8% in one vehicle, or 8% split across two that must be added together?), for no offsetting benefit. BITC may be bought only after the A-ESTATE-1 assumption (Section 11) is revoked, or IBIT becomes untradeable — both are conditions where IBIT's own situs advantage has stopped applying, which is the only thing that would justify the cost and complexity of holding a second vehicle. Combined IBIT + BITC + any other Bitcoin vehicle counts against every sleeve cap as a single position, so switching vehicles can never be used to quietly exceed a cap.</p>
+</div>
+
+<div class="sub">
+<h3><span class="n">5.5</span> MMLP operational kill-switch</h3>
+<p>MMLP is a genuinely small fund (~USD 77m AUM) held for a genuinely specific reason — its near-zero correlation to the rest of the book (Section 9.3). A small fund carries a risk none of the other four vehicles carry: it can shrink toward the point of closure, and closures are typically forced, at a bad price, with little notice. The kill-switch exists to catch that risk before it becomes a forced exit rather than a planned one. AUM below USD 50 million is the threshold because funds below that size are the ones issuers most commonly wind down; two consecutive month-ends (not one) filters out a single noisy data point; a 0.80% median spread is a liquidity-based early-warning signal that can move before AUM does. New additions pause and a written retirement review is required within 14 days — enough time to actually investigate rather than react, short enough that the question doesn't drift unresolved. A retirement finding routes proceeds by deficit, normally toward VWRA, because existing units are never sold automatically — the kill-switch controls where new money goes, not what happens to money already invested. <b>Data sources:</b> AUM from HANetf’s published fund page or monthly factsheet, read at each month-end; spread as the 20-day median of daily quoted closing spread on the LSE USD line via IBKR market data, checked at the Quarterly review (Section 10.2).</p>
+</div>
+
+<div class="sub" id="s5-6">
+<h3><span class="n">5.6</span> State of implementation — vehicle divergence, interim safeguards</h3>
+<p>On ratification day, the account did not hold the book Section 5.1 mandates. This section exists so that fact is governed rather than ignored: a constitution that describes a portfolio the account doesn't hold is formally ambiguous about everything downstream — bands, caps, routing, and the estate analysis all attach to vehicles, not sleeve labels. Reconciled against confirmed IBKR positions, 1 September 2026 (NLV USD 124,964):</p>
+<table>
+<thead><tr><th>Sleeve</th><th>§5.1 mandates</th><th>Account holds</th><th>Value (USD)</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>Core</td><td>VWRA (IE00BK5BQT80, LSE)</td><td>VWRA — matches</td><td>88,766 · 71.0%</td><td>Compliant, at soft-band ceiling</td></tr>
+<tr><td>Semiconductors</td><td>SMH LN (UCITS, 10%-capped index)</td><td>NASDAQ-listed SMH — the vehicle §5.1 explicitly prohibits</td><td>10,579 · 8.5%</td><td>Divergent</td></tr>
+<tr><td>Emerging markets</td><td>VFEA (FTSE Emerging, accumulating)</td><td>VWO — different index (FTSE EM All Cap incl. China A), distributing, US-listed</td><td>14,830 · 11.9%</td><td>Divergent</td></tr>
+<tr><td>Midstream</td><td>MMLP 4%</td><td>Nothing</td><td>0 · 0%</td><td>Unfunded</td></tr>
+<tr><td>Bitcoin</td><td>IBIT only (§5.4)</td><td>IBIT <i>plus</i> a second bitcoin trust</td><td>2,979 + 5,348 · 6.7% combined</td><td>Divergent — §5.4 violated</td></tr>
+</tbody>
+</table>
+<p><b>What this document is, until resolved:</b> Section 5.1 describes the <i>mandated</i> book — the destination — not the account as held. Every band, cap, and concentration test is applied to the held book through a documented vehicle mapping (SMH→SMH LN sleeve, VWO→VFEA sleeve, both bitcoin vehicles→IBIT sleeve per §5.4's aggregation rule), and any verdict produced through that mapping is <b>provisional</b>: the mapping is a pragmatic necessity this Constitution only authorises here, and only temporarily.</p>
+<p><b>Interim safeguards, effective on logging (they restrict; they relax nothing):</b></p>
+<p>① <b>Contribution routing (§7.1) is restricted to sleeves whose held vehicle matches §5.1</b> — currently VWRA and IBIT (contributions to the bitcoin sleeve buy IBIT only, which also proportionally dilutes the §5.4 violation rather than deepening it). New money never funds a divergent vehicle and never funds MMLP while the migrate-vs-amend question is open, because buying either would presuppose an answer this section exists to keep honest. ② <b>No divergent position is sold under this section.</b> Divergence is an implementation defect, not a §4 thesis break — the no-sale discipline holds here exactly as it does everywhere else. ③ The second bitcoin vehicle must be resolved either by divestment under §5.4 or by a written situs analysis equivalent in rigour to A-ESTATE-1 — Section 11's analysis names IBIT specifically and does not extend to any other trust.</p>
+<p><b>Resolution — written decision due by 1 December 2026</b> (one full quarterly cycle plus the §10.4 cooling-off for whichever path is chosen). Two paths, both requiring the full §10.4 process:</p>
+<p><b>Path A — migrate:</b> a dated execution plan bringing the account to the §5.1 book (SMH→SMH LN, VWO→VFEA, fund MMLP, collapse the second bitcoin vehicle into IBIT), with transaction-cost and tax analysis logged before execution. <b>Path B — amend:</b> change §5.1 to name the vehicles actually held, with written evidence. Path B <i>mandatorily reopens Section 11</i>: US-listed SMH and VWO (~USD 25,400 combined) are unambiguously US-situs assets, so the standing-zero-US-situs position that partly justified the UCITS vehicles cannot survive Path B unamended. Neither path is the default. From 2 December 2026, an unresolved decision becomes a Red operational defect: all contributions pause until it is made — the consequence falls on new money, never on money already invested, as everywhere else in this document.</p>
+</div>
+</section>
+
+<section class="part" id="s6">
+<div class="part-num">6</div>
+<h2>Holdings and look-through</h2>
+<p class="lede">What's actually inside the labels — because a fund name tells you almost nothing about what you actually own once five funds start overlapping.</p>
+
+<p>A portfolio built from funds can hide real concentration behind diversified-sounding labels. If VWRA, SMH LN, and VFEA all happen to hold NVIDIA, the true NVIDIA exposure is the sum across all three — not the exposure implied by any single fund's name. Look-through exists to catch that before it becomes a surprise, and the watch/hard-review thresholds below exist so a build-up gets flagged well before it becomes a genuine single-name bet this Constitution never approved.</p>
+
+<table>
+<thead><tr><th>Measure</th><th>Current</th><th>Watch</th><th>Hard review</th><th>Confidence</th></tr></thead>
+<tbody>
+<tr><td>Single company — TSMC (largest)</td><td>4.36%</td><td>7%</td><td>9%</td><td><span style="color:var(--mint)">Verified</span></td></tr>
+<tr><td>Single company — NVIDIA</td><td>3.83%</td><td>7%</td><td>9%</td><td><span style="color:var(--mint)">Verified</span></td></tr>
+<tr><td>Information technology (GICS)</td><td>31.9%</td><td>45%</td><td>50%</td><td><span style="color:var(--gold)">Calculated</span></td></tr>
+<tr><td>Semiconductors (curated set)</td><td>20.4%</td><td>25%</td><td>30%</td><td><span style="color:var(--accent)">Derived</span></td></tr>
+<tr><td>United States</td><td>49.8%</td><td>70%</td><td>75%</td><td><span style="color:var(--gold)">Calculated</span></td></tr>
+<tr><td>SMH LN + VFEA combined</td><td>22%</td><td>24%</td><td>28%</td><td><span style="color:var(--mint)">Verified</span></td></tr>
+</tbody>
+</table>
+
+<div class="callout">
+<b class="tag">What's inside each line</b>
+TSMC is the book's largest single-company exposure at 4.36% of Atlas, and the only name held through three sleeves at once: VFEA holds it at 16.99% of the fund (2.38pp of Atlas), VWRA at 1.73% (1.14pp), and SMH LN at 10.55% (0.84pp). NVIDIA is second at 3.83% of Atlas — VWRA holds it at 4.44% of the fund (2.93pp) and SMH LN at 11.22% (0.90pp); Nvidia isn't a constituent of the emerging-markets index. Note the SMH LN weights: the UCITS fund tracks the MVIS US Listed Semiconductor 10% Capped ESG Index, so no single name inside it can sit near the ~22% NVIDIA weight of the NASDAQ-listed SMH — the two funds share a name and little else at the top of the book. MMLP fully replicates the Alerian Midstream Energy Dividend Index (AEDW); its largest lines are MPLX (9.94% of the fund, ~0.40% of Atlas) and Enbridge (9.89%, ~0.40% of Atlas via MMLP, 0.47% including VWRA's own holding), with Kinder Morgan eighth at 7.27%.
+</div>
+
+<div class="callout warn">
+<b class="tag">Three confidence levels on this page — and one correction</b>
+Verified means two independent primary sources agree: the SMH LN weights come from VanEck's official all-holdings file and match MarketVector's published index composition to the basis point, and the SMH LN + VFEA combined figure is arithmetic on ratified targets. Calculated means computed in full from a single official primary source — every one of VWRA's 4,285 and VFEA's 2,420 disclosed holdings lines, weighted and summed, with each fund's weight vector reconciling to 100.00 ± 0.02. Derived means computed from that same data through a documented, auditable mapping — the semiconductor figure uses an explicit curated entity list because no disclosed classification field separates semiconductors below the sector level. Treat a watch-line breach accordingly: hard signal on Verified or Calculated, verify-the-mapping-first on Derived. Correction logged at v1.1: the v1.0 single-name figures (NVDA 4.72%, TSMC 4.34%) were built using the NASDAQ-listed SMH's holdings weights rather than the UCITS fund's capped index — NVDA corrected downward to 3.83%, and v1.0's named MMLP lines (Kinder Morgan largest; an Alerian MLP Index ETN holding) did not match the AEDW index the fund replicates. Concentration was overstated, not understated; the semiconductor aggregate moved the other way, from an estimated ~17% to a calculated 20.4%.
+</div>
+<p style="font-size:12.5px;color:var(--faint)">Source: computed 1 September 2026 by the Atlas Look-Through Engine v1.0 from full issuer/index-provider holdings — Vanguard borHoldings API for VWRA and VFEA (as of 31 Jul 2026), VanEck official all-holdings file for SMH LN (28 Aug 2026, cross-checked against MarketVector), VettaFi AEDW constituents for MMLP (30 Jun 2026 rebalance; refresh at the October rebalance). Refresh quarterly (Section 10.2) — a source older than 35 days is a watch item, older than 75 days blocks concentration-led trades, because a stale look-through is worse than no look-through: it creates false confidence in a number that may no longer be true.</p>
+</section>
+
+<section class="part" id="s7">
+<div class="part-num">7</div>
+<h2>Contributions</h2>
+<p class="lede">How new money enters the book.</p>
+
+<table>
+<thead><tr><th>Parameter</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Monthly contribution</td><td>USD 3,000</td></tr>
+<tr><td>Additional annual lump sum</td><td>USD 20,000, on the ratification anniversary (September)</td></tr>
+<tr><td>Total annual</td><td>USD 56,000</td></tr>
+<tr><td>Total over the 19-year horizon</td><td>USD 1,064,000</td></tr>
+<tr><td>Starting capital, 1 Sep 2026</td><td>USD 124,011</td></tr>
+</tbody>
+</table>
+
+<div class="sub">
+<h3><span class="n">7.1</span> Routing rule — furthest below target</h3>
+<ol style="max-width:680px;font-size:14px">
+<li>Add the new contribution and any unused cash to Atlas's cash bank.</li>
+<li>Reserve estimated FX cost and broker commission.</li>
+<li>Exclude any sleeve currently paused by a confirmed rule (a kill-switch, a hard-cap pause).</li>
+<li>Route the remainder to the eligible sleeve furthest below its target weight.</li>
+<li>Buy whole units only, and reconcile against confirmed IBKR executions.</li>
+<li>Carry every unused cent forward. Never display banked cash as invested.</li>
+</ol>
+<p>No sells are required to run this rule — it only ever buys the most underweight sleeve, which is why new contributions alone are usually enough to keep the book near target without ever touching existing positions. This is the whole reason the rule is furthest-below-target rather than, say, a fixed proportional split: a fixed split would let drift compound indefinitely, while this rule actively corrects it every single month as a side effect of simply adding money, at zero extra transaction cost and no tax event. Whole units only, because a broker execution has to match a real, confirmed trade — fractional bookkeeping invites reconciliation errors the cockpit can't independently verify. Unused cash is carried and never shown as invested for the same reason: an app that quietly rounds cash into "invested" overstates how much of the book is actually working, and understates how much cash is sitting idle waiting for the next whole-unit purchase.</p>
+</div>
+</section>
+
+<!-- ============ PART 8-9 : OUTCOMES ============ -->
+<section class="part" id="s8">
+<div class="part-num">8</div>
+<h2>Returns and destination</h2>
+<p class="lede">Twenty-thousand simulated paths to 2045. This is a planning horizon, not a promise.</p>
+
+<div class="card" style="margin:24px 0">
+<h4>2045 outcome distribution</h4>
+<p class="sub-lbl">20,000 Monte Carlo paths · real correlation &amp; volatility inputs · furthest-below-target routing · seed 20260901</p>
+<svg viewBox="0 0 760 220">
+<g font-family="Inter" font-size="10.5">
+<line x1="50" y1="180" x2="740" y2="180" stroke="#212e42"/>
+<!-- band P5-P95 -->
+<path d="M 90 168 L 200 150 L 330 118 L 470 85 L 620 30 L 620 180 L 470 180 L 330 180 L 200 180 L 90 180 Z" fill="url(#fadeGrad)" opacity="0.5"/>
+<defs><linearGradient id="fadeGrad" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0%" stop-color="#a897ff" stop-opacity="0.5"/>
+<stop offset="100%" stop-color="#a897ff" stop-opacity="0.02"/>
+</linearGradient></defs>
+<path d="M 90 168 L 200 150 L 330 118 L 470 85 L 620 30" fill="none" stroke="#a897ff" stroke-width="2"/>
+<!-- markers -->
+<circle cx="90" cy="168" r="4" fill="#0d111c" stroke="#8890a3" stroke-width="2"/>
+<circle cx="200" cy="150" r="4" fill="#0d111c" stroke="#8890a3" stroke-width="2"/>
+<circle cx="330" cy="118" r="5.5" fill="#a897ff"/>
+<circle cx="470" cy="85" r="4" fill="#0d111c" stroke="#8890a3" stroke-width="2"/>
+<circle cx="620" cy="30" r="4" fill="#0d111c" stroke="#56d9c4" stroke-width="2"/>
+<text x="90" y="196" text-anchor="middle" fill="#8890a3">P5</text>
+<text x="90" y="150" text-anchor="middle" fill="#c2d0da">$1.11m</text>
+<text x="200" y="196" text-anchor="middle" fill="#8890a3">P25</text>
+<text x="200" y="132" text-anchor="middle" fill="#c2d0da">$1.69m</text>
+<text x="330" y="196" text-anchor="middle" fill="#fff" font-weight="600">Median</text>
+<text x="330" y="100" text-anchor="middle" fill="#fff" font-family="Newsreader" font-size="16" font-weight="400">$2.34m</text>
+<text x="470" y="196" text-anchor="middle" fill="#8890a3">P75</text>
+<text x="470" y="67" text-anchor="middle" fill="#c2d0da">$3.36m</text>
+<text x="620" y="196" text-anchor="middle" fill="#56d9c4">P95</text>
+<text x="620" y="12" text-anchor="middle" fill="#56d9c4" font-family="Newsreader" font-size="15" font-weight="400">$6.17m</text>
+<line x1="660" y1="60" x2="660" y2="60" stroke="none"/>
+<text x="740" y="60" text-anchor="end" fill="#8890a3">Mean $2.90m</text>
+<text x="740" y="80" text-anchor="end" fill="#8890a3">Median max drawdown −29.7%</text>
+<text x="740" y="100" text-anchor="end" fill="#8890a3">P5 max drawdown −49.4%</text>
+</g>
+</svg>
+</div>
+
+<div class="callout">
+<b class="tag">Reading this number</b>
+Starting capital ($124,011) + total contributions ($1,064,000) + growth (≈$1,156,000) = median outcome $2,344,000. The median path still experiences a peak-to-trough drawdown of roughly 30% at some point over 19 years — that's the price of a 16.8%-volatility book, not a modelling error. Do not spend a percentile: the P5 outcome ($1.11m) and the P95 outcome ($6.17m) are both real possibilities from the same set of rules. Twenty thousand paths is enough for the P5 and P95 estimates to be stable rather than noisy — a smaller run would make the tail percentiles bounce around on every re-run. The simulation uses a fixed seed (20260901) so that re-running it against the same inputs always reproduces the same result — a machine re-verifying this section should get exactly these numbers back, not a new random draw.
+</div>
+</section>
+
+<section class="part" id="s9">
+<div class="part-num">9</div>
+<h2>Risk</h2>
+<p class="lede">Every risk number this book produces, built from real market data, not assumed correlations.</p>
+
+<div class="kpi-row">
+<div><small>1y 95% VaR</small><b>19.9%</b></div>
+<div><small>1y 95% CVaR</small><b>27.0%</b></div>
+<div><small>HHI (weights)</small><b>0.470</b></div>
+<div><small>Blended TER</small><b>~0.18%</b></div>
+</div>
+
+<div class="sub">
+<h3><span class="n">9.1</span> Volatility and tail risk</h3>
+<table>
+<tbody>
+<tr><td style="width:280px">Volatility, calm regime</td><td><b>16.8%</b></td></tr>
+<tr><td>Volatility, correlations floored at 0.75 (crisis regime)</td><td><b>20.2%</b></td></tr>
+<tr><td>1-year 95% Normal VaR / CVaR</td><td><b>19.9% / 27.0%</b></td></tr>
+<tr><td>1-year 99% Student-t(5) VaR / CVaR</td><td><b>36.1% / 50.3%</b></td></tr>
+</tbody>
+</table>
+<p style="font-size:12.5px;color:var(--faint)">The crisis-regime figure floors every pairwise correlation at 0.75 to model what happens when diversification stops working in a real panic — this is why it's meaningfully higher than the calm-regime number even though the underlying assets haven't changed. Two VaR models are shown because they answer different questions: the Normal model is the standard, easy-to-communicate estimate, but real markets move in bigger jumps than a Normal distribution predicts — especially with a Bitcoin sleeve in the book. The Student-t(5) model has fatter tails and gives a more realistic worst-case figure; the gap between the two (19.9% versus 36.1%) is itself a measure of how much tail risk a Normal-only view would have hidden.</p>
+</div>
+
+<div class="sub">
+<h3><span class="n">9.2</span> Concentration</h3>
+<p>Herfindahl-Hirschman Index on target weights: <b>0.470</b>. For context, an equally-weighted five-asset book would score 0.200; a single-asset book scores 1.000. This book sits closer to concentrated than diversified by design — VWRA is meant to dominate. HHI is used because it's a standard, well-understood measure that makes this book directly comparable to any other portfolio scored the same way, rather than a bespoke metric that only means something in isolation.</p>
+</div>
+
+<div class="sub">
+<h3><span class="n">9.3</span> Correlation matrix</h3>
+<p>Rebuilt from real daily price history, 372 overlapping trading days ending 28 August 2026 (IBKR). This is the single most important input in the whole risk model, and the only one worth showing in full rather than summarising — every other number on this page (volatility, VaR, variance contribution) is downstream of these ten numbers, so an error here would propagate everywhere else silently.</p>
+
+<div class="card" style="max-width:520px">
+<h4>Real correlation, five assets</h4>
+<p class="sub-lbl">372 trading days ending 28 Aug 2026</p>
+<svg viewBox="0 0 400 238">
+<g font-family="Inter" font-size="11">
+<!-- column labels -->
+<text x="130" y="20" text-anchor="middle" fill="#8890a3">VWRA</text>
+<text x="190" y="20" text-anchor="middle" fill="#8890a3">SMH</text>
+<text x="250" y="20" text-anchor="middle" fill="#8890a3">VFEA</text>
+<text x="310" y="20" text-anchor="middle" fill="#8890a3">MMLP</text>
+<text x="370" y="20" text-anchor="middle" fill="#8890a3">IBIT</text>
+<!-- row labels -->
+<text x="60" y="64" text-anchor="end" fill="#8890a3">VWRA</text>
+<text x="60" y="94" text-anchor="end" fill="#8890a3">SMH</text>
+<text x="60" y="124" text-anchor="end" fill="#8890a3">VFEA</text>
+<text x="60" y="154" text-anchor="end" fill="#8890a3">MMLP</text>
+<text x="60" y="184" text-anchor="end" fill="#8890a3">IBIT</text>
+
+<!-- Row VWRA: 1.00 .43 .54 .18 .31 -->
+<rect x="100" y="46" width="60" height="30" fill="#a897ff" opacity="1"/><text x="130" y="65" text-anchor="middle" fill="#fff" font-weight="600">1.00</text>
+<rect x="160" y="46" width="60" height="30" fill="#a897ff" opacity="0.43"/><text x="190" y="65" text-anchor="middle" fill="#fff">0.43</text>
+<rect x="220" y="46" width="60" height="30" fill="#a897ff" opacity="0.54"/><text x="250" y="65" text-anchor="middle" fill="#fff">0.54</text>
+<rect x="280" y="46" width="60" height="30" fill="#a897ff" opacity="0.18"/><text x="310" y="65" text-anchor="middle" fill="#fff">0.18</text>
+<rect x="340" y="46" width="60" height="30" fill="#a897ff" opacity="0.31"/><text x="370" y="65" text-anchor="middle" fill="#fff">0.31</text>
+
+<!-- Row SMH: .43 1.00 .71 -.05 .37 -->
+<rect x="100" y="76" width="60" height="30" fill="#a897ff" opacity="0.43"/><text x="130" y="95" text-anchor="middle" fill="#fff">0.43</text>
+<rect x="160" y="76" width="60" height="30" fill="#a897ff" opacity="1"/><text x="190" y="95" text-anchor="middle" fill="#fff" font-weight="600">1.00</text>
+<rect x="220" y="76" width="60" height="30" fill="#a897ff" opacity="0.71"/><text x="250" y="95" text-anchor="middle" fill="#fff">0.71</text>
+<rect x="280" y="76" width="60" height="30" fill="#ff8f8f" opacity="0.1"/><text x="310" y="95" text-anchor="middle" fill="#fff">−0.05</text>
+<rect x="340" y="76" width="60" height="30" fill="#a897ff" opacity="0.37"/><text x="370" y="95" text-anchor="middle" fill="#fff">0.37</text>
+
+<!-- Row VFEA: .54 .71 1.00 -.07 .35 -->
+<rect x="100" y="106" width="60" height="30" fill="#a897ff" opacity="0.54"/><text x="130" y="125" text-anchor="middle" fill="#fff">0.54</text>
+<rect x="160" y="106" width="60" height="30" fill="#a897ff" opacity="0.71"/><text x="190" y="125" text-anchor="middle" fill="#fff">0.71</text>
+<rect x="220" y="106" width="60" height="30" fill="#a897ff" opacity="1"/><text x="250" y="125" text-anchor="middle" fill="#fff" font-weight="600">1.00</text>
+<rect x="280" y="106" width="60" height="30" fill="#ff8f8f" opacity="0.14"/><text x="310" y="125" text-anchor="middle" fill="#fff">−0.07</text>
+<rect x="340" y="106" width="60" height="30" fill="#a897ff" opacity="0.35"/><text x="370" y="125" text-anchor="middle" fill="#fff">0.35</text>
+
+<!-- Row MMLP: .18 -.05 -.07 1.00 .02 -->
+<rect x="100" y="136" width="60" height="30" fill="#a897ff" opacity="0.18"/><text x="130" y="155" text-anchor="middle" fill="#fff">0.18</text>
+<rect x="160" y="136" width="60" height="30" fill="#ff8f8f" opacity="0.1"/><text x="190" y="155" text-anchor="middle" fill="#fff">−0.05</text>
+<rect x="220" y="136" width="60" height="30" fill="#ff8f8f" opacity="0.14"/><text x="250" y="155" text-anchor="middle" fill="#fff">−0.07</text>
+<rect x="280" y="136" width="60" height="30" fill="#a897ff" opacity="1"/><text x="310" y="155" text-anchor="middle" fill="#fff" font-weight="600">1.00</text>
+<rect x="340" y="136" width="60" height="30" fill="#a897ff" opacity="0.02"/><text x="370" y="155" text-anchor="middle" fill="#fff">0.02</text>
+
+<!-- Row IBIT: .31 .37 .35 .02 1.00 -->
+<rect x="100" y="166" width="60" height="30" fill="#a897ff" opacity="0.31"/><text x="130" y="185" text-anchor="middle" fill="#fff">0.31</text>
+<rect x="160" y="166" width="60" height="30" fill="#a897ff" opacity="0.37"/><text x="190" y="185" text-anchor="middle" fill="#fff">0.37</text>
+<rect x="220" y="166" width="60" height="30" fill="#a897ff" opacity="0.35"/><text x="250" y="185" text-anchor="middle" fill="#fff">0.35</text>
+<rect x="280" y="166" width="60" height="30" fill="#a897ff" opacity="0.02"/><text x="310" y="185" text-anchor="middle" fill="#fff">0.02</text>
+<rect x="340" y="166" width="60" height="30" fill="#a897ff" opacity="1"/><text x="370" y="185" text-anchor="middle" fill="#fff" font-weight="600">1.00</text>
+
+<!-- annualized vol row -->
+<text x="60" y="222" text-anchor="end" fill="#8890a3" font-size="10">Ann. vol</text>
+<text x="130" y="222" text-anchor="middle" fill="#c2d0da" font-size="10">16.3%</text>
+<text x="190" y="222" text-anchor="middle" fill="#c2d0da" font-size="10">43.4%</text>
+<text x="250" y="222" text-anchor="middle" fill="#c2d0da" font-size="10">20.3%</text>
+<text x="310" y="222" text-anchor="middle" fill="#c2d0da" font-size="10">24.1%</text>
+<text x="370" y="222" text-anchor="middle" fill="#c2d0da" font-size="10">52.5%</text>
+</g>
+</svg>
+<p style="font-size:11.5px;color:var(--faint);margin-top:8px">Violet = positive correlation, red = negative. MMLP is the only sleeve with negative correlation to more than one other holding — the source of its outsized diversification value in Section 5.4's variance chart.</p>
+</div>
+</div>
+
+<div class="sub">
+<h3><span class="n">9.4</span> Stress scenarios</h3>
+<p>Three scenarios, chosen because each tests a different kind of failure rather than three versions of the same one: 2022-style tests a slower, broad-based bear market across every asset class this book holds, including a full crypto cycle top. COVID-19 tests speed — the fastest, sharpest drawdown in modern market history, where the risk isn't duration but how much can happen before anyone can react. GFC-style tests depth and duration together — the deepest, most prolonged systemic drawdown available as a reference, a multi-year credit-driven bear market rather than a sharp shock.</p>
+<table>
+<thead><tr><th>Scenario</th><th>Portfolio impact</th><th>Method</th></tr></thead>
+<tbody>
+<tr><td>2022-style</td><td><b>−27.8%</b></td><td><small>Real fund and index data: VWRA/SMH/VFEA from IBKR, the real Alerian Midstream Energy Index (+19.6% that year — MMLP was a genuine diversifier), and Bitcoin's documented ~-65% 2022 drawdown.</small></td></tr>
+<tr><td>COVID-19 (Feb–Mar 2020)</td><td><b>−36.8%</b></td><td><small>Index-level proxies — no live vehicle in this book has price history reaching back to 2020.</small></td></tr>
+<tr><td>GFC-style (2007–09)</td><td><b>−50.7% to −55.1%</b></td><td><small>Index-level proxies. Given as a range, not a point estimate, because Bitcoin did not exist in 2007–09 — the range reflects excluding it versus proxying it at semiconductor-equivalent beta.</small></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<!-- ============ PART 10-12 : GOVERNING IT ============ -->
+<section class="part" id="s10">
+<div class="part-num">10</div>
+<h2>Behaviour and governance</h2>
+<p class="lede">How to behave when the market is calm, how to behave when it isn't, and the rules for changing the rules.</p>
+
+<div class="sub">
+<h3><span class="n">10.1</span> Drawdown response</h3>
+<p>The four thresholds below aren't round numbers chosen for convenience — they're calibrated against this book's own measured stress scenarios in Section 9.4. A 20% drawdown is an ordinary, expected event for a 16.8%-volatility book and doesn't approach any of the three modelled crisis scenarios. 30% starts to approach the shape of a 2022-style shock (−27.8%). 40%+ is in the range where COVID-style and GFC-style outcomes actually live (−36.8% and −50.7% to −55.1%). The response at each tier gets more conservative precisely because the book is moving from "normal" into territory this Constitution has already modelled as a real, not hypothetical, possibility.</p>
+<table>
+<thead><tr><th>Drawdown from high</th><th>Status</th><th>Response</th></tr></thead>
+<tbody>
+<tr><td>&gt;10%</td><td><span style="color:var(--mint)">Normal</span></td><td>Contribution engine unchanged.</td></tr>
+<tr><td>&gt;20%</td><td><span style="color:var(--gold)">Amber</span></td><td>Re-read Section 4 thesis criteria. No discretionary sales.</td></tr>
+<tr><td>&gt;30%</td><td><span style="color:var(--gold)">Amber</span></td><td>Monthly checks only.</td></tr>
+<tr><td>&gt;40%</td><td><span style="color:var(--coral)">Red</span></td><td>No sale absent a documented Section 4 thesis-break finding.</td></tr>
+</tbody>
+</table>
+<p style="font-size:13px">No leverage, no margin, no prediction-led changes, no panic sales — under any drawdown level, because every one of those actions turns a paper loss into a realised one at exactly the moment a thesis-based decision is hardest to make clearly. A mandatory 72-hour cooling-off period applies to any unscheduled discretionary sale, unless delaying it creates legal or operational danger — 72 hours is long enough to rule out a same-session, adrenaline-driven decision, and short enough that it never traps a genuinely necessary sale behind an arbitrary delay.</p>
+</div>
+
+<div class="sub">
+<h3><span class="n">10.2</span> Review cadence</h3>
+<p>Three different intervals, because they check three different kinds of drift, and forcing all three onto one schedule would either waste effort on the frequent ones or leave the infrequent ones unchecked too long.</p>
+<ul style="font-size:14px">
+<li><b>Monthly</b> — reconcile IBKR holdings, cash, executions, dividends, fees, and FX. This is mechanical, cheap to do, and catches broker or data errors while they're still one month old, not twelve.</li>
+<li><b>Quarterly</b> — refresh bands, look-through, source freshness, fund status, contribution capacity, and household spending if known. A quarter is roughly the shortest interval over which look-through composition and band drift move enough to matter — checking this monthly would mostly just reconfirm the same numbers.</li>
+<li><b>Annually</b> — review the objective, liquidity, tax and legal position, beneficiaries, the death-path pack, vehicle suitability, and re-underwrite the Bitcoin thesis specifically. These are questions that genuinely don't change quarter to quarter, and benefit from being looked at with a full year of evidence rather than a partial one.</li>
+</ul>
+</div>
+
+<div class="sub">
+<h3><span class="n">10.3</span> External reserve</h3>
+<p>A cash reserve of <b>max(SGD 25,000, three months of documented household spending)</b> is held outside Atlas Core entirely. This exists for one reason: so that a market drawdown never forces a sale to fund living expenses — without it, a genuine cash need during a 40% drawdown would collide directly with the "no sale absent a thesis-break" rule in 10.1, and the reserve is what keeps that collision from ever happening. Three months is a conventional buffer against a temporary income interruption; the SGD 25,000 floor exists only because three months of spending, once actually documented, might calculate to less than a sensible minimum — until household spending is formally documented, treat SGD 25,000 as probably too low a floor.</p>
+</div>
+
+<div class="sub">
+<h3><span class="n">10.4</span> Amending this document</h3>
+<p>Any amendment requires written evidence, a version increment, and a 30-day cooling-off period — except for genuine emergencies. The cooling-off period exists to separate the moment a change first seems like a good idea from the moment it's actually made, giving the written evidence time to be checked rather than acted on in the same sitting it was proposed. Two structural limits sit on top of that:</p>
+<ul style="font-size:14px">
+<li><b>Target-weight moratorium — 90 days:</b> no target weight may change within 90 days of the last such change. Ninety days is long enough to rule out a change driven by a single quarter's market noise, and short enough that a genuinely evidenced need is never trapped behind it.</li>
+<li><b>Redesign cap — once per calendar year:</b> no more than one full structural redesign per calendar year, absent a documented life, horizon, liquidity, or income trigger. This exists because a governing document that can be rewritten indefinitely isn't really governing anything — the cap is what makes the rules above actually binding rather than provisional.</li>
+</ul>
+<p>These exist to separate genuine, evidence-based changes from reactive ones. A correction to a factual error (a wrong look-through number, a stale price) is not a redesign and is not subject to the moratorium — only a change to a target weight is, because fixing an error isn't a change of mind, and treating it like one would create an incentive to leave known mistakes uncorrected rather than pay the moratorium cost of fixing them.</p>
+<p><b>Effective dates:</b> a correction of fact takes effect the moment it is logged — changelog entry and hash regeneration in the same edit, the v1.1 precedent. An amendment that changes a rule value takes effect only after its 30-day cooling-off. A disclosure or conservative interim safeguard — one that only restricts and never relaxes; Section 5.6 is the model — takes effect on logging, but any permanent rule it leads to follows the full amendment path. The distinction is load-bearing: it lets the document tell the truth immediately without letting immediacy become a bypass for the cooling-off.</p>
+</div>
+
+<div class="sub">
+<h3><span class="n">10.5</span> Integrity check</h3>
+<p>Every rule in this document is mirrored in the <code>#atlas-core-state</code> JSON block above, specifically so a cockpit application can read structured values instead of parsing prose. That convenience creates a real risk: the JSON block and the prose could silently drift apart — a rule edited in one place and not the other — and nothing about the file format itself would reveal that. The integrity check exists to make that failure loud instead of silent.</p>
+<div class="callout">
+<b class="tag">How the check works</b>
+The JSON block's <code>integrity_check.content_hash</code> field is a SHA-256 hash of the canonical serialisation of every rule-bearing key in the block — every key except <code>integrity_check</code> and <code>changelog</code> themselves, sorted alphabetically by key, compact form with no extra whitespace, UTF-8 encoded. Any cockpit application should recompute this hash from the JSON it has actually loaded and compare it against the stored value before trusting the file. A mismatch means the file was edited without the hash being regenerated — treat that as a hard stop, not a warning: refuse to display targets or route a contribution until a human has reconciled the difference. The hash is regenerated by the Principal every time a rule-bearing value changes, as part of the same edit — never as an afterthought.
+</div>
+</div>
+</section>
+
+<section class="part" id="s11">
+<div class="part-num">11</div>
+<h2>Estate and death path</h2>
+<p class="lede">What happens to this account if David dies, and the one assumption everything here rests on.</p>
+
+<div class="sub">
+<h3><span class="n">11.1</span> The A-ESTATE-1 assumption</h3>
+<p>IBIT is treated as <b>non-US situs</b> for US estate tax purposes, because it is a Delaware statutory grantor trust whose sole asset is bitcoin — grantor-trust situs follows the underlying asset, and bitcoin is not stock of a domestic corporation under IRC §2104(a).</p>
+<div class="callout warn">
+<b class="tag">This is owner policy, not a ruling</b>
+This is David’s own reading, not IRS guidance and not a filed 706-NA position. Standing US-situs equity is <b>zero under the Section 5.1 mandated book</b> while this assumption holds. The account as held on 1 September 2026 diverges from that book (Section 5.6): it includes US-listed SMH and VWO — roughly USD 25,400 combined, unambiguously US-situs — and a second bitcoin trust that A-ESTATE-1 does not cover, because the analysis above names IBIT specifically. Until Section 5.6 is resolved, the zero-US-situs figure describes the destination, not the account. If the assumption is ever formally challenged or revoked, the contingent US-situs stack is the full IBIT sleeve (8% of the book), and new Bitcoin contributions route to BITC — a non-US-domiciled equivalent — the same day.
+</div>
+</div>
+
+<div class="sub">
+<h3><span class="n">11.2</span> Estate arithmetic</h3>
+<p>If A-ESTATE-1 is later found not to hold: any US-situs tax applies to the value above the USD 60,000 NRA exemption, at progressive rates up to 40%. The watch and review triggers below aren't arbitrary dollar figures — they're set as a fixed fraction of that USD 60,000 exemption, so they scale automatically if the exemption itself is ever revised, and so the logic behind them stays checkable by anyone who does the division.</p>
+<table>
+<tbody>
+<tr><td style="width:180px">Watch trigger</td><td>IBIT value reaches USD 45,000 — 75% of the exemption, ≈ USD 562,000 total portfolio</td></tr>
+<tr><td>Review trigger</td><td>IBIT value reaches USD 54,000 — 90% of the exemption, ≈ USD 675,000 total portfolio</td></tr>
+</tbody>
+</table>
+<p style="font-size:13px">Watch sits at three-quarters of the exemption specifically to leave room to act before the exemption line is ever actually approached; review sits at nine-tenths as a final, harder prompt before it would be crossed. The 1953 US–Australia estate tax treaty's proportional credit is available only if David is domiciled in Australia at death — not merely a citizen — which is why domicile, not citizenship, is the fact tracked in Section 11.4.</p>
+</div>
+
+<div class="sub">
+<h3><span class="n">11.3</span> Required death-path record</h3>
+<p>Atlas is held at Interactive Brokers. Do not liquidate the account solely because the Principal has died. The five items below aren't a generic checklist — each one closes a specific, identifiable way an estate can go wrong:</p>
+<ol style="font-size:14px">
+<li>IBKR account number and entity — without this, no one administering the estate can even locate the account.</li>
+<li>Named executor or administrator, and one alternate — without this, no one has clear legal authority to act on the account at all.</li>
+<li>A transfer-on-death, joint, or trust instruction — or a dated note confirming none exists — without this, the account's fate is unknown rather than deliberately decided, and may default to slow probate.</li>
+<li>Where the will or letter of wishes is held — an executor with authority but no access to the instructions can't execute them.</li>
+<li>A one-page holdings list with situs treatment under this Constitution — without this, an executor has to reconstruct the estate-tax picture (Section 11.1–11.2) from scratch, under time pressure, without the reasoning already worked out here.</li>
+</ol>
+<p style="font-size:13px">A missing item here is an Amber operational defect — a documentation gap, not a reason to trade the portfolio. Trading the portfolio to compensate for a paperwork gap would fix nothing and add a new risk on top of the original one.</p>
+</div>
+
+<div class="sub">
+<h3><span class="n">11.4</span> Open facts — close by 1 September 2031</h3>
+<p>Five years from ratification — long enough that none of these four items needs to feel urgent today, but a real calendar date rather than an indefinite "eventually" that quietly never gets prioritised.</p>
+<table>
+<thead><tr><th>Item</th><th>Done means</th></tr></thead>
+<tbody>
+<tr><td>Household SGD spending</td><td>Written monthly household outgoings, included in the Quarterly review pack.</td></tr>
+<tr><td>A-ESTATE-1 letter</td><td>Written opinion from qualified US estate counsel on IBIT's treatment under IRC §2104.</td></tr>
+<tr><td>Domicile file</td><td>Cross-border tax facts completed with qualified advice — a tax treaty follows domicile, not citizenship.</td></tr>
+<tr><td>Death-path pack</td><td>Every item in Section 11.3, confirmed present.</td></tr>
+</tbody>
+</table>
+<p style="font-size:13px">From 2 September 2031, any item still open becomes a Red operational defect: contributions pause until it's resolved. Holdings are never sold to punish the delay — the consequence falls on new money, not on money already invested, for the same reason it does everywhere else in this document (Sections 5.1, 5.5, 10.4).</p>
+</div>
+</section>
+
+<section class="part" id="s12">
+<div class="part-num">12</div>
+<h2>Appendix</h2>
+<p class="lede">Everything the app needs to govern this portfolio, in one table, and the terms this document uses.</p>
+
+<div class="sub" id="s12-1">
+<h3><span class="n">12.1</span> Master rules table</h3>
+<p>Every band, cap, floor, and trigger in this Constitution, in one place. This table and the <code>#atlas-core-state</code> JSON block above are two views of the same data — they must always agree.</p>
+
+<table>
+<thead><tr><th>Rule</th><th>Value</th><th>Trigger / response</th><th>Section</th></tr></thead>
+<tbody>
+<tr><td class="section-hdr" colspan="4">Sleeve targets, bands, caps</td></tr>
+<tr><td>VWRA target</td><td>66%</td><td>soft 61–71% · hard 58–75%</td><td>5.1</td></tr>
+<tr><td>SMH LN target</td><td>8%</td><td>soft 6–10% · hard 5–12%</td><td>5.1</td></tr>
+<tr><td>VFEA target</td><td>14%</td><td>soft 11–16% · hard 8–18%</td><td>5.1</td></tr>
+<tr><td>MMLP target</td><td>4%</td><td>soft 3–6% · hard 0–8%</td><td>5.1</td></tr>
+<tr><td>IBIT target</td><td>8%</td><td>soft 5–10% · hard floor 3% · hard cap cycle-dependent</td><td>5.1</td></tr>
+<tr><td class="section-hdr" colspan="4">Overlays</td></tr>
+<tr><td>Bitcoin cap — post-halving bull</td><td>12%</td><td>12–24 months post-halving</td><td>5.3</td></tr>
+<tr><td>Bitcoin cap — normal</td><td>10%</td><td>no active bear signal (current)</td><td>5.3</td></tr>
+<tr><td>Bitcoin cap — bear/risk-off</td><td>8%</td><td>drawdown &gt;50% from cycle high</td><td>5.3</td></tr>
+<tr><td>SMH LN + VFEA combined</td><td>target 22%</td><td>watch 24% · hard cap 28%</td><td>5.2</td></tr>
+<tr><td>MMLP kill-switch</td><td>—</td><td>AUM &lt;$50m on 2 consecutive month-ends, or 20-day spread &gt;0.80% — pause + 14-day review</td><td>5.5</td></tr>
+<tr><td class="section-hdr" colspan="4">Look-through concentration</td></tr>
+<tr><td>Single company</td><td>watch 7% · hard review 9%</td><td>pause overlapping satellites; refresh</td><td>6</td></tr>
+<tr><td>Information technology</td><td>watch 45% · hard review 50%</td><td>route cash away from deliberate overlap</td><td>6</td></tr>
+<tr><td>Semiconductors</td><td>watch 25% · hard review 30%</td><td>pause SMH LN and overlapping additions</td><td>6</td></tr>
+<tr><td>United States</td><td>watch 70% · hard review 75%</td><td>review index-driven vs deliberate exposure</td><td>6</td></tr>
+<tr><td>Source staleness</td><td>watch 35 days · hard review 75 days</td><td>mark stale; disable concentration-led trades</td><td>6</td></tr>
+<tr><td class="section-hdr" colspan="4">Contributions</td></tr>
+<tr><td>Monthly</td><td>USD 3,000</td><td>routes to sleeve furthest below target</td><td>7</td></tr>
+<tr><td>Annual lump</td><td>USD 20,000</td><td>on ratification anniversary</td><td>7</td></tr>
+<tr><td>Routing rule</td><td>furthest-below-target</td><td>whole units only; unused cash carried, never shown as invested</td><td>7.1</td></tr>
+<tr><td class="section-hdr" colspan="4">Behavioural drawdown response</td></tr>
+<tr><td>&gt;10%</td><td>Normal</td><td>contribution engine unchanged</td><td>10.1</td></tr>
+<tr><td>&gt;20%</td><td>Amber</td><td>re-read Section 4; no discretionary sales</td><td>10.1</td></tr>
+<tr><td>&gt;30%</td><td>Amber</td><td>monthly checks only</td><td>10.1</td></tr>
+<tr><td>&gt;40%</td><td>Red</td><td>no sale absent a Section 4 finding</td><td>10.1</td></tr>
+<tr><td>External SGD reserve</td><td>max(SGD 25,000, 3 months opex)</td><td>held outside Atlas</td><td>10.3</td></tr>
+<tr><td>Discretionary sale cooling-off</td><td>72 hours</td><td>unless legal/operational danger</td><td>10.1</td></tr>
+<tr><td class="section-hdr" colspan="4">Governance</td></tr>
+<tr><td>Target-weight moratorium</td><td>90 days</td><td>no change within 90 days of the last one</td><td>10.4</td></tr>
+<tr><td>Redesign cap</td><td>1 per calendar year</td><td>absent a documented trigger</td><td>10.4</td></tr>
+<tr><td>Amendment requirement</td><td>—</td><td>written evidence + version increment + 30-day cooling-off, except emergencies</td><td>10.4</td></tr>
+<tr><td>Vehicle divergence — interim eligible set</td><td>VWRA, IBIT only</td><td>§7.1 routes only to sleeves whose held vehicle matches §5.1, pending resolution</td><td>5.6</td></tr>
+<tr><td>Vehicle divergence — decision deadline</td><td>1 Dec 2026</td><td>written decision: migrate to §5.1 book, or amend §5.1 + reopen §11 · unresolved from 2 Dec = Red, contributions pause</td><td>5.6</td></tr>
+<tr><td>Second bitcoin vehicle</td><td>—</td><td>divest per §5.4, or written situs analysis equivalent to A-ESTATE-1</td><td>5.6</td></tr>
+<tr><td>Integrity check</td><td>SHA-256 content hash</td><td>mismatch is a hard stop — refuse targets/routing until reconciled</td><td>10.5</td></tr>
+<tr><td>Close-by deadline</td><td>1 Sep 2031</td><td>any item still open becomes a Red defect</td><td>11.4</td></tr>
+<tr><td class="section-hdr" colspan="4">Estate</td></tr>
+<tr><td>Standing US-situs weight</td><td>0% while A-ESTATE-1 holds — mandated book; held book diverges</td><td>see 5.6</td><td>11.1</td></tr>
+<tr><td>Contingent stack if revoked</td><td>IBIT 8%</td><td>routes new Bitcoin contributions to BITC same day</td><td>11.1</td></tr>
+<tr><td>Watch trigger</td><td>USD 45,000 IBIT value</td><td>≈ USD 562,000 total portfolio</td><td>11.2</td></tr>
+<tr><td>Review trigger</td><td>USD 54,000 IBIT value</td><td>≈ USD 675,000 total portfolio</td><td>11.2</td></tr>
+<tr><td class="section-hdr" colspan="4">Live risk metrics, as of 1 Sep 2026</td></tr>
+<tr><td>Expected return</td><td>7.76%</td><td>—</td><td>9</td></tr>
+<tr><td>Volatility — calm</td><td>16.8%</td><td>real correlation &amp; vol data</td><td>9.1</td></tr>
+<tr><td>Volatility — corr floored 0.75</td><td>20.2%</td><td>crisis-correlation scenario</td><td>9.1</td></tr>
+<tr><td>Sharpe (rf 4%)</td><td>0.223</td><td>—</td><td>9.1</td></tr>
+<tr><td>HHI on target weights</td><td>0.470</td><td>—</td><td>9.2</td></tr>
+<tr><td>1y 95% VaR / CVaR</td><td>19.9% / 27.0%</td><td>—</td><td>9.1</td></tr>
+<tr><td>1y 99% Student-t(5) VaR / CVaR</td><td>36.1% / 50.3%</td><td>—</td><td>9.1</td></tr>
+<tr><td>2022-style shock</td><td>−27.8%</td><td>real fund/index data</td><td>9.4</td></tr>
+<tr><td>COVID-style shock</td><td>−36.8%</td><td>index-level proxy</td><td>9.4</td></tr>
+<tr><td>GFC-style shock</td><td>−50.7% to −55.1%</td><td>index proxy; range reflects Bitcoin's non-existence in 2007–09</td><td>9.4</td></tr>
+<tr><td>Median destination (2045)</td><td>$2.34m</td><td>20,000-path Monte Carlo</td><td>8</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="sub" id="s12-2">
+<h3><span class="n">12.2</span> Glossary</h3>
+<table>
+<tbody>
+<tr><td style="width:200px"><b>Look-through</b></td><td>Adding up the underlying companies inside every fund, so that NVIDIA held via VWRA and NVIDIA held via SMH LN are counted as one combined risk, not two separate ones.</td></tr>
+<tr><td><b>Variance contribution</b></td><td>How much of the portfolio's actual volatility a sleeve produces — different from its weight. MMLP at 4% of weight produces only 1% of the risk.</td></tr>
+<tr><td><b>Furthest below target</b></td><td>The contribution routing rule: new cash always buys whichever eligible sleeve is furthest below its target weight. No sells are ever required to run it.</td></tr>
+<tr><td><b>Integrity check</b></td><td>A SHA-256 hash of the machine-readable rules block, recomputed and compared on load so a silent edit to the data — one not matched by an edit to the prose — is caught automatically rather than trusted. See Section 10.5.</td></tr>
+<tr><td><b>Thesis break</b></td><td>The specific, written, dated condition under which a position is sold. Never triggered by price alone — see Section 4.</td></tr>
+<tr><td><b>A-ESTATE-1</b></td><td>The owner's own policy position that IBIT is non-US situs for estate tax purposes. An assumption, not a ruling — see Section 11.1.</td></tr>
+<tr><td><b>Hard cap / hard floor</b></td><td>A limit that requires a documented review before further action in that direction — but never forces a sale of existing units on its own.</td></tr>
+<tr><td><b>Soft band</b></td><td>A range that guides where new contributions go, without triggering any formal review on its own.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="signature">
+<div style="color:var(--accent);font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;margin-bottom:10px">Owner acknowledgement</div>
+<h2 style="margin:0 0 14px;font-size:24px">Ratified as version 1.0</h2>
+<p>I adopt this document as the complete, standalone governing policy of Atlas Core as of 1 September 2026. Every figure in it — the target weights, the correlation matrix, the risk metrics, the Monte Carlo distribution — has been independently verified against real market data as of this date. This is the first version; there is no prior amendment history to carry forward.</p>
+<p style="margin-top:18px;color:var(--muted);font-size:13px">Principal — David Hamilton · Version 1.0 · 1 September 2026</p>
+<p style="margin-top:14px;font-size:13px;color:var(--muted)"><b>Amended to v1.2, 1 September 2026</b> — disclosure amendment under §10.4: §5.6 added (implementation state, interim contribution restriction, 1 Dec 2026 decision deadline), §11.1 US-situs claim corrected to mandated-book scope, determination sources added to §5.3 and §5.5, effective-date convention added to §10.4. Written evidence: IBKR position reconciliation via Atlas Look-Through Engine v1.1, 1 September 2026. No target weight changed; no rule relaxed. Interim safeguards effective on logging; the migrate-vs-amend decision itself remains subject to the full §10.4 process.</p>
+</section>
+
+<div class="footer">
+Atlas Core Constitution v1.2 · Not tax, legal, or investment advice · Dual-residency and estate matters require licensed counsel · A-ESTATE-1 is an owner assumption, not a ruling · Section 12.1 and <code>#atlas-core-state</code> must always agree
+</div>
+
+</div>
+</div>
+</main>
+</body>
+</html>
