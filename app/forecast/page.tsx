@@ -65,6 +65,7 @@ async function getForecastData(userId: string) {
   // Real governance state. Both compliance banners on this page were hardcoded green with
   // literal "All governance rules satisfied" copy and no state that could ever change them —
   // the exact defect the compliance page documents as fixed in its own header comment.
+  // Atlas scope: Forecast returns SbrForecast before getForecastData runs for an SBR book.
   const positions = applyEconomicSleeves(holdings.map((h) => {
     const value = h.snapshots[h.snapshots.length - 1]?.value ?? 0
     return {
@@ -73,7 +74,7 @@ async function getForecastData(userId: string) {
       targetPct: h.targetPct,
       toleranceBand: h.toleranceBand ?? 2.5,
     }
-  }))
+  }), "atlas-core")
   const refreshedLt = await refreshedLookThroughData()
   const lookThrough = computeLookThrough(positions, new Date(), refreshedLt.updatedAt, refreshedLt.weights)
   const govAlignment = evaluateGovernance({ positions, bufferPct: 0, lookThrough })

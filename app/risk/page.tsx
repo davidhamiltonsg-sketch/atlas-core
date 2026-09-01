@@ -218,7 +218,7 @@ async function getRiskData(userId: string,isSbr=false) {
   const totalValue = holdingStats.reduce((s, h) => s + h.latestValue, 0)
   const sleeveValues = new Map<string, number>()
   for (const h of holdingStats) {
-    const k = economicSleeveTicker(h.ticker, "atlas-core")
+    const k = economicSleeveTicker(h.ticker, isSbr ? "silicon-brick-road" : "atlas-core")
     sleeveValues.set(k, (sleeveValues.get(k) ?? 0) + h.latestValue)
   }
   const weights = Array.from(sleeveValues.values()).map(v => totalValue > 0 ? v / totalValue : 0)
@@ -244,7 +244,8 @@ async function getRiskData(userId: string,isSbr=false) {
   // IBIT reads "overweight vs 0%" — consistent with the cockpit, reports, and governance surfaces.
   const sleeveTargets = new Map((isSbr?holdingStats.map(h=>({ticker:h.ticker,targetPct:h.targetPct})):
     applyEconomicSleeves(
-      holdingStats.map(h => ({ ticker: h.ticker, actualPct: totalValue > 0 ? (h.latestValue / totalValue) * 100 : 0, targetPct: h.targetPct }))
+      holdingStats.map(h => ({ ticker: h.ticker, actualPct: totalValue > 0 ? (h.latestValue / totalValue) * 100 : 0, targetPct: h.targetPct })),
+      "atlas-core",
     )).map(p => [p.ticker, p.targetPct]))
   for (const h of holdingStats) h.targetPct = sleeveTargets.get(h.ticker) ?? h.targetPct
 

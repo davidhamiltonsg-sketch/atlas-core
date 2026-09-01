@@ -107,7 +107,11 @@ async function loadPortfolioContext(active?: { constitutionId: "atlas-core" | "s
     // rolled into their governed sleeve before judging drift, or a real breach can hide
     // behind a raw per-row comparison — this previously disagreed with the governance
     // check further down this same page (loadAgentFindings), which already consolidates.
-    const sleeveAdjusted = applyEconomicSleeves(withPct.map(r => ({ ...r, actualPct: r.pct })))
+    // Scoped to the ACTIVE book. This panel renders for whichever constitution is selected, and
+    // SBR's bitcoin row is keyed BTC — which the Atlas map reads as a stand-in for IBIT. Passing
+    // Atlas scope here rewrote SBR's BTC target from its own 5% to Atlas's 8%, and the drift
+    // count below then measured a book SBR's constitution does not describe.
+    const sleeveAdjusted = applyEconomicSleeves(withPct.map(r => ({ ...r, actualPct: r.pct })), constitution.id)
     const driftAlerts = sleeveAdjusted.filter(r => r.targetPct > 0 && Math.abs(r.actualPct - r.targetPct) > r.toleranceBand).length
     const cashPct = withPct.filter(r => ["SGOV", "CASH", "SGD"].includes(r.ticker.toUpperCase())).reduce((s, r) => s + r.pct, 0)
 
@@ -190,7 +194,9 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
       })
       .filter(p => p.value > 0)
 
-    positions = applyEconomicSleeves(positions)
+    // Atlas scope, and only Atlas reaches here: MissionControlPage routes an SBR book to
+    // loadSbrFindings and never calls this function for one.
+    positions = applyEconomicSleeves(positions, "atlas-core")
 
     // Run engines
     const refreshedLt = await refreshedLookThroughData()

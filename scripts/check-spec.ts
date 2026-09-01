@@ -296,7 +296,7 @@ const live = [
   { ticker: "BTC",    actualPct: 4.4,  targetPct: 0  },
   { ticker: "IBIT",   actualPct: 2.4,  targetPct: 8  },
 ]
-const distributed = applyEconomicSleeves(live)
+const distributed = applyEconomicSleeves(live, "atlas-core")
 const governedSleeves = new Set(ATLAS_SPEC.funds.map((f) => f.ticker))
 eq("no held position is judged against a zero target",
   distributed.filter((p) => p.actualPct > 0.5 && p.targetPct === 0
@@ -315,7 +315,7 @@ for (const f of ATLAS_SPEC.funds) {
 
 // Idempotence, pinned rather than assumed: pages bake the effective target into engine inputs
 // and the engines apply the same transform again.
-eq("applying the sleeve model twice changes nothing", applyEconomicSleeves(distributed), distributed)
+eq("applying the sleeve model twice changes nothing", applyEconomicSleeves(distributed, "atlas-core"), distributed)
 
 // ── §10 — governance periods ─────────────────────────────────────────────────
 console.log("\nSection 10 — governance periods")

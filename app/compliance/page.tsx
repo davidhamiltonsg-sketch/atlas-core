@@ -160,7 +160,7 @@ export default async function CompliancePage() {
         ticker: h.ticker, actualPct: totalValue > 0 ? (value / totalValue) * 100 : 0,
         targetPct: h.targetPct, toleranceBand: h.toleranceBand ?? 2.5,
       }
-    }))
+    }), scope)
     const refreshedLt = await refreshedLookThroughData()
     const lookThrough = computeLookThrough(positions, new Date(), refreshedLt.updatedAt, refreshedLt.weights)
     // Supply the US-situs values so Article VII's estate checks materialise here too —

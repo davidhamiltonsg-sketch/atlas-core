@@ -113,7 +113,9 @@ async function getDashboardData(userId: string) {
     actualPct: totalValue > 0 ? ((h.snapshots[0]?.value ?? 0) / totalValue) * 100 : 0,
     targetPct: h.targetPct,
   }))
-  const effTargetMap = new Map(applyEconomicSleeves(preSleeve).map((p) => [p.ticker, p.targetPct]))
+  // Atlas scope is unconditional here: Dashboard hands an SBR book to SbrDashboard and
+  // returns before getDashboardData is ever called.
+  const effTargetMap = new Map(applyEconomicSleeves(preSleeve, "atlas-core").map((p) => [p.ticker, p.targetPct]))
   const sleeveActualMap = new Map<string, number>()
   for (const p of preSleeve) {
     const key = economicSleeveTicker(p.ticker, "atlas-core")

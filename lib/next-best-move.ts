@@ -195,7 +195,9 @@ function selectedHolding(positions: PositionInput[], opts: EngineOptions = {}, c
 }
 
 export function computeMarketAwareDca(raw: PositionInput[], monthlyAmount: number, opts: EngineOptions = {}): DcaPlan {
-  const positions = withDynamicBtcCap(applyEconomicSleeves(raw))
+  // Atlas-only engine: every sleeve name it reasons about (SMHLN, IBIT, COMBINED_TECH_RULE)
+  // comes from ATLAS_SPEC. SBR routes through lib/portfolio-engine-v2, which takes its scope.
+  const positions = withDynamicBtcCap(applyEconomicSleeves(raw, "atlas-core"))
   // The options argument was previously accepted and discarded, so a live look-through hard
   // breach could not stop this planner routing MORE money into the very sleeve driving it.
   const { selected, techPaused, floorRouted, floor } = selectedHolding(positions, opts, monthlyAmount)
@@ -220,7 +222,7 @@ export function computeMarketAwareDca(raw: PositionInput[], monthlyAmount: numbe
 }
 
 export function computeNextBestMove(raw: PositionInput[], monthlyAmount: number, opts: EngineOptions = {}): NextMove {
-  const positions = withDynamicBtcCap(applyEconomicSleeves(raw))
+  const positions = withDynamicBtcCap(applyEconomicSleeves(raw, "atlas-core"))
   if (!positions.some((p) => p.value > 0)) return { severity:"none",ticker:core,action:"Start with VWRA",what:"Invest the first contribution in VWRA.",why:"VWRA is the broad global core.",when:"At the next permitted dealing window.",color:"#7c3aed" }
   // Constitution priority order: 1) sleeve hard caps, 2) look-through hard limits,
   // 3) hard-floor routing, 4) combined satellite ceiling, then standard routing.

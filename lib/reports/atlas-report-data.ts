@@ -1,5 +1,4 @@
 import { db } from "@/lib/db"
-import { HARD_THRESHOLDS } from "@/lib/constants"
 import { applyEconomicSleeves, withDynamicBtcCap, type PositionInput } from "@/lib/next-best-move"
 import { computeLadder, type LadderInstruction } from "@/lib/ladder"
 import { computeLookThrough, worstLookThroughBreach, worstLookThroughApproach, type LookThroughResult } from "@/lib/look-through"
@@ -7,6 +6,7 @@ import { refreshedLookThroughData } from "@/lib/look-through-data"
 import { computePortfolioHealth, type PortfolioHealth } from "@/lib/health"
 import { evaluateGovernance, type GovAlignment } from "@/lib/governance-status"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
+import { judgeAtlasSleeves } from "@/lib/atlas-sleeves"
 import { isActuallyUsSited } from "@/lib/approved-alternatives"
 import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { CORE_DEFAULTS } from "@/lib/core-holdings"
@@ -78,7 +78,7 @@ export async function getAtlasReportData(userId: string, period: ReportPeriod): 
       latestPrice: h.snapshots[0]?.price ?? 0,
     }
   })
-  const sleeved = withDynamicBtcCap(applyEconomicSleeves(rawPositions))
+  const sleeved = withDynamicBtcCap(applyEconomicSleeves(rawPositions, "atlas-core"))
 
   // Thresholds judge the ECONOMIC SLEEVE, not the single row — mirroring app/page.tsx:116-137.
   // Judging rows would flag a permanent phantom HARD breach on the empty BTC run-off line,
@@ -90,17 +90,18 @@ export async function getAtlasReportData(userId: string, period: ReportPeriod): 
     sleeveActualPct.set(key, (sleeveActualPct.get(key) ?? 0) + p.actualPct)
   }
 
+  // The sleeve verdicts, computed from ATLAS_SPEC rather than from whichever row is named
+  // after the sleeve. The `p.ticker === sleeveKey` test this replaces could only find a
+  // threshold through a row carrying the sleeve's own name — which the semiconductor sleeve
+  // does not have, so the PDF silently stopped applying its 5–12% band.
+  const sleeveVerdicts = judgeAtlasSleeves(sleeved.map((p) => ({ ticker: p.ticker, actualPct: p.actualPct })))
+
   const positions: AtlasReportPosition[] = sleeved.map((p) => {
     const sleeveKey = economicSleeveTicker(p.ticker, "atlas-core")
-    // Only the sleeve's canonical row carries the thresholds; alias/vehicle rows are counted
-    // in the sleeve total above and must not be judged a second time on their own.
-    const ht = p.ticker === sleeveKey ? HARD_THRESHOLDS[p.ticker] : undefined
-    const sleeveNow = sleeveActualPct.get(sleeveKey) ?? p.actualPct
+    const verdict = sleeveVerdicts.get(sleeveKey)
     const drift = p.actualPct - p.targetPct
-    // Inclusive (>=/<=) — matches evaluateGovernance/evaluateFundLimits (lib/governance-engine.ts).
-    const overCap = p.ticker === sleeveKey && p.hardCapPct !== null && sleeveNow >= p.hardCapPct
-    const isHard = hasBalance && (overCap || (ht?.low !== undefined && sleeveNow <= ht.low) || (ht !== undefined && sleeveNow >= ht.high))
-    const isSoft = hasBalance && !isHard && Math.abs(drift) > p.toleranceBand
+    const isHard = hasBalance && (verdict?.isHard ?? false)
+    const isSoft = hasBalance && !isHard && (verdict ? verdict.isSoft : Math.abs(drift) > p.toleranceBand)
     return {
       ticker: p.ticker, name: p.name, color: p.color, value: p.value,
       actualPct: p.actualPct, targetPct: p.targetPct, drift,

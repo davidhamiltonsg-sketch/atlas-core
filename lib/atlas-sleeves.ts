@@ -29,7 +29,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { ATLAS_SPEC, atlasHardCapPct, atlasSoftBand, type AtlasFundSpec } from "@/lib/portfolio-spec"
-import { economicSleeveTicker } from "@/lib/instrument-identity"
+import { economicSleeveTicker, type SleeveScope } from "@/lib/instrument-identity"
 import { mandatedInstrumentFor, isDivergentVehicle, divergenceState } from "@/lib/ratified/divergence"
 import { getBitcoinCyclePhase } from "@/lib/bitcoin-cycle"
 import type { SgtDate } from "@/lib/sgt-date"
@@ -66,6 +66,11 @@ export function sleeveMandateTicker(sleeve: string): string {
  * constitutional target from the spec — never the incoming `targetPct` — so a second
  * application recomputes identical values. Pinned by test rather than left to a comment.
  *
+ * SCOPE IS REQUIRED, with no default, exactly as `economicSleeveTicker`'s is and for the same
+ * reason. A default of "atlas-core" is what let mission control run the Atlas model over an SBR
+ * book: the call read as book-agnostic and silently was not. Naming the book at every call site
+ * is the only thing that makes a new surface state which constitution it is judging.
+ *
  * A DEEP NO-OP for Silicon Brick Road. Every SBR sleeve hits the guard below: VWRA, EQAC,
  * DBMFE and A35 have no stand-ins; SBR's `SMH` IS the mandate for sleeve SMHLN; SBR's `BTC`
  * sleeve has no IBIT row. That is load-bearing — app/mission-control/page.tsx calls this for
@@ -74,7 +79,15 @@ export function sleeveMandateTicker(sleeve: string): string {
  */
 export function applyEconomicSleeves<T extends { ticker: string; actualPct: number; targetPct: number }>(
   positions: T[],
+  scope: SleeveScope,
 ): T[] {
+  // SBR has no accumulation or stand-in model of its own — its constitution names one vehicle
+  // per sleeve and holds it. Returning early is not a convenience: mission control calls this
+  // for WHICHEVER constitution is active, and SBR's bitcoin row is keyed BTC, which the Atlas
+  // map reads as a stand-in for IBIT. Without this the Atlas model rewrote SBR's BTC target
+  // from its own 5% to Atlas's 8% — and every SBR check would still have passed, measuring a
+  // book its constitution does not describe. check-sbr-boundary asserts this directly.
+  if (scope !== "atlas-core") return positions
   const sleeveOf = (t: string) => economicSleeveTicker(t, "atlas-core")
   const sleeves = new Set(positions.map((p) => sleeveOf(p.ticker)))
   let out = positions
@@ -120,8 +133,9 @@ export function applyEconomicSleeves<T extends { ticker: string; actualPct: numb
  */
 export function applyBitcoinSleeve<T extends { ticker: string; actualPct: number; targetPct: number }>(
   positions: T[],
+  scope: SleeveScope,
 ): T[] {
-  return applyEconomicSleeves(positions)
+  return applyEconomicSleeves(positions, scope)
 }
 
 export interface SleeveVerdict {

@@ -17,8 +17,8 @@ import { money, convert } from "@/lib/money"
 import { AutoRefresh } from "@/components/auto-refresh"
 import { DriftNotifications } from "@/components/drift-notifications"
 import { applyEconomicSleeves } from "@/lib/next-best-move"
-import { economicSleeveTicker } from "@/lib/instrument-identity"
-import { judgeAtlasSleeves } from "@/lib/atlas-sleeves"
+import { economicSleeveTicker, type SleeveScope } from "@/lib/instrument-identity"
+import { judgeAtlasSleeves, type SleeveVerdict } from "@/lib/atlas-sleeves"
 import { isDivergentVehicle } from "@/lib/ratified/divergence"
 import { findDuplicateGroups, findSharedIdentityWarnings, foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { activePortfolioContext } from "@/lib/active-portfolio"
@@ -29,8 +29,12 @@ import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 // Live refresh can poll IBKR Flex (~25s) to sync share counts — allow headroom.
 export const maxDuration = 60
 
-async function getPortfolioData(userId: string, governedTickers: string[]) {
+async function getPortfolioData(userId: string, governedTickers: string[], scope: SleeveScope) {
   const governedSet = new Set(governedTickers)
+  // This page renders for WHICHEVER constitution is active — unlike / and /forecast, which hand
+  // an SBR book to a dedicated component and return. Every sleeve question below therefore has
+  // to name its book, or SBR's own rows get judged against Atlas's sleeve names and bands.
+  const isAtlas = scope === "atlas-core"
   const [rawHoldings, trades, usdSgdRate] = await Promise.all([
     db.holding.findMany({
       where: { userId },
@@ -69,12 +73,12 @@ async function getPortfolioData(userId: string, governedTickers: string[]) {
     ticker: h.ticker,
     actualPct: hasBalance ? ((h.snapshots[0]?.value ?? 0) / totalValue) * 100 : 0,
     targetPct: h.targetPct,
-  })))) effTarget[p.ticker] = p.targetPct
+  })), scope)) effTarget[p.ticker] = p.targetPct
 
   // Combined weight per economic sleeve — hard thresholds judge THIS, not a single line.
   const sleeveActual: Record<string, number> = {}
   for (const h of holdings) {
-    const key = economicSleeveTicker(h.ticker, "atlas-core")
+    const key = economicSleeveTicker(h.ticker, scope)
     sleeveActual[key] = (sleeveActual[key] ?? 0) + (hasBalance ? ((h.snapshots[0]?.value ?? 0) / totalValue) * 100 : 0)
   }
   // Every governed sleeve's verdict, computed from ATLAS_SPEC rather than from the rows.
@@ -83,18 +87,24 @@ async function getPortfolioData(userId: string, governedTickers: string[]) {
   // a sleeve's hard band reachable only through a row that happened to be NAMED after the
   // sleeve. The semiconductor sleeve is SMHLN and its instrument is SMH, so no row ever
   // satisfies that test and the §5.2 hard band went unenforced on this page entirely.
-  const sleeveVerdicts = judgeAtlasSleeves(
-    holdings.map((h) => ({
-      ticker: h.ticker,
-      actualPct: hasBalance ? ((h.snapshots[0]?.value ?? 0) / totalValue) * 100 : 0,
-    })),
-  )
+  //
+  // ATLAS ONLY. judgeAtlasSleeves iterates ATLAS_SPEC.funds, so running it over an SBR book
+  // would judge SBR's bitcoin row against Atlas's IBIT band (8/10) instead of its own 5%.
+  // SBR keeps the per-row tolerance-band comparison it has always used, below.
+  const sleeveVerdicts = isAtlas
+    ? judgeAtlasSleeves(
+      holdings.map((h) => ({
+        ticker: h.ticker,
+        actualPct: hasBalance ? ((h.snapshots[0]?.value ?? 0) / totalValue) * 100 : 0,
+      })),
+    )
+    : new Map<string, SleeveVerdict>()
 
   const rows = holdings.map((h) => {
       const latest = h.snapshots[0]
       const value = latest?.value ?? 0
       const actualPct = hasBalance ? (value / totalValue) * 100 : 0
-      const sleeveKey = economicSleeveTicker(h.ticker, "atlas-core")
+      const sleeveKey = economicSleeveTicker(h.ticker, scope)
       const isGovernedExposure = governedSet.has(sleeveKey)
       // Genuine legacy: a valued holding OUTSIDE the governed universe (different
       // instrument). Stays in NAV/allocation but gets no target-drift advice.
@@ -113,7 +123,9 @@ async function getPortfolioData(userId: string, governedTickers: string[]) {
       const isSoft = hasBalance && !isLegacy && !isHard && (verdict ? verdict.isSoft : !withinBand)
       // §5.6: this line STANDS IN for the mandated vehicle, so its verdict is reached through
       // a documented mapping rather than measured on the mandate itself.
-      const provisional = isDivergentVehicle(h.ticker) && value > 0
+      // §5.6 is an Atlas article; SBR's constitution names one vehicle per sleeve and holds it,
+      // so no SBR row is ever a stand-in.
+      const provisional = isAtlas && isDivergentVehicle(h.ticker) && value > 0
       const contributionEligible = verdict?.contributionEligible ?? true
       const sparklineValues = h.snapshots.map(s => s.value)
 
@@ -149,7 +161,7 @@ export default async function Portfolio() {
   const constitutionFunds = getConstitution(active.constitutionId).funds
   const targetSleeveCount = constitutionFunds.length
   const canCorrect = session.role === "admin" || session.userId === active.owner.id
-  const { holdings, totalValue, hasBalance, sleeveActual, duplicates, identityWarnings } = await getPortfolioData(active.owner.id, constitutionFunds.map((f) => f.ticker))
+  const { holdings, totalValue, hasBalance, sleeveActual, duplicates, identityWarnings } = await getPortfolioData(active.owner.id, constitutionFunds.map((f) => f.ticker), active.constitutionId)
   const syncStatus = await getSyncStatus(active.owner.id)
   const syncStatusLabel = syncStatus ? formatSyncStatus(syncStatus) : null
 
