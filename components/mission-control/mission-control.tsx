@@ -339,14 +339,16 @@ const COMMON_BUILDING_BLOCKS = [
   { fund: "EQAC · Nasdaq-100", us: "~97%", tech: "~60%*", semis: "~30%*", note: "Invesco fund page / index composition", href: "https://www.invesco.com/uk/en/financial-products/etfs/invesco-eqqq-nasdaq-100-ucits-etf-acc.html" },
   { fund: "SMH · Semiconductor UCITS", us: "~65%*", tech: "100%", semis: "100%", note: "VanEck holdings / factsheet", href: "https://www.vaneck.com/uk/en/semiconductor-etf" },
 ] as const
-// v11 Atlas book: EQAC/DBMFE retired; VFEM/MMLP/V admitted (SBR keeps its own list below).
+// v1.2 Atlas book (§5.1): VWRA / SMH LN / VFEA / MMLP / IBIT. EQAC and DBMFE are SBR's, and
+// Visa left the target set entirely. This table is a reference for the reader, so it names the
+// MANDATED fund of each sleeve — the §5.6 stand-ins actually held (VWO, NASDAQ SMH, the
+// Grayscale trust) are disclosed on the position ledger, not here.
 const ATLAS_BUILDING_BLOCKS = [
   COMMON_BUILDING_BLOCKS[0], // VWRA
   COMMON_BUILDING_BLOCKS[2], // SMH
-  { fund: "VFEM · FTSE Emerging Markets", us: "0%", tech: "~24%*", semis: "~11%*", note: "Vanguard fund page / factsheet", href: "https://www.vanguard.co.uk/professional/product/etf/equity/9507/ftse-emerging-markets-ucits-etf-usd-distributing" },
+  { fund: "VFEA · FTSE Emerging Markets", us: "0%", tech: "~24%*", semis: "~11%*", note: "Vanguard fund page / factsheet", href: "https://www.vanguard.co.uk/professional/products" },
   { fund: "MMLP · Midstream energy", us: "~85%*", tech: "0%", semis: "0%", note: "HANetf fund page", href: "https://hanetf.com/fund/mmlp-midstream-energy-etf/" },
-  { fund: "BTC · Bitcoin sleeve", us: "N/A", tech: "N/A", semis: "N/A", note: "Vehicle / custody source", href: "https://www.ishares.com/us/products/333011/ishares-bitcoin-trust-etf" },
-  { fund: "V · Visa Inc. (direct)", us: "100%", tech: "0% (GICS Financials)", semis: "0%", note: "Visa investor relations", href: "https://investor.visa.com" },
+  { fund: "IBIT · Bitcoin sleeve", us: "N/A", tech: "N/A", semis: "N/A", note: "Vehicle / custody source", href: "https://www.ishares.com/us/products/333011/ishares-bitcoin-trust-etf" },
 ] as const
 const SBR_BUILDING_BLOCKS = [COMMON_BUILDING_BLOCKS[0], COMMON_BUILDING_BLOCKS[1], COMMON_BUILDING_BLOCKS[2],
   { fund: "BTC · Bitcoin sleeve", us: "N/A", tech: "N/A", semis: "N/A", note: "Vehicle / custody source", href: "https://www.ishares.com/us/products/333011/ishares-bitcoin-trust-etf" },

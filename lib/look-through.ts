@@ -13,6 +13,8 @@
 // from these tables lands in unclassifiedPct with an explicit warning; that is the
 // correct behaviour for non-governed strays, not a silent zero.
 import { FUND_COMPANY_WEIGHTS as ETF_COMPANY_WEIGHTS, FUND_SECTOR_WEIGHTS as ETF_SECTOR_WEIGHTS, FUND_GEO_WEIGHTS as ETF_GEO_WEIGHTS, FUND_WEIGHTS_AS_OF } from "@/lib/fund-weights"
+import { economicSleeveTicker } from "@/lib/instrument-identity"
+import { sleeveMandateTicker } from "@/lib/atlas-sleeves"
 export { ETF_COMPANY_WEIGHTS, ETF_SECTOR_WEIGHTS, ETF_GEO_WEIGHTS }
 
 // As-of date for the shared fund weight tables. These are fact-sheet approximations
@@ -92,6 +94,36 @@ function statusFor(pct: number, soft: number, hard: number): CapStatus {
 }
 
 /** Compute effective company + sector exposure for the live portfolio. */
+/**
+ * The ticker whose composition describes a holding, for look-through only.
+ *
+ * The weight tables are keyed on MANDATED instruments, so a §5.6 stand-in — a different fund
+ * held in place of the mandate — matched nothing and fell into unclassifiedPct. On the live
+ * book that was VWO: 12.26% of NAV contributing nothing to the company and sector caps, so
+ * TSMC read 1.68% when the emerging-markets sleeve alone carries it to 2.84%. The engine was
+ * measuring seven-eighths of the portfolio and reporting it as the whole.
+ *
+ * Resolving through the sleeve is what §5.6 already says is true: a stand-in IS that sleeve's
+ * exposure until the migration completes. It generalises the `SMH.L → SMH` special case this
+ * replaces, and covers VWO → VFEA, SMH.US → SMHLN → SMH, and GBTC → IBIT at once.
+ *
+ * AN APPROXIMATION, AND DELIBERATELY SO. VWO (FTSE EM All Cap) and VFEA (FTSE EM) are similar
+ * but not identical funds, so this substitutes the mandate's composition for the stand-in's.
+ * That is far closer than counting a funded position as zero, and it fails in the safe
+ * direction: the §4 caps see more exposure, never less. A ticker that resolves to nothing the
+ * tables know still lands in unclassifiedPct with its warning, which is the right answer for a
+ * genuine stray.
+ */
+export function lookThroughTicker(raw: string): string {
+  const t = raw.trim().toUpperCase()
+  if (t === "SMH.L") return "SMH"                       // an LSE quote suffix, not an instrument
+  if (ETF_SECTOR_WEIGHTS[t]) return t                   // already a fund the tables describe
+  const sleeve = economicSleeveTicker(t, "atlas-core")
+  if (ETF_SECTOR_WEIGHTS[sleeve]) return sleeve         // e.g. VWO → VFEA
+  const mandate = sleeveMandateTicker(sleeve)           // e.g. SMH.US → SMHLN → SMH
+  return ETF_SECTOR_WEIGHTS[mandate] ? mandate : t
+}
+
 export function computeLookThrough(
   positions: Array<{ ticker: string; actualPct: number }>,
   now = new Date(),
@@ -106,7 +138,7 @@ export function computeLookThrough(
   let unclassifiedPct = 0, managedFuturesPct = 0, cryptoPct = 0
   const requiredDates: Date[] = []
   for (const p of positions) {
-    const ticker = p.ticker.toUpperCase() === "SMH.L" ? "SMH" : p.ticker.toUpperCase()
+    const ticker = lookThroughTicker(p.ticker)
     const w = p.actualPct / 100
     if (ticker === "DBMFE") managedFuturesPct += p.actualPct
     else if (ticker === "BTC" || ticker === "IBIT") cryptoPct += p.actualPct

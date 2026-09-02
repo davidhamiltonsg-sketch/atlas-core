@@ -8,8 +8,8 @@
 //   • app/api/cron/daily      — automatic daily refresh, so §4 concentration
 //     estimates track the funds' real rebalances instead of hand-typed tables
 //
-// Only GOVERNED funds are refreshed (Atlas v11: VWRA/SMH/VFEM/MMLP/BTC/V, plus
-// the retiring EQAC/DBMFE while SBR still governs them; SBR adds
+// Only GOVERNED funds are refreshed (Atlas v1.2: VWRA/SMH/VFEA/MMLP/IBIT, plus
+// EQAC/DBMFE which SBR still governs; SBR adds
 // A35). Retired tickers (IMID, IWQU, IB01…) are deliberately absent: their DB
 // rows go stale and the freshness logic correctly ignores funds nobody holds.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -292,12 +292,21 @@ const SOURCES = [
   { ticker: "VWRA", yahoo: "VWRA.L", source: "https://www.vanguard.co.uk/professional/product/etf/equity/9679/ftse-all-world-ucits-etf-usd-accumulating", preset: null },
   { ticker: "EQAC", yahoo: "EQAC.L", source: "https://www.invesco.com/uk/en/financial-products/etfs/invesco-eqqq-nasdaq-100-ucits-etf-acc.html", preset: null },
   { ticker: "SMH", yahoo: "SMH.L", source: "https://www.vaneck.com/uk/en/semiconductor-etf", preset: null },
-  // v11 additions. VFEM/MMLP refresh from their LSE Yahoo lines like the other UCITS funds.
-  { ticker: "VFEM", yahoo: "VFEM.L", source: "https://www.vanguard.co.uk/professional/product/etf/equity/9507/ftse-emerging-markets-ucits-etf-usd-distributing", preset: null },
+  // VFEA/MMLP refresh from their LSE Yahoo lines like the other UCITS funds.
+  //
+  // VFEA, not VFEM: v1.2 §5.1 mandates IE00BK5BR733, a DIFFERENT Vanguard emerging-markets
+  // fund from v11's IE00B3VVMM84. Refreshing VFEM fetched composition for a fund the book no
+  // longer names — and, because the held line is the §5.6 stand-in VWO, one nobody holds
+  // either. VWO reaches these coefficients through lookThroughTicker's sleeve resolution.
+  // ISIN IE00BK5BR733. The source URL is Vanguard's ETF listing rather than a per-product
+  // page: the product id could not be verified from here, and provenance that points at a
+  // guessed path is worse than one that points at the index you can search from. The Yahoo
+  // line IS verified — VFEA.L returns "VANGUARD FUNDS PLC VANGUARD FTS", quoted in USD (VFEM.L,
+  // the v11 line, quotes in GBP), and that is the field the refresh actually reads.
+  { ticker: "VFEA", yahoo: "VFEA.L", source: "https://www.vanguard.co.uk/professional/products", preset: null },
   { ticker: "MMLP", yahoo: "MMLP.L", source: "https://hanetf.com/fund/mmlp-midstream-energy-etf/", preset: null },
-  // Visa is a single stock: its composition is itself, permanently — GICS Financials
-  // (Transaction & Payment Processing), NOT information technology (v11 Art. IV/X.1).
-  { ticker: "V", yahoo: null, source: "https://investor.visa.com", preset: "single_stock_financials" },
+  // Visa is gone: v1.2 removed it from the target set and the account holds none. A source row
+  // for an instrument no book governs is quota spent on data nothing reads.
   { ticker: "BTC", yahoo: null, source: "https://bitcoin.org/bitcoin.pdf", preset: "crypto" },
   { ticker: "DBMFE", yahoo: null, source: "https://imgp.com/product/imgp-dbi-managed-futures-fund-r-eur-hedged/", preset: "managed_futures" },
   // SBR-only SGD bond anchor. iBoxx ABF Singapore Bond Index: SGD government and
@@ -337,12 +346,10 @@ export async function refreshEtfLookThrough(): Promise<LookThroughRefreshResult>
           sectorWeights: { semiconductor: 0, digital: 0, us: 0, ai: 0 },
           geoWeights: { us: 0, intlDev: 0, emerging: 0, crypto: 0 },
         }
-      } else if (preset === "single_stock_financials") {
-        data = {
-          companyWeights: { Visa: 100 },
-          sectorWeights: { semiconductor: 0, digital: 0, us: 100, ai: 0 },
-          geoWeights: { us: 100, intlDev: 0, emerging: 0, crypto: 0 },
-        }
+      // The "single_stock_financials" preset is gone with Visa's row above: v1.2 removed it
+      // from the target set and neither book holds it. TypeScript flagged the branch as
+      // unreachable the moment the source row went — the preset union is inferred from
+      // SOURCES itself, so a dead classifier cannot outlive the instrument it classified.
       } else if (preset === "sgd_bonds") {
         data = {
           companyWeights: {},
