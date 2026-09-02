@@ -37,6 +37,20 @@ export async function POST() {
     )
   }
 
+  // The preview costs exactly as much IBKR quota as the commit does — a SendRequest plus up
+  // to three GetStatement polls — so it is gated on the same 6-hour window. Leaving it open
+  // let an unlimited number of previews run between two rate-limited commits, which is how a
+  // token reaches IBKR error 1018 ("Too many requests have been made from this token")
+  // without anyone appearing to sync.
+  const previewGate = await canSyncWithIbkr(active.owner.id)
+  if (!previewGate) {
+    const remaining = formatTimeRemaining(await getTimeUntilNextIbkrSync(active.owner.id))
+    return NextResponse.json(
+      { error: `IBKR sync rate limited: Please wait ${remaining} before syncing again` },
+      { status: 429 },
+    )
+  }
+
   const result = await fetchFlexPositions(token, queryId)
   if (!result.success) {
     return NextResponse.json({ error: result.error }, { status: 502 })

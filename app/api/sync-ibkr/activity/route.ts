@@ -10,6 +10,7 @@ import { activePortfolioContext } from "@/lib/active-portfolio"
 import { CONSTITUTIONS } from "@/lib/constitutions"
 import { assertCanMutateOwner } from "@/lib/mutation-auth"
 import { recordSyncAttempt } from "@/lib/sync-status"
+import { canSyncWithIbkr, getTimeUntilNextIbkrSync, formatTimeRemaining, recordIbkrSync } from "@/lib/ibkr-rate-limiter"
 
 export const maxDuration = 30
 
@@ -37,6 +38,18 @@ export async function POST() {
     return NextResponse.json(
       { error: "The IBKR activity feed is not configured for this portfolio. Set the Flex token and a dedicated Activity Flex query (Trades + Cash Transactions + Dividends) in the activity query variable, then retry." },
       { status: 503 }
+    )
+  }
+
+  // Same 6-hour window as the positions feed. Activity and positions draw on the SAME IBKR
+  // Flex token, so an ungated activity preview burns the quota the positions sync needs —
+  // and this endpoint is the one that logged error 1018 ("Too many requests have been made
+  // from this token") on 28 Aug 2026.
+  if (!(await canSyncWithIbkr(active.owner.id))) {
+    const remaining = formatTimeRemaining(await getTimeUntilNextIbkrSync(active.owner.id))
+    return NextResponse.json(
+      { error: `IBKR sync rate limited: Please wait ${remaining} before syncing again` },
+      { status: 429 },
     )
   }
 
@@ -133,6 +146,15 @@ export async function PUT(req: Request) {
   // Re-fetch the Flex report and persist only matching server-side records.
   const {token,activityQuery}=ibkrCredentialsFor(active.constitutionId)
   if(!token||!activityQuery)return NextResponse.json({error:"IBKR activity query is not configured"},{status:503})
+  // Gated like every other Flex caller. The re-fetch below is a second full report on the
+  // same token as the POST preview that produced the IDs being confirmed.
+  if (!(await canSyncWithIbkr(active.owner.id))) {
+    const remaining = formatTimeRemaining(await getTimeUntilNextIbkrSync(active.owner.id))
+    return NextResponse.json(
+      { error: `IBKR sync rate limited: Please wait ${remaining} before syncing again` },
+      { status: 429 },
+    )
+  }
   const fresh=await fetchFlexActivity(token,activityQuery)
   if(!fresh.success){
     await recordSyncAttempt(active.owner.id,"activity","failure",fresh.error)
@@ -158,5 +180,8 @@ export async function PUT(req: Request) {
   }
 
   await recordSyncAttempt(active.owner.id, "activity", "success")
+  // Advance the shared window: activity and positions draw on the same token, so a
+  // successful activity import must count against the positions budget too.
+  await recordIbkrSync(active.owner.id)
   return NextResponse.json({ tradesImported, dividendsImported, ledgerImported, contributionsImported })
 }

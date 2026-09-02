@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation"
 import { loginAction } from "./actions"
 import { AtlasCoreMark, SbrMark } from "@/components/brand/brand-mark"
 import { Lock } from "lucide-react"
-import type { ConstitutionId } from "@/lib/constitutions"
+import { CONSTITUTIONS, type ConstitutionId } from "@/lib/constitutions"
 
 const PORTFOLIO_MARK = { "atlas-core": AtlasCoreMark, "silicon-brick-road": SbrMark } as const
 
@@ -14,14 +14,14 @@ const PORTFOLIO_META: Record<ConstitutionId, { theme: string; name: string; vers
   "atlas-core": {
     theme: "atlas-core",
     name: "Atlas Core",
-    version: "v11.0 · GDEA · Sign in to continue",
+    version: `v${CONSTITUTIONS["atlas-core"].version} · GDEA · Sign in to continue`,
     placeholder: "admin@atlas.local",
     footer: "Atlas Core is a private investment dashboard. Access is restricted.",
   },
   "silicon-brick-road": {
     theme: "sbr",
     name: "Silicon Brick Road",
-    version: "v10.6 · Flexible growth · Sign in to continue",
+    version: `v${CONSTITUTIONS["silicon-brick-road"].version} · Flexible growth · Sign in to continue`,
     placeholder: "you@example.com",
     footer: "Silicon Brick Road is a private savings dashboard. Access is restricted.",
   },

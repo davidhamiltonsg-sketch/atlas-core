@@ -10,7 +10,7 @@ import { IBKRActivityImport } from "@/components/ibkr-activity-import"
 // the feature existed but was unreachable. This launcher puts it where the data
 // lands: the Contributions page.
 
-export function ActivityImportLauncher() {
+export function ActivityImportLauncher({ policyVersion }: { policyVersion: string }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
 
@@ -27,6 +27,7 @@ export function ActivityImportLauncher() {
         <IBKRActivityImport
           onClose={() => setOpen(false)}
           onImported={() => router.refresh()}
+          policyVersion={policyVersion}
         />
       )}
     </>

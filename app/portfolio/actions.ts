@@ -18,6 +18,7 @@ import { valueConsistentPrice } from "@/lib/unit-price"
 import { findDuplicateGroups } from "@/lib/holding-duplicates"
 import { getCachedUsdSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
 import { recordSyncAttempt } from "@/lib/sync-status"
+import { canSyncWithIbkr, getTimeUntilNextIbkrSync, formatTimeRemaining, recordIbkrSync } from "@/lib/ibkr-rate-limiter"
 
 // Yahoo Finance ticker overrides for non-US instruments held by SBR users.
 // Tickers whose Yahoo Finance price is already in SGD (no USD→SGD conversion needed).
@@ -379,8 +380,37 @@ export async function refreshLivePrices(opts: { withIbkr?: boolean; reconcile?: 
   const session = await getSession()
   if (!session) throw new Error("Unauthenticated")
   const active = await activePortfolioContext(session)
-  const result = await refreshLivePricesImpl(opts)
+
+  // This is the heaviest IBKR path in the app and it was the only one with no server-side
+  // gate at all: components/auto-refresh.tsx fires it from a useEffect on every mount of
+  // /portfolio, guarded solely by a localStorage timestamp — exactly the bypassable client
+  // check lib/ibkr-rate-limiter.ts was written to replace. Every hard reload, every private
+  // window, every second device spent another Flex report against the same token.
+  //
+  // When the window is closed we DOWNGRADE rather than fail: the refresh proceeds on Yahoo
+  // quotes, which is precisely what the manual "Refresh prices" button already does (it
+  // passes no withIbkr at all). So the page still updates; it just stops re-billing IBKR.
+  let effective = opts
+  let gated = false
+  if (opts.withIbkr && !(await canSyncWithIbkr(active.owner.id))) {
+    gated = true
+    effective = { ...opts, withIbkr: false, reconcile: false }
+  }
+
+  const result = await refreshLivePricesImpl(effective)
+
+  // Advance the window only on a refresh that actually reached IBKR and succeeded. Recording
+  // a failed or downgraded run would lock the owner out for six hours over an IBKR outage.
+  if (opts.withIbkr && !gated && result.success) await recordIbkrSync(active.owner.id)
+
   await recordSyncAttempt(active.owner.id, "positions", result.success ? "success" : "failure", result.error)
+
+  // SBR refuses to value itself from public quotes, so a gated run surfaces there as a hard
+  // failure. Say why, rather than leaving "requires an authoritative IBKR positions report".
+  if (gated && !result.success) {
+    const remaining = formatTimeRemaining(await getTimeUntilNextIbkrSync(active.owner.id))
+    return { ...result, error: `IBKR sync is rate limited for another ${remaining}. ${result.error ?? ""}`.trim() }
+  }
   return result
 }
 

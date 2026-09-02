@@ -3,6 +3,7 @@ import { db } from "@/lib/db"
 import { getSession } from "@/lib/session"
 import { redirect } from "next/navigation"
 import { activePortfolioContext } from "@/lib/active-portfolio"
+import { CONSTITUTIONS } from "@/lib/constitutions"
 import { ATLAS_SPEC, SBR_SPEC } from "@/lib/portfolio-spec"
 import { formatCurrency } from "@/lib/utils"
 import { money, convert } from "@/lib/money"
@@ -234,7 +235,7 @@ export default async function ContributionsPage() {
             and the manual fallback — tagged [manual], append-only */}
         {canMutate && (
           <div className="space-y-3">
-            {activityConfigured && <ActivityImportLauncher />}
+            {activityConfigured && <ActivityImportLauncher policyVersion={CONSTITUTIONS[active.constitutionId].version} />}
             <ManualEntryPanel tickers={holdingTickers} />
           </div>
         )}
