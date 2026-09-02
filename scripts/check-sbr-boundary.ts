@@ -19,6 +19,8 @@
 import * as fs from "fs"
 import * as path from "path"
 import { constitutionIdForEmail } from "../lib/constitutions"
+import { SBR_SPEC } from "../lib/portfolio-spec"
+import { applyEconomicSleeves } from "../lib/atlas-sleeves"
 
 const ROOT = path.resolve(__dirname, "..")
 let violations = 0
@@ -130,6 +132,33 @@ for (const file of allFiles) {
       "SbrDashboard must only render behind a silicon-brick-road constitution gate",
       `File: ${rel}:${renderLine + 1} — no '=== "silicon-brick-road"' check before the render`,
     )
+  }
+}
+
+// ── 5. The Atlas sleeve model must be a deep no-op on an SBR book ────────────
+//
+// Behavioural, not textual — the rest of this file greps source. app/mission-control/page.tsx
+// calls applyEconomicSleeves for WHICHEVER constitution is active, SBR included, so the Atlas
+// sleeve model runs over SBR's holdings on a page SBR users can open.
+//
+// The books disagree on names by design: SBR's bitcoin sleeve is keyed BTC where Atlas keys
+// it IBIT, and SBR's semiconductor fund is SMH where Atlas's sleeve is SMHLN. If the Atlas
+// model ever rewrote an SBR target, SBR's own limit checks would be measuring a book its
+// constitution does not describe — and every check would still pass, which is the failure
+// mode this file exists to catch.
+{
+  const sbrBook = SBR_SPEC.funds.map((f) => ({ ticker: f.ticker, actualPct: f.target, targetPct: f.target }))
+  const after = applyEconomicSleeves(sbrBook, "silicon-brick-road")
+  if (JSON.stringify(after) !== JSON.stringify(sbrBook)) {
+    fail(
+      "the Atlas sleeve model altered an SBR book",
+      `before: ${JSON.stringify(sbrBook)}\n  after:  ${JSON.stringify(after)}`,
+    )
+  }
+  // And with a real SBR position mix rather than exactly-on-target weights.
+  const drifted = sbrBook.map((p, i) => ({ ...p, actualPct: p.actualPct + (i % 2 === 0 ? 2 : -2) }))
+  if (JSON.stringify(applyEconomicSleeves(drifted, "silicon-brick-road")) !== JSON.stringify(drifted)) {
+    fail("the Atlas sleeve model altered a drifted SBR book")
   }
 }
 

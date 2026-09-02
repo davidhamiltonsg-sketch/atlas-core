@@ -1,6 +1,7 @@
 import { computeNextBestMove, type EngineMarket, type PositionInput, type Severity } from "@/lib/next-best-move"
 import { GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
 import { ATLAS_SPEC } from "@/lib/portfolio-spec"
+import { mandatedSleeveFor } from "@/lib/ratified/divergence"
 import { ATLAS_CORE } from "@/lib/constitutions"
 
 // Governed target tickers plus the Bitcoin accumulation vehicle — anything else holding
@@ -59,7 +60,20 @@ export function computeLadder(positions: PositionInput[], _totalValue: number, o
   // exclusion next-best-move.ts's computeNextBestMove applies (lib/next-best-move.ts:116).
   // An alias row is only exempt while its governed line is itself still governed —
   // with EQAC retired under v11, EQQQ (its alternate exchange line) is legacy exposure too.
-  const legacy = positions.some((p) => p.value > 0 && !GOVERNED_OR_VEHICLE.has(p.ticker) && !(GOVERNED_LINE_ALIASES[p.ticker] && GOVERNED_OR_VEHICLE.has(GOVERNED_LINE_ALIASES[p.ticker])))
+  // A vehicle §5.6 maps into a governed sleeve is a DIVERGENT MEMBER of that sleeve, never a
+  // migration item. GOVERNED_OR_VEHICLE holds SLEEVE keys, so on the live v1.2 book — where
+  // the semiconductor sleeve is held as SMH.US, emerging markets as VWO and part of bitcoin
+  // as BTC — every one of those funded rows failed the set test and this fired step 2,
+  // "Legacy-position migration", on the cockpit, /next, mission control and the monthly cron.
+  //
+  // computeNextBestMove and portfolio-engine-v2 were both taught to consult mandatedSleeveFor
+  // during the v1.2 migration; this was missed, and check-current-runtime only asserted the
+  // fix in portfolio-engine-v2. Same family, same fix.
+  const legacy = positions.some((p) =>
+    p.value > 0
+    && !GOVERNED_OR_VEHICLE.has(p.ticker)
+    && mandatedSleeveFor(p.ticker) === null
+    && !(GOVERNED_LINE_ALIASES[p.ticker] && GOVERNED_OR_VEHICLE.has(GOVERNED_LINE_ALIASES[p.ticker])))
   const firedStep = move.severity === "critical" ? 1 : legacy ? 2 : move.ticker ? 3 : 4
   const steps = labels.map<LadderStep>((label, index) => {
     const step = index + 1

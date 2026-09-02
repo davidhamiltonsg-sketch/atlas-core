@@ -22,8 +22,9 @@ function positions(overrides: Partial<Record<string, number>>) {
 
 describe("evaluateGovernance — hard-cap boundary", () => {
   it("treats a sleeve sitting exactly on its hard cap as a breach, not a pass", () => {
-    // SMH hard cap is 18 under v11 (see lib/portfolio-spec.ts)
-    const result = evaluateGovernance({ positions: positions({ SMH: 18, VWRA: 55.3 }), bufferPct: 0, lookThrough: EMPTY_LT })
+    // SMHLN's hard cap is 12 under v1.2 §5.2. VWRA absorbs the difference so the book still
+    // sums to 100 — a fixture that does not is testing arithmetic, not governance.
+    const result = evaluateGovernance({ positions: positions({ SMHLN: 12, VWRA: 62 }), bufferPct: 0, lookThrough: EMPTY_LT })
     const drift = result.checks.find(c => c.id === "drift")
     expect(drift?.status).toBe("breach")
   })
@@ -36,14 +37,26 @@ describe("evaluateGovernance — hard-cap boundary", () => {
 })
 
 describe("evaluateGovernance — Bitcoin sleeve threshold", () => {
-  it("breaches exactly at the 8% hard cap", () => {
-    const result = evaluateGovernance({ positions: positions({ BTC: 8, VWRA: 57.8 }), bufferPct: 0, lookThrough: EMPTY_LT })
+  // v1.2 §5.3: target 8, soft band 5–10 (ASYMMETRIC — not 8 ± something), cycle caps 12/10/8.
+  // The live phase is "normal", so the hard cap is 10 and the soft top is 10 unclamped.
+  it("breaches exactly at the live hard cap", () => {
+    const result = evaluateGovernance({ positions: positions({ IBIT: 10, VWRA: 64 }), bufferPct: 0, lookThrough: EMPTY_LT })
     expect(result.checks.find(c => c.id === "bitcoin")?.status).toBe("breach")
   })
 
-  it("watches between target+band (7.1%) and the hard cap", () => {
-    const result = evaluateGovernance({ positions: positions({ BTC: 7.5, VWRA: 58.3 }), bufferPct: 0, lookThrough: EMPTY_LT })
+  it("watches below the soft floor but above the hard floor", () => {
+    // 4% sits under the ratified soft low of 5 and above the hard floor of 3. The band is
+    // ASYMMETRIC (5–10 around an 8 target), so a "target ± band" reading cannot produce this
+    // boundary at all — it would put the low at 6.5 or 9.5 depending on which half it picked.
+    const result = evaluateGovernance({ positions: positions({ IBIT: 4, VWRA: 70 }), bufferPct: 0, lookThrough: EMPTY_LT })
     expect(result.checks.find(c => c.id === "bitcoin")?.status).toBe("watch")
+  })
+
+  it("breaches below the ratified hard floor", () => {
+    // v1.2 §5.2 gives the sleeve a real 3% floor. Under v11 there was none, and underweight
+    // was a soft alert however far it fell.
+    const result = evaluateGovernance({ positions: positions({ IBIT: 2, VWRA: 72 }), bufferPct: 0, lookThrough: EMPTY_LT })
+    expect(result.checks.find(c => c.id === "bitcoin")?.status).toBe("breach")
   })
 
   it("is ok within the healthy band", () => {

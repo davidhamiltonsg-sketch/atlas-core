@@ -5,13 +5,14 @@
   "scripts": {
     "dev": "next dev -H 0.0.0.0",
     "generate:constitutions": "npx tsx scripts/generate-constitutions.ts",
-    "build": "npm run generate:constitutions && prisma generate && next build",
+    "build": "npm run check:integrity && npm run generate:constitutions && prisma generate && next build",
     "start": "node scripts/init-db.mjs && next start",
     "lint": "eslint",
     "seed": "npx tsx prisma/seed.ts",
     "admin:reset": "npx tsx scripts/admin-reset.ts",
     "seed:sbr": "npx tsx prisma/seed-sbr.ts",
     "test": "vitest run",
+    "check:integrity": "npx tsx scripts/check-integrity.ts",
     "check:spec": "npx tsx scripts/check-spec.ts",
     "check:routing": "npx tsx scripts/check-routing.ts",
     "check:money": "npx tsx scripts/check-money.ts",
@@ -22,7 +23,7 @@
     "check:current-runtime": "npx tsx scripts/check-current-runtime.ts",
     "check:lookthrough": "npx tsx scripts/check-lookthrough-reconciliation.ts",
     "check:sbr-boundary": "npx tsx scripts/check-sbr-boundary.ts",
-    "check": "npm run generate:constitutions && npm run check:spec && npm run check:routing && npm run check:money && npm run check:ingest && npm run check:portfolio-v2 && npm run check:valuation && npm run check:forecast-governance && npm run check:lookthrough && npm run check:sbr-boundary && npm run check:current-runtime && npx tsc --noEmit"
+    "check": "npm run check:integrity && npm run generate:constitutions && npm run check:spec && npm run check:routing && npm run check:money && npm run check:ingest && npm run check:portfolio-v2 && npm run check:valuation && npm run check:forecast-governance && npm run check:lookthrough && npm run check:sbr-boundary && npm run check:current-runtime && npx tsc --noEmit"
   },
   "prisma": {
     "seed": "npx tsx prisma/seed.ts"

@@ -1,0 +1,428 @@
+
+{
+  "document_version": "1.2",
+  "ratified": "2026-09-01",
+  "principal": "David Hamilton",
+  "authority_note": "This block is the machine-readable mirror of every rule in this document. Prose is authoritative -- if the two ever disagree, that is an Amber operational defect under Section 10, correctable at the next Quarterly review. This block should never be edited without also editing the matching prose in the same commit. See Section 10.5 for how this block's integrity is verified.",
+  "section_index": {
+    "1": "Purpose",
+    "2": "Personal",
+    "3": "Risk appetite and horizon",
+    "4": "Investment thesis",
+    "5": "Portfolio construction",
+    "6": "Holdings and look-through",
+    "7": "Contributions",
+    "8": "Returns and destination",
+    "9": "Risk",
+    "10": "Behaviour and governance",
+    "11": "Estate and death path",
+    "12": "Appendix"
+  },
+  "integrity_check": {
+    "algorithm": "SHA-256",
+    "canonicalization": "JSON-serialise every key in this block except 'integrity_check' and 'changelog', keys sorted alphabetically at every level, compact separators (no whitespace), UTF-8 encoding",
+    "content_hash": "7e7bee7701186d551caa07069bec074e03260322cbc30efafe1ab13c42c5f828",
+    "rule": "Recompute this hash from the JSON as actually loaded and compare against content_hash before trusting the file. A mismatch is a hard stop: refuse to display targets or route a contribution until a human reconciles the difference. The Principal regenerates this hash in the same edit as any change to a rule-bearing value -- never as an afterthought. See Section 10.5.",
+    "generated": "2026-09-01"
+  },
+  "personal": {
+    "role": "Director, APAC Regional Chief Administrative Officer, BNY, Global Payments & Trade",
+    "citizenship": "Australian",
+    "tax_residency": "Singapore",
+    "us_person_status": "Non-Resident Alien (NRA)",
+    "domicile": "Singapore",
+    "spending_currency": "SGD",
+    "portfolio_currency": "USD",
+    "horizon_end": "2045-09-01",
+    "risk_tolerance": "high"
+  },
+  "targets": {
+    "VWRA": {
+      "target": 0.66,
+      "soft_band": [
+        0.61,
+        0.71
+      ],
+      "hard": [
+        0.58,
+        0.75
+      ]
+    },
+    "SMHLN": {
+      "target": 0.08,
+      "soft_band": [
+        0.06,
+        0.1
+      ],
+      "hard": [
+        0.05,
+        0.12
+      ]
+    },
+    "VFEA": {
+      "target": 0.14,
+      "soft_band": [
+        0.11,
+        0.16
+      ],
+      "hard": [
+        0.08,
+        0.18
+      ]
+    },
+    "MMLP": {
+      "target": 0.04,
+      "soft_band": [
+        0.03,
+        0.06
+      ],
+      "hard": [
+        0.0,
+        0.08
+      ]
+    },
+    "IBIT": {
+      "target": 0.08,
+      "soft_band": [
+        0.05,
+        0.1
+      ],
+      "hard_floor": 0.03,
+      "hard_cap": "cycle-dependent, see bitcoin_cycle_caps"
+    }
+  },
+  "bitcoin_cycle_caps": {
+    "post_halving_bull": {
+      "months_post_halving": [
+        12,
+        24
+      ],
+      "hard_cap": 0.12
+    },
+    "normal": {
+      "trigger": "no active bear signal",
+      "hard_cap": 0.1,
+      "current_phase": true
+    },
+    "bear_risk_off": {
+      "trigger": "drawdown >50% from cycle high",
+      "hard_cap": 0.08
+    }
+  },
+  "combined_ceilings": {
+    "SMHLN_plus_VFEA": {
+      "target": 0.22,
+      "watch": 0.24,
+      "hard_cap": 0.28
+    }
+  },
+  "concentration_watches": {
+    "single_company_pct": {
+      "watch": 0.07,
+      "hard_review": 0.09
+    },
+    "information_technology_pct": {
+      "watch": 0.45,
+      "hard_review": 0.5
+    },
+    "semiconductors_pct": {
+      "watch": 0.25,
+      "hard_review": 0.3
+    },
+    "united_states_pct": {
+      "watch": 0.7,
+      "hard_review": 0.75
+    },
+    "source_staleness_days": {
+      "watch": 35,
+      "hard_review": 75
+    }
+  },
+  "current_lookthrough": {
+    "combined_TSMC_pct": 0.0436,
+    "combined_NVDA_pct": 0.0383,
+    "combined_AAPL_pct": 0.028,
+    "largest_single_company": "TSMC",
+    "confidence_single_company": "verified: VanEck all-holdings file cross-checked against MarketVector index composition (SMH LN leg); Vanguard disclosed per-holding weights (VWRA/VFEA legs)",
+    "us_pct": 0.498,
+    "information_technology_pct": 0.319,
+    "semiconductors_pct": 0.204,
+    "confidence_sector_country_aggregates": "calculated: full per-holding aggregation from issuer data (US, IT); semiconductors derived via explicit curated entity list",
+    "computed": "2026-09-01",
+    "holdings_as_of": {
+      "VWRA": "2026-07-31",
+      "VFEA": "2026-07-31",
+      "SMHLN": "2026-08-28",
+      "MMLP": "2026-06-30"
+    },
+    "engine": "Atlas Look-Through Engine v1.0 (atlas_lookthrough.py); output atlas_lookthrough.json",
+    "as_of": "2026-09-01"
+  },
+  "contributions": {
+    "currency": "USD",
+    "monthly": 3000,
+    "annual_lump": 20000,
+    "annual_total": 56000,
+    "routing_rule": "furthest_below_target",
+    "starting_capital": 124011,
+    "starting_capital_asof": "2026-09-01"
+  },
+  "risk_metrics": {
+    "expected_return": 0.0776,
+    "vol_calm": 0.168,
+    "vol_corr_floored_075": 0.202,
+    "sharpe_rf_004": 0.223,
+    "hhi_target_weights": 0.47,
+    "var95_normal_1y": 0.199,
+    "cvar95_normal_1y": 0.27,
+    "var99_studentt5_1y": 0.361,
+    "cvar99_studentt5_1y": 0.503,
+    "blended_ter": 0.0018,
+    "source": "IBKR real daily price history, 372 overlapping trading days ending 2026-08-28"
+  },
+  "correlation_matrix": {
+    "assets": [
+      "VWRA",
+      "SMHLN",
+      "VFEA",
+      "MMLP",
+      "IBIT"
+    ],
+    "annualized_vol": [
+      0.1629,
+      0.434,
+      0.2027,
+      0.2414,
+      0.5246
+    ],
+    "matrix": [
+      [
+        1.0,
+        0.43,
+        0.54,
+        0.18,
+        0.31
+      ],
+      [
+        0.43,
+        1.0,
+        0.71,
+        -0.05,
+        0.37
+      ],
+      [
+        0.54,
+        0.71,
+        1.0,
+        -0.07,
+        0.35
+      ],
+      [
+        0.18,
+        -0.05,
+        -0.07,
+        1.0,
+        0.02
+      ],
+      [
+        0.31,
+        0.37,
+        0.35,
+        0.02,
+        1.0
+      ]
+    ]
+  },
+  "variance_contribution": {
+    "VWRA": 0.58,
+    "SMHLN": 0.14,
+    "VFEA": 0.13,
+    "MMLP": 0.01,
+    "IBIT": 0.15
+  },
+  "return_contribution_pts": {
+    "VWRA": 4.63,
+    "SMHLN": 0.77,
+    "VFEA": 1.12,
+    "MMLP": 0.26,
+    "IBIT": 0.98
+  },
+  "stress_scenarios": {
+    "2022_style": {
+      "value": -0.278,
+      "method": "real fund/index data: VWRA/SMH/VFEA from IBKR, Alerian Midstream Energy Index +19.55% in 2022, Bitcoin documented ~-65% 2022 drawdown"
+    },
+    "covid_2020": {
+      "value": -0.368,
+      "method": "index-level proxy, Feb-Mar 2020 (no live vehicle has price history reaching that far back)"
+    },
+    "gfc_ibit_excluded": {
+      "value": -0.507,
+      "method": "index-level proxy, Oct 2007-Mar 2009; Bitcoin did not exist, excluded"
+    },
+    "gfc_ibit_proxied": {
+      "value": -0.551,
+      "method": "as above, IBIT proxied at semiconductor-equivalent beta"
+    }
+  },
+  "monte_carlo_2045": {
+    "paths": 20000,
+    "seed": 20260901,
+    "horizon_years": 19,
+    "p5": 1113000,
+    "p25": 1687000,
+    "p50": 2344000,
+    "p75": 3355000,
+    "p95": 6171000,
+    "mean": 2899590,
+    "median_max_drawdown": -0.297,
+    "p5_max_drawdown": -0.494,
+    "total_contributed": 1064000
+  },
+  "estate": {
+    "assumption_id": "A-ESTATE-1",
+    "assumption": "IBIT is non-US situs: Delaware statutory grantor trust whose sole asset is bitcoin; grantor-trust situs follows the underlying asset, and bitcoin is not stock of a domestic corporation under IRC section 2104(a)",
+    "status": "owner policy, not IRS guidance, not a 706-NA filing position",
+    "standing_us_situs_if_holds": 0.0,
+    "contingent_us_situs_stack_if_revoked": [
+      "IBIT"
+    ],
+    "revocation_routing": "same-day switch of new Bitcoin contributions to BITC",
+    "watch_ibit_value_usd": 45000,
+    "watch_at_portfolio_usd": 562000,
+    "review_ibit_value_usd": 54000,
+    "review_at_portfolio_usd": 675000,
+    "us_situs_note": "standing_zero_applies_to_mandated_book_only_pending_5_6"
+  },
+  "drawdown_response": [
+    {
+      "from_pct": 0.1,
+      "status": "normal",
+      "action": "contribution engine unchanged"
+    },
+    {
+      "from_pct": 0.2,
+      "status": "amber",
+      "action": "re-read Section 4 thesis criteria; no discretionary sales"
+    },
+    {
+      "from_pct": 0.3,
+      "status": "amber",
+      "action": "monthly checks only"
+    },
+    {
+      "from_pct": 0.4,
+      "status": "red",
+      "action": "no sale absent a Section 4 thesis-break finding"
+    }
+  ],
+  "governance": {
+    "review_cadence": [
+      "monthly",
+      "quarterly",
+      "annual"
+    ],
+    "amendment_requires": [
+      "written_evidence",
+      "version_increment",
+      "cooling_off_30_days_except_emergency"
+    ],
+    "target_weight_moratorium_days": 90,
+    "redesign_cap_per_calendar_year": 1,
+    "close_by_facts_deadline": "2031-09-01",
+    "external_reserve_floor_sgd": 25000,
+    "external_reserve_rule": "max(SGD 25000, 3 months documented household opex), held outside Atlas",
+    "discretionary_sale_cooling_off_hours": 72,
+    "mmlp_kill_switch": {
+      "aum_floor_usd": 50000000,
+      "consecutive_month_ends": 2,
+      "spread_ceiling_pct": 0.008,
+      "review_days": 14
+    },
+    "amendment_effectiveness": {
+      "correction_of_fact": "effective_on_logging",
+      "rule_value_change": "effective_after_30d_cooling_off",
+      "restrictive_interim_safeguard": "effective_on_logging_permanent_rule_needs_full_process"
+    }
+  },
+  "changelog": [
+    {
+      "version": "1.0",
+      "date": "2026-09-01",
+      "type": "ratification",
+      "summary": "Standalone constitution. Five-vehicle book: VWRA 66 / SMH LN 8 / VFEA 14 / MMLP 4 / IBIT 8. All figures independently verified against real market data as of 1 Sep 2026."
+    },
+    {
+      "version": "1.1",
+      "date": "2026-09-01",
+      "type": "amendment",
+      "summary": "Section 6 recalculated from full issuer/index-provider holdings via the Atlas Look-Through Engine. Corrections: v1.0 SMH LN internals used the NASDAQ-listed SMH's weights, not the UCITS fund's 10%-capped ESG index (NVDA 4.72%->3.83% of Atlas; TSMC 4.36% now the largest single name); v1.0's named MMLP lines did not match the AEDW index (largest lines are MPLX/ENB ~9.9% of fund each, no ETN constituent). Aggregates recomputed: US 49.8%, Information Technology 31.9%, Semiconductors 20.4% (was estimated ~17%). No targets, bands, caps, or thresholds changed."
+    },
+    {
+      "version": "1.2",
+      "date": "2026-09-01",
+      "type": "disclosure_amendment",
+      "summary": "Section 5.6 added: on-ratification vehicle divergence disclosed from IBKR reconciliation (US-listed SMH not SMH LN; VWO not VFEA; MMLP unfunded; second bitcoin trust alongside IBIT violating 5.4). Interim safeguards: 7.1 routing restricted to VWRA/IBIT; no divergent position sold; verdicts via vehicle mapping marked provisional. Decision deadline 1 Dec 2026 (migrate vs amend; amend path reopens Section 11). 11.1 US-situs claim scoped to mandated book. Determination sources added to 5.3/5.5. Effective-date convention added to 10.4. No target weight changed; no rule relaxed."
+    }
+  ],
+  "implementation_state": {
+    "as_of": "2026-09-01",
+    "source": "IBKR confirmed positions via Atlas Look-Through Engine v1.1",
+    "nlv_usd": 124964.37,
+    "divergences": [
+      {
+        "sleeve": "SMHLN",
+        "mandated": "SMH LN (UCITS, IE00BMC38736)",
+        "held": "SMH (NASDAQ-listed)",
+        "value_usd": 10578.82,
+        "status": "divergent"
+      },
+      {
+        "sleeve": "VFEA",
+        "mandated": "VFEA (IE00BK5BR733)",
+        "held": "VWO (US-listed, FTSE EM All Cap)",
+        "value_usd": 14829.85,
+        "status": "divergent"
+      },
+      {
+        "sleeve": "MMLP",
+        "mandated": "MMLP (IE00BKPTXQ89)",
+        "held": null,
+        "value_usd": 0,
+        "status": "unfunded"
+      },
+      {
+        "sleeve": "IBIT",
+        "mandated": "IBIT only per 5.4",
+        "held": "IBIT + second bitcoin trust",
+        "value_usd": 8327.24,
+        "status": "divergent_5_4"
+      },
+      {
+        "sleeve": "VWRA",
+        "mandated": "VWRA (IE00BK5BQT80)",
+        "held": "VWRA",
+        "value_usd": 88766.08,
+        "status": "compliant"
+      }
+    ],
+    "interim_rules": {
+      "contribution_eligible_sleeves": [
+        "VWRA",
+        "IBIT"
+      ],
+      "bitcoin_contributions_buy": "IBIT only",
+      "divergent_positions_sold": false,
+      "verdicts_via_vehicle_mapping": "provisional"
+    },
+    "resolution": {
+      "decision_deadline": "2026-12-01",
+      "paths": [
+        "migrate_to_5_1_book",
+        "amend_5_1_with_evidence_and_reopen_11"
+      ],
+      "second_btc_vehicle": "divest_per_5_4_or_written_situs_analysis",
+      "overdue_consequence": "red_defect_contributions_pause_from_2026-12-02"
+    }
+  }
+}

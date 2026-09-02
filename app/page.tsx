@@ -3,6 +3,8 @@ import { ATLAS_CORE } from "@/lib/constitutions"
 import { Shell } from "@/components/shell"
 import { Activity, AlertTriangle, FileBarChart2 } from "lucide-react"
 import { db } from "@/lib/db"
+import { ATLAS_SPEC } from "@/lib/portfolio-spec"
+import { judgeAtlasSleeves, sleeveMandateTicker } from "@/lib/atlas-sleeves"
 import { ensureRuntimeSchema } from "@/lib/db-schema-guard"
 import { formatCurrency } from "@/lib/utils"
 import { getSession } from "@/lib/session"
@@ -10,7 +12,7 @@ import { AllocationDonut } from "@/components/charts/allocation-donut"
 import { PortfolioHistoryChart } from "@/components/charts/portfolio-history-chart"
 import { GovernanceSeal, type SealDimension } from "@/components/cockpit/governance-seal"
 import { computePortfolioHealth } from "@/lib/health"
-import { HARD_THRESHOLDS, TICKER_TARGETS, POSITION_PROFILE } from "@/lib/constants"
+import { HARD_THRESHOLDS, TICKER_TARGETS } from "@/lib/constants"
 import { computeMarketAwareDca, applyEconomicSleeves, BITCOIN_SLEEVE_TARGET_PCT, type PositionInput } from "@/lib/next-best-move"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
 import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
@@ -36,7 +38,7 @@ import { GettingStartedGuide } from "@/components/getting-started-guide"
 import { redirect } from "next/navigation"
 import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { BitcoinCycleBadge } from "@/components/bitcoin-cycle-badge"
-import { getBitcoinCyclePhase, getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
+import { getBitcoinCyclePhase, getBitcoinSleeveHardCap } from "@/lib/bitcoin-cycle"
 import { sgtToday, sgtDateOnly, dealingWindowStatus } from "@/lib/sgt-date"
 import { money, convert } from "@/lib/money"
 import { StatusChip } from "@/components/ui/status-chip"
@@ -112,35 +114,35 @@ async function getDashboardData(userId: string) {
     actualPct: totalValue > 0 ? ((h.snapshots[0]?.value ?? 0) / totalValue) * 100 : 0,
     targetPct: h.targetPct,
   }))
-  const effTargetMap = new Map(applyEconomicSleeves(preSleeve).map((p) => [p.ticker, p.targetPct]))
+  // Atlas scope is unconditional here: Dashboard hands an SBR book to SbrDashboard and
+  // returns before getDashboardData is ever called.
+  const effTargetMap = new Map(applyEconomicSleeves(preSleeve, "atlas-core").map((p) => [p.ticker, p.targetPct]))
   const sleeveActualMap = new Map<string, number>()
   for (const p of preSleeve) {
-    const key = economicSleeveTicker(p.ticker)
+    const key = economicSleeveTicker(p.ticker, "atlas-core")
     sleeveActualMap.set(key, (sleeveActualMap.get(key) ?? 0) + p.actualPct)
   }
+  // Judged from ATLAS_SPEC, so an unheld sleeve is still measured against its floor and a
+  // sleeve whose key is not any row's ticker still gets its hard band applied.
+  const sleeveVerdicts = judgeAtlasSleeves(preSleeve)
 
   const positions = holdings.map((h) => {
     const value = h.snapshots[0]?.value ?? 0
     const actualPct = totalValue > 0 ? (value / totalValue) * 100 : 0
-    const sleeveKey = economicSleeveTicker(h.ticker)
+    const sleeveKey = economicSleeveTicker(h.ticker, "atlas-core")
     const effTarget = effTargetMap.get(h.ticker) ?? h.targetPct
     const driftPct = actualPct - effTarget
     const absDrift = Math.abs(driftPct)
-    const judged = sleeveActualMap.get(sleeveKey) ?? actualPct
-    // Article II Bitcoin sleeve halving-cycle overlay — the stored hardCapPct is only the
-    // "normal"-phase baseline (lib/portfolio-spec.ts); live-resolve it for BTC/IBIT/GBTC so
-    // this row's status can never disagree with the compliance page (lib/governance-status.ts).
-    const liveHardCapPct = isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap() : h.hardCapPct
-    // Inclusive (>=/<=) — a holding sitting exactly at its hard cap/floor is already AT the
-    // limit, matching evaluateGovernance/evaluateFundLimits (lib/governance-engine.ts). An
-    // exclusive comparison here would let this row show "healthy" while the governance
-    // check on the same dashboard correctly calls it a breach.
-    const overCap = liveHardCapPct !== null && judged >= liveHardCapPct
-    const ht = h.ticker === sleeveKey ? HARD_THRESHOLDS[h.ticker] : undefined
-    const isHardDrift = totalValue > 0 && (overCap ||
-      (ht?.low !== undefined && judged <= ht.low) ||
-      (ht !== undefined && judged >= ht.high))
-    const isSoftDrift = totalValue > 0 && !isHardDrift && absDrift > h.toleranceBand
+    // The sleeve's verdict, computed from ATLAS_SPEC rather than from whichever row happens
+    // to be named after the sleeve. The `h.ticker === sleeveKey` test this replaces could only
+    // ever find a hard band through a row carrying the sleeve's own name — which the
+    // semiconductor sleeve does not have, since it is SMHLN and its instrument is SMH.
+    // Bitcoin's halving-cycle cap is resolved inside the verdict, so this row can never
+    // disagree with the compliance page.
+    const verdict = sleeveVerdicts.get(sleeveKey)
+    const liveHardCapPct = verdict ? verdict.hardCapPct : h.hardCapPct
+    const isHardDrift = totalValue > 0 && (verdict?.isHard ?? false)
+    const isSoftDrift = totalValue > 0 && !isHardDrift && (verdict ? verdict.isSoft : absDrift > h.toleranceBand)
     const status: ActionStatus = isHardDrift ? "hard" : isSoftDrift ? "soft" : "healthy"
     const latestPrice = h.snapshots[0]?.price ?? 0
     const prevPrice = h.snapshots[1]?.price ?? 0
@@ -164,7 +166,7 @@ async function getDashboardData(userId: string) {
       // HARD_THRESHOLDS has no "IBIT" key (it's keyed by ATLAS_SPEC.funds tickers), so this
       // always fell through to the literal 8 fallback regardless of cycle phase — the exact
       // disguised-static-cap bug Article II's halving-cycle overlay is meant to prevent.
-      const sleeveCap = getBitcoinSleeveHardCap()
+      const sleeveCap = getBitcoinSleeveHardCap("atlas-core")
       btcPos.targetPct = btcPos.actualPct; btcPos.driftPct = 0; btcPos.status = "healthy"
       const ibitTarget = Math.max(0, BITCOIN_SLEEVE_TARGET_PCT - btcPos.actualPct)
       const ibitBand = ibitPos.toleranceBand ?? 1
@@ -264,14 +266,14 @@ async function getDashboardData(userId: string) {
       SMH:  { name: "SMH sleeve · SMH + SEMI",      target: TICKER_TARGETS["SMH"] ?? 13.1 },
     }
     for (const [key, meta] of Object.entries(SLEEVE_SLICES)) {
-      const members = donutData.filter((d) => economicSleeveTicker(d.ticker) === key)
+      const members = donutData.filter((d) => economicSleeveTicker(d.ticker, "atlas-core") === key)
       if (members.length < 2) continue
       const merged = {
         ticker: key, name: meta.name,
         actualPct: members.reduce((sum, row) => sum + row.actualPct, 0), targetPct: meta.target,
         color: members[0].color, value: members.reduce((sum, row) => sum + row.value, 0),
       }
-      const rest = donutData.filter((d) => economicSleeveTicker(d.ticker) !== key)
+      const rest = donutData.filter((d) => economicSleeveTicker(d.ticker, "atlas-core") !== key)
       rest.push(merged)
       rest.sort((a, b) => b.actualPct - a.actualPct)
       donutData.length = 0
@@ -353,7 +355,7 @@ async function getDashboardData(userId: string) {
       const costBasis = reconciled ? bitcoinRows.reduce((sum,r)=>sum+r.value-(r.unrealisedSgd ?? 0),0) : 0
       const unrealisedPct = unrealisedSgd !== null && costBasis > 0 ? (unrealisedSgd / costBasis) * 100 : null
       const sleevePct = bitcoinRows.reduce((sum,r)=>sum+r.actualPct,0)
-      const cap = getBitcoinSleeveHardCap()
+      const cap = getBitcoinSleeveHardCap("atlas-core")
       // Inclusive (>=) — matches evaluateGovernance/evaluateFundLimits (lib/governance-engine.ts).
       const status: ActionStatus = sleevePct >= cap ? "hard" : Math.abs(sleevePct - BITCOIN_SLEEVE_TARGET_PCT) > 1 ? "soft" : "healthy"
       const sleeve = {
@@ -389,30 +391,40 @@ async function getDashboardData(userId: string) {
     }
   })
 
-  // Show BTC + IBIT as ONE Bitcoin-sleeve row (they are a single 7% position: BTC in
-  // run-off, IBIT the accumulation vehicle). Judged on the COMBINED weight vs the 7% target
-  // and the cycle-aware cap — not two rows where BTC reads "OK" and IBIT reads "SOFT ↓".
+  // Collapse every governed sleeve held across more than one row into ONE band.
+  //
+  // Two rows where one reads "OK" and the other "SOFT" is not a picture of anything the
+  // constitution says: it judges the sleeve. This used to be a bespoke block for bitcoin
+  // alone — a fourth copy of the sleeve rule, re-deriving the band and the cycle cap by hand.
+  // v1.2 gives the semiconductor and emerging-market sleeves the same shape (a stand-in plus
+  // an unfunded mandate line), so the consolidation is now general and reads its numbers from
+  // the one verdict.
   {
-    const btc = complianceBands.find((b) => b.ticker === "BTC")
-    const ibit = complianceBands.find((b) => b.ticker === "IBIT")
-    if (btc && ibit) {
-      const sleevePct = btc.actualPct + ibit.actualPct
-      const band = POSITION_PROFILE.BTC?.band ?? 1.5  // v11 soft band ~4.1–7.1% (target 5.6 ± 1.5), spec-derived
-      // Same disguised-static-cap bug as the consolidation block above — "IBIT" is not a
-      // HARD_THRESHOLDS key, so this always silently fell back to the literal 8.
-      const cap = getBitcoinSleeveHardCap()
-      const sleeve: ComplianceBandPosition = {
-        ticker: "BTC", name: "Bitcoin sleeve · BTC + IBIT", color: btc.color,
-        value: btc.value + ibit.value,
-        actualPct: sleevePct, targetPct: BITCOIN_SLEEVE_TARGET_PCT,
-        softLow: Math.max(0, BITCOIN_SLEEVE_TARGET_PCT - band),
-        softHigh: BITCOIN_SLEEVE_TARGET_PCT + band,
-        hardLow: undefined,
-        hardHigh: cap,
-        status: sleevePct >= cap ? "hard" : Math.abs(sleevePct - BITCOIN_SLEEVE_TARGET_PCT) > band ? "soft" : "healthy",
-      }
-      const rest = complianceBands.filter((b) => b.ticker !== "BTC" && b.ticker !== "IBIT")
-      rest.push(sleeve)
+    const consolidated: ComplianceBandPosition[] = []
+    const consumed = new Set<string>()
+    for (const [sleeve, v] of sleeveVerdicts) {
+      const members = complianceBands.filter((b) => economicSleeveTicker(b.ticker, "atlas-core") === sleeve)
+      if (members.length < 2) continue
+      members.forEach((m) => consumed.add(m.ticker))
+      const head = members.find((m) => m.ticker === sleeveMandateTicker(sleeve)) ?? members[0]
+      consolidated.push({
+        ticker: sleeve,
+        name: `${sleeve} sleeve · ${members.map((m) => m.ticker).join(" + ")}`,
+        color: head.color,
+        value: members.reduce((s2, m) => s2 + m.value, 0),
+        actualPct: v.actualPct,
+        targetPct: v.targetPct,
+        softLow: v.soft.low,
+        softHigh: v.soft.high,
+        hardLow: v.hardFloorPct ?? undefined,
+        // A sleeve with no ceiling is drawn against its soft top rather than an invented one.
+        hardHigh: v.hardCapPct ?? v.soft.high,
+        status: v.isHard ? "hard" : v.isSoft ? "soft" : "healthy",
+      })
+    }
+    if (consolidated.length) {
+      const rest = complianceBands.filter((b) => !consumed.has(b.ticker))
+      rest.push(...consolidated)
       const ord: Record<ActionStatus, number> = { hard: 0, soft: 1, healthy: 2 }
       rest.sort((a, b) => ord[a.status] - ord[b.status])
       complianceBands.length = 0

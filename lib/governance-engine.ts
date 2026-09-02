@@ -1,6 +1,6 @@
 import type { Constitution, ConstitutionFund } from "@/lib/constitutions"
-import { economicSleeveTicker } from "@/lib/instrument-identity"
-import { getBitcoinSleeveHardCap } from "@/lib/bitcoin-cycle"
+import { economicSleeveTicker, type SleeveScope } from "@/lib/instrument-identity"
+import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 
 export type Align = "ok" | "watch" | "breach"
 export interface GovCheck { id: string; label: string; status: Align; detail: string }
@@ -12,9 +12,9 @@ interface Pos { ticker: string; actualPct: number }
 // judged — this is the exact normalization gap that let SBR's checks miss an aliased
 // holding entirely (see lib/sbr-look-through.ts). Shared here so Atlas and SBR can never
 // diverge on it again.
-function sleeveTicker(ticker: string): string {
+function sleeveTicker(ticker: string, scope: SleeveScope): string {
   const raw = ticker.trim().toUpperCase()
-  return economicSleeveTicker(raw === "SMH.L" ? "SMH" : raw)
+  return economicSleeveTicker(raw === "SMH.L" ? "SMH" : raw, scope)
 }
 
 // Article II Bitcoin sleeve halving-cycle overlay — BTC's hard cap flexes with the cycle
@@ -23,15 +23,18 @@ function sleeveTicker(ticker: string): string {
 // value (8) as their static baseline; every consumer of the fund list for a governance or
 // routing decision must resolve the live cap through this function first, so a phase change
 // can never need a matching edit in a second file.
-export function withDynamicBitcoinCap(funds: ConstitutionFund[]): ConstitutionFund[] {
-  const liveCap = getBitcoinSleeveHardCap()
-  return funds.map((f) => (f.ticker === "BTC" ? { ...f, hardCap: liveCap } : f))
+export function withDynamicBitcoinCap(funds: ConstitutionFund[], scope: SleeveScope): ConstitutionFund[] {
+  const liveCap = getBitcoinSleeveHardCap(scope)
+  // Matched by MEMBERSHIP, not by the literal "BTC". Atlas v1.2 keys its bitcoin sleeve on
+  // IBIT and SBR v10.6 on BTC, so a hardcoded ticker silently stopped applying the overlay to
+  // whichever book was not the one it named — leaving the static baseline cap in force.
+  return funds.map((f) => (isBitcoinSleeveTicker(f.ticker) ? { ...f, hardCap: liveCap } : f))
 }
 
-export function sleeveActuals(positions: Pos[]): Map<string, number> {
+export function sleeveActuals(positions: Pos[], scope: SleeveScope): Map<string, number> {
   const m = new Map<string, number>()
   for (const p of positions) {
-    const k = sleeveTicker(p.ticker)
+    const k = sleeveTicker(p.ticker, scope)
     m.set(k, (m.get(k) ?? 0) + p.actualPct)
   }
   return m
@@ -54,8 +57,8 @@ export function sleeveActuals(positions: Pos[]): Map<string, number> {
  * The previous position-keyed loops silently skipped any fund absent from the positions
  * array, which could hide a genuine floor breach (e.g. a floor-mandated sleeve sold to zero).
  */
-export function evaluateFundLimits(funds: ConstitutionFund[], positions: Pos[]): GovCheck {
-  const actual = sleeveActuals(positions)
+export function evaluateFundLimits(funds: ConstitutionFund[], positions: Pos[], scope: SleeveScope): GovCheck {
+  const actual = sleeveActuals(positions, scope)
   let hard = 0, soft = 0
   const hardTickers: string[] = [], softTickers: string[] = []
   for (const f of funds) {
@@ -83,8 +86,8 @@ export function evaluateFundLimits(funds: ConstitutionFund[], positions: Pos[]):
 
 /** Combined-sleeve ceiling (e.g. EQAC + SMH) — shared by every constitution that defines
  *  one via Constitution.combined, which is already the same shape for Atlas and SBR. */
-export function evaluateCombinedSleeve(combined: NonNullable<Constitution["combined"]>, positions: Pos[]): GovCheck {
-  const actual = sleeveActuals(positions)
+export function evaluateCombinedSleeve(combined: NonNullable<Constitution["combined"]>, positions: Pos[], scope: SleeveScope): GovCheck {
+  const actual = sleeveActuals(positions, scope)
   const total = combined.tickers.reduce((s, t) => s + (actual.get(t) ?? 0), 0)
   return {
     id: "combined",
