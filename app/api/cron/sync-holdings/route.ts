@@ -25,10 +25,20 @@ export async function GET(req: Request) {
   for (const owner of portfolioOwners) {
     await recordSyncAttempt(owner.id, "cron", ok ? "success" : "failure", ok ? undefined : (result.reason ?? activity.reason))
   }
+  // Either sync can change what a page renders, so either is reason to revalidate.
   if ((result.ok && result.snapshots > 0) || (activity.ok && (activity.trades > 0 || activity.dividends > 0))) {
     for (const p of ["/", "/portfolio", "/contributions", "/next", "/compliance", "/reports", "/forecast", "/risk", "/mission-control"]) revalidatePath(p)
+  }
 
-    // Record sync for rate limiting — every user the sync actually covers.
+  // The rate-limit window is a POSITIONS window, and only a positions sync may open it.
+  //
+  // This used to sit inside the revalidate branch above, sharing its `||`. So an activity
+  // import that found trades recorded six hours of "recently synced" even when the positions
+  // fetch had just failed — and the two are fetched in the same request, so that is not a rare
+  // interleaving. It is guaranteed on any day the owner trades: activity finds the fills,
+  // positions is the thing that actually needed to run, and the fills lock it out until the
+  // evening. The day the book changes is exactly the day the ledger goes stale.
+  if (result.ok && result.snapshots > 0) {
     for (const owner of portfolioOwners) {
       await recordIbkrSync(owner.id)
     }
