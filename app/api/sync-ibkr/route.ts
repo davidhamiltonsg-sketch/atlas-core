@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { revalidatePath } from "next/cache"
 import { getSession } from "@/lib/session"
-import { fetchFlexPositions, isForexRow } from "@/lib/ibkr-flex"
+import { fetchFlexPositions } from "@/lib/ibkr-flex"
 import { ibkrCredentialsFor } from "@/lib/ibkr-config"
 import { db } from "@/lib/db"
 import { activePortfolioContext } from "@/lib/active-portfolio"
@@ -9,7 +9,7 @@ import { instrumentIdentity } from "@/lib/instrument-identity"
 import { assertCanMutateOwner } from "@/lib/mutation-auth"
 import { canSyncWithIbkr, recordIbkrSync, getTimeUntilNextIbkrSync, formatTimeRemaining } from "@/lib/ibkr-rate-limiter"
 import { recordSyncAttempt } from "@/lib/sync-status"
-import { upsertSnapshotToday } from "@/lib/holdings-sync"
+import { applyFlexPositionsForUser, positionsClosedByReport } from "@/lib/holdings-sync"
 import { getCachedUsdSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
 
 // Allow up to 30s for the FLEX polling loop
@@ -95,8 +95,15 @@ export async function POST() {
     }
   })
 
+  // What the report does NOT contain is as much a fact as what it does: a Flex positions
+  // report is the complete set of open positions, so a funded row no line claims has been
+  // sold. Surface those here so the owner sees the closures BEFORE confirming — the commit
+  // reaches this same verdict through the same function, so preview and write cannot drift.
+  const closing = positionsClosedByReport(holdings, result.positions)
+
   return NextResponse.json({
     positions,
+    closing,
     accountId:  result.accountId,
     reportDate: result.reportDate,
   })
@@ -142,55 +149,23 @@ export async function PUT(req: Request) {
   const authoritative=fresh.positions.filter(p=>selected.has(p.symbol.trim().toUpperCase()))
   if(!authoritative.length)return NextResponse.json({error:"Selected positions were not present in the refreshed IBKR report"},{status:409})
 
-  // positionValue/costBasis/unrealizedPnl arrive in the position's OWN trading currency, not
-  // pre-converted to SGD despite the field names — see convertToSgd's doc comment.
-  const usdSgdRate = await getCachedUsdSgdRate()
-
-  let updated = 0
-  let created = 0
-  for (const pos of authoritative) {
-    // Never persist a forex / cash balance as a holding (see isForexRow).
-    if (pos.symbol && isForexRow(pos.symbol)) continue
-    // Resolve the holding: by id, else by symbol, else CREATE it (new ticker like IBIT).
-    let holdingId: string | null = null
-    const requestedHoldingId=selected.get(pos.symbol.trim().toUpperCase())
-    if (requestedHoldingId) {
-      const h = await db.holding.findFirst({ where: { id: requestedHoldingId, userId: active.owner.id } })
-      if (h) holdingId = h.id
-    }
-    if (!holdingId) {
-      const identity=instrumentIdentity({symbol:pos.symbol,isin:pos.isin,cusip:pos.cusip,exchange:pos.exchange,conid:pos.conid})
-      const sym = identity.ticker
-      // No unique constraint on (userId, ticker) — find-first immediately before create
-      // keeps a concurrent import/sync from minting a duplicate Holding row.
-      const existing = await db.holding.findFirst({ where: { userId: active.owner.id, ticker: sym } })
-      if (existing) {
-        holdingId = existing.id
-      } else {
-        const h = await db.holding.create({
-          data: { userId: active.owner.id, ticker: sym, displayTicker:identity.displayTicker,instrumentKey:identity.instrumentKey,isin:identity.isin,cusip:identity.cusip,exchange:identity.exchange,ibkrConid:identity.ibkrConid,name: sym, targetPct: 0, hardCapPct: null, toleranceBand: 2.5, color: "#64748b" },
-        })
-        holdingId = h.id
-        created++
-      }
-    }
-
-    if (!isConvertibleToSgd(pos.currency)) {
-      console.warn(`[sync-ibkr] ${pos.symbol} reported in unhandled currency "${pos.currency}" — value/cost basis stored unconverted`)
-    }
-    // upsertSnapshotToday (not a raw create): keeps the one-snapshot-per-holding-per-day
-    // invariant the value-history chart depends on, and carries cost-basis provenance
-    // forward correctly when this specific position happens to omit it.
-    await upsertSnapshotToday(holdingId, {
-      units: pos.units,
-      price: pos.markPrice,
-      value: convertToSgd(pos.positionValue, pos.currency, usdSgdRate),
-      costBasis: pos.costBasis != null ? convertToSgd(pos.costBasis, pos.currency, usdSgdRate) : null,
-      unrealizedPnl: pos.unrealizedPnl != null ? convertToSgd(pos.unrealizedPnl, pos.currency, usdSgdRate) : null,
-      ...(pos.costBasis != null ? { costBasisSource: "ibkr", costBasisAsOf: new Date() } : {}),
-    })
-    updated++
-  }
+  // The write is the SAME function the scheduled sync uses — including its auto-close pass,
+  // which is the whole point of delegating. The bespoke loop this replaces only ever touched
+  // positions the report CONTAINED, so a holding that had left the account kept its last
+  // snapshot as the latest one forever: SMH.US sat at 19 units for weeks after the §5.6
+  // migration, and no amount of refreshing could clear it, because "I sold this" was not a
+  // thing any sync could say. Absence is the sale.
+  //
+  // It reconciles the WHOLE account rather than the previewed subset, deliberately — a sale
+  // cannot be inferred from a subset. Nothing is lost: the modal has no per-position deselect
+  // and always posts every previewed row, and `authoritative` above still proves the report
+  // the owner reviewed is the report being written.
+  //
+  // Delegating also picks up three things this route never did: one broker line claims exactly
+  // one holding row (the SMH / SMH.US double-match), ticker self-heal onto the identity-resolved
+  // value with its occupied-key guard, and instrumentStatus maintenance. Forex rows are already
+  // dropped at parse time (lib/ibkr-flex.ts), so no filter is needed here.
+  const { snapshots: updated, created, closed } = await applyFlexPositionsForUser(active.owner.id, fresh.positions)
 
   for (const p of ["/", "/portfolio", "/compliance", "/contributions", "/next", "/reports", "/forecast", "/risk", "/mission-control"]) {
     revalidatePath(p)
@@ -200,5 +175,6 @@ export async function PUT(req: Request) {
   await recordIbkrSync(active.owner.id)
   await recordSyncAttempt(active.owner.id, "positions", "success")
 
-  return NextResponse.json({ updated, created })
+  return NextResponse.json({ updated, created, closed })
 }
+

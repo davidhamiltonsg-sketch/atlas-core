@@ -85,7 +85,11 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
   function handleSave() {
     const u = parseFloat(units)
     const p = parseFloat(price)
-    if (!u || !p || u <= 0 || p <= 0) return
+    // Zero units is how you say "I sold this" — rejecting it here (u <= 0) meant a sold
+    // position could only be recorded through the owner-only data-correction panel. A blank
+    // box is still rejected: NaN fails the finite check, so clearing the field can't zero a
+    // real position by accident. Price stays required — a row needs one to be valued.
+    if (!Number.isFinite(u) || u < 0 || !p || p <= 0) return
     startTransition(async () => {
       await updateHoldingsManually([{ holdingId: h.id, units: u, price: p }])
       setSaved(true)

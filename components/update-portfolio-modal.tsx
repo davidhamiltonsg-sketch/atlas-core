@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef, useTransition } from "react"
 import { createPortal } from "react-dom"
-import { X, Upload, Pencil, Check, AlertCircle, Loader2, Camera, RefreshCw, ArrowUpCircle, TrendingUp, Info, ShieldAlert } from "lucide-react"
+import { X, Upload, Pencil, Check, AlertCircle, Loader2, Camera, RefreshCw, ArrowUpCircle, MinusCircle, TrendingUp, Info, ShieldAlert } from "lucide-react"
 import { updateHoldingsManually, extractFromScreenshot, applyExtractedHoldings, type NeedsConfirmationRow } from "@/app/portfolio/actions"
 import { isInScope } from "@/lib/approved-alternatives"
 import { formatFlexDate } from "@/lib/ibkr-flex"
@@ -32,6 +32,13 @@ interface IBKRPosition {
   matched: boolean
   prevUnits: number | null
   prevPrice: number | null
+}
+
+/** A holding the account no longer carries — funded here, absent from the broker's report. */
+interface IBKRClosing {
+  id: string
+  ticker: string
+  units: number
 }
 
 interface IBKRExecution {
@@ -118,6 +125,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
   // IBKR state — positions (required half of the closing refresh)
   const [ibkrState, setIbkrState] = useState<"idle" | "fetching" | "preview" | "error">("idle")
   const [ibkrPositions, setIbkrPositions] = useState<IBKRPosition[]>([])
+  const [ibkrClosing, setIbkrClosing] = useState<IBKRClosing[]>([])
   const [ibkrError, setIbkrError] = useState<string | null>(null)
   const [ibkrMeta, setIbkrMeta] = useState<{ accountId: string; reportDate: string } | null>(null)
 
@@ -131,7 +139,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
   const [selectedTrades, setSelectedTrades] = useState<Set<string>>(new Set())
   const [selectedDivs, setSelectedDivs] = useState<Set<string>>(new Set())
   const [behaviourAcknowledged, setBehaviourAcknowledged] = useState(false)
-  const [saveSummary, setSaveSummary] = useState<{ positions: number; trades: number; dividends: number; ledger: number } | null>(null)
+  const [saveSummary, setSaveSummary] = useState<{ positions: number; closed: number; trades: number; dividends: number; ledger: number } | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const [isPending, startTransition] = useTransition()
@@ -183,10 +191,22 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
   }
 
   function handleSaveManual() {
+    // ZERO UNITS IS A REAL ANSWER — it is how you say "I sold this". The filter this replaces
+    // required units > 0, so a sold position was unexpressible here (and in the row editor, and
+    // in the screenshot import); the only path in the app that accepted a zero was the
+    // owner-only data-correction panel, which is a tool for fixing mistakes, not for recording
+    // an ordinary sale.
+    //
+    // But `parseFloat("") || 0` turns a CLEARED field into 0 too, and a blank must never zero a
+    // position — which is the reason the old filter was written that way. So the test moves off
+    // the parsed number and onto the raw string: an empty box is skipped, a typed 0 is honoured.
+    // Price is still required, because a row needs a price to be valued at all.
     const updates = holdings.map((h) => {
       const v = manualValues[h.id]
-      return { holdingId: h.id, units: parseFloat(v.units) || 0, price: parseFloat(v.price) || 0 }
-    }).filter((u) => u.units > 0 && u.price > 0)
+      return { holdingId: h.id, unitsRaw: v.units, units: parseFloat(v.units), price: parseFloat(v.price) || 0 }
+    })
+      .filter((u) => u.unitsRaw.trim() !== "" && Number.isFinite(u.units) && u.units >= 0 && u.price > 0)
+      .map(({ holdingId, units, price }) => ({ holdingId, units, price }))
 
     startTransition(async () => {
       await updateHoldingsManually(updates)
@@ -326,6 +346,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
       return
     }
     setIbkrPositions(posResult.data.positions)
+    setIbkrClosing(posResult.data.closing ?? [])
     setIbkrMeta({ accountId: posResult.data.accountId, reportDate: posResult.data.reportDate })
     setIbkrState("preview")
 
@@ -397,7 +418,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
         }
       }
 
-      setSaveSummary({ positions: posData.updated ?? ibkrPositions.length, ...actSummary })
+      setSaveSummary({ positions: posData.updated ?? ibkrPositions.length, closed: posData.closed ?? 0, ...actSummary })
       setSaved(true)
       setTimeout(() => { setSaved(false); onClose() }, 2400)
     })
@@ -567,6 +588,35 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                     </p>
                   )}
 
+                  {/* Sold at the broker. The report lists OPEN positions, so a funded row it
+                      doesn't mention has been closed — showing it here is what makes a sale
+                      visible before it is written, rather than a row that quietly never
+                      updates again. */}
+                  {ibkrClosing.length > 0 && (
+                    <div className="mt-4">
+                      <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-2">
+                        No longer held ({ibkrClosing.length})
+                      </h3>
+                      <div className="space-y-2">
+                        {ibkrClosing.map((row) => (
+                          <div key={row.id} className="flex items-center justify-between rounded-lg border border-amber-200 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-500/[0.06] px-3 py-2.5">
+                            <div className="flex items-center gap-2">
+                              <MinusCircle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                              <span className="text-xs font-bold">{row.ticker}</span>
+                              <span className="text-[11px] text-amber-700 dark:text-amber-400">not in this report — will be closed</span>
+                            </div>
+                            <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
+                              {row.units.toLocaleString("en-SG")} u → 0
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-1.5">
+                        IBKR reports open positions only, so a holding it omits has been sold. The row and its history stay in the ledger at zero.
+                      </p>
+                    </div>
+                  )}
+
                   {/* Activity — optional half of the closing refresh */}
                   {activityState === "unavailable" && (
                     <div className="mt-4 rounded-lg border border-amber-300/40 bg-amber-400/5 px-3 py-2.5 flex items-start gap-2">
@@ -721,6 +771,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                   {saveSummary && (
                     <div className="mt-3 rounded-lg border border-green-300/40 bg-green-400/5 px-3 py-2.5 text-[11px] text-green-700 dark:text-green-400">
                       Saved {saveSummary.positions} position{saveSummary.positions !== 1 ? "s" : ""}
+                      {saveSummary.closed > 0 && ` · closed ${saveSummary.closed} no longer held`}
                       {(saveSummary.trades > 0 || saveSummary.dividends > 0 || saveSummary.ledger > 0) &&
                         ` · ${saveSummary.trades} trade${saveSummary.trades !== 1 ? "s" : ""}, ${saveSummary.dividends} dividend${saveSummary.dividends !== 1 ? "s" : ""}, ${saveSummary.ledger} cash entr${saveSummary.ledger === 1 ? "y" : "ies"}`}
                     </div>

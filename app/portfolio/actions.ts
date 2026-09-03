@@ -46,15 +46,14 @@ export async function updateHoldingsManually(
     if (!holding) continue
 
     const fxMultiplier = u.currency === "SGD" ? 1 : usdSgdRate
-    await db.snapshot.create({
-      data: {
-        holdingId: u.holdingId,
-        units: u.units,
-        price: u.price,
-        value: u.units * u.price * fxMultiplier,
-        currency: "SGD",
-        date: new Date(),
-      },
+    // upsertSnapshotToday, not a raw create: this was the only writer in the app that used
+    // db.snapshot.create directly, so two manual edits on the same day left two snapshots for
+    // the same holding — breaking the one-row-per-holding-per-day invariant the value-history
+    // chart and every "latest snapshot" read depend on.
+    await upsertSnapshotToday(u.holdingId, {
+      units: u.units,
+      price: u.price,
+      value: u.units * u.price * fxMultiplier,
     })
   }
 
