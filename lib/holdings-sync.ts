@@ -3,7 +3,7 @@ import { CORE_TICKERS } from "@/lib/approved-alternatives"
 import { fetchFlexPositions, fetchFlexActivity, isForexRow, type FlexPosition } from "@/lib/ibkr-flex"
 import { constitutionIdForEmail, SILICON_BRICK_ROAD } from "@/lib/constitutions"
 import { CORE_DEFAULTS } from "@/lib/core-holdings"
-import { instrumentIdentity, GOVERNED_LINE_ALIASES, type SleeveScope } from "@/lib/instrument-identity"
+import { instrumentIdentity, GOVERNED_LINE_ALIASES, type SleeveScope, type InstrumentIdentity } from "@/lib/instrument-identity"
 import { mandatedSleeveFor } from "@/lib/ratified/divergence"
 import { recordDcaBankMovement } from "@/lib/dca-bank-service"
 import { portfolioOwner } from "@/lib/active-portfolio"
@@ -267,8 +267,76 @@ function legacyForScope(scope: SleeveScope, ticker: string): boolean {
   return mandatedSleeveFor(t) === null && !GOVERNED_LINE_ALIASES[t]
 }
 
-export async function applyFlexPositionsForUser(userId: string, positions: FlexPosition[]): Promise<number> {
+/** The holding shape the position→row assignment needs: an id, a ticker, latest snapshot units. */
+export interface AssignableHolding { id: string; ticker: string; snapshots: Array<{ units: number }> }
+/** A broker line paired with the instrument it resolves to. */
+export interface IdentifiedPosition { p: FlexPosition; identity: InstrumentIdentity }
+
+/**
+ * Claim each broker position for EXACTLY ONE holding row.
+ *
+ * The map this replaces registered both identity.ticker AND displayTicker as keys, then
+ * iterated holdings — so one broker line could match two rows. That is not hypothetical: a
+ * NASDAQ SMH position resolves to identity "SMH.US" with display "SMH", and both are
+ * provisioned tickers. Both rows matched, and the loop then wrote `ticker: identity.ticker`
+ * on each — renaming the SMH row onto the SMH.US row that already existed. With the
+ * (userId, ticker) unique constraint live that is an uncaught UNIQUE violation that kills
+ * the sync; without it, both rows take the full position value and NAV double-counts.
+ *
+ * Preference order is deliberate: the FUNDED row wins over an exact identity match. Picking
+ * identity-first would claim an empty SMH.US row and leave a funded SMH row unmatched — and
+ * an unmatched row with units is read as SOLD by the callers below, which would overwrite an
+ * authoritative cost basis with an authoritative ZERO. Never trade a real position's history
+ * for a naming preference.
+ *
+ * Exported because the interactive sync's PREVIEW must reach the same verdict the commit
+ * will: it shows the owner which rows a refresh is about to close, and a preview that
+ * disagreed with the write would be worse than no preview at all.
+ */
+export function assignPositionsToHoldings(
+  holdings: readonly AssignableHolding[],
+  positions: readonly FlexPosition[],
+): { assignment: Map<string, IdentifiedPosition>; unclaimed: IdentifiedPosition[] } {
+  const byTicker = new Map(holdings.map((h) => [h.ticker.toUpperCase(), h]))
+  const assignment = new Map<string, IdentifiedPosition>()
+  const unclaimed: IdentifiedPosition[] = []
+  for (const p of positions) {
+    const identity = instrumentIdentity({ symbol: p.symbol, isin: p.isin, cusip: p.cusip, exchange: p.exchange, conid: p.conid })
+    const candidates = [byTicker.get(identity.ticker.toUpperCase()), byTicker.get(identity.displayTicker.toUpperCase())]
+      .filter((h): h is AssignableHolding => h !== undefined)
+    // No row at all is a position with nowhere to land — the caller provisions one. A row that
+    // exists but is already claimed is a second broker line for the same instrument; minting
+    // another row for it would deepen the duplicate rather than fix it.
+    if (candidates.length === 0) { unclaimed.push({ p, identity }); continue }
+    const row = candidates.find((c) => (c.snapshots[0]?.units ?? 0) > 0) ?? candidates[0]
+    if (assignment.has(row.id)) continue
+    assignment.set(row.id, { p, identity })
+  }
+  return { assignment, unclaimed }
+}
+
+/**
+ * Rows this report says are GONE: funded holdings that no broker line claimed.
+ *
+ * A Flex positions report is the COMPLETE set of open positions for the account, so a row's
+ * absence from it is a SALE, not a gap in the data. Reading absence as "no news" is what let a
+ * sold position sit in the book indefinitely — its last snapshot stayed the latest one, and no
+ * amount of refreshing could clear it.
+ */
+export function positionsClosedByReport(
+  holdings: readonly AssignableHolding[],
+  positions: readonly FlexPosition[],
+): Array<{ id: string; ticker: string; units: number }> {
+  const { assignment } = assignPositionsToHoldings(holdings, positions)
+  return holdings
+    .filter((h) => !assignment.has(h.id) && (h.snapshots[0]?.units ?? 0) > 0)
+    .map((h) => ({ id: h.id, ticker: h.ticker, units: h.snapshots[0]?.units ?? 0 }))
+}
+
+export async function applyFlexPositionsForUser(userId: string, positions: FlexPosition[]): Promise<{ snapshots: number; created: number; closed: number }> {
   let snapshots = 0
+  let created = 0
+  let closed = 0
   // Scope from the owner's own constitution — the same pattern ensureCoreHoldings and
   // ensureSbrPresentation already use in this file. Sleeve names are book-specific from v1.2.
   const owner = await db.user.findUnique({ where: { id: userId }, select: { email: true } })
@@ -276,34 +344,42 @@ export async function applyFlexPositionsForUser(userId: string, positions: FlexP
     ? "silicon-brick-road"
     : "atlas-core"
   const usdSgdRate = await getCachedUsdSgdRate()
-  const identified = positions.map((p) => ({ p, identity: instrumentIdentity({ symbol: p.symbol, isin: p.isin, cusip: p.cusip, exchange: p.exchange, conid: p.conid }) }))
-  const holdings = await db.holding.findMany({ where: { userId }, include: { snapshots: { orderBy: { date: "desc" }, take: 1 } } })
-  const byTicker = new Map(holdings.map((h) => [h.ticker.toUpperCase(), h]))
-  const heldTickers = new Set(holdings.map((h) => h.ticker.toUpperCase()))
+  let holdings = await db.holding.findMany({ where: { userId }, include: { snapshots: { orderBy: { date: "desc" }, take: 1 } } })
 
-  // Claim each broker position for EXACTLY ONE holding row.
-  //
-  // The map this replaces registered both identity.ticker AND displayTicker as keys, then
-  // iterated holdings — so one broker line could match two rows. That is not hypothetical: a
-  // NASDAQ SMH position resolves to identity "SMH.US" with display "SMH", and both are
-  // provisioned tickers. Both rows matched, and the loop then wrote `ticker: identity.ticker`
-  // on each — renaming the SMH row onto the SMH.US row that already existed. With the
-  // (userId, ticker) unique constraint live that is an uncaught UNIQUE violation that kills
-  // the sync; without it, both rows take the full position value and NAV double-counts.
-  //
-  // Preference order is deliberate: the FUNDED row wins over an exact identity match. Picking
-  // identity-first would claim an empty SMH.US row and leave a funded SMH row unmatched — and
-  // an unmatched row with units falls into the auto-close pass below, which overwrites an
-  // authoritative cost basis with an authoritative ZERO. Never trade a real position's history
-  // for a naming preference.
-  const assignment = new Map<string, (typeof identified)[number]>()
-  for (const x of identified) {
-    const candidates = [byTicker.get(x.identity.ticker.toUpperCase()), byTicker.get(x.identity.displayTicker.toUpperCase())]
-      .filter((h): h is NonNullable<typeof h> => h !== undefined)
-    const row = candidates.find((c) => (c.snapshots[0]?.units ?? 0) > 0) ?? candidates[0]
-    if (!row || assignment.has(row.id)) continue
-    assignment.set(row.id, x)
+  // Provision a row for any broker line no existing holding can claim. A position the account
+  // really holds must land SOMEWHERE, or it is invisible to NAV and to every governance cap —
+  // and an unprovisioned instrument is exactly the "not in plan" case the scope rules are
+  // written to surface, not to hide. The interactive commit path did this on its own; folding
+  // it in here is what lets that path delegate to this function without losing the behaviour.
+  const { unclaimed } = assignPositionsToHoldings(holdings, positions)
+  for (const { identity } of unclaimed) {
+    try {
+      await db.holding.create({ data: {
+        userId, ticker: identity.ticker, name: identity.ticker,
+        displayTicker: identity.displayTicker, instrumentKey: identity.instrumentKey,
+        isin: identity.isin, cusip: identity.cusip, exchange: identity.exchange, ibkrConid: identity.ibkrConid,
+        targetPct: 0, hardCapPct: null, toleranceBand: 2.5, color: "#64748b",
+      } })
+      created++
+    } catch (err) {
+      // Holding DOES carry @@unique([userId, ticker]) (see isDuplicateHoldingError). Leaning on
+      // it beats a find-first-then-create, which is a check-then-act race: the twice-daily cron
+      // and an interactive commit can both see the row missing and both insert. The loser's
+      // insert failing is the correct outcome — the row now exists — so this is a no-op, not an
+      // error. Deliberately no snapshot write either: the winner may already have synced real
+      // units, and the loop below writes this position's units anyway.
+      if (!isDuplicateHoldingError(err)) throw err
+    }
   }
+  // Re-read whenever anything was unclaimed, not just when THIS call created a row: losing the
+  // create race still means the row now exists and must be picked up, or the position it was
+  // provisioned for silently gets no snapshot.
+  if (unclaimed.length > 0) {
+    holdings = await db.holding.findMany({ where: { userId }, include: { snapshots: { orderBy: { date: "desc" }, take: 1 } } })
+  }
+
+  const heldTickers = new Set(holdings.map((h) => h.ticker.toUpperCase()))
+  const { assignment } = assignPositionsToHoldings(holdings, positions)
 
   const matchedHoldingIds = new Set<string>()
   for (const h of holdings) {
@@ -357,14 +433,18 @@ export async function applyFlexPositionsForUser(userId: string, positions: FlexP
     })
     snapshots++
   }
+  // Absence is information: a funded row no broker line claimed has been SOLD (see
+  // positionsClosedByReport). Zero it and close it, so the position leaves NAV, the allocation
+  // and the display filter instead of sitting in the book at its last-known units forever.
   for (const h of holdings) {
     if (!matchedHoldingIds.has(h.id) && (h.snapshots[0]?.units ?? 0) > 0) {
       await upsertSnapshotToday(h.id, { units: 0, price: 0, value: 0, costBasis: 0, unrealizedPnl: 0, costBasisSource: "ibkr", costBasisAsOf: new Date() })
       await db.holding.update({ where: { id: h.id }, data: { instrumentStatus: "CLOSED" } })
       snapshots++
+      closed++
     }
   }
-  return snapshots
+  return { snapshots, created, closed }
 }
 
 /**
@@ -393,7 +473,7 @@ export async function syncIbkrSnapshotsAllUsers(): Promise<IbkrSyncResult> {
       errors.push(`${isSbr ? "SBR" : "Atlas"}: ${result.error}`)
       continue
     }
-    snapshots += await applyFlexPositionsForUser(u.id, result.positions)
+    snapshots += (await applyFlexPositionsForUser(u.id, result.positions)).snapshots
     usersSynced++
   }
   if (usersSynced === 0) return { ok: false, reason: errors.join("; ") || "IBKR not configured", users: 0, snapshots: 0 }

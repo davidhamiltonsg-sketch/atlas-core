@@ -115,7 +115,7 @@ export async function POST(req: Request) {
     try {
       if (shape.hasPositions) {
         const { positions } = parseFlexXml(text)
-        const snapshots = await applyFlexPositionsForUser(owner.id, positions)
+        const { snapshots } = await applyFlexPositionsForUser(owner.id, positions)
         results.push({ file: name, accountId, portfolio: constitutionId, snapshots })
         touchedAny = true
       }
