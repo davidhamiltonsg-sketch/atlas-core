@@ -1197,6 +1197,12 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .deck-ledger td { padding:1rem; border-top:1px solid var(--deck-line); font-size:var(--type-small); }
 .deck-ledger td:first-child b,.deck-ledger td:first-child small { display:block; }
 .deck-ledger td:first-child small { margin-top:.25rem; max-width:230px; color:var(--deck-muted); font-family:var(--font-geist-sans); }
+/* Per-instrument units/price inside a sleeve row (see SleeveParts in app/page.tsx). The
+   ticker sits beside its figure, not under it, so the cell stays one line per instrument
+   and the column keeps its row rhythm. */
+.deck-ledger .sleeve-parts { display:flex; flex-direction:column; gap:.3rem; }
+.deck-ledger .sleeve-parts > div { display:flex; align-items:baseline; gap:.4rem; }
+.deck-ledger .sleeve-parts small { color:var(--deck-muted); font:700 var(--type-label)/1 var(--font-ibm-plex-mono); letter-spacing:.08em; }
 .atlas-mobile-nav a[aria-current="page"] { color:#fff; background:color-mix(in srgb,var(--deck-accent) 20%,transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--deck-accent) 50%,transparent); }
 .atlas-mobile-nav a:focus-visible { outline:2px solid var(--deck-accent); outline-offset:2px; }
 

@@ -340,6 +340,9 @@ async function getDashboardData(userId: string) {
     hardCapPct: p.hardCapPct ?? null, status: p.status,
     thisMonth: dcaByTicker.get(p.ticker) ?? null,
     aggregate: false as boolean,
+    // The instruments a synthetic sleeve row is made of. Empty for a real instrument row,
+    // which IS its own single position.
+    parts: undefined as Array<{ ticker: string; units: number; value: number }> | undefined,
     valuationStale: p.valuationStale,
   }))
 
@@ -366,6 +369,9 @@ async function getDashboardData(userId: string) {
         hardCapPct: cap, status,
         thisMonth: dcaByTicker.get("IBIT") ?? dcaByTicker.get("BTC") ?? null,
         aggregate: true as boolean,
+        // Carry the constituents so the ledger can still show a live share count and share
+        // price per instrument. The sleeve has neither — see SleeveParts.
+        parts: bitcoinRows.filter((r) => r.units > 0 && r.value > 0).map((r) => ({ ticker: r.ticker, units: r.units, value: r.value })),
         valuationStale: reconciled ? bitcoinRows.some(r => r.valuationStale) : false,
       }
       const rest = holdingsRows.filter((r) => !["BTC", "IBIT", "GBTC"].includes(r.ticker))
@@ -484,6 +490,33 @@ async function getDashboardData(userId: string) {
     btcCyclePhase,
     awardCard,
   }
+}
+
+/**
+ * Share count / share price for a synthetic SLEEVE row in the target ledger.
+ *
+ * The Bitcoin sleeve is one economic position held through two different funds — the Grayscale
+ * trust in run-off and IBIT accumulating — so it genuinely has no single share count and no
+ * single share price. Printing "—" was truthful about the sleeve but read as missing data, and
+ * the underlying figures were never missing: each constituent has its own live price. Show
+ * those, labelled, rather than summarising them away or inventing a blended number by dividing
+ * a combined value by a meaningless sum of two funds' units.
+ *
+ * Per-unit price is derived as value/units, exactly as the instrument rows in this table do
+ * (and for the same reason — see lib/unit-price.ts: Snapshot.price carries no currency
+ * guarantee, while value is always SGD).
+ */
+function SleeveParts({ parts, field }: { parts: Array<{ ticker: string; units: number; value: number }>; field: "units" | "price" }) {
+  return (
+    <div className="sleeve-parts">
+      {parts.map((p) => (
+        <div key={p.ticker}>
+          <span>{field === "units" ? p.units.toLocaleString("en-SG", { maximumFractionDigits: 4 }) : formatCurrency(p.value / p.units, "SGD")}</span>
+          <small>{p.ticker}</small>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export default async function Dashboard() {
@@ -649,7 +682,7 @@ export default async function Dashboard() {
         {/* 3. Compliance Board — position bands */}
         <section className="atlas-command-band"><div><span>WHERE WE ARE GOING</span><h2>2045 disciplined accumulation</h2><p>Target VWRA 60.2 · SMH 13.1 · VFEM 12.1 · MMLP 4 · IBIT 5.6 · V 5. Legacy instruments remain visible until sales settle.</p></div><Link href="/forecast">Open forecast →</Link></section>
 
-        <section className="deck-ledger" aria-labelledby="atlas-ledger-title"><div className="deck-ledger-head"><div><span>TARGET POSITION LEDGER</span><h2 id="atlas-ledger-title">Current target holdings</h2><p>Closed and migrating instruments remain in Activity, not in this target view.</p></div><Link href="/portfolio">Open history and activity →</Link></div><div className="deck-ledger-scroll"><table><thead><tr><th>Asset</th><th>Allocation</th><th>Units</th><th>Current price</th><th>Market value</th><th>Cost basis</th><th>Unrealised P/L</th></tr></thead><tbody>{d.holdingsRows.filter(row=>["VWRA","SMH","VFEM","MMLP","V","BTC","IBIT","EQAC","DBMFE"].includes(row.ticker)).map(row=>{const basis=row.unrealisedSgd===null?null:row.value-row.unrealisedSgd;return <tr key={row.ticker}><td><b>{row.ticker}</b><small>{row.name}</small></td><td>{row.actualPct.toFixed(1)}%</td><td>{row.aggregate?"—":row.units.toLocaleString("en-SG",{maximumFractionDigits:4})}</td><td>{row.aggregate||!(row.units>0&&row.value>0)?"—":formatCurrency(row.value/row.units,"SGD")}</td><td><b>{formatCurrency(row.value,"SGD")}</b></td><td>{basis===null?"Needs reconciliation":formatCurrency(basis,"SGD")}</td><td className={row.unrealisedSgd!==null&&row.unrealisedSgd<0?"down":"up"}>{row.unrealisedSgd===null?"—":`${row.unrealisedSgd>=0?"+":"−"}${formatCurrency(Math.abs(row.unrealisedSgd),"SGD")}`}</td></tr>})}</tbody></table></div></section>
+        <section className="deck-ledger" aria-labelledby="atlas-ledger-title"><div className="deck-ledger-head"><div><span>TARGET POSITION LEDGER</span><h2 id="atlas-ledger-title">Current target holdings</h2><p>Closed and migrating instruments remain in Activity, not in this target view.</p></div><Link href="/portfolio">Open history and activity →</Link></div><div className="deck-ledger-scroll"><table><thead><tr><th>Asset</th><th>Allocation</th><th>Units</th><th>Current price</th><th>Market value</th><th>Cost basis</th><th>Unrealised P/L</th></tr></thead><tbody>{d.holdingsRows.filter(row=>["VWRA","SMH","VFEM","MMLP","V","BTC","IBIT","EQAC","DBMFE"].includes(row.ticker)).map(row=>{const basis=row.unrealisedSgd===null?null:row.value-row.unrealisedSgd;return <tr key={row.ticker}><td><b>{row.ticker}</b><small>{row.name}</small></td><td>{row.actualPct.toFixed(1)}%</td><td>{row.aggregate?(row.parts?.length?<SleeveParts parts={row.parts} field="units"/>:"—"):row.units.toLocaleString("en-SG",{maximumFractionDigits:4})}</td><td>{row.aggregate?(row.parts?.length?<SleeveParts parts={row.parts} field="price"/>:"—"):(!(row.units>0&&row.value>0)?"—":formatCurrency(row.value/row.units,"SGD"))}</td><td><b>{formatCurrency(row.value,"SGD")}</b></td><td>{basis===null?"Needs reconciliation":formatCurrency(basis,"SGD")}</td><td className={row.unrealisedSgd!==null&&row.unrealisedSgd<0?"down":"up"}>{row.unrealisedSgd===null?"—":`${row.unrealisedSgd>=0?"+":"−"}${formatCurrency(Math.abs(row.unrealisedSgd),"SGD")}`}</td></tr>})}</tbody></table></div></section>
 
         {/* ── WHAT YOU OWN ─────────────────────────────────────────── */}
         <Link href="/reports" className="group flex items-center gap-3 rounded-2xl border border-border bg-card/75 backdrop-blur-md px-5 py-4 card-elevated hover:bg-accent/40 hover:border-violet-500/30 hover:-translate-y-0.5 transition-all">
