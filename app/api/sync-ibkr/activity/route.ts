@@ -11,6 +11,14 @@ import { CONSTITUTIONS } from "@/lib/constitutions"
 import { assertCanMutateOwner } from "@/lib/mutation-auth"
 import { recordSyncAttempt } from "@/lib/sync-status"
 import { canSyncWithIbkr, getTimeUntilNextIbkrSync, formatTimeRemaining, recordIbkrSync } from "@/lib/ibkr-rate-limiter"
+import { cacheFlexPreview, takeFlexPreview } from "@/lib/ibkr-flex-preview-cache"
+import type { FlexExecution, FlexDividend, FlexLedgerEntry } from "@/lib/ibkr-flex"
+
+interface CachedActivity {
+  executions: FlexExecution[]
+  dividends: FlexDividend[]
+  ledger: FlexLedgerEntry[]
+}
 
 export const maxDuration = 30
 
@@ -60,6 +68,13 @@ export async function POST() {
     // Return 422 (not 502) so Vercel doesn't flag it as a function crash in logs
     return NextResponse.json({ error: result.error }, { status: 422 })
   }
+
+  // Handed to the commit below, so confirming this preview costs one Flex request instead
+  // of two — see lib/ibkr-flex-preview-cache.ts for why this exists and why a miss is safe.
+  cacheFlexPreview<CachedActivity>(
+    "activity", active.owner.id, active.constitutionId,
+    { executions: result.executions, dividends: result.dividends, ledger: result.ledger },
+  )
 
   // Fetch existing trade ibkr IDs to mark already-imported rows
   const existingTrades = await db.trade.findMany({
@@ -155,18 +170,28 @@ export async function PUT(req: Request) {
       { status: 429 },
     )
   }
-  const fresh=await fetchFlexActivity(token,activityQuery)
-  if(!fresh.success){
-    await recordSyncAttempt(active.owner.id,"activity","failure",fresh.error)
-    return NextResponse.json({error:fresh.error},{status:422})
+  // Reuse the report the preview just pulled instead of paying for a second SendRequest +
+  // GetStatement round trip on the same token (see lib/ibkr-flex-preview-cache.ts). A miss
+  // falls back to a fresh fetch exactly as before this cache existed.
+  const cached = takeFlexPreview<CachedActivity>("activity", active.owner.id, active.constitutionId)
+  let freshActivity: CachedActivity
+  if (cached) {
+    freshActivity = cached
+  } else {
+    const fresh=await fetchFlexActivity(token,activityQuery)
+    if(!fresh.success){
+      await recordSyncAttempt(active.owner.id,"activity","failure",fresh.error)
+      return NextResponse.json({error:fresh.error},{status:422})
+    }
+    freshActivity = fresh
   }
   const selectedTrades=new Set((body.executions??[]).map(x=>x.tradeID))
   const selectedDividends=new Set((body.dividends??[]).map(x=>x.transactionID))
   const selectedLedger=new Set((body.ledger??[]).map(x=>x.externalId))
   const allowed=new Set<string>([...CORE_TICKERS,...CONSTITUTIONS[active.constitutionId].funds.map(f=>f.ticker)])
-  const executions=fresh.executions.filter(x=>selectedTrades.has(x.tradeID)&&allowed.has(x.symbol.trim().toUpperCase())&&!isForexRow(x.symbol))
-  const dividends=fresh.dividends.filter(x=>selectedDividends.has(x.transactionID)&&allowed.has(x.symbol.trim().toUpperCase()))
-  const ledger=fresh.ledger.filter(x=>selectedLedger.has(x.externalId))
+  const executions=freshActivity.executions.filter(x=>selectedTrades.has(x.tradeID)&&allowed.has(x.symbol.trim().toUpperCase())&&!isForexRow(x.symbol))
+  const dividends=freshActivity.dividends.filter(x=>selectedDividends.has(x.transactionID)&&allowed.has(x.symbol.trim().toUpperCase()))
+  const ledger=freshActivity.ledger.filter(x=>selectedLedger.has(x.externalId))
 
   // Reuse the shared importer (same dedupe-by-id + holding-sync the cron uses), so the manual
   // and automated paths can never diverge. Forex rows are filtered inside the importer.

@@ -6,6 +6,23 @@ import { recordSyncAttempt } from "@/lib/sync-status"
 import { authorizeCron } from "@/lib/cron-auth"
 import { db } from "@/lib/db"
 
+// 60s IS the ceiling here, not a choice — this project is on Vercel's Hobby plan, which caps
+// every function's maxDuration at 60 regardless of what a route declares (deploy-time
+// validated; a higher value here would risk failing the build, not extend the budget).
+//
+// The 60s that keeps getting eaten has a concrete cause, not just "Flex is slow": IBKR's own
+// recommended retry cadence for a RETRYABLE error (lib/ibkr-flex.ts) is up to 3 SendRequest
+// attempts (waits of 5s, 12s) then up to 3 GetStatement polls (waits of 5s, 7s, 7s) — roughly
+// 40-45s worst case for ONE report. This route fetches positions THEN activity sequentially,
+// each once per configured book (Atlas, SBR), so a run under transient IBKR failures can
+// legitimately need 90s+ even with nothing broken — comfortably over a ceiling that cannot
+// move. Cutting that back down would mean either running positions and activity concurrently
+// (touches error handling and the shared rate-limit window this file already documents
+// carefully — a real change, not a tweak) or giving the cron a shorter, fail-fast retry
+// budget than the interactive path (which should keep patiently retrying for a human who is
+// waiting). Left alone for now, same reasoning as the rest of this file: cause and symptom
+// can't be told apart while Flex itself is still erroring, and this is worth revisiting once
+// it isn't.
 export const maxDuration = 60
 export const dynamic = "force-dynamic"
 
