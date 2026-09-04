@@ -17,7 +17,7 @@ import { economicSleeveTicker } from "@/lib/instrument-identity"
 import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 import { buildPortfolioTimeline, annualisedVolatility } from "@/lib/portfolio-metrics"
 import { getCombinedTechCeiling } from "@/lib/cycle"
-import { HARD_THRESHOLDS } from "@/lib/constants"
+import { judgeAtlasSleeves, sleeveMandateTicker } from "@/lib/constants"
 import { getLiveMarketPositions } from "@/lib/finnhub"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { redirect } from "next/navigation"
@@ -39,7 +39,6 @@ const SAMPLE_CONTEXT: PortfolioContext = {
   totalValue: 284_500,
   currency: "USD",
   dayChangePct: 0.42,
-  cashPct: 3.1,
   driftAlerts: 1,
   live: false,
   variant: "atlas",
@@ -59,7 +58,6 @@ const SBR_SAMPLE_CONTEXT: PortfolioContext = {
   totalValue: 0,
   currency: "SGD",
   dayChangePct: 0.31,
-  cashPct: null,
   driftAlerts: 0,
   live: false,
   variant: "sbr",
@@ -75,7 +73,7 @@ async function loadPortfolioContext(active?: { constitutionId: "atlas-core" | "s
     : constitutionForEmail(session.email)
   const isSbr = constitution.id === "silicon-brick-road"
   const label = isSbr ? "Silicon Brick Road" : "Atlas Core"
-  const empty:PortfolioContext={label,totalValue:0,currency:constitution.currency,dayChangePct:null,cashPct:null,driftAlerts:0,live:false,variant:isSbr?"sbr":"atlas",holdings:[]}
+  const empty:PortfolioContext={label,totalValue:0,currency:constitution.currency,dayChangePct:null,driftAlerts:0,live:false,variant:isSbr?"sbr":"atlas",holdings:[]}
 
   try {
 
@@ -113,14 +111,31 @@ async function loadPortfolioContext(active?: { constitutionId: "atlas-core" | "s
     // count below then measured a book SBR's constitution does not describe.
     const sleeveAdjusted = applyEconomicSleeves(withPct.map(r => ({ ...r, actualPct: r.pct })), constitution.id)
     const driftAlerts = sleeveAdjusted.filter(r => r.targetPct > 0 && Math.abs(r.actualPct - r.targetPct) > r.toleranceBand).length
-    const cashPct = withPct.filter(r => ["SGOV", "CASH", "SGD"].includes(r.ticker.toUpperCase())).reduce((s, r) => s + r.pct, 0)
 
-    const targetTickers=new Set(constitution.funds.map(f=>f.ticker))
-    const targetRows=withPct.filter(r=>targetTickers.has(r.ticker.toUpperCase())||r.ticker.toUpperCase()==="IBIT")
-    const bitcoinRows=targetRows.filter(r=>["BTC","IBIT"].includes(r.ticker.toUpperCase()))
-    const nonBitcoin=targetRows.filter(r=>!["BTC","IBIT"].includes(r.ticker.toUpperCase()))
-    const displayRows=bitcoinRows.length?[...nonBitcoin,{...bitcoinRows[0],ticker:"BTC",name:"Bitcoin sleeve — IBIT",pct:bitcoinRows.reduce((s,r)=>s+r.pct,0),value:bitcoinRows.reduce((s,r)=>s+r.value,0)}]:nonBitcoin
-    const holdingsOut = displayRows
+    // One row per governed SLEEVE, not per raw ticker held. A §5.6 stand-in (VWO for VFEA,
+    // held SMH for SMHLN, BTC/GBTC for IBIT) is a different instrument from its sleeve's
+    // mandate, so matching the raw ticker straight against the sleeve-key set — the code
+    // this replaces — dropped every stand-in from this card: the list stopped summing to
+    // ~100% and read as a partial portfolio. economicSleeveTicker is the SAME resolution
+    // the drift count two lines up already uses, so this panel and that count can no
+    // longer disagree about which rows make up a sleeve. This also fully subsumes the old
+    // bitcoin-only special case (BTC/GBTC/IBIT already group under "IBIT" for Atlas, and
+    // under SBR's own "BTC" key for SBR) without hand-picking one sleeve to merge.
+    const sleeveKeys = new Set(constitution.funds.map(f => f.ticker))
+    const bySleeve = new Map<string, { ticker: string; name: string; color: string; pct: number; value: number }>()
+    for (const r of withPct) {
+      const sleeve = economicSleeveTicker(r.ticker, constitution.id)
+      if (!sleeveKeys.has(sleeve)) continue // an out-of-plan holding, not part of the target model
+      const existing = bySleeve.get(sleeve)
+      if (!existing) {
+        bySleeve.set(sleeve, { ticker: sleeve, name: r.name, color: r.color, pct: r.pct, value: r.value })
+      } else {
+        existing.pct += r.pct
+        existing.value += r.value
+        if (r.ticker.toUpperCase() === sleeve) { existing.name = r.name; existing.color = r.color } // mandate's own presentation wins
+      }
+    }
+    const holdingsOut = [...bySleeve.values()]
       .sort((a, b) => b.pct - a.pct)
       .map(r => ({ ticker: r.ticker, name: r.name, pct: r.pct, color: r.color }))
 
@@ -129,7 +144,6 @@ async function loadPortfolioContext(active?: { constitutionId: "atlas-core" | "s
       totalValue: total,
       currency: constitution.currency,
       dayChangePct,
-      cashPct: cashPct > 0 ? cashPct : null,
       driftAlerts,
       live: true,
       holdings: holdingsOut,
@@ -209,23 +223,14 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
     const sgovPct = positions.filter(p => ["SGOV", "CASH", "SGD", "AGG"].includes(p.ticker.toUpperCase())).reduce((s, p) => s + p.actualPct, 0)
     const govAlignment = evaluateGovernance({ positions, bufferPct: sgovPct, lookThrough })
 
-    // Inclusive (>=/<=) — matches evaluateGovernance/evaluateFundLimits (lib/governance-engine.ts).
-    const hardBreaches = positions.filter(p => {
-      const ht = HARD_THRESHOLDS[p.ticker]
-      const overCap = p.hardCapPct !== null && p.actualPct >= p.hardCapPct
-      return overCap ||
-        (ht?.low !== undefined && p.actualPct <= ht.low) ||
-        (ht !== undefined && p.actualPct >= ht.high)
-    }).length
-
-    const softBreaches = positions.filter(p => {
-      const ht = HARD_THRESHOLDS[p.ticker]
-      const overCap = p.hardCapPct !== null && p.actualPct >= p.hardCapPct
-      const isHard = overCap ||
-        (ht?.low !== undefined && p.actualPct <= ht.low) ||
-        (ht !== undefined && p.actualPct >= ht.high)
-      return !isHard && p.targetPct > 0 && Math.abs(p.actualPct - p.targetPct) > p.toleranceBand
-    }).length
+    // Judged per sleeve (via judgeAtlasSleeves), then applied to each member row — a row named
+    // after a §5.6 stand-in (SMH for SMHLN, VWO for VFEA) has no entry in HARD_THRESHOLDS, which
+    // is keyed by SLEEVE name, so the per-row lookup this replaces silently skipped both the
+    // floor and the ceiling check for exactly those rows. Matches app/page.tsx's own dashboard
+    // health scoring row-for-row, so the two can no longer disagree about the same book.
+    const sleeveVerdicts = judgeAtlasSleeves(positions)
+    const hardBreaches = positions.filter(p => sleeveVerdicts.get(economicSleeveTicker(p.ticker, "atlas-core"))?.isHard ?? false).length
+    const softBreaches = positions.filter(p => sleeveVerdicts.get(economicSleeveTicker(p.ticker, "atlas-core"))?.isSoft ?? false).length
 
     const maxDrift = positions.reduce((max, p) => Math.max(max, Math.abs(p.actualPct - p.targetPct)), 0)
     const latestSnapshotDate = holdings.reduce<Date | null>((latest, h) => {
@@ -721,12 +726,16 @@ async function loadSbrFindings(userId: string): Promise<Record<string, AgentFind
       if (hasHoldings) {
         const withPct = rows.map(r => ({ ...r, actualPct: (r.value / totalValue) * 100 }))
         const capBreaches = withPct.filter(r => {
-          const fund = SBR_SPEC.funds.find(f => f.ticker === r.ticker)
+          // Resolved through the sleeve, not the raw held ticker — a §5.6-style stand-in row
+          // is named after its instrument, never the sleeve it counts against, so matching
+          // `f.ticker === r.ticker` straight silently exempted every such row from its cap.
+          const fund = SBR_SPEC.funds.find(f => f.ticker === economicSleeveTicker(r.ticker, "silicon-brick-road"))
           if (fund?.hardCap == null) return false
           // Article II Bitcoin sleeve halving-cycle overlay — the spec's stored hardCap is
           // only the "normal"-phase baseline; live-resolve it for BTC/IBIT/GBTC so this
           // narrative can never disagree with the compliance page (lib/sbr-governance.ts).
-          const cap = isBitcoinSleeveTicker(r.ticker) ? getBitcoinSleeveHardCap("atlas-core") : fund.hardCap
+          // SBR scope: its own bear/normal/bull caps (6/8/10%) differ from Atlas's (8/10/12%).
+          const cap = isBitcoinSleeveTicker(r.ticker) ? getBitcoinSleeveHardCap("silicon-brick-road") : fund.hardCap
           return r.actualPct >= cap
         })
         if (capBreaches.length > 0) {
@@ -834,7 +843,16 @@ export default async function MissionControlPage() {
       : await loadAgentFindings(active.owner.id)
   }
 
-  const requiredTickers = ATLAS_SPEC.funds.map(f => f.ticker)
+  // computeLookThrough itself never requires freshness for IBIT (lib/look-through.ts:159) —
+  // it has no fund composition to go stale, only a cycle-resolved cap — so a sleeve list that
+  // includes it here can never be satisfied: no etfLookThrough row is ever written for "IBIT"
+  // (look-through-refresh.ts's SOURCES key everything by instrument, and IBIT's instrument is
+  // BTC, itself also exempt), and `lookThroughUpdatedAt` fell back to null forever. Mapping the
+  // rest through sleeveMandateTicker resolves SMHLN to the instrument the table is actually
+  // keyed by (SMH) — every other sleeve is already its own instrument.
+  const requiredTickers = ATLAS_SPEC.funds
+    .map(f => sleeveMandateTicker(f.ticker))
+    .filter(t => t !== "IBIT" && t !== "BTC")
   const requiredLookThrough = await db.etfLookThrough.findMany({
         where: { ticker: { in: requiredTickers } },
         select: { ticker: true, updatedAt: true },

@@ -78,7 +78,7 @@ const ATLAS_AGENTS: AgentDef[] = [
     accent: C.gold,
     script: [
       { t: 120, level: "info", msg: `Loading Atlas Core Constitution v${ATLAS_CORE.version}` },
-      { t: 620, level: "data", msg: "Reconciling six sleeves, soft bands and hard limits" },
+      { t: 620, level: "data", msg: "Reconciling five sleeves, soft bands and hard limits" },
       { t: 1180, level: "data", msg: "Checking look-through limits and source freshness" },
       { t: 1720, level: "info", msg: "Verifying whole-share and settlement controls" },
       { t: 2280, level: "info", msg: "Compiling the governed action summary" },
@@ -290,7 +290,6 @@ export interface PortfolioContext {
   totalValue: number
   currency: string
   dayChangePct: number | null
-  cashPct: number | null
   holdings: { ticker: string; name: string; pct: number; color: string }[]
   driftAlerts: number
   live: boolean
@@ -306,7 +305,7 @@ const COPY = {
     spinup: "▶ dispatch received — engine spinning up",
     sweepMsg: (n: number) => `━━ full governance sweep · ${n} agents dispatched ━━`,
     codenameLabel: "CODENAME", ctx: "PORTFOLIO CONTEXT", alloc: "ALLOCATION",
-    driftText: (n: number) => `${n} drift`, showCash: false,
+    driftText: (n: number) => `${n} drift`,
     flaggedTitle: "FLAGGED — NEEDS REVIEW", historyTitle: "SWEEP HISTORY",
     unit: "agents", flaggedWord: "flagged", noSweeps: "No sweeps yet — run one to build history.",
   },
@@ -316,7 +315,7 @@ const COPY = {
     spinup: "▶ running — checking now",
     sweepMsg: (n: number) => `━━ running all ${n} helpers ━━`,
     codenameLabel: "HELPER", ctx: "YOUR FUND", alloc: "YOUR FUNDS",
-    driftText: (n: number) => `${n} to even out`, showCash: false,
+    driftText: (n: number) => `${n} to even out`,
     flaggedTitle: "NEEDS A LOOK", historyTitle: "CHECK-UP HISTORY",
     unit: "helpers", flaggedWord: "to look at", noSweeps: "No check-ups yet — press Run All.",
   },
@@ -353,6 +352,7 @@ const ATLAS_BUILDING_BLOCKS = [
 const SBR_BUILDING_BLOCKS = [COMMON_BUILDING_BLOCKS[0], COMMON_BUILDING_BLOCKS[1], COMMON_BUILDING_BLOCKS[2],
   { fund: "BTC · Bitcoin sleeve", us: "N/A", tech: "N/A", semis: "N/A", note: "Vehicle / custody source", href: "https://www.ishares.com/us/products/333011/ishares-bitcoin-trust-etf" },
   { fund: "DBMFE · Managed futures", us: "Strategy", tech: "Strategy", semis: "Strategy", note: "iMGP official fund page", href: "https://www.imgp.com/en/imgpfunds/fund/LU2951555403" },
+  { fund: "A35 · ABF Singapore Bond", us: "0%", tech: "0%", semis: "0%", note: "Nikko AM fund page", href: "https://www.nikkoam.com.sg/etf/abf-singapore-bond" },
 ] as const
 
 function BuildingBlockBasis({ variant, mono, lastUpdated }: { variant: "atlas" | "sbr"; mono: string; lastUpdated: Date | null }) {
@@ -367,7 +367,7 @@ function BuildingBlockBasis({ variant, mono, lastUpdated }: { variant: "atlas" |
   return <section className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
     <div className="flex flex-wrap items-start justify-between gap-3 mb-3"><div><SectionLabel mono={mono}>LOOK-THROUGH BASIS</SectionLabel><h2 className="text-sm font-semibold mt-1" style={{ color: C.text }}>Fund building blocks used</h2></div><RefreshLookThroughButton lastUpdated={lastUpdated} compact /></div>
     <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-[11px]"><thead><tr style={{ color: C.dim, borderBottom: `1px solid ${C.line}` }}><th className="py-2">Fund</th><th>US %</th><th>Info-tech %</th><th>Semis %</th><th>Source / note</th></tr></thead><tbody>{buildingBlocks.map(r=><tr key={r.fund} style={{ borderBottom: `1px solid ${C.line}` }}><td className="py-2 font-semibold">{r.fund}</td><td>{r.us}</td><td>{r.tech}</td><td>{r.semis}</td><td><a href={r.href} target="_blank" rel="noreferrer" className="underline underline-offset-2" style={{ color: C.blue }}>{r.note} ↗</a></td></tr>)}</tbody></table></div>
-    <p className="mt-3 text-[11px] leading-relaxed" style={{ color: C.dim }}>The figures in this reference table are benchmark context. Live exposure is calculated from the refreshed database coefficients and reconciled fund-by-fund in Look-through. Stale or missing source data blocks concentration-led trades. {variant === "atlas" ? "MMLP is energy infrastructure, not technology, and never emergency cash; Visa counts wholly as one company under the single-company caps; Bitcoin is reported separately." : "DBMFE is not cash or a capital guarantee; Bitcoin is reported separately."}</p>
+    <p className="mt-3 text-[11px] leading-relaxed" style={{ color: C.dim }}>The figures in this reference table are benchmark context. Live exposure is calculated from the refreshed database coefficients and reconciled fund-by-fund in Look-through. Stale or missing source data blocks concentration-led trades. {variant === "atlas" ? "MMLP is energy infrastructure, not technology, and never emergency cash; Bitcoin is reported separately." : "DBMFE is not cash or a capital guarantee; Bitcoin is reported separately."}</p>
     <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{rules.map(([lens,watch,review])=><div key={lens} className="rounded-lg border p-2" style={{ borderColor:C.line, background:C.navy }}><p className="text-[11px]" style={{color:C.dim}}>{lens}</p><p className={`${mono} mt-1 text-[11px]`}>WATCH {watch} · REVIEW {review}</p></div>)}</div>
     <p className="mt-2 text-[11px]" style={{ color: C.dim }}>A review trigger pauses overlapping satellite additions and routes new cash; it is not an automatic sell instruction. Warn when the oldest required source is more than {freshDays} days old; after {staleDays} days, block concentration-led trades until the source is refreshed.</p>
   </section>
@@ -452,7 +452,13 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
 
   const dispatchAll = useCallback(() => {
     push("SYSTEM", C.blue, "info", copy.sweepMsg(AGENTS.length))
-    AGENTS.forEach((a, i) => setTimeout(() => dispatch(a), i * 260))
+    // Tracked under a dedicated key so resetAll and the unmount cleanup effect — both of which
+    // already flatten every value in timers.current — can cancel these staggered kickoffs too.
+    // Untracked, a SWEEP ALL followed immediately by CLEAR (or an unmount) left them pending:
+    // each fired dispatch() later, repopulating the log after "Console cleared — standing by"
+    // or after the component was already gone.
+    ;(timers.current.__sweep__ ?? []).forEach(clearTimeout)
+    timers.current.__sweep__ = AGENTS.map((a, i) => setTimeout(() => dispatch(a), i * 260))
     // Record the sweep in history. Each agent's outcome is deterministic, so the
     // set of flagged findings this run will produce is known up front.
     const flagged: Flag[] = AGENTS.filter(a => a.result.status === "alert")
@@ -719,20 +725,6 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
               ))}
             </ul>
           </div>
-
-          {/* Cash-buffer card is an Atlas governance concept (2% floor) — SBR has no
-              cash buffer (its floor is the SGD 46k capital goal), so hide it there. */}
-          {copy.showCash && (
-            <div className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
-              <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>CASH BUFFER</p>
-              <div className="mt-2 flex items-end justify-between">
-                <p className={`${spaceGrotesk} text-lg font-bold tabular-nums`} style={{ color: C.green }}>
-                  {context.cashPct != null ? `${context.cashPct.toFixed(1)}%` : "—"}
-                </p>
-                <p className={`${mono} text-[11px]`} style={{ color: C.dim }}>floor 2.0%</p>
-              </div>
-            </div>
-          )}
 
           {/* Sweep history — a record of each full run and exactly what it flagged */}
           <div className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
