@@ -198,7 +198,13 @@ export function computeLookThrough(
   const geoLabels:Record<string,string>={us:"United States",intlDev:"International developed",emerging:"Emerging markets",crypto:"Global / Bitcoin"}
   const geographies=Object.keys(geoLabels).map(key=>({key,label:geoLabels[key],pct:geoTotals[key]??0,soft:key==="us"?70:100,hard:key==="us"?75:100,status:statusFor(geoTotals[key]??0,key==="us"?70:100,key==="us"?75:100),contributors:geoContributors[key]??[]})).sort((a,b)=>b.pct-a.pct)
   const assetDefs=[{key:"equity",label:"Equity",tickers:new Set(["VWRA","FWRA","EQAC","EQQQ","SMH","SMHLN","SMGB","SMH.US","VFEA","VFEM","VWO","MMLP"])},{key:"managed",label:"Managed futures",tickers:new Set(["DBMFE","DBMF","DBMG"])},{key:"crypto",label:"Bitcoin",tickers:new Set(["BTC","IBIT","GBTC"])},{key:"unclassified",label:"Unclassified",tickers:new Set<string>()}]
-  const assets=assetDefs.map(def=>{const rows=positions.filter(p=>def.key==="unclassified"?!assetDefs.slice(0,3).some(x=>x.tickers.has(p.ticker.toUpperCase())):def.tickers.has(p.ticker.toUpperCase())).map(p=>({ticker:p.ticker.toUpperCase(),portfolioWeightPct:p.actualPct,underlyingWeightPct:100,contributionPct:p.actualPct}));const pct=rows.reduce((s,r)=>s+r.contributionPct,0);return {key:def.key,label:def.label,pct,soft:100,hard:100,status:"ok" as CapStatus,contributors:rows}})
+  // p.actualPct>0 excludes a fund held at zero from the contributor list — the SAME zero-weight
+  // noise as the sector/company/geo tables above, in a code path those fixes didn't reach
+  // because this classification never resolves through lookThroughTicker (it keys on the raw
+  // ticker directly, so it needs no stand-in relabelling — only the same zero-row filter).
+  // Confirmed live: closing SMH.US (its units zeroed once the §5.6 migration completed) left
+  // it sitting in this table forever at "0.00%" until this filter was added.
+  const assets=assetDefs.map(def=>{const rows=positions.filter(p=>p.actualPct>0&&(def.key==="unclassified"?!assetDefs.slice(0,3).some(x=>x.tickers.has(p.ticker.toUpperCase())):def.tickers.has(p.ticker.toUpperCase()))).map(p=>({ticker:p.ticker.toUpperCase(),portfolioWeightPct:p.actualPct,underlyingWeightPct:100,contributionPct:p.actualPct}));const pct=rows.reduce((s,r)=>s+r.contributionPct,0);return {key:def.key,label:def.label,pct,soft:100,hard:100,status:"ok" as CapStatus,contributors:rows}})
 
   const oldest = requiredDates.length ? new Date(Math.min(...requiredDates.map(d => d.getTime()))) : now
   const ageDays = Math.max(0, Math.floor((now.getTime() - oldest.getTime()) / 86_400_000))

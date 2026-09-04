@@ -93,3 +93,36 @@ describe("largestContributor resolves a §5.6 stand-in but recommends what's act
     expect(largestContributor("semiconductor", "sector", LIVE_BOOK)).toBe("SMH")
   })
 })
+
+describe("the Asset classes table drops the same zero-weight noise", () => {
+  // Confirmed live, 2026-09-04: closing SMH.US (units zeroed once the §5.6 migration to the
+  // UCITS line completed — see PR #87) left it sitting in this table forever at "0.00%",
+  // because the assets classification keys on the raw ticker directly and was never touched
+  // by the sector/company/geo fix above.
+  const BOOK_WITH_A_CLOSED_ROW = [
+    { ticker: "VWRA", actualPct: 72.33 },
+    { ticker: "VWO", actualPct: 12.17 },
+    { ticker: "SMH", actualPct: 8.49 },
+    { ticker: "SMH.US", actualPct: 0 },   // closed — the run-off line #87 zeroes on a sale
+    { ticker: "VFEA", actualPct: 0 },
+    { ticker: "BTC", actualPct: 4.4 },
+    { ticker: "IBIT", actualPct: 2.4 },
+  ]
+
+  it("does not list a closed or unfunded row as an equity contributor", () => {
+    const lt = computeLookThrough(BOOK_WITH_A_CLOSED_ROW)
+    const equity = lt.assets.find((a) => a.key === "equity")!
+    const tickers = equity.contributors.map((c) => c.ticker)
+    expect(tickers).not.toContain("SMH.US")
+    expect(tickers).not.toContain("VFEA")
+    expect(tickers.sort()).toEqual(["SMH", "VWO", "VWRA"])
+  })
+
+  it("still reconciles to the same total without the zero rows", () => {
+    const lt = computeLookThrough(BOOK_WITH_A_CLOSED_ROW)
+    const equity = lt.assets.find((a) => a.key === "equity")!
+    const sum = equity.contributors.reduce((s, c) => s + c.contributionPct, 0)
+    expect(sum).toBeCloseTo(equity.pct, 6)
+    expect(equity.pct).toBeCloseTo(72.33 + 12.17 + 8.49, 6)
+  })
+})
