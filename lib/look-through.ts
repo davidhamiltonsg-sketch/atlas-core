@@ -62,7 +62,13 @@ export interface ExposureLine {
   soft: number
   hard: number
   status: CapStatus
-  contributors: Array<{ ticker: string; portfolioWeightPct: number; underlyingWeightPct: number; contributionPct: number }>
+  contributors: Array<{
+    ticker: string             // the ticker actually held — what the broker reports
+    resolvesAs?: string        // set only for a §5.6 stand-in: the fund whose composition this row borrows
+    portfolioWeightPct: number
+    underlyingWeightPct: number
+    contributionPct: number
+  }>
 }
 
 export interface LookThroughResult {
@@ -138,7 +144,11 @@ export function computeLookThrough(
   let unclassifiedPct = 0, managedFuturesPct = 0, cryptoPct = 0
   const requiredDates: Date[] = []
   for (const p of positions) {
+    const heldTicker = p.ticker.trim().toUpperCase()
     const ticker = lookThroughTicker(p.ticker)
+    // Only set when a §5.6 stand-in's composition is borrowed from a different fund — a plain
+    // instrument row (the common case) is held and reported as itself, and stays undefined.
+    const resolvesAs = heldTicker !== ticker ? ticker : undefined
     const w = p.actualPct / 100
     if (ticker === "DBMFE") managedFuturesPct += p.actualPct
     else if (ticker === "BTC" || ticker === "IBIT") cryptoPct += p.actualPct
@@ -155,7 +165,12 @@ export function computeLookThrough(
     const cw = refreshedWeights?.[ticker]?.companyWeights ?? ETF_COMPANY_WEIGHTS[ticker] ?? {}
     for (const [co, pct] of Object.entries(cw)) {
       companyTotals[co] = (companyTotals[co] ?? 0) + w * pct
-      if(pct>0)(companyContributors[co]??=[]).push({ticker,portfolioWeightPct:p.actualPct,underlyingWeightPct:pct,contributionPct:w*pct})
+      // w>0 as well as pct>0: a fund currently held at zero (a governed placeholder mandate,
+      // or a row a prior sync has since closed) contributes nothing to the total, so listing
+      // it as a "contributor" is noise in a table whose only job is letting a reader verify a
+      // sum by eye — and it was worse than noise for a stand-in, since heldTicker==ticker for
+      // these zero rows, so a real stand-in's row (below) rendered as an apparent duplicate.
+      if(pct>0&&w>0)(companyContributors[co]??=[]).push({ticker:heldTicker,resolvesAs,portfolioWeightPct:p.actualPct,underlyingWeightPct:pct,contributionPct:w*pct})
     }
     const sw = refreshedWeights?.[ticker]?.sectorWeights ?? ETF_SECTOR_WEIGHTS[ticker]
     if (sw) {
@@ -163,10 +178,10 @@ export function computeLookThrough(
       sectorTotals.digital       += w * (sw.digital ?? 0)
       sectorTotals.us            += w * (sw.us ?? 0)
       sectorTotals.ai            += w * (sw.ai ?? 0)
-      for(const key of ["semiconductor","digital","us","ai"] as const){const inside=sw[key]??0;if(inside>0)(sectorContributors[key]??=[]).push({ticker,portfolioWeightPct:p.actualPct,underlyingWeightPct:inside,contributionPct:w*inside})}
+      for(const key of ["semiconductor","digital","us","ai"] as const){const inside=sw[key]??0;if(inside>0&&w>0)(sectorContributors[key]??=[]).push({ticker:heldTicker,resolvesAs,portfolioWeightPct:p.actualPct,underlyingWeightPct:inside,contributionPct:w*inside})}
     }
     const gw=refreshedWeights?.[ticker]?.geoWeights??ETF_GEO_WEIGHTS[ticker]
-    if(gw)for(const key of ["us","intlDev","emerging","crypto"] as const){const inside=gw[key]??0;geoTotals[key]+=w*inside;if(inside>0)(geoContributors[key]??=[]).push({ticker,portfolioWeightPct:p.actualPct,underlyingWeightPct:inside,contributionPct:w*inside})}
+    if(gw)for(const key of ["us","intlDev","emerging","crypto"] as const){const inside=gw[key]??0;geoTotals[key]+=w*inside;if(inside>0&&w>0)(geoContributors[key]??=[]).push({ticker:heldTicker,resolvesAs,portfolioWeightPct:p.actualPct,underlyingWeightPct:inside,contributionPct:w*inside})}
   }
 
   const companies: ExposureLine[] = Object.keys(LOOKTHROUGH_COMPANY_CAPS).map((co) => {
@@ -183,7 +198,13 @@ export function computeLookThrough(
   const geoLabels:Record<string,string>={us:"United States",intlDev:"International developed",emerging:"Emerging markets",crypto:"Global / Bitcoin"}
   const geographies=Object.keys(geoLabels).map(key=>({key,label:geoLabels[key],pct:geoTotals[key]??0,soft:key==="us"?70:100,hard:key==="us"?75:100,status:statusFor(geoTotals[key]??0,key==="us"?70:100,key==="us"?75:100),contributors:geoContributors[key]??[]})).sort((a,b)=>b.pct-a.pct)
   const assetDefs=[{key:"equity",label:"Equity",tickers:new Set(["VWRA","FWRA","EQAC","EQQQ","SMH","SMHLN","SMGB","SMH.US","VFEA","VFEM","VWO","MMLP"])},{key:"managed",label:"Managed futures",tickers:new Set(["DBMFE","DBMF","DBMG"])},{key:"crypto",label:"Bitcoin",tickers:new Set(["BTC","IBIT","GBTC"])},{key:"unclassified",label:"Unclassified",tickers:new Set<string>()}]
-  const assets=assetDefs.map(def=>{const rows=positions.filter(p=>def.key==="unclassified"?!assetDefs.slice(0,3).some(x=>x.tickers.has(p.ticker.toUpperCase())):def.tickers.has(p.ticker.toUpperCase())).map(p=>({ticker:p.ticker.toUpperCase(),portfolioWeightPct:p.actualPct,underlyingWeightPct:100,contributionPct:p.actualPct}));const pct=rows.reduce((s,r)=>s+r.contributionPct,0);return {key:def.key,label:def.label,pct,soft:100,hard:100,status:"ok" as CapStatus,contributors:rows}})
+  // p.actualPct>0 excludes a fund held at zero from the contributor list — the SAME zero-weight
+  // noise as the sector/company/geo tables above, in a code path those fixes didn't reach
+  // because this classification never resolves through lookThroughTicker (it keys on the raw
+  // ticker directly, so it needs no stand-in relabelling — only the same zero-row filter).
+  // Confirmed live: closing SMH.US (its units zeroed once the §5.6 migration completed) left
+  // it sitting in this table forever at "0.00%" until this filter was added.
+  const assets=assetDefs.map(def=>{const rows=positions.filter(p=>p.actualPct>0&&(def.key==="unclassified"?!assetDefs.slice(0,3).some(x=>x.tickers.has(p.ticker.toUpperCase())):def.tickers.has(p.ticker.toUpperCase()))).map(p=>({ticker:p.ticker.toUpperCase(),portfolioWeightPct:p.actualPct,underlyingWeightPct:100,contributionPct:p.actualPct}));const pct=rows.reduce((s,r)=>s+r.contributionPct,0);return {key:def.key,label:def.label,pct,soft:100,hard:100,status:"ok" as CapStatus,contributors:rows}})
 
   const oldest = requiredDates.length ? new Date(Math.min(...requiredDates.map(d => d.getTime()))) : now
   const ageDays = Math.max(0, Math.floor((now.getTime() - oldest.getTime()) / 86_400_000))
@@ -229,10 +250,17 @@ export function largestContributor(
 ): string | null {
   let best: { ticker: string; contrib: number } | null = null
   for (const p of positions) {
-    const t = p.ticker.toUpperCase()
+    // Resolve through the same stand-in mapping the exposure totals themselves use. This used
+    // to look up the raw held ticker directly, so a §5.6 stand-in's contribution was invisible
+    // here even though computeLookThrough counts it in full — a hard breach whose largest
+    // contributor was VWO (standing in for VFEA) could recommend trimming the wrong instrument,
+    // or name none at all, at the exact moment an Article IV instruction has to be right.
+    const t = lookThroughTicker(p.ticker)
     const contrib = kind === "company"
       ? (ETF_COMPANY_WEIGHTS[t]?.[exposureKey] ?? 0) * (p.actualPct / 100)
       : ((ETF_SECTOR_WEIGHTS[t] as Record<string, number> | undefined)?.[exposureKey] ?? 0) * (p.actualPct / 100)
+    // The RAW held ticker is still what gets returned — you can't sell VFEA if what you hold
+    // is VWO; the resolution above is for finding the largest contributor, not for naming it.
     if (contrib > 0 && (!best || contrib > best.contrib)) best = { ticker: p.ticker, contrib }
   }
   return best?.ticker ?? null

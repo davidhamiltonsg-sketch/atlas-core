@@ -1531,6 +1531,12 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
   .command-shell .atlas-sidebar{position:fixed!important;inset-block:0;left:0;z-index:40;transform:translateX(-100%)!important}
   .command-shell .atlas-sidebar.translate-x-0{transform:translateX(0)!important}
   .mobile-reconciliation-proof{display:flex;justify-content:space-between;gap:12px;margin:0 16px 10px;padding:10px 12px;border:1px solid var(--deck-line);border-radius:10px;background:var(--deck-bg);color:var(--deck-soft);font:500 10px var(--font-data-face),monospace}
+  /* The table's own <tfoot> (Reconciled/Displayed/Difference) puts its only value in the
+     4th column, which sits off-screen behind the Contribution column at this width — the
+     row reads as a blank label with no number. .mobile-reconciliation-proof above already
+     surfaces the same two figures in a layout that fits, so hide the illegible original
+     rather than show the same numbers once broken and once working. */
+  .reconciliation-table tfoot{display:none}
   .risk-deck .flex.items-start.justify-between{flex-direction:column;align-items:flex-start}
   .settings-deck .flex.items-center.justify-between.py-1{align-items:flex-start;flex-direction:column;gap:5px}
   .rule-category{flex-wrap:wrap}.rule-category span{margin-left:0;width:100%}
