@@ -11,6 +11,8 @@ import { canSyncWithIbkr, recordIbkrSync, getTimeUntilNextIbkrSync, formatTimeRe
 import { recordSyncAttempt } from "@/lib/sync-status"
 import { applyFlexPositionsForUser, positionsClosedByReport } from "@/lib/holdings-sync"
 import { getCachedUsdSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
+import { cacheFlexPreview, takeFlexPreview } from "@/lib/ibkr-flex-preview-cache"
+import type { FlexPosition } from "@/lib/ibkr-flex"
 
 // Allow up to 30s for the FLEX polling loop
 export const maxDuration = 30
@@ -55,6 +57,10 @@ export async function POST() {
   if (!result.success) {
     return NextResponse.json({ error: result.error }, { status: 502 })
   }
+
+  // Handed to the commit below, so confirming this preview costs one Flex request instead
+  // of two — see lib/ibkr-flex-preview-cache.ts for why this exists and why a miss is safe.
+  cacheFlexPreview<FlexPosition[]>("positions", active.owner.id, active.constitutionId, result.positions)
 
   // Fetch user holdings to match symbols
   const holdings = await db.holding.findMany({
@@ -137,16 +143,25 @@ export async function PUT(req: Request) {
   }
 
   // Confirmation selects positions; it never authorises client-supplied money values.
-  // Re-fetch the Flex report and persist only the fresh server-side rows.
+  // Persist only server-side rows: the report cached from the preview that produced this
+  // confirm, or — on a miss — a fresh fetch exactly as before this cache existed. Either way
+  // the data below came from OUR server calling Flex, never from the request body.
   const {token,positionsQuery}=ibkrCredentialsFor(active.constitutionId)
   if(!token||!positionsQuery)return NextResponse.json({error:"IBKR positions query is not configured"},{status:503})
-  const fresh=await fetchFlexPositions(token,positionsQuery)
-  if(!fresh.success){
-    await recordSyncAttempt(active.owner.id,"positions","failure",fresh.error)
-    return NextResponse.json({error:fresh.error},{status:502})
+  const cached = takeFlexPreview<FlexPosition[]>("positions", active.owner.id, active.constitutionId)
+  let freshPositions: FlexPosition[]
+  if (cached) {
+    freshPositions = cached
+  } else {
+    const fresh=await fetchFlexPositions(token,positionsQuery)
+    if(!fresh.success){
+      await recordSyncAttempt(active.owner.id,"positions","failure",fresh.error)
+      return NextResponse.json({error:fresh.error},{status:502})
+    }
+    freshPositions = fresh.positions
   }
   const selected=new Map(body.positions.map(p=>[p.symbol?.trim().toUpperCase(),p.holdingId??null]))
-  const authoritative=fresh.positions.filter(p=>selected.has(p.symbol.trim().toUpperCase()))
+  const authoritative=freshPositions.filter(p=>selected.has(p.symbol.trim().toUpperCase()))
   if(!authoritative.length)return NextResponse.json({error:"Selected positions were not present in the refreshed IBKR report"},{status:409})
 
   // The write is the SAME function the scheduled sync uses — including its auto-close pass,
@@ -165,7 +180,7 @@ export async function PUT(req: Request) {
   // one holding row (the SMH / SMH.US double-match), ticker self-heal onto the identity-resolved
   // value with its occupied-key guard, and instrumentStatus maintenance. Forex rows are already
   // dropped at parse time (lib/ibkr-flex.ts), so no filter is needed here.
-  const { snapshots: updated, created, closed } = await applyFlexPositionsForUser(active.owner.id, fresh.positions)
+  const { snapshots: updated, created, closed } = await applyFlexPositionsForUser(active.owner.id, freshPositions)
 
   for (const p of ["/", "/portfolio", "/compliance", "/contributions", "/next", "/reports", "/forecast", "/risk", "/mission-control"]) {
     revalidatePath(p)
