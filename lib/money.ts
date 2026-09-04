@@ -24,8 +24,25 @@ export function money(amount: number, ccy: Currency): Money {
   return { amount, ccy }
 }
 
-/** Format a Money for display. Identical output to the legacy formatCurrency(amount, ccy). */
+/**
+ * Format a Money for display. Identical output to the legacy formatCurrency(amount, ccy).
+ *
+ * SGD is special-cased. Under the "en-SG" locale, `Intl.NumberFormat` disambiguates USD as
+ * "US$" (matching the app's own hand-written convention, e.g. "US$3,000/month" in
+ * app/contributions/page.tsx) but renders SGD's own CLDR symbol as bare "$" — indistinguishable
+ * from USD in a book that shows both (Article III contributions are USD; NAV is SGD). Every
+ * other SGD figure in the app is written with the literal "S$" prefix by hand for exactly
+ * that reason (e.g. holding-row.tsx, update-portfolio-modal.tsx); this was the one path still
+ * trusting Intl's asymmetric default instead of matching that convention. Confirmed live: the
+ * Dividends & Costs widget on /reports read "$388" next to figures elsewhere on the same
+ * page reading "S$45.33".
+ */
 export function formatMoney(m: Money): string {
+  if (m.ccy === "SGD") {
+    const sign = m.amount < 0 ? "-" : ""
+    const abs = new Intl.NumberFormat("en-SG", { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.abs(m.amount))
+    return `${sign}S$${abs}`
+  }
   return new Intl.NumberFormat("en-SG", {
     style: "currency",
     currency: m.ccy,
