@@ -13,6 +13,10 @@ import {
   SBR_SINGLE_COMPANY_WATCH, SBR_SINGLE_COMPANY_LIMIT, SBR_TECHNOLOGY_WATCH, SBR_TECHNOLOGY_LIMIT,
   SBR_SEMICONDUCTOR_WATCH, SBR_SEMICONDUCTOR_LIMIT, SBR_COUNTRY_WATCH, SBR_COUNTRY_LIMIT, SBR_FRESH_DAYS, SBR_STALE_DAYS,
 } from "@/lib/sbr-look-through"
+import { recordGovernanceSweep } from "@/app/mission-control/actions"
+import { LogExecutionButton } from "@/components/next-move/log-execution-button"
+import { DivergenceTrackerCard } from "@/components/mission-control/divergence-tracker-card"
+import { BitcoinCycleExplainerCard } from "@/components/mission-control/bitcoin-cycle-explainer-card"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Mission Control — a live agent dispatch console.
@@ -322,8 +326,20 @@ const COPY = {
 } as const
 
 interface LogLine { id: number; time: string; codename: string; accent: string; level: Level; msg: string }
-interface Flag { name: string; codename: string; accent: string; msg: string }
-interface SweepRun { id: number; time: string; total: number; alerts: Flag[] }
+// codename/accent are optional because a sweep reconstructed from a persisted GovernanceLog
+// row (see loadRecentSweeps in app/mission-control/page.tsx) can't recover the live per-agent
+// color/codename — only its name and result message survive the round trip.
+interface Flag { name: string; codename?: string; accent?: string; msg: string }
+export interface SweepRun { id: number; time: string; total: number; alerts: Flag[] }
+
+/** This month's plan, reused from computeNextMovePlan so this card can never disagree with
+ *  the full /next screen — a one-click log action, not a duplicate computation. */
+export interface NextAction {
+  ticker: string | null
+  shares: number | null
+  alreadyLogged: boolean
+  canLog: boolean
+}
 
 const fmtMoney = (n: number, ccy: string) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: ccy, maximumFractionDigits: 0 }).format(n)
@@ -373,7 +389,14 @@ function BuildingBlockBasis({ variant, mono, lastUpdated }: { variant: "atlas" |
   </section>
 }
 
-export function MissionControl({ context, findings, lookThroughUpdatedAt = null }: { context: PortfolioContext; findings?: Record<string, AgentFinding> | null; lookThroughUpdatedAt?: Date | null }) {
+export function MissionControl({ context, findings, lookThroughUpdatedAt = null, initialSweeps = [], nextAction = null }: {
+  context: PortfolioContext
+  findings?: Record<string, AgentFinding> | null
+  lookThroughUpdatedAt?: Date | null
+  /** Sweep history persisted to GovernanceLog on a prior visit, so a reload doesn't lose it. */
+  initialSweeps?: SweepRun[]
+  nextAction?: NextAction | null
+}) {
   const AGENTS = useMemo(() => {
     const base = context.variant === "sbr" ? SBR_AGENTS : ATLAS_AGENTS
     if (!findings) return base
@@ -394,7 +417,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
   ])
   const [selected, setSelected] = useState<string>(AGENTS[0].id)
   const [clock, setClock] = useState("")
-  const [sweeps, setSweeps] = useState<SweepRun[]>([])
+  const [sweeps, setSweeps] = useState<SweepRun[]>(initialSweeps)
 
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>[]>>({})
   const logIdRef = useRef(0)
@@ -464,6 +487,13 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
     const flagged: Flag[] = AGENTS.filter(a => a.result.status === "alert")
       .map(a => ({ name: a.name, codename: a.codename, accent: a.accent, msg: a.result.line.msg }))
     setSweeps(s => [{ id: sweepIdRef.current++, time: clockNow().slice(0, 8), total: AGENTS.length, alerts: flagged }, ...s].slice(0, 10))
+    // Best-effort, fire-and-forget: persist this sweep to the governance audit trail so it
+    // survives a reload. Only ever triggered by this click — never on page load — and a
+    // failure here (e.g. a read-only session) never blocks the sweep animation itself.
+    recordGovernanceSweep({
+      totalAgents: AGENTS.length,
+      flagged: flagged.map(f => ({ name: f.name, msg: f.msg })),
+    }).catch(() => { /* best-effort — sweep history still shows for this tab session */ })
   }, [dispatch, push, AGENTS, copy])
 
   const resetAll = useCallback(() => {
@@ -579,6 +609,8 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
         {/* ── Centre: active mission + execution log ─────────────────────── */}
         <main className="flex min-w-0 flex-col gap-4">
           <BuildingBlockBasis variant={context.variant} mono={mono} lastUpdated={lookThroughUpdatedAt} />
+          {context.variant === "atlas" && <DivergenceTrackerCard mono={mono} />}
+          <BitcoinCycleExplainerCard scope={context.variant === "sbr" ? "silicon-brick-road" : "atlas-core"} mono={mono} />
           {/* Active mission card */}
           <section className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -680,6 +712,31 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
 
         {/* ── Right: portfolio context ──────────────────────────────────── */}
         <aside className="flex flex-col gap-3">
+          {nextAction && (nextAction.ticker || nextAction.alreadyLogged) && (
+            <div className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
+              <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>THIS MONTH&apos;S ACTION</p>
+              {nextAction.ticker && nextAction.shares !== null && nextAction.shares > 0 ? (
+                <>
+                  <p className={`${spaceGrotesk} mt-1 text-lg font-bold`} style={{ color: C.bright }}>
+                    {nextAction.shares} × {nextAction.ticker}
+                  </p>
+                  <div className="mt-2">
+                    <LogExecutionButton
+                      ticker={nextAction.ticker}
+                      shares={nextAction.shares}
+                      alreadyLogged={nextAction.alreadyLogged}
+                      canLog={nextAction.canLog}
+                      accent={context.variant === "sbr" ? "sky" : "violet"}
+                    />
+                  </div>
+                </>
+              ) : (
+                <p className="mt-1 text-xs" style={{ color: C.dim }}>Already logged for this month.</p>
+              )}
+              <Link href="/next" className={`${mono} mt-2 inline-block text-[11px]`} style={{ color: C.blue }}>Full plan →</Link>
+            </div>
+          )}
+
           <SectionLabel mono={mono}>{copy.ctx}</SectionLabel>
 
           <div className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
@@ -743,9 +800,9 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null 
                     </div>
                     {sw.alerts.length > 0 && (
                       <ul className="mt-1.5 space-y-1 border-l pl-2.5" style={{ borderColor: C.line }}>
-                        {sw.alerts.map(a => (
-                          <li key={a.codename} className="text-[11px] leading-snug" style={{ color: C.dim }}>
-                            <span className="font-semibold" style={{ color: a.accent }}>{a.name}</span> — {a.msg}
+                        {sw.alerts.map((a, i) => (
+                          <li key={a.codename ?? `${a.name}-${i}`} className="text-[11px] leading-snug" style={{ color: C.dim }}>
+                            <span className="font-semibold" style={{ color: a.accent ?? C.dim }}>{a.name}</span> — {a.msg}
                           </li>
                         ))}
                       </ul>

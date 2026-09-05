@@ -23,6 +23,9 @@ import { activePortfolioContext } from "@/lib/active-portfolio"
 import { redirect } from "next/navigation"
 import { Shell } from "@/components/shell"
 import { PostActionConfirmation } from "@/components/post-action-confirmation"
+import { computeNextMovePlan } from "@/lib/next-move-plan"
+import type { NextAction, SweepRun } from "@/components/mission-control/mission-control"
+import { parseSweepLogDetails } from "@/lib/mission-control-sweeps"
 
 // Mission Control is a personal, auth-gated console — never statically cached.
 export const dynamic = "force-dynamic"
@@ -828,6 +831,32 @@ async function loadSbrFindings(userId: string): Promise<Record<string, AgentFind
   }
 }
 
+// ── Sweep history persisted to the governance audit trail ──────────────────
+// Parses the `[sweep] <json>` marker recordGovernanceSweep writes (app/mission-control/actions.ts)
+// back into the client's SweepRun shape. codename/accent can't be recovered — those were live
+// UI state at dispatch time, never persisted — so reconstructed alerts carry only name and msg.
+async function loadRecentSweeps(userId: string): Promise<SweepRun[]> {
+  const rows = await db.governanceLog.findMany({
+    where: { userId, event: "GOVERNANCE_SWEEP_RUN" },
+    orderBy: { date: "desc" },
+    take: 10,
+  })
+  const sweeps: SweepRun[] = []
+  for (const [i, row] of rows.entries()) {
+    const parsed = parseSweepLogDetails(row.details)
+    if (!parsed) continue // not a sweep row, or malformed — skipped, not fatal to the rest
+    sweeps.push({
+      // Negative and distinct from sweepIdRef's client-generated ids (which start at 0 and
+      // only ever increase), so a persisted row can never collide with one made this session.
+      id: -(i + 1),
+      time: row.date.toLocaleTimeString("en-GB", { hour12: false }),
+      total: parsed.total,
+      alerts: parsed.flagged.map(f => ({ name: f.name, msg: f.msg })),
+    })
+  }
+  return sweeps
+}
+
 export default async function MissionControlPage() {
   const session = await getSession()
   if(!session) redirect("/login?portfolio=atlas-core")
@@ -864,10 +893,25 @@ export default async function MissionControlPage() {
     ? new Date(Math.min(...requiredLookThrough.map(row => row.updatedAt.getTime())))
     : null
 
+  const initialSweeps = await loadRecentSweeps(active.owner.id)
+
+  // This month's plan, reused from the same computation the /next screen uses — so Mission
+  // Control's one-click log action can never disagree with the full plan about what to buy.
+  let nextAction: NextAction | null = null
+  try {
+    const plan = await computeNextMovePlan(active.owner.id, constitutionId)
+    nextAction = {
+      ticker: plan.buyTicker,
+      shares: plan.shares,
+      alreadyLogged: plan.alreadyLogged,
+      canLog: session.role === "admin" || session.userId === active.owner.id,
+    }
+  } catch { /* the action card is a bonus, not required for the console to render */ }
+
   if(!findings) return <Shell title="Mission Control" subtitle={context.label} userName={session.name} isAdmin={session.role==="admin"} constitutionId={constitutionId}><div className="deck-ledger p-6"><h1>Mission Control could not reconcile live data</h1><p>No sample figures are shown. Refresh the IBKR data or check the production logs, then try again.</p></div></Shell>
   return (
     <Shell title="Mission Control" subtitle={`${context.label} · live governance`} userName={session.name} isAdmin={session.role==="admin"} constitutionId={constitutionId}>
-      <MissionControl key={context.variant} context={context} findings={findings} lookThroughUpdatedAt={lookThroughUpdatedAt} />
+      <MissionControl key={context.variant} context={context} findings={findings} lookThroughUpdatedAt={lookThroughUpdatedAt} initialSweeps={initialSweeps} nextAction={nextAction} />
     </Shell>
   )
 }
