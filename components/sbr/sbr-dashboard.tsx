@@ -255,7 +255,7 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
               <span className={d.marketStale ? "warn" : "ok"} />
               {d.marketStale ? "IBKR snapshot · refresh due" : "IBKR snapshot · current"}
             </div>
-            <BitcoinCycleBadge phase={d.btcCyclePhase} />
+            <BitcoinCycleBadge phase={d.btcCyclePhase} scope="silicon-brick-road" />
             {/* Update path for SBR — sync from the SBR IBKR account, type values in, or
                 upload a screenshot/PDF. First sync SEEDS the portfolio: the confirm step
                 creates any holding that doesn't exist yet. */}
