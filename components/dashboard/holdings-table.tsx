@@ -6,8 +6,9 @@ import { StaleBadge } from "@/components/stale-badge"
 import { StatusChip, type StatusChipStatus } from "@/components/ui/status-chip"
 import { Sparkline } from "@/components/charts/sparkline"
 import { sgdUnitPrice } from "@/lib/unit-price"
+import { BandBar, type HoldingStatus } from "@/components/dashboard/band-bar"
 
-export type HoldingStatus = "healthy" | "soft" | "hard"
+export type { HoldingStatus }
 
 export interface HoldingRow {
   ticker: string
@@ -26,6 +27,8 @@ export interface HoldingRow {
   targetPct: number
   toleranceBand: number
   hardCapPct: number | null
+  // A sleeve's floor (IBIT, DBMFE) — optional because most sleeves don't carry one.
+  hardFloorPct?: number | null
   status: HoldingStatus
   // This month's plain-English action for this holding (from the market-aware DCA plan)
   thisMonth: { amount: number; tag: string; reason: string } | null
@@ -37,39 +40,6 @@ export interface HoldingRow {
 // Share counts can be fractional (e.g. BTC) — show up to 4 dp but trim trailing zeros.
 function fmtUnits(u: number): string {
   return u.toLocaleString("en-US", { maximumFractionDigits: 4 })
-}
-
-// Inline "position within the band" gauge — healthy (green) zone target±tolerance,
-// hard (red) zone beyond the cap, a target tick, and a dot at the current weight.
-function BandBar({ actualPct, targetPct, toleranceBand, hardCapPct, status }: {
-  actualPct: number; targetPct: number; toleranceBand: number; hardCapPct: number | null; status: HoldingStatus
-}) {
-  const healthyLow = Math.max(0, targetPct - toleranceBand)
-  const healthyHigh = targetPct + toleranceBand
-  const hard = hardCapPct ?? targetPct + toleranceBand * 2
-  const scale = Math.max(hard + 2, actualPct + 1, healthyHigh + 1)
-  const pct = (v: number) => `${Math.min(100, Math.max(0, (v / scale) * 100))}%`
-  const dot = status === "hard" ? "hsl(var(--danger))" : status === "soft" ? "hsl(var(--warning))" : "hsl(var(--success))"
-  return (
-    <div className="w-[120px]">
-      <div className="relative h-3 rounded bg-muted overflow-hidden">
-        {/* hard zone beyond the cap */}
-        {hardCapPct !== null && (
-          <div className="absolute inset-y-0 bg-danger/15" style={{ left: pct(hard), right: 0 }} />
-        )}
-        {/* healthy zone */}
-        <div className="absolute inset-y-0 bg-success/20 bar-fill" style={{ left: pct(healthyLow), width: `calc(${pct(healthyHigh)} - ${pct(healthyLow)})` }} />
-        {/* target tick */}
-        <div className="absolute inset-y-0 w-px bg-foreground/30" style={{ left: pct(targetPct) }} />
-        {/* current-weight dot */}
-        <div className="absolute top-1/2 h-2 w-2 rounded-full -translate-x-1/2 -translate-y-1/2 ring-1 ring-background marker-land" style={{ left: pct(actualPct), background: dot }} />
-      </div>
-      <div className="mt-0.5 flex justify-between text-[11px] tabular-nums text-muted-foreground">
-        <span className="font-semibold text-foreground">{actualPct.toFixed(1)}%</span>
-        <span>target {targetPct}%</span>
-      </div>
-    </div>
-  )
 }
 
 const STATUS_CHIP: Record<HoldingStatus, { label: string; status: StatusChipStatus }> = {
@@ -195,7 +165,7 @@ export function HoldingsTable({ positions, totalValue, priceStale = false, contr
                     ) : <span className="text-muted-foreground">—</span>}
                   </td>
                   <td className="px-3 py-3">
-                    <BandBar actualPct={p.actualPct} targetPct={p.targetPct} toleranceBand={p.toleranceBand} hardCapPct={p.hardCapPct} status={p.status} />
+                    <BandBar actualPct={p.actualPct} targetPct={p.targetPct} toleranceBand={p.toleranceBand} hardCapPct={p.hardCapPct} hardFloorPct={p.hardFloorPct} status={p.status} />
                   </td>
                   <td className="px-3 py-3">
                     <StatusChip status={chip.status} label={chip.label} />

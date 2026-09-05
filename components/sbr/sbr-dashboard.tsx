@@ -15,7 +15,6 @@ import { HoldingsTable, type HoldingRow } from "@/components/dashboard/holdings-
 import { getRecentExecutions } from "@/lib/execution-actions"
 import type { GovAlignment } from "@/lib/governance-status"
 import { GovernanceSeal, type SealDimension } from "@/components/cockpit/governance-seal"
-import type { ComplianceBandPosition } from "@/components/cockpit/compliance-board"
 import { PortfolioHistoryChart } from "@/components/charts/portfolio-history-chart"
 import { AllocationDonut } from "@/components/charts/allocation-donut"
 import { AnimatedNumber } from "@/components/animated-number"
@@ -31,6 +30,9 @@ import { ensureSbrPresentation } from "@/lib/holdings-sync"
 import { GettingStartedGuide } from "@/components/getting-started-guide"
 import { getBitcoinCyclePhase, getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 import { BitcoinCycleBadge } from "@/components/bitcoin-cycle-badge"
+import { computeNextMovePlan } from "@/lib/next-move-plan"
+import { NextMovePreviewCard } from "@/components/next-move/next-move-preview-card"
+import { LogExecutionButton } from "@/components/next-move/log-execution-button"
 
 const SBR_FUND_TICKERS = SBR.funds.map(f => f.ticker)
 
@@ -155,19 +157,10 @@ async function getSbrData(userId: string) {
       unrealisedSgd: valuation.reconciles ? valuation.unrealizedPnl : null,
       unrealisedPct: valuation.reconciles ? valuation.unrealizedReturnPct : null,
       actualPct: totalValue>0?((cb?.value??0)/totalValue)*100:0, targetPct: p?.targetPct ?? 0, toleranceBand: p ? h.toleranceBand : 0,
-      hardCapPct: p ? p.hardCap : 0, status: p ? statusOf(p) : "hard",
+      hardCapPct: p ? p.hardCap : 0, hardFloorPct: p?.floor ?? null, status: p ? statusOf(p) : "hard",
       thisMonth: a ? { amount: a.amount, tag: a.tag, reason: a.reason } : null,
     }
   })
-
-  // Compliance Board bands
-  const complianceBands: ComplianceBandPosition[] = positions.map((p) => ({
-    ticker: p.ticker, name: p.name, color: p.color, value: p.value,
-    actualPct: p.actualPct, targetPct: p.targetPct,
-    softLow: p.rangeLow, softHigh: p.rangeHigh,
-    hardHigh: p.hardCap ?? p.rangeHigh + 5,
-    status: statusOf(p),
-  }))
 
   // Donut data
   const donutData = holdingsSorted.filter(h=>SBR_FUND_TICKERS.includes(h.ticker)).map((h) => {
@@ -209,7 +202,7 @@ async function getSbrData(userId: string) {
     totalValue, valueChange, nextMove, dca, holdingsRows, govAlignment, health,
     btcCyclePhase: getBitcoinCyclePhase(new Date()),
     marketStale: market.stale, marketAsOf: market.asOf, lastDone: recentExec[0] ?? null,
-    historyPoints, complianceBands, donutData, growthRates,
+    historyPoints, donutData, growthRates,
     usdSgdRate, fxDeviation, fxOutOfBand,
     dealingWindow, windowOpen, nextWindowOpens,
     emeActive, emeMinuteFiled, drawdownPct,
@@ -224,8 +217,9 @@ async function getSbrData(userId: string) {
   }
 }
 
-export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; name: string; isAdmin: boolean }) {
+export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { userId: string; name: string; isAdmin: boolean; canMutateOwner: boolean }) {
   const d = await getSbrData(userId)
+  const nextPlan = await computeNextMovePlan(userId, "silicon-brick-road")
   const hasBalance = d.totalValue > 0
   const positiveRows=d.holdingsRows.filter(row=>row.value>0)
   const valuationComplete=positiveRows.every(row=>row.unrealisedSgd!==null)
@@ -304,25 +298,6 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
         </div>
       </section>
 
-      <section className="mb-5 grid gap-3 lg:grid-cols-3" aria-label="What to do, why, and where SBR is going">
-        <article className="atlas-command-band"><div><span>WHAT TO DO</span><h2>{d.nextMove.action}</h2><p>{d.nextMove.what}</p></div><Link href="/portfolio">Review activity →</Link></article>
-        <article className="atlas-command-band"><div><span>WHY</span><h2>{d.nextMove.why}</h2><p>{d.nextMove.when??"At the next permitted contribution window."}</p></div><Link href="/mission-control?portfolio=silicon-brick-road">Review & Adjust →</Link></article>
-        <article className="atlas-command-band"><div><span>WHERE WE ARE GOING</span><h2>Flexible medium-term compounding</h2><p>VWRA 65 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10 · A35 5. A real SGD use must be documented before risk changes.</p></div><a href={SBR.docPath} target="_blank" rel="noopener noreferrer">Read constitution ↗</a></article>
-      </section>
-
-      {/* Governance seal: ring score + per-dimension breakdown, click-through to full compliance page */}
-      <div className="mb-5">
-        <GovernanceSeal
-          overall={d.health.overall}
-          overallLabel={d.health.overallLabel}
-          constitutionLabel="SILICON BRICK ROAD"
-          dimensions={sealDimensions}
-          href="/compliance"
-          hrefLabel="View full status →"
-        />
-      </div>
-
-
       {/* Exceptional Market Event — EME detected (portfolio down ≥30% from peak) */}
       {hasBalance && d.emeActive && (
         <div className="mb-5 rounded-xl border border-red-500/40 bg-red-500/[0.06] px-5 py-4 space-y-3">
@@ -371,13 +346,60 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
         </div>
       )}
 
-      <GettingStartedGuide />
-
       <div className="grid gap-5">
         <div className="space-y-5 min-w-0 reveal-stack">
 
-          {/* Position ledger follows the command hierarchy without repeating the hero KPIs. */}
+          {/* Position ledger follows the command hierarchy without repeating the hero KPIs —
+              promoted here, directly under the hero + alert banners, so your funds and their
+              performance are visible at first glance. */}
           {hasBalance && <HoldingsTable positions={d.holdingsRows} totalValue={d.totalValue} priceStale={d.marketStale} contributionCurrency="SGD" plainEnglish />}
+
+          {/* WHAT'S NEXT — a real action card, not a repeat of the hero's command line.
+              Replaces the old "WHAT TO DO"/"WHY" cards, which only re-stated d.nextMove
+              already shown above. Built from the same computeNextMovePlan() the /next
+              screen uses, so the two can never disagree about this month's move. */}
+          <NextMovePreviewCard
+            action={nextPlan.move.action}
+            what={nextPlan.move.what}
+            ticker={nextPlan.buyTicker}
+            shares={nextPlan.shares}
+            sgdPrice={nextPlan.selectedSgdPrice > 0 ? nextPlan.selectedSgdPrice : null}
+            amountPrimary={nextPlan.amountPrimary}
+            amountSecondary={nextPlan.amountSecondary}
+            windowOpen={nextPlan.windowOpen}
+            windowLabel={nextPlan.windowLabel}
+            accent="sky"
+          >
+            {nextPlan.buyTicker && nextPlan.shares !== null && nextPlan.shares > 0 && (
+              <LogExecutionButton
+                ticker={nextPlan.buyTicker}
+                shares={nextPlan.shares}
+                alreadyLogged={nextPlan.alreadyLogged}
+                canLog={canMutateOwner}
+                accent="sky"
+              />
+            )}
+          </NextMovePreviewCard>
+
+          {/* Governance seal: ring score + per-dimension breakdown, click-through to full compliance page */}
+          <GovernanceSeal
+            overall={d.health.overall}
+            overallLabel={d.health.overallLabel}
+            constitutionLabel="SILICON BRICK ROAD"
+            dimensions={sealDimensions}
+            href="/compliance"
+            hrefLabel="View full status →"
+          />
+
+          {/* WHERE WE ARE GOING — shrunk to a one-line teaser now that the holdings table
+              above already shows every current target; this used to repeat the full mix. */}
+          <a href={SBR.docPath} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-3 rounded-2xl border border-border bg-card/75 backdrop-blur-md px-5 py-4 card-elevated hover:bg-accent/40 hover:border-sky-500/30 hover:-translate-y-0.5 transition-all">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold">Flexible medium-term compounding</p>
+              <p className="text-xs text-muted-foreground">Read the full constitution ↗</p>
+            </div>
+            <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-sky-500 transition-colors shrink-0">Open →</span>
+          </a>
 
           {isAdmin && !d.emeActive && <section className="atlas-command-band"><div><span>DECISION JOURNAL</span><h2>Record a governed exception</h2><p>Use this only after a rule has triggered a decision. The minute records the authority and audit trail.</p></div><CommitteeMinuteForm /></section>}
 
@@ -430,99 +452,9 @@ export async function SbrDashboard({ userId, name, isAdmin }: { userId: string; 
           {/* 9. Download report */}
           {hasBalance && <DownloadReportCard endpoint="/api/reports/sbr" accent="sky" title="Download Your Plan Report" subtitle="A premium PDF — what's happening, what's changed, what's owned, and what to do next." />}
 
-        </div>
+          {/* CLUTTER, BOTTOM OF PAGE — static onboarding copy, not live portfolio state. */}
+          <GettingStartedGuide />
 
-        {/* Detailed allocation/history/FX instrumentation has moved out of the cockpit hierarchy. */}
-        <div className="hidden" aria-hidden="true">
-          {/* Allocation donut */}
-          <Link href="/portfolio" className="group block rounded-2xl card-lux p-5 relative overflow-hidden">
-            <div className="flex items-start justify-between gap-2 mb-1">
-              <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Allocation</h3>
-              <span className="text-[11px] font-semibold text-primary opacity-0 group-hover:opacity-100 transition-opacity shrink-0">View →</span>
-            </div>
-            <p className="text-[11px] text-muted-foreground mb-3">Outer = actual · Inner = target</p>
-            <AllocationDonut data={d.donutData} totalValue={d.totalValue} currency="SGD" />
-          </Link>
-
-          {/* Value history */}
-          {d.historyPoints.length >= 2 && (
-            <div className="rounded-2xl card-lux p-4">
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Value History</h3>
-                {d.valueChange !== null && (
-                  <span className={`text-[11px] font-bold tabular-nums ${d.valueChange >= 0 ? "text-green-500" : "text-red-500"}`}>
-                    {d.valueChange >= 0 ? "+" : ""}{formatCurrency(d.valueChange, "SGD")}
-                  </span>
-                )}
-              </div>
-              <PortfolioHistoryChart data={d.historyPoints} />
-            </div>
-          )}
-
-          {/* FX strip — SGD/USD vs annual reference rate */}
-          <div className="rounded-2xl card-lux p-4">
-            <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">SGD / USD Rate</h3>
-            <div className="flex items-end justify-between mb-2">
-              <div>
-                <p className="text-xl font-black tabular-nums">{d.usdSgdRate.toFixed(4)}</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">1 USD = {d.usdSgdRate.toFixed(4)} SGD</p>
-              </div>
-              <div className="text-right">
-                <p className={`text-sm font-bold tabular-nums ${d.fxOutOfBand ? "text-amber-500" : "text-green-500"}`}>
-                  {d.fxDeviation >= 0 ? "+" : ""}{d.fxDeviation.toFixed(1)}%
-                </p>
-                <p className="text-[11px] text-muted-foreground">vs {FX_REFERENCE_USDSGD} ref</p>
-              </div>
-            </div>
-            {/* ±5% band bar */}
-            <div className="relative h-1.5 rounded-full bg-muted overflow-visible mb-1">
-              <div className="absolute inset-y-0 left-[calc(50%-1px)] w-0.5 bg-muted-foreground/30 rounded-full" />
-              <div className={`absolute top-0 h-full rounded-full transition-all ${d.fxOutOfBand ? "bg-amber-500" : "bg-green-500"}`}
-                style={{
-                  left: d.fxDeviation < 0 ? `${Math.max(0, 50 + d.fxDeviation * 5)}%` : "50%",
-                  width: `${Math.min(50, Math.abs(d.fxDeviation) * 5)}%`,
-                }} />
-            </div>
-            <div className="flex justify-between text-[11px] text-muted-foreground/40">
-              <span>−5%</span><span>ref {FX_REFERENCE_USDSGD}</span><span>+5%</span>
-            </div>
-            {d.fxOutOfBand && (
-              <p className="mt-2 text-[11px] text-amber-500 leading-relaxed">
-                Rate is outside the ±5% band. De-risk sale proceeds should still convert to SGD promptly per the FX policy — do not wait for a &quot;better rate&quot;.
-              </p>
-            )}
-          </div>
-
-          {/* Health score breakdown */}
-          {hasBalance && (
-            <div className="rounded-2xl card-lux p-5 space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Score breakdown</h3>
-              {[
-                // Weights mirror computeSbrHealth's overall formula exactly (lib/sbr-engine.ts).
-                // "documentation" is a duplicate of freshness, not a separately-weighted term, so
-                // it isn't listed again here to avoid implying it's double-counted in the total.
-                { label: "Governance",   value: d.health.governance,   weight: "25%" },
-                { label: "Risk",         value: d.health.risk,         weight: "20%" },
-                { label: "Allocation",   value: d.health.allocation,   weight: "15%" },
-                { label: "Contribution", value: d.health.contribution, weight: "20%" },
-                { label: "Behaviour",    value: d.health.behavioural,  weight: "10%" },
-                { label: "Liquidity",    value: d.health.liquidity,    weight: "10%" },
-              ].map(({ label, value, weight }) => (
-                <div key={label}>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-[11px] text-muted-foreground">{label}</span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-muted-foreground/50">{weight}</span>
-                      <span className={`text-[11px] font-bold tabular-nums ${value >= 80 ? "text-green-500" : value >= 60 ? "text-amber-500" : "text-red-500"}`}>{value}</span>
-                    </div>
-                  </div>
-                  <div className="h-1 rounded-full bg-muted overflow-hidden">
-                    <div className={`h-full rounded-full bar-fill transition-all ${value >= 80 ? "bg-green-500" : value >= 60 ? "bg-amber-500" : "bg-red-500"}`} style={{ width: `${value}%` }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       </div>
     </Shell>

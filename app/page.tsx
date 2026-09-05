@@ -4,7 +4,7 @@ import { Shell } from "@/components/shell"
 import { Activity, AlertTriangle, FileBarChart2 } from "lucide-react"
 import { db } from "@/lib/db"
 import { ATLAS_SPEC } from "@/lib/portfolio-spec"
-import { judgeAtlasSleeves, sleeveMandateTicker } from "@/lib/atlas-sleeves"
+import { judgeAtlasSleeves } from "@/lib/atlas-sleeves"
 import { ensureRuntimeSchema } from "@/lib/db-schema-guard"
 import { formatCurrency } from "@/lib/utils"
 import { getSession } from "@/lib/session"
@@ -12,7 +12,7 @@ import { AllocationDonut } from "@/components/charts/allocation-donut"
 import { PortfolioHistoryChart } from "@/components/charts/portfolio-history-chart"
 import { GovernanceSeal, type SealDimension } from "@/components/cockpit/governance-seal"
 import { computePortfolioHealth } from "@/lib/health"
-import { HARD_THRESHOLDS, TICKER_TARGETS } from "@/lib/constants"
+import { TICKER_TARGETS } from "@/lib/constants"
 import { computeMarketAwareDca, applyEconomicSleeves, BITCOIN_SLEEVE_TARGET_PCT, type PositionInput } from "@/lib/next-best-move"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
 import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
@@ -27,7 +27,6 @@ import { RefreshPricesButton } from "@/components/portfolio/refresh-prices-butto
 import { PortfolioUpdateButton } from "@/components/portfolio-update-button"
 import { CORE_DEFAULTS } from "@/lib/core-holdings"
 import { SbrDashboard } from "@/components/sbr/sbr-dashboard"
-import type { ComplianceBandPosition } from "@/components/cockpit/compliance-board"
 import { AnimatedNumber } from "@/components/animated-number"
 import { blendedGrowthRates, projectPortfolio } from "@/lib/forecast"
 import { getAwardPipeline, vestExtraContributionsForUser } from "@/lib/external-awards"
@@ -35,6 +34,10 @@ import { ExternalAwardCard, type AwardCardData } from "@/components/cockpit/exte
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { openPositionValuation, COST_BASIS_STALE_DAYS } from "@/lib/valuation"
 import { GettingStartedGuide } from "@/components/getting-started-guide"
+import { computeNextMovePlan } from "@/lib/next-move-plan"
+import { NextMovePreviewCard } from "@/components/next-move/next-move-preview-card"
+import { LogExecutionButton } from "@/components/next-move/log-execution-button"
+import { BandBar } from "@/components/dashboard/band-bar"
 import { redirect } from "next/navigation"
 import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { BitcoinCycleBadge } from "@/components/bitcoin-cycle-badge"
@@ -154,7 +157,7 @@ async function getDashboardData(userId: string) {
     // Reconstructing from the full trade table can double-count re-imported or partial history,
     // so the trade ledger is used only when the latest IBKR snapshot omitted these fields.
     const valuation = openPositionValuation({value,units:latestSnapshot?.units??0,snapshotCostBasis:latestSnapshot?.costBasis,snapshotUnrealizedPnl:latestSnapshot?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate,costBasisAsOf:latestSnapshot?.costBasisAsOf})
-    return { ticker: h.ticker, name: h.name, color: CORE_DEFAULTS[h.ticker]?.color ?? h.color, value, actualPct, targetPct: effTarget, driftPct, status, hardCapPct: liveHardCapPct, toleranceBand: h.toleranceBand, latestPrice, priceChangePct, priceHistory, avgCostUsd:valuation.averagePriceInstrumentCurrency, costBasisSgd:valuation.costBasis??0, unrealisedSgd:valuation.reconciles?valuation.unrealizedPnl:null, unrealisedPct:valuation.reconciles?valuation.unrealizedReturnPct:null, valuationSource:valuation.source, valuationReconciles:valuation.reconciles, valuationStale:valuation.costBasisStale, units: h.snapshots[0]?.units ?? 0 }
+    return { ticker: h.ticker, name: h.name, color: CORE_DEFAULTS[h.ticker]?.color ?? h.color, value, actualPct, targetPct: effTarget, driftPct, status, hardCapPct: liveHardCapPct, hardFloorPct: verdict?.hardFloorPct ?? null, toleranceBand: h.toleranceBand, latestPrice, priceChangePct, priceHistory, avgCostUsd:valuation.averagePriceInstrumentCurrency, costBasisSgd:valuation.costBasis??0, unrealisedSgd:valuation.reconciles?valuation.unrealizedPnl:null, unrealisedPct:valuation.reconciles?valuation.unrealizedReturnPct:null, valuationSource:valuation.source, valuationReconciles:valuation.reconciles, valuationStale:valuation.costBasisStale, units: h.snapshots[0]?.units ?? 0 }
   })
 
   // Bitcoin sleeve consolidation — BTC in run-off, IBIT is accumulation vehicle
@@ -337,7 +340,7 @@ async function getDashboardData(userId: string) {
     latestPrice: p.latestPrice ?? 0, priceChangePct: p.priceChangePct, priceHistory: p.priceHistory,
     avgCostUsd: p.avgCostUsd, unrealisedSgd: p.unrealisedSgd, unrealisedPct: p.unrealisedPct,
     actualPct: p.actualPct, targetPct: p.targetPct, toleranceBand: p.toleranceBand ?? 2.5,
-    hardCapPct: p.hardCapPct ?? null, status: p.status,
+    hardCapPct: p.hardCapPct ?? null, hardFloorPct: p.hardFloorPct ?? null, status: p.status,
     thisMonth: dcaByTicker.get(p.ticker) ?? null,
     aggregate: false as boolean,
     // The instruments a synthetic sleeve row is made of. Empty for a real instrument row,
@@ -366,7 +369,7 @@ async function getDashboardData(userId: string) {
         units: 0, value, latestPrice: 0, priceChangePct: null, priceHistory: [] as number[],
         avgCostUsd: null as number | null, unrealisedSgd, unrealisedPct,
         actualPct: sleevePct, targetPct: BITCOIN_SLEEVE_TARGET_PCT, toleranceBand: 1,
-        hardCapPct: cap, status,
+        hardCapPct: cap, hardFloorPct: sleeveVerdicts.get("IBIT")?.hardFloorPct ?? null, status,
         thisMonth: dcaByTicker.get("IBIT") ?? dcaByTicker.get("BTC") ?? null,
         aggregate: true as boolean,
         // Carry the constituents so the ledger can still show a live share count and share
@@ -380,61 +383,6 @@ async function getDashboardData(userId: string) {
       rest.sort((a, b) => ord[a.status] - ord[b.status])
       holdingsRows.length = 0
       holdingsRows.push(...rest)
-    }
-  }
-
-  // Compliance Board — band data per position
-  const complianceBands: ComplianceBandPosition[] = positions.map((p) => {
-    const ht = HARD_THRESHOLDS[p.ticker]
-    return {
-      ticker: p.ticker, name: p.name, color: p.color, value: p.value,
-      actualPct: p.actualPct, targetPct: p.targetPct,
-      softLow: Math.max(0, p.targetPct - (p.toleranceBand ?? 2.5)),
-      softHigh: p.targetPct + (p.toleranceBand ?? 2.5),
-      hardLow: ht?.low,
-      hardHigh: p.hardCapPct ?? ht?.high ?? (p.targetPct + 15),
-      status: p.status,
-    }
-  })
-
-  // Collapse every governed sleeve held across more than one row into ONE band.
-  //
-  // Two rows where one reads "OK" and the other "SOFT" is not a picture of anything the
-  // constitution says: it judges the sleeve. This used to be a bespoke block for bitcoin
-  // alone — a fourth copy of the sleeve rule, re-deriving the band and the cycle cap by hand.
-  // v1.2 gives the semiconductor and emerging-market sleeves the same shape (a stand-in plus
-  // an unfunded mandate line), so the consolidation is now general and reads its numbers from
-  // the one verdict.
-  {
-    const consolidated: ComplianceBandPosition[] = []
-    const consumed = new Set<string>()
-    for (const [sleeve, v] of sleeveVerdicts) {
-      const members = complianceBands.filter((b) => economicSleeveTicker(b.ticker, "atlas-core") === sleeve)
-      if (members.length < 2) continue
-      members.forEach((m) => consumed.add(m.ticker))
-      const head = members.find((m) => m.ticker === sleeveMandateTicker(sleeve)) ?? members[0]
-      consolidated.push({
-        ticker: sleeve,
-        name: `${sleeve} sleeve · ${members.map((m) => m.ticker).join(" + ")}`,
-        color: head.color,
-        value: members.reduce((s2, m) => s2 + m.value, 0),
-        actualPct: v.actualPct,
-        targetPct: v.targetPct,
-        softLow: v.soft.low,
-        softHigh: v.soft.high,
-        hardLow: v.hardFloorPct ?? undefined,
-        // A sleeve with no ceiling is drawn against its soft top rather than an invented one.
-        hardHigh: v.hardCapPct ?? v.soft.high,
-        status: v.isHard ? "hard" : v.isSoft ? "soft" : "healthy",
-      })
-    }
-    if (consolidated.length) {
-      const rest = complianceBands.filter((b) => !consumed.has(b.ticker))
-      rest.push(...consolidated)
-      const ord: Record<ActionStatus, number> = { hard: 0, soft: 1, healthy: 2 }
-      rest.sort((a, b) => ord[a.status] - ord[b.status])
-      complianceBands.length = 0
-      complianceBands.push(...rest)
     }
   }
 
@@ -484,7 +432,7 @@ async function getDashboardData(userId: string) {
     valueChange, monthlyContribution, annualLumpSum, usdSgdRate, onTrackPct,
     marketStale: marketSnapshot.stale,
     govAlignment, outOfScopeTickers, updateHoldings,
-    complianceBands, ladder, dealingWindow,
+    ladder, dealingWindow,
     lastDone: recentExecutions[0] ?? null,
     cashBankBalance: cashBank?.balance ?? 0,
     btcCyclePhase,
@@ -525,11 +473,12 @@ export default async function Dashboard() {
 
   const active = await activePortfolioContext(session)
   if (active.constitutionId === "silicon-brick-road") {
-    return <SbrDashboard userId={active.owner.id} name={session.name} isAdmin={session.role === "admin"} />
+    return <SbrDashboard userId={active.owner.id} name={session.name} isAdmin={session.role === "admin"} canMutateOwner={session.role === "admin" || session.userId === active.owner.id} />
   }
 
   const d = await getDashboardData(active.owner.id)
   const canMutateOwner = session.role === "admin" || session.userId === active.owner.id
+  const nextPlan = await computeNextMovePlan(active.owner.id, "atlas-core")
 
   const costedRows = d.holdingsRows.filter((p) => p.unrealisedSgd !== null)
   const totalCostBasis = costedRows.reduce((sum, p) => sum + p.value - (p.unrealisedSgd ?? 0), 0)
@@ -648,10 +597,40 @@ export default async function Dashboard() {
       </div>
     </section>
 
-    <GettingStartedGuide />
-
     <div className="grid gap-5">
       <div className="space-y-5 min-w-0 reveal-stack">
+
+        {/* ── TARGET POSITION LEDGER — promoted directly under the hero: this + the hero
+            above IS "portfolio target holdings and performance visible at first glance." ── */}
+        <section className="deck-ledger" aria-labelledby="atlas-ledger-title"><div className="deck-ledger-head"><div><span>TARGET POSITION LEDGER</span><h2 id="atlas-ledger-title">Current target holdings</h2><p>Closed and migrating instruments remain in Activity, not in this target view.</p></div><Link href="/portfolio">Open history and activity →</Link></div><div className="deck-ledger-scroll"><table><thead><tr><th>Asset</th><th>Allocation</th><th>Position in band</th><th>Units</th><th>Current price</th><th>Market value</th><th>Cost basis</th><th>Unrealised P/L</th></tr></thead><tbody>{d.holdingsRows.filter(row=>["VWRA","SMH","VFEM","MMLP","V","BTC","IBIT","EQAC","DBMFE"].includes(row.ticker)).map(row=>{const basis=row.unrealisedSgd===null?null:row.value-row.unrealisedSgd;return <tr key={row.ticker}><td><b>{row.ticker}</b><small>{row.name}</small></td><td>{row.actualPct.toFixed(1)}%</td><td><BandBar actualPct={row.actualPct} targetPct={row.targetPct} toleranceBand={row.toleranceBand} hardCapPct={row.hardCapPct} hardFloorPct={row.hardFloorPct} status={row.status} /></td><td>{row.aggregate?(row.parts?.length?<SleeveParts parts={row.parts} field="units"/>:"—"):row.units.toLocaleString("en-SG",{maximumFractionDigits:4})}</td><td>{row.aggregate?(row.parts?.length?<SleeveParts parts={row.parts} field="price"/>:"—"):(!(row.units>0&&row.value>0)?"—":formatCurrency(row.value/row.units,"SGD"))}</td><td><b>{formatCurrency(row.value,"SGD")}</b></td><td>{basis===null?"Needs reconciliation":formatCurrency(basis,"SGD")}</td><td className={row.unrealisedSgd!==null&&row.unrealisedSgd<0?"down":"up"}>{row.unrealisedSgd===null?"—":`${row.unrealisedSgd>=0?"+":"−"}${formatCurrency(Math.abs(row.unrealisedSgd),"SGD")}`}</td></tr>})}</tbody></table></div></section>
+
+        {/* ── WHAT'S NEXT — a real action card, not a repeat of the hero's command line.
+            Replaces the old "WHERE IT STANDS"/"WHY" bands, which only re-stated the ladder
+            headline already shown above. This adds what neither did: whole-share count,
+            window countdown, and a one-tap log button, built from the exact same
+            computeNextMovePlan() the full /next screen uses. ── */}
+        <NextMovePreviewCard
+          action={nextPlan.move.action}
+          what={nextPlan.move.what}
+          ticker={nextPlan.buyTicker}
+          shares={nextPlan.shares}
+          sgdPrice={nextPlan.selectedSgdPrice > 0 ? nextPlan.selectedSgdPrice : null}
+          amountPrimary={nextPlan.amountPrimary}
+          amountSecondary={nextPlan.amountSecondary}
+          windowOpen={nextPlan.windowOpen}
+          windowLabel={nextPlan.windowLabel}
+          accent="violet"
+        >
+          {nextPlan.buyTicker && nextPlan.shares !== null && nextPlan.shares > 0 && (
+            <LogExecutionButton
+              ticker={nextPlan.buyTicker}
+              shares={nextPlan.shares}
+              alreadyLogged={nextPlan.alreadyLogged}
+              canLog={canMutateOwner}
+              accent="violet"
+            />
+          )}
+        </NextMovePreviewCard>
 
         {/* ── COMPLIANCE STATUS ─────────────────────────────────────── */}
         {/* Governance seal: ring score + per-dimension breakdown, click-through to full compliance page */}
@@ -670,20 +649,6 @@ export default async function Dashboard() {
           hrefLabel="View full status →"
         />
 
-        {/* 1. Where the instruction stands. The headline and instruction already appear in the
-            flight-deck command line above, beside the total value where the eye lands — this
-            band repeated them byte-identically under a different eyebrow. It now carries what
-            the reader does NOT already have: which rung fired and how urgent it is. */}
-        <section className="atlas-command-band"><div><span>WHERE IT STANDS</span><h2>Step {d.ladder.firedStep} of 4 — {d.ladder.steps[d.ladder.firedStep - 1]?.label ?? "Contribution-first rebalancing"}</h2><p>{d.ladder.severity === "none" ? "No action outstanding; the contribution engine carries the plan." : `Severity ${d.ladder.severity}. ${d.ladder.when}`}</p></div><Link href="/mission-control?portfolio=atlas-core">Review & Adjust →</Link></section>
-
-        {/* 2. Governance Rationale */}
-        <section className="atlas-command-band"><div><span>WHY</span><h2>{d.ladder.rationale}</h2><p>Governance {d.health.overall}/100 · oldest portfolio snapshot {d.snapshotAgeDays <= 1 ? "current" : `${d.snapshotAgeDays} days old`}.</p></div><Link href="/compliance">Read rules and constraints →</Link></section>
-
-        {/* 3. Compliance Board — position bands */}
-        <section className="atlas-command-band"><div><span>WHERE WE ARE GOING</span><h2>2045 disciplined accumulation</h2><p>Target VWRA 60.2 · SMH 13.1 · VFEM 12.1 · MMLP 4 · IBIT 5.6 · V 5. Legacy instruments remain visible until sales settle.</p></div><Link href="/forecast">Open forecast →</Link></section>
-
-        <section className="deck-ledger" aria-labelledby="atlas-ledger-title"><div className="deck-ledger-head"><div><span>TARGET POSITION LEDGER</span><h2 id="atlas-ledger-title">Current target holdings</h2><p>Closed and migrating instruments remain in Activity, not in this target view.</p></div><Link href="/portfolio">Open history and activity →</Link></div><div className="deck-ledger-scroll"><table><thead><tr><th>Asset</th><th>Allocation</th><th>Units</th><th>Current price</th><th>Market value</th><th>Cost basis</th><th>Unrealised P/L</th></tr></thead><tbody>{d.holdingsRows.filter(row=>["VWRA","SMH","VFEM","MMLP","V","BTC","IBIT","EQAC","DBMFE"].includes(row.ticker)).map(row=>{const basis=row.unrealisedSgd===null?null:row.value-row.unrealisedSgd;return <tr key={row.ticker}><td><b>{row.ticker}</b><small>{row.name}</small></td><td>{row.actualPct.toFixed(1)}%</td><td>{row.aggregate?(row.parts?.length?<SleeveParts parts={row.parts} field="units"/>:"—"):row.units.toLocaleString("en-SG",{maximumFractionDigits:4})}</td><td>{row.aggregate?(row.parts?.length?<SleeveParts parts={row.parts} field="price"/>:"—"):(!(row.units>0&&row.value>0)?"—":formatCurrency(row.value/row.units,"SGD"))}</td><td><b>{formatCurrency(row.value,"SGD")}</b></td><td>{basis===null?"Needs reconciliation":formatCurrency(basis,"SGD")}</td><td className={row.unrealisedSgd!==null&&row.unrealisedSgd<0?"down":"up"}>{row.unrealisedSgd===null?"—":`${row.unrealisedSgd>=0?"+":"−"}${formatCurrency(Math.abs(row.unrealisedSgd),"SGD")}`}</td></tr>})}</tbody></table></div></section>
-
         {/* ── WHAT YOU OWN ─────────────────────────────────────────── */}
         <Link href="/reports" className="group flex items-center gap-3 rounded-2xl border border-border bg-card/75 backdrop-blur-md px-5 py-4 card-elevated hover:bg-accent/40 hover:border-violet-500/30 hover:-translate-y-0.5 transition-all">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500/10 shrink-0">
@@ -696,8 +661,21 @@ export default async function Dashboard() {
           <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-violet-500 transition-colors shrink-0">Open →</span>
         </Link>
 
+        {/* ── WHERE WE ARE GOING — shrunk to a one-line teaser now that the ledger above
+            already shows every current target; this used to repeat the full target list. ── */}
+        <Link href="/forecast" className="group flex items-center gap-3 rounded-2xl border border-border bg-card/75 backdrop-blur-md px-5 py-4 card-elevated hover:bg-accent/40 hover:border-violet-500/30 hover:-translate-y-0.5 transition-all">
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold">2045 disciplined accumulation</p>
+            <p className="text-xs text-muted-foreground">See the 2045 base-case projection →</p>
+          </div>
+          <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-violet-500 transition-colors shrink-0">Open forecast →</span>
+        </Link>
+
         {/* ── OUTSIDE ATLAS — employer RSU pipeline (never NAV) ─────── */}
         <ExternalAwardCard data={d.awardCard} editable={canMutateOwner} />
+
+        {/* ── CLUTTER, BOTTOM OF PAGE — static onboarding copy, not live portfolio state. ── */}
+        <GettingStartedGuide />
 
       </div>
 
