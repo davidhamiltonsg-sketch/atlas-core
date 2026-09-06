@@ -14,7 +14,7 @@ import { ATLAS_SPEC } from "@/lib/portfolio-spec"
 
 export type BitcoinCyclePhase = "post-halving-bull" | "normal" | "bear"
 
-const LAST_HALVING = new Date("2024-04-19")
+export const LAST_HALVING = new Date("2024-04-19")
 const MS_PER_MONTH = 30.44 * 24 * 60 * 60 * 1000
 
 // Manually-maintained reference prices — same category of tradeoff as FX_REFERENCE_USDSGD
@@ -45,7 +45,7 @@ export function bitcoinCycleCaps(scope: SleeveScope): Record<BitcoinCyclePhase, 
   return scope === "atlas-core" ? ATLAS_BITCOIN_CYCLE_HARD_CAP : SBR_BITCOIN_CYCLE_HARD_CAP
 }
 
-function monthsSinceHalving(currentDate: Date): number {
+export function monthsSinceHalving(currentDate: Date): number {
   return (currentDate.getTime() - LAST_HALVING.getTime()) / MS_PER_MONTH
 }
 

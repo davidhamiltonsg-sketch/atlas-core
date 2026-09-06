@@ -499,7 +499,7 @@ export default async function Dashboard() {
     <div className="mb-5 flex flex-wrap items-start gap-2">
       <RefreshPricesButton />
       <PortfolioUpdateButton label="Closing Refresh" defaultMode="ibkr" holdings={d.updateHoldings} />
-      <BitcoinCycleBadge phase={d.btcCyclePhase} />
+      <BitcoinCycleBadge phase={d.btcCyclePhase} scope="atlas-core" />
       {d.dealingWindow.isOpen && (
         <StatusChip status="good" label={`DEALING WINDOW OPEN · CLOSES ${d.dealingWindow.windowClosesLabel}`} className="px-3 py-1.5 font-bold" />
       )}

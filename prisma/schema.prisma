@@ -267,7 +267,8 @@ model RiskRegisterItem {
 // ── Art. XXII — Governance Log ───────────────────────────────────────────────
 // Append-only event ledger. Never update or delete — this is the audit trail.
 // event types: TRADE_EXECUTED | EXCEPTION_LOGGED | PARAMETER_AMENDED |
-//              REVIEW_SCHEDULED | CONSTITUTION_CITED | LADDER_STEP_FIRED
+//              REVIEW_SCHEDULED | CONSTITUTION_CITED | LADDER_STEP_FIRED |
+//              GOVERNANCE_SWEEP_RUN
 model GovernanceLog {
   id        String   @id @default(cuid())
   userId    String
