@@ -37,6 +37,7 @@ model User {
   cashBalances           CashBalance[]
   ibkrSyncLogs           IbkrSyncLog[]
   syncStatus             SyncStatus?
+  retirementAccounts     RetirementAccount[]
 }
 
 model DcaCashBank {
@@ -87,6 +88,26 @@ model CashBalance {
   updatedAt      DateTime @updatedAt
 
   @@unique([userId, constitutionId, currency])
+}
+
+// Retirement accounts with no broker API — balances the owner types in by hand and re-confirms
+// periodically (Sun Life HK MPF, Australian Retirement Trust super). Native-currency balance;
+// combined-net-worth surfaces convert via lib/retirement-fx.ts. Atlas-only concept: SBR has no
+// equivalent accounts in its constitution.
+model RetirementAccount {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     String   // e.g. "Sun Life HK MPF", "Australian Retirement Trust"
+  jurisdiction String   // "HK" | "AU"
+  currency     String   // "HKD" | "AUD"
+  balance      Float    @default(0)
+  asOf         DateTime // when the owner last confirmed this balance
+  note         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, provider])
 }
 
 model PasswordResetToken {

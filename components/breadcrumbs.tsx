@@ -15,6 +15,7 @@ const ROUTE_LABELS: Record<string, string> = {
   "/reports": "Look-through report",
   "/risk": "Risk & concentration",
   "/forecast": "Forecast",
+  "/retirement": "Retirement accounts",
   "/compliance": "Compliance & status",
   "/settings": "Settings",
   "/admin/users": "Users",

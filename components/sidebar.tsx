@@ -16,6 +16,7 @@ import {
   Radar,
   PiggyBank,
   CalendarCheck,
+  Landmark,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { BrandMark } from "./brand/brand-mark"
@@ -44,6 +45,7 @@ const NAV: Record<ConstitutionId, NavGroupDef[]> = {
       { href: "/reports", label: "Look-through report", icon: FileBarChart2 },
       { href: "/risk", label: "Risk & concentration", icon: BarChart3 },
       { href: "/forecast", label: "Forecast", icon: TrendingUp },
+      { href: "/retirement", label: "Retirement accounts", icon: Landmark },
     ] },
     { label: "Mandate", items: [
       { href: "/compliance", label: "Compliance & status", icon: ShieldCheck },
