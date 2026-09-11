@@ -64,16 +64,18 @@ export function AtlasCoreMark({ className }: { className?: string }) {
         fill={url("gold")}
       />
 
-      {/* Celestial sphere — the world Atlas bears */}
+      {/* Celestial sphere — the world Atlas bears. The equator (rx=10.5/ry=3.9) stays
+          fixed: viewed from the side, a horizontal great circle never changes shape as a
+          sphere spins on a vertical axis. The three meridians DO — each is a great circle
+          that reads full-width face-on and edge-on a quarter-turn later, so animating
+          scaleX between 1 and -1 (thinning through 0 at the midpoint) is the standard 2D
+          trick for a genuinely rotating wireframe globe, not just a static ornament. */}
       <g stroke={url("orb")} fill="none">
         <circle cx="32" cy="31" r="10.5" strokeWidth="1.5" />
         <ellipse cx="32" cy="31" rx="10.5" ry="3.9" strokeWidth="1" opacity="0.9" />
-        <ellipse cx="32" cy="31" rx="3.9" ry="10.5" strokeWidth="1" opacity="0.9" />
-        <ellipse
-          cx="32" cy="31" rx="14.5" ry="4.6"
-          strokeWidth="1.1" opacity="0.75"
-          transform="rotate(-20 32 31)"
-        />
+        <ellipse className="mark-globe-meridian mark-globe-meridian-1" cx="32" cy="31" rx="3.9" ry="10.5" strokeWidth="1" opacity="0.9" />
+        <ellipse className="mark-globe-meridian mark-globe-meridian-2" cx="32" cy="31" rx="14.5" ry="4.6" strokeWidth="1.1" opacity="0.75" />
+        <ellipse className="mark-globe-meridian mark-globe-meridian-3" cx="32" cy="31" rx="7.8" ry="10.5" strokeWidth="0.9" opacity="0.55" />
       </g>
 
       {/* Gold cradle — strength beneath the sphere */}
@@ -88,8 +90,8 @@ export function AtlasCoreMark({ className }: { className?: string }) {
       <circle cx="43.2" cy="42.2" r="1.15" fill={url("gold")} />
 
       {/* Attendant stars */}
-      <path d={STAR} transform="translate(16 24)" fill={url("gold")} opacity="0.9" />
-      <path d={STAR} transform="translate(48 24)" fill={url("gold")} opacity="0.9" />
+      <path className="mark-star mark-star-1" d={STAR} transform="translate(16 24)" fill={url("gold")} />
+      <path className="mark-star mark-star-2" d={STAR} transform="translate(48 24)" fill={url("gold")} />
     </svg>
   )
 }
@@ -153,20 +155,27 @@ export function SbrMark({ className }: { className?: string }) {
         <path d="M34.3 30.4L34.1 25.9" />
       </g>
 
-      {/* The golden home — where the road leads */}
+      {/* The golden home — where the road leads. A soft glow, like a light left on. */}
       <path
+        className="mark-sbr-home"
         d="M25.5 21.5V15.3L32 9.8L38.5 15.3V21.5ZM30.6 21.5V17.2H33.4V21.5Z"
         fill={url("gold")}
         fillRule="evenodd"
       />
 
-      {/* Silicon traces */}
-      <g stroke="#22d3ee" strokeWidth="1.2" fill="none" opacity="0.85">
+      {/* Silicon traces — a dim base line (always present) plus a bright dash riding a
+          long dash-gap cycle on top, so it reads as one pulse of current travelling from
+          each contact up toward the road, not a permanently-dashed line. */}
+      <g stroke="#22d3ee" strokeWidth="1.2" fill="none" opacity="0.35">
         <path d="M18.5 48.5V42.5H21.5" />
         <path d="M45.5 48.5V42.5H42.5" />
       </g>
-      <circle cx="18.5" cy="50.6" r="1.2" fill="#22d3ee" opacity="0.85" />
-      <circle cx="45.5" cy="50.6" r="1.2" fill="#22d3ee" opacity="0.85" />
+      <g stroke="#67e8f9" strokeWidth="1.4" fill="none" strokeLinecap="round">
+        <path className="mark-sbr-pulse mark-sbr-pulse-1" d="M18.5 48.5V42.5H21.5" strokeDasharray="2 11" />
+        <path className="mark-sbr-pulse mark-sbr-pulse-2" d="M45.5 48.5V42.5H42.5" strokeDasharray="2 11" />
+      </g>
+      <circle className="mark-sbr-contact mark-sbr-contact-1" cx="18.5" cy="50.6" r="1.2" fill="#22d3ee" />
+      <circle className="mark-sbr-contact mark-sbr-contact-2" cx="45.5" cy="50.6" r="1.2" fill="#22d3ee" />
     </svg>
   )
 }

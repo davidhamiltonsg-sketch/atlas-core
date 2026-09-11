@@ -685,6 +685,74 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
   .brand-mark-enter { animation: none; }
 }
 
+/* ─── Atlas Core crest: a genuinely rotating celestial sphere ────────────────
+   Each meridian ellipse scales through its own width, in on the sign-in
+   crest's own coordinate origin — see components/brand/brand-mark.tsx for
+   why the equator ellipse is deliberately left un-animated. Three meridians
+   at different fixed tilts, speeds and phases read as one solid wireframe
+   globe actually turning, not three shapes each doing their own thing. */
+.mark-globe-meridian { transform-box: fill-box; transform-origin: center; }
+.mark-globe-meridian-1 { animation: mark-globe-spin 6s linear infinite; }
+.mark-globe-meridian-2 { animation: mark-globe-spin-tilted-a 7.5s linear infinite; }
+.mark-globe-meridian-3 { animation: mark-globe-spin-tilted-b 9s linear infinite reverse; }
+@keyframes mark-globe-spin {
+  0%   { transform: scaleX(1); }
+  25%  { transform: scaleX(0); }
+  50%  { transform: scaleX(-1); }
+  75%  { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+@keyframes mark-globe-spin-tilted-a {
+  0%   { transform: rotate(-20deg) scaleX(1); }
+  25%  { transform: rotate(-20deg) scaleX(0); }
+  50%  { transform: rotate(-20deg) scaleX(-1); }
+  75%  { transform: rotate(-20deg) scaleX(0); }
+  100% { transform: rotate(-20deg) scaleX(1); }
+}
+@keyframes mark-globe-spin-tilted-b {
+  0%   { transform: rotate(35deg) scaleX(1); }
+  25%  { transform: rotate(35deg) scaleX(0); }
+  50%  { transform: rotate(35deg) scaleX(-1); }
+  75%  { transform: rotate(35deg) scaleX(0); }
+  100% { transform: rotate(35deg) scaleX(1); }
+}
+.mark-star { transform-box: fill-box; transform-origin: center; animation: mark-star-twinkle 2.6s ease-in-out infinite; }
+.mark-star-2 { animation-delay: -1.3s; }
+@keyframes mark-star-twinkle {
+  0%, 100% { opacity: 0.5; transform: scale(0.8); }
+  50%      { opacity: 1; transform: scale(1.2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mark-globe-meridian, .mark-star { animation: none; opacity: 0.85; }
+}
+
+/* ─── Silicon Brick Road crest: current flowing home ─────────────────────────
+   A short bright dash on a long dash-gap cycle reads as one pulse of current
+   travelling from each contact up toward the road, on top of a dim always-on
+   base trace — not a permanently-dashed line. The home glows gently, like a
+   light left on for whoever's walking that road. */
+.mark-sbr-pulse { animation: mark-sbr-flow 1.6s linear infinite; }
+.mark-sbr-pulse-2 { animation-delay: -0.8s; }
+@keyframes mark-sbr-flow {
+  from { stroke-dashoffset: 0; }
+  to   { stroke-dashoffset: -13; }
+}
+.mark-sbr-contact { transform-box: fill-box; transform-origin: center; animation: mark-sbr-contact-pulse 1.6s ease-in-out infinite; }
+.mark-sbr-contact-2 { animation-delay: -0.8s; }
+@keyframes mark-sbr-contact-pulse {
+  0%, 85%, 100% { opacity: 0.85; transform: scale(1); }
+  8%            { opacity: 1; transform: scale(1.35); }
+}
+.mark-sbr-home { transform-box: fill-box; transform-origin: center; animation: mark-sbr-home-glow 3s ease-in-out infinite; }
+@keyframes mark-sbr-home-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(246, 226, 122, 0)); }
+  50%      { filter: drop-shadow(0 0 3px rgba(246, 226, 122, 0.85)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mark-sbr-pulse { animation: none; opacity: 0; }
+  .mark-sbr-contact, .mark-sbr-home { animation: none; }
+}
+
 /* ─── Chart tooltip ───────────────────────────────────────────────────────── */
 .chart-tooltip {
   background: hsl(var(--card));
