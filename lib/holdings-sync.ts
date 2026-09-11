@@ -1,6 +1,6 @@
 import { db } from "@/lib/db"
 import { CORE_TICKERS } from "@/lib/approved-alternatives"
-import { fetchFlexPositions, fetchFlexActivity, isForexRow, type FlexPosition } from "@/lib/ibkr-flex"
+import { fetchFlexPositions, fetchFlexActivity, isForexRow, type FlexPosition, type FlexCashBalance } from "@/lib/ibkr-flex"
 import { constitutionIdForEmail, SILICON_BRICK_ROAD } from "@/lib/constitutions"
 import { CORE_DEFAULTS } from "@/lib/core-holdings"
 import { instrumentIdentity, GOVERNED_LINE_ALIASES, type SleeveScope, type InstrumentIdentity } from "@/lib/instrument-identity"
@@ -333,7 +333,7 @@ export function positionsClosedByReport(
     .map((h) => ({ id: h.id, ticker: h.ticker, units: h.snapshots[0]?.units ?? 0 }))
 }
 
-export async function applyFlexPositionsForUser(userId: string, positions: FlexPosition[]): Promise<{ snapshots: number; created: number; closed: number }> {
+export async function applyFlexPositionsForUser(userId: string, positions: FlexPosition[], cashBalances: FlexCashBalance[] = []): Promise<{ snapshots: number; created: number; closed: number }> {
   let snapshots = 0
   let created = 0
   let closed = 0
@@ -444,7 +444,46 @@ export async function applyFlexPositionsForUser(userId: string, positions: FlexP
       closed++
     }
   }
+  if (cashBalances.length > 0) {
+    await upsertCashBalanceForUser(userId, scope, cashBalances, usdSgdRate)
+  }
   return { snapshots, created, closed }
+}
+
+/**
+ * Persist the book's settled brokerage cash, converted to SGD at write time — the same
+ * ground-truth convention every Snapshot.value already uses (lib/unit-price.ts), so NAV can
+ * add cash to invested value without a second currency system to reconcile.
+ *
+ * Sums every row in a currency convertToSgd can actually handle (SGD/USD, the same set
+ * position values are restricted to); a currency it can't convert is logged and excluded from
+ * the total rather than guessed — the same rule already applied to position values above.
+ * Stored as a single row per (userId, constitutionId) under currency "SGD", since the value is
+ * already converted; a future genuinely multi-currency need can still add more currency rows
+ * without a schema change (@@unique includes currency for exactly that reason).
+ */
+async function upsertCashBalanceForUser(userId: string, constitutionId: string, cashBalances: FlexCashBalance[], usdSgdRate: number): Promise<void> {
+  let totalSgd = 0
+  for (const c of cashBalances) {
+    if (!isConvertibleToSgd(c.currency)) {
+      console.warn(`[holdings-sync] cash balance in unhandled currency "${c.currency}" (${c.endingCash}) excluded from NAV`)
+      continue
+    }
+    totalSgd += convertToSgd(c.endingCash, c.currency, usdSgdRate)
+  }
+  await db.cashBalance.upsert({
+    where: { userId_constitutionId_currency: { userId, constitutionId, currency: "SGD" } },
+    create: { userId, constitutionId, currency: "SGD", balance: totalSgd, source: "ibkr_flex" },
+    update: { balance: totalSgd, source: "ibkr_flex", asOf: new Date() },
+  })
+}
+
+/** The book's current settled cash (SGD, converted), for NAV/allocation math. Zero when never
+ *  synced — absence is "not yet known," not license to guess, but zero is the correct additive
+ *  identity for a sum this feeds into. */
+export async function getCashBalanceSgd(userId: string, constitutionId: string): Promise<number> {
+  const row = await db.cashBalance.findUnique({ where: { userId_constitutionId_currency: { userId, constitutionId, currency: "SGD" } } })
+  return row?.balance ?? 0
 }
 
 /**
@@ -473,7 +512,7 @@ export async function syncIbkrSnapshotsAllUsers(): Promise<IbkrSyncResult> {
       errors.push(`${isSbr ? "SBR" : "Atlas"}: ${result.error}`)
       continue
     }
-    snapshots += (await applyFlexPositionsForUser(u.id, result.positions)).snapshots
+    snapshots += (await applyFlexPositionsForUser(u.id, result.positions, result.cashBalances)).snapshots
     usersSynced++
   }
   if (usersSynced === 0) return { ok: false, reason: errors.join("; ") || "IBKR not configured", users: 0, snapshots: 0 }

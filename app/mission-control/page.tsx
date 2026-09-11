@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { getSession } from "@/lib/session"
 import { constitutionForEmail } from "@/lib/constitutions"
+import { getCashBalanceSgd } from "@/lib/holdings-sync"
 import { db } from "@/lib/db"
 import { MissionControl, type PortfolioContext, type AgentFinding } from "@/components/mission-control/mission-control"
 import { computePortfolioHealth } from "@/lib/health"
@@ -80,10 +81,13 @@ async function loadPortfolioContext(active?: { constitutionId: "atlas-core" | "s
 
   try {
 
-    const holdings = await db.holding.findMany({
-      where: { userId: active?.userId ?? session.userId },
-      include: { snapshots: { orderBy: { date: "desc" }, take: 2 } },
-    })
+    const [holdings, brokerCashSgd] = await Promise.all([
+      db.holding.findMany({
+        where: { userId: active?.userId ?? session.userId },
+        include: { snapshots: { orderBy: { date: "desc" }, take: 2 } },
+      }),
+      getCashBalanceSgd(active?.userId ?? session.userId, constitution.id),
+    ])
 
     const rows = holdings
       .map(h => ({
@@ -97,10 +101,14 @@ async function loadPortfolioContext(active?: { constitutionId: "atlas-core" | "s
       }))
       .filter(r => r.value > 0)
 
-    const total = rows.reduce((s, r) => s + r.value, 0)
+    // Settled brokerage cash is part of NAV (see getCashBalanceSgd) — added to both total and
+    // prevTotal identically since no cash HISTORY is stored, only the current balance; treating
+    // it as flat day-over-day keeps the day-change % denominator consistent rather than
+    // distorting it by adding cash to one side only.
+    const total = rows.reduce((s, r) => s + r.value, 0) + brokerCashSgd
     if (total <= 0) return empty
 
-    const prevTotal = rows.reduce((s, r) => s + r.prevValue, 0)
+    const prevTotal = rows.reduce((s, r) => s + r.prevValue, 0) + brokerCashSgd
     const dayChangePct = prevTotal > 0 ? ((total - prevTotal) / prevTotal) * 100 : null
 
     const withPct = rows.map(r => ({ ...r, pct: (r.value / total) * 100 }))

@@ -1,5 +1,10 @@
 const FLEX_BASE = "https://gdcdyn.interactivebrokers.com/Universal/servlet/FlexStatementService"
 
+// IBKR's Flex Web Service can reject or rate-limit requests with no identifying User-Agent
+// more aggressively than ones that send one — every request here identifies itself rather
+// than going out as a bare/generic client.
+const FLEX_HEADERS = { "User-Agent": "AtlasCore/1.0 (Node; FlexWebService v3)" }
+
 /** Flex dates arrive as bare "YYYYMMDD" — render them the same way everywhere a Flex
  *  activity row is shown (activity import, closing refresh). Non-Flex-shaped strings
  *  pass through unchanged rather than throwing. */
@@ -26,8 +31,14 @@ export interface FlexPosition {
   conid: string
 }
 
+/** One currency's settled cash balance from a Flex CashReportCurrency row. */
+export interface FlexCashBalance {
+  currency: string
+  endingCash: number
+}
+
 export type FlexResult =
-  | { success: true; positions: FlexPosition[]; accountId: string; reportDate: string }
+  | { success: true; positions: FlexPosition[]; accountId: string; reportDate: string; cashBalances: FlexCashBalance[] }
   | { success: false; error: string }
 
 // ── Activity (Executions + Dividends) ──────────────────────────────────────
@@ -201,6 +212,29 @@ export function parseFlexXml(xml: string): { positions: FlexPosition[]; accountI
   }
 }
 
+/**
+ * Parse settled cash balances from a Flex statement's CashReportCurrency rows, when the query
+ * includes the Cash Report section. Never invents an FX conversion — returns exactly what IBKR
+ * reports per currency; a caller wanting the book's OWN currency balance should look up that
+ * currency specifically and treat an absent entry as "not reported" (leave last-known balance
+ * alone), not as zero. The consolidated "BASE_SUMMARY" pseudo-currency row is skipped since it
+ * is a rollup, not a real balance in any single currency.
+ */
+export function parseFlexCashBalances(xml: string): FlexCashBalance[] {
+  const out: FlexCashBalance[] = []
+  const re = /<CashReportCurrency\s+([^>]+)\/?>/g
+  let match: RegExpExecArray | null
+  while ((match = re.exec(xml)) !== null) {
+    const a = match[1]
+    const currency = attr(a, "currency").toUpperCase()
+    if (!currency || currency === "BASE_SUMMARY") continue
+    const endingCash = parseFloat(attr(a, "endingCash") || attr(a, "endingCashSec"))
+    if (!Number.isFinite(endingCash)) continue
+    out.push({ currency, endingCash })
+  }
+  return out
+}
+
 function extractError(xml: string): string {
   return (
     xml.match(/UserErrorMessage="([^"]+)"/)?.[1] ??
@@ -338,7 +372,7 @@ export async function fetchFlexActivity(token: string, queryId: string): Promise
     let lastSendXml = ""
     for (let sendAttempt = 0; sendAttempt < 3; sendAttempt++) {
       if (sendAttempt > 0) await sleep(sendAttempt === 1 ? 5000 : 12000)
-      const sendRes = await fetch(sendUrl, { cache: "no-store" })
+      const sendRes = await fetch(sendUrl, { cache: "no-store", headers: FLEX_HEADERS })
       if (!sendRes.ok) return { success: false, error: `IBKR SendRequest HTTP ${sendRes.status}` }
       lastSendXml = await sendRes.text()
 
@@ -382,7 +416,7 @@ export async function fetchFlexActivity(token: string, queryId: string): Promise
       await sleep(attempt === 0 ? 5000 : 7000)
       const getRes = await fetch(
         `${getUrl}?q=${encodeURIComponent(referenceCode)}&t=${encodeURIComponent(token)}&v=3`,
-        { cache: "no-store" }
+        { cache: "no-store", headers: FLEX_HEADERS }
       )
       if (!getRes.ok) return { success: false, error: `IBKR GetStatement HTTP ${getRes.status}` }
       const xml = await getRes.text()
@@ -418,7 +452,7 @@ export async function fetchFlexPositions(token: string, queryId: string): Promis
     let sendXml = ""
     for (let sendAttempt = 0; sendAttempt < 3; sendAttempt++) {
       if (sendAttempt > 0) await sleep(sendAttempt === 1 ? 5000 : 12000)
-      const sendRes = await fetch(sendUrl, { cache: "no-store" })
+      const sendRes = await fetch(sendUrl, { cache: "no-store", headers: FLEX_HEADERS })
       if (!sendRes.ok) return { success: false, error: `IBKR SendRequest HTTP ${sendRes.status}` }
       sendXml = await sendRes.text()
 
@@ -453,7 +487,7 @@ export async function fetchFlexPositions(token: string, queryId: string): Promis
 
       const getRes = await fetch(
         `${getUrl}?q=${encodeURIComponent(referenceCode)}&t=${encodeURIComponent(token)}&v=3`,
-        { cache: "no-store" }
+        { cache: "no-store", headers: FLEX_HEADERS }
       )
       if (!getRes.ok) return { success: false, error: `IBKR GetStatement HTTP ${getRes.status}` }
 
@@ -472,7 +506,7 @@ export async function fetchFlexPositions(token: string, queryId: string): Promis
             error: "IBKR returned a report but no open positions could be read. If you hold positions, the Flex query is likely missing the position/markPrice/positionValue fields — add them to the query in IBKR (or confirm the account currently holds open positions).",
           }
         }
-        return { success: true, positions, accountId, reportDate }
+        return { success: true, positions, accountId, reportDate, cashBalances: parseFlexCashBalances(xml) }
       }
 
       // Still generating

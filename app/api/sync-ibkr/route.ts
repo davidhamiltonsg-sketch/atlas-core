@@ -12,7 +12,7 @@ import { recordSyncAttempt } from "@/lib/sync-status"
 import { applyFlexPositionsForUser, positionsClosedByReport } from "@/lib/holdings-sync"
 import { getCachedUsdSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
 import { cacheFlexPreview, takeFlexPreview } from "@/lib/ibkr-flex-preview-cache"
-import type { FlexPosition } from "@/lib/ibkr-flex"
+import type { FlexPosition, FlexCashBalance } from "@/lib/ibkr-flex"
 
 // Allow up to 30s for the FLEX polling loop
 export const maxDuration = 30
@@ -61,6 +61,7 @@ export async function POST() {
   // Handed to the commit below, so confirming this preview costs one Flex request instead
   // of two — see lib/ibkr-flex-preview-cache.ts for why this exists and why a miss is safe.
   cacheFlexPreview<FlexPosition[]>("positions", active.owner.id, active.constitutionId, result.positions)
+  cacheFlexPreview<FlexCashBalance[]>("cash", active.owner.id, active.constitutionId, result.cashBalances)
 
   // Fetch user holdings to match symbols
   const holdings = await db.holding.findMany({
@@ -149,9 +150,15 @@ export async function PUT(req: Request) {
   const {token,positionsQuery}=ibkrCredentialsFor(active.constitutionId)
   if(!token||!positionsQuery)return NextResponse.json({error:"IBKR positions query is not configured"},{status:503})
   const cached = takeFlexPreview<FlexPosition[]>("positions", active.owner.id, active.constitutionId)
+  const cachedCash = takeFlexPreview<FlexCashBalance[]>("cash", active.owner.id, active.constitutionId)
   let freshPositions: FlexPosition[]
+  let freshCash: FlexCashBalance[]
   if (cached) {
     freshPositions = cached
+    // A cash-cache miss alongside a positions-cache hit shouldn't happen (both are cached
+    // together in the GET above) but isn't fatal either way — cash simply doesn't update
+    // this cycle rather than blocking the position write it has nothing to do with.
+    freshCash = cachedCash ?? []
   } else {
     const fresh=await fetchFlexPositions(token,positionsQuery)
     if(!fresh.success){
@@ -159,6 +166,7 @@ export async function PUT(req: Request) {
       return NextResponse.json({error:fresh.error},{status:502})
     }
     freshPositions = fresh.positions
+    freshCash = fresh.cashBalances
   }
   const selected=new Map(body.positions.map(p=>[p.symbol?.trim().toUpperCase(),p.holdingId??null]))
   const authoritative=freshPositions.filter(p=>selected.has(p.symbol.trim().toUpperCase()))
@@ -180,7 +188,7 @@ export async function PUT(req: Request) {
   // one holding row (the SMH / SMH.US double-match), ticker self-heal onto the identity-resolved
   // value with its occupied-key guard, and instrumentStatus maintenance. Forex rows are already
   // dropped at parse time (lib/ibkr-flex.ts), so no filter is needed here.
-  const { snapshots: updated, created, closed } = await applyFlexPositionsForUser(active.owner.id, freshPositions)
+  const { snapshots: updated, created, closed } = await applyFlexPositionsForUser(active.owner.id, freshPositions, freshCash)
 
   for (const p of ["/", "/portfolio", "/compliance", "/contributions", "/next", "/reports", "/forecast", "/risk", "/mission-control"]) {
     revalidatePath(p)

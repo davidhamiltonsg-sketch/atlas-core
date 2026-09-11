@@ -7,6 +7,7 @@ import { getSession } from "@/lib/session"
 import { redirect } from "next/navigation"
 import { ForecastChartPanel, type ExtendedForecastPoint, type MilestoneMarker } from "@/components/charts/forecast-chart-panel"
 import { buildPortfolioTimeline, annualisedVolatility } from "@/lib/portfolio-metrics"
+import { getCashBalanceSgd } from "@/lib/holdings-sync"
 import { constitutionIdForEmail, SILICON_BRICK_ROAD as SBR } from "@/lib/constitutions"
 import { ASSET_EXPECTED_RETURNS, FORECAST_BENCHMARKS_AS_OF, blendedGrowthRates, projectPortfolio, toReal, coneProjection, effectiveMonthlyRate, yearsToHorizon } from "@/lib/forecast"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
@@ -39,12 +40,16 @@ const SCENARIO_META = [
 const horizons = [10, 15, 19]
 
 async function getForecastData(userId: string) {
-  const holdings = await db.holding.findMany({
-    where: { userId },
-    include: { snapshots: { orderBy: { date: "asc" } } },
-  })
-  // Current value = sum of each holding's latest snapshot (matches the rest of the app).
-  const currentValue = holdings.reduce((sum, h) => sum + (h.snapshots[h.snapshots.length - 1]?.value ?? 0), 0)
+  const [holdings, brokerCashSgd] = await Promise.all([
+    db.holding.findMany({
+      where: { userId },
+      include: { snapshots: { orderBy: { date: "asc" } } },
+    }),
+    getCashBalanceSgd(userId, "atlas-core"),
+  ])
+  // Current value = sum of each holding's latest snapshot (matches the rest of the app), plus
+  // settled brokerage cash (SGD, from IBKR Flex) — see getCashBalanceSgd.
+  const currentValue = holdings.reduce((sum, h) => sum + (h.snapshots[h.snapshots.length - 1]?.value ?? 0), 0) + brokerCashSgd
   // Most recent snapshot date for data freshness indicator
   const mostRecentSnapshot = holdings
     .flatMap(h => h.snapshots)

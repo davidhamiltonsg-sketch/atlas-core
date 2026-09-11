@@ -8,7 +8,7 @@
  * as three positions (S$4,422.88 + S$2,872 + S$1,550.88) instead of one.
  */
 import { describe, it, expect } from "vitest"
-import { parseFlexXml } from "@/lib/ibkr-flex"
+import { parseFlexXml, parseFlexCashBalances } from "@/lib/ibkr-flex"
 
 describe("parseFlexXml", () => {
   it("collapses a summary+lots group signalled only by percentOfNAV (no levelOfDetail attribute)", () => {
@@ -94,5 +94,39 @@ describe("parseFlexXml", () => {
     const qqqm = positions.find((p) => p.symbol === "QQQM")
     expect(btc?.positionValue).toBeCloseTo(4422.88, 2)
     expect(qqqm?.positionValue).toBeCloseTo(21871.44, 2)
+  })
+})
+
+describe("parseFlexCashBalances", () => {
+  it("reads ending cash per currency from CashReportCurrency rows", () => {
+    const xml = `<FlexStatement>
+      <CashReportCurrency accountId="U1" currency="USD" endingCash="3971.68" />
+      <CashReportCurrency accountId="U1" currency="HKD" endingCash="54.46" />
+    </FlexStatement>`
+    const balances = parseFlexCashBalances(xml)
+    expect(balances).toHaveLength(2)
+    expect(balances.find((b) => b.currency === "USD")?.endingCash).toBeCloseTo(3971.68, 2)
+    expect(balances.find((b) => b.currency === "HKD")?.endingCash).toBeCloseTo(54.46, 2)
+  })
+
+  it("skips the BASE_SUMMARY rollup row — it is a total, not a real currency balance", () => {
+    const xml = `<FlexStatement>
+      <CashReportCurrency accountId="U1" currency="BASE_SUMMARY" endingCash="9999" />
+      <CashReportCurrency accountId="U1" currency="SGD" endingCash="-6.75" />
+    </FlexStatement>`
+    const balances = parseFlexCashBalances(xml)
+    expect(balances).toHaveLength(1)
+    expect(balances[0].currency).toBe("SGD")
+    expect(balances[0].endingCash).toBeCloseTo(-6.75, 2)
+  })
+
+  it("returns an empty array when the report has no Cash Report section", () => {
+    const xml = `<FlexStatement><OpenPosition symbol="VWRA" currency="USD" markPrice="192.12" positionValue="80882.52" position="421" /></FlexStatement>`
+    expect(parseFlexCashBalances(xml)).toEqual([])
+  })
+
+  it("ignores a row with a non-numeric endingCash rather than throwing", () => {
+    const xml = `<FlexStatement><CashReportCurrency accountId="U1" currency="USD" endingCash="" /></FlexStatement>`
+    expect(parseFlexCashBalances(xml)).toEqual([])
   })
 })
