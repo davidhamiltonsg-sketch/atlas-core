@@ -14,7 +14,7 @@ interface Props {
 const SEVERITY_STYLES: Record<Severity, string> = {
   critical: "border-red-500/60 bg-red-500/[0.08] text-red-700 dark:text-red-300",
   high:     "border-amber-500/60 bg-amber-500/[0.08] text-amber-700 dark:text-amber-300",
-  medium:   "border-violet-500/40 bg-violet-500/[0.08] text-violet-700 dark:text-violet-300",
+  medium:   "border-cyan-500/40 bg-cyan-500/[0.08] text-cyan-700 dark:text-cyan-300",
   low:      "border-border bg-card/60 text-foreground",
   none:     "border-border bg-card/60 text-foreground",
 }

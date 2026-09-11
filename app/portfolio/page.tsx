@@ -493,14 +493,14 @@ export default async function Portfolio() {
             </div>
 
             {/* Reconciliation panel */}
-            <div className="px-5 py-4 flex items-start gap-3 bg-card">
+            <div id="reconcile" className="px-5 py-4 flex items-start gap-3 bg-card scroll-mt-24">
               <div className="shrink-0 h-8 w-8 rounded-lg bg-amber-500/10 flex items-center justify-center mt-0.5">
                 <span className="text-sm">🧮</span>
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold mb-1">Reconcile cost basis</p>
                 <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
-                  If cost basis or unrealised return shows &ldquo;Needs reconciliation&rdquo;, re-check every trade, dividend and cash entry against your broker in one pass.
+                  If cost basis or unrealised return shows &ldquo;Reconcile now&rdquo;, re-check every trade, dividend and cash entry against your broker in one pass.
                 </p>
                 <ReconcileButton />
               </div>

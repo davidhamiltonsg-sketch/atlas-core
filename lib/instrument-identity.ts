@@ -23,7 +23,7 @@ export interface InstrumentIdentity {
  *
  * This became necessary at v1.2 and is not optional. Atlas v1.2 renames its sleeves — the
  * semiconductor sleeve is SMHLN, the bitcoin sleeve is IBIT — while Silicon Brick Road still
- * governs sleeves it calls SMH and BTC under its own v10.6 document. One global mapping
+ * governs sleeves it calls SMH and BTC under its own constitution. One global mapping
  * cannot serve both: resolving SBR's held BTC into an "IBIT" sleeve would make SBR's own
  * bitcoin fund invisible to its own limit checks, which is precisely the class of silent
  * failure scripts/check-sbr-boundary.ts exists to prevent.
@@ -68,7 +68,7 @@ const LINE_ALIASES: Record<SleeveScope, Record<string, string>> = {
 export const GOVERNED_LINE_ALIASES: Record<string, string> = LINE_ALIASES["atlas-core"]
 
 /**
- * SBR's own sleeve grouping, unchanged from v10.6.
+ * SBR's own sleeve grouping, unchanged since v10.6 and carried forward through the v1.0 reset.
  *
  * SBR's bitcoin sleeve is keyed on BTC and IBIT folds INTO it — the exact inverse of Atlas
  * v1.2. Written out rather than derived, because the two books genuinely disagree and a

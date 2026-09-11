@@ -1,16 +1,17 @@
 import { BITCOIN_VEHICLES, type SleeveScope } from "@/lib/instrument-identity"
 import { ATLAS_SPEC } from "@/lib/portfolio-spec"
 
-// Bitcoin sleeve halving-cycle overlay (introduced v10.7; Atlas v1.2 §5.3, SBR v10.6).
-// Governs the COMBINED sleeve's hard cap only — each book's target and soft band never change
-// with the cycle. Phase is set by months since the most recent halving (19 Apr 2024) and by
-// drawdown from the post-halving cycle high; where the two disagree, the more conservative
+// Bitcoin sleeve halving-cycle overlay (introduced v10.7; Atlas v1.2 §5.3, SBR's since-superseded
+// v10.6 document). Governs the COMBINED sleeve's hard cap only — each book's target and soft band
+// never change with the cycle. Phase is set by months since the most recent halving (19 Apr 2024)
+// and by drawdown from the post-halving cycle high; where the two disagree, the more conservative
 // (lower) cap applies.
 //
-// THE TWO BOOKS NOW CARRY DIFFERENT CAPS. Atlas v1.2 §5.3 raises them to 12 / 10 / 8; SBR
-// v10.6 keeps 10 / 8 / 6. A single shared table would have silently applied Atlas's looser
-// ceiling to SBR — a governance failure that reads as no failure at all, because every check
-// still passes. The phase logic is genuinely shared; only the caps are not.
+// THE TWO BOOKS NOW CARRY DIFFERENT CAPS. Atlas v1.2 §5.3 raises them to 12 / 10 / 8; SBR keeps
+// 10 / 8 / 6, unchanged since v10.6 and carried forward through SBR's v1.0 reset. A single shared
+// table would have silently applied Atlas's looser ceiling to SBR — a governance failure that
+// reads as no failure at all, because every check still passes. The phase logic is genuinely
+// shared; only the caps are not.
 
 export type BitcoinCyclePhase = "post-halving-bull" | "normal" | "bear"
 
@@ -27,7 +28,7 @@ export const BTC_POST_HALVING_CYCLE_HIGH_USD = 126_529
 export const BTC_SPOT_REFERENCE_USD = 64_164
 export const BTC_CYCLE_REFERENCE_AS_OF = "2026-07-24"
 
-/** SBR v10.6's caps. Unchanged, and deliberately NOT derived from Atlas's. */
+/** SBR's caps, set under v10.6 and unchanged through the v1.0 reset. Deliberately NOT derived from Atlas's. */
 export const SBR_BITCOIN_CYCLE_HARD_CAP: Record<BitcoinCyclePhase, number> = {
   "post-halving-bull": 10,
   normal: 8,
@@ -72,9 +73,9 @@ export function getBitcoinSleeveHardCap(scope: SleeveScope, currentDate: Date = 
 // the combined sleeve, never to a single ticker's row alone.
 //
 // Membership, not a sleeve-name comparison. The two constitutions now disagree about what to
-// CALL the sleeve (Atlas v1.2 keys it on IBIT, SBR v10.6 on BTC) while agreeing exactly on
-// which instruments are bitcoin, so asking the question through a name made this function
-// silently wrong for whichever book was not the default.
+// CALL the sleeve (Atlas v1.2 keys it on IBIT, SBR on BTC) while agreeing exactly on which
+// instruments are bitcoin, so asking the question through a name made this function silently
+// wrong for whichever book was not the default.
 export function isBitcoinSleeveTicker(ticker: string): boolean {
   return BITCOIN_VEHICLES.has(ticker.trim().toUpperCase())
 }

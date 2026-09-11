@@ -26,7 +26,7 @@ function sleeveTicker(ticker: string, scope: SleeveScope): string {
 export function withDynamicBitcoinCap(funds: ConstitutionFund[], scope: SleeveScope): ConstitutionFund[] {
   const liveCap = getBitcoinSleeveHardCap(scope)
   // Matched by MEMBERSHIP, not by the literal "BTC". Atlas v1.2 keys its bitcoin sleeve on
-  // IBIT and SBR v10.6 on BTC, so a hardcoded ticker silently stopped applying the overlay to
+  // IBIT and SBR on BTC, so a hardcoded ticker silently stopped applying the overlay to
   // whichever book was not the one it named — leaving the static baseline cap in force.
   return funds.map((f) => (isBitcoinSleeveTicker(f.ticker) ? { ...f, hardCap: liveCap } : f))
 }
