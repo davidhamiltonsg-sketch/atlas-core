@@ -16,6 +16,7 @@ import { TICKER_TARGETS } from "@/lib/constants"
 import { computeMarketAwareDca, applyEconomicSleeves, BITCOIN_SLEEVE_TARGET_PCT, type PositionInput } from "@/lib/next-best-move"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
 import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
+import { getCashBalanceSgd } from "@/lib/holdings-sync"
 import { computeLadder } from "@/lib/ladder"
 import { getLiveMarketPositions } from "@/lib/finnhub"
 import { computeLookThrough, worstLookThroughBreach, worstLookThroughApproach, largestContributor } from "@/lib/look-through"
@@ -61,7 +62,7 @@ type ActionStatus = "healthy" | "soft" | "hard"
 
 async function getDashboardData(userId: string) {
   await ensureRuntimeSchema()
-  const [user, rawHoldings, usdSgdRate, trades, cashBank] = await Promise.all([
+  const [user, rawHoldings, usdSgdRate, trades, cashBank, brokerCashSgd] = await Promise.all([
     db.user.findUnique({ where: { id: userId } }),
     db.holding.findMany({
       where: { userId },
@@ -70,6 +71,7 @@ async function getDashboardData(userId: string) {
     getCachedUsdSgdRate(),
     db.trade.findMany({ where: { userId }, orderBy: { date: "asc" } }),
     db.dcaCashBank.findUnique({ where: { userId_constitutionId_currency: { userId, constitutionId: "atlas-core", currency: "SGD" } } }),
+    getCashBalanceSgd(userId, "atlas-core"),
   ])
 
   // Duplicate same-ticker rows fold into one canonical row (units/value summed) so the
@@ -102,7 +104,10 @@ async function getDashboardData(userId: string) {
     value: holdingsWithData.reduce((sum, h) => sum + holdingDateMaps.get(h.id)!.get(date)!, 0),
   }))
 
-  const totalValue = holdings.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0)
+  // Settled brokerage cash (SGD, from IBKR Flex's CashReport — see getCashBalanceSgd) is part
+  // of NAV: every sleeve weight and drift band below is computed against totalValue, and
+  // excluding real cash from it understates NAV and overstates every invested sleeve's %.
+  const totalValue = holdings.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0) + brokerCashSgd
   const hasBalance = totalValue > 0
   const valueChange = historyPoints.length >= 2
     ? historyPoints[historyPoints.length - 1].value - historyPoints[historyPoints.length - 2].value

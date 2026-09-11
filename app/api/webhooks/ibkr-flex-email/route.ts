@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { revalidatePath } from "next/cache"
 import { Resend } from "resend"
-import { parseFlexXml, parseFlexActivity } from "@/lib/ibkr-flex"
+import { parseFlexXml, parseFlexActivity, parseFlexCashBalances } from "@/lib/ibkr-flex"
 import { applyFlexPositionsForUser, importIbkrActivityForUser } from "@/lib/holdings-sync"
 import { constitutionForFlexAccountId, extractFlexAccountId, flexEmailShape, looksLikeFlexAttachment } from "@/lib/ibkr-flex-email"
 import { portfolioOwner } from "@/lib/active-portfolio"
@@ -115,7 +115,7 @@ export async function POST(req: Request) {
     try {
       if (shape.hasPositions) {
         const { positions } = parseFlexXml(text)
-        const { snapshots } = await applyFlexPositionsForUser(owner.id, positions)
+        const { snapshots } = await applyFlexPositionsForUser(owner.id, positions, parseFlexCashBalances(text))
         results.push({ file: name, accountId, portfolio: constitutionId, snapshots })
         touchedAny = true
       }

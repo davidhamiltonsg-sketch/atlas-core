@@ -14,6 +14,7 @@ import { ExposureBarChart, type ExposureBar } from "@/components/charts/exposure
 import { computeLookThrough } from "@/lib/look-through"
 import { computeSbrLookThrough } from "@/lib/sbr-look-through"
 import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
+import { getCashBalanceSgd } from "@/lib/holdings-sync"
 
 const SBR_TARGET_HHI=SBR_SPEC.funds.reduce((sum,f)=>sum+(f.target/100)**2,0)
 const SBR_HHI_THRESHOLDS={onTarget:SBR_TARGET_HHI+0.04,drifting:SBR_TARGET_HHI+0.08}
@@ -70,13 +71,14 @@ function hhiLabel(h: number,isSbr=false): { label: string; color: string } {
 // ─── Data Fetching ─────────────────────────────────────────────────────────────
 
 async function getRiskData(userId: string,isSbr=false) {
-  const [holdings, user] = await Promise.all([
+  const [holdings, user, brokerCashSgd] = await Promise.all([
     db.holding.findMany({
       where: { userId },
       include: { snapshots: { orderBy: { date: "asc" } } },
       orderBy: { targetPct: "desc" },
     }),
     db.user.findUnique({ where: { id: userId }, select: { riskFreeRate: true } }),
+    getCashBalanceSgd(userId, isSbr ? "silicon-brick-road" : "atlas-core"),
   ])
 
   // ── Step 1: Deduplicate snapshots per holding per date ─────────────────────
@@ -215,7 +217,10 @@ async function getRiskData(userId: string,isSbr=false) {
   // understates concentration (HHI = Σw², so splitting one weight into two always lowers
   // the total) versus every other concentration surface in the app, which consolidates
   // by sleeve first. Merge by economicSleeveTicker before squaring.
-  const totalValue = holdingStats.reduce((s, h) => s + h.latestValue, 0)
+  // Settled brokerage cash (SGD, from IBKR Flex) counts toward NAV for concentration/look-through
+  // %, though not toward the return-volatility/VaR pipeline above — cash has no price series
+  // and no return to be volatile, so it has nothing to contribute there.
+  const totalValue = holdingStats.reduce((s, h) => s + h.latestValue, 0) + brokerCashSgd
   const sleeveValues = new Map<string, number>()
   for (const h of holdingStats) {
     const k = economicSleeveTicker(h.ticker, isSbr ? "silicon-brick-road" : "atlas-core")

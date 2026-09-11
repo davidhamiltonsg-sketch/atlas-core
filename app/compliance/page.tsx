@@ -30,6 +30,7 @@ import { evaluateSbrGovernance } from "@/lib/sbr-governance"
 import type { SbrPosition } from "@/lib/sbr-engine"
 import { recordConstitutionVersionIfNew, detectUnversionedDrift, getConstitutionVersionHistory } from "@/lib/constitution-version"
 import { divergenceState, DIVERGENCES } from "@/lib/ratified/divergence"
+import { getCashBalanceSgd } from "@/lib/holdings-sync"
 
 const CONE_DRAWDOWN_DEFAULT = 0.20
 const alignToIndicator: Record<Align, "compliant" | "caution" | "critical"> = { ok: "compliant", watch: "caution", breach: "critical" }
@@ -67,15 +68,19 @@ export default async function CompliancePage() {
     console.error("[compliance] constitution version tracking unavailable:", e)
   }
 
-  // Live weights for the threshold gauge
-  const holdings = await db.holding.findMany({
-    where: { userId: active.owner.id },
-    include: { snapshots: { orderBy: { date: "desc" }, take: 1 } }
-  })
   // Sleeve names are constitution-specific from v1.2 (Atlas keys bitcoin on IBIT, SBR on BTC),
   // so this page resolves in whichever book it is rendering.
   const scope: SleeveScope = sbr ? "silicon-brick-road" : "atlas-core"
-  const totalValue = holdings.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0)
+  // Live weights for the threshold gauge
+  const [holdings, brokerCashSgd] = await Promise.all([
+    db.holding.findMany({
+      where: { userId: active.owner.id },
+      include: { snapshots: { orderBy: { date: "desc" }, take: 1 } }
+    }),
+    getCashBalanceSgd(active.owner.id, scope),
+  ])
+  // Settled brokerage cash (SGD, from IBKR Flex) is part of NAV — see getCashBalanceSgd.
+  const totalValue = holdings.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0) + brokerCashSgd
   const allocMap: Record<string, number> = {}
   if (totalValue > 0) for (const h of holdings) {
     const v = h.snapshots[0]?.value ?? 0

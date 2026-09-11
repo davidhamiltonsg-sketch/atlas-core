@@ -34,6 +34,7 @@ model User {
   ibkrLedgerEntries      IbkrLedgerEntry[]
   dcaCashBanks           DcaCashBank[]
   dcaBankEntries         DcaBankEntry[]
+  cashBalances           CashBalance[]
   ibkrSyncLogs           IbkrSyncLog[]
   syncStatus             SyncStatus?
 }
@@ -65,6 +66,27 @@ model DcaBankEntry {
 
   @@unique([userId, externalId])
   @@index([userId, constitutionId, date])
+}
+
+// Settled, uninvested brokerage cash — parsed from IBKR Flex's CashReportCurrency section
+// (see lib/ibkr-flex.ts's parseFlexCashBalances). Distinct from DcaCashBank: that model is
+// money already earmarked for the NEXT whole-share purchase (the DCA leftover carry), while
+// this is whatever cash IBKR actually reports sitting in the account right now — proceeds
+// from a sale, a dividend awaiting sweep, anything not yet even assigned a purpose. Before
+// this model existed, NAV and every sleeve weight/drift band were computed from invested
+// positions only, silently excluding real cash from every governed number.
+model CashBalance {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  constitutionId String
+  currency       String
+  balance        Float    @default(0)
+  source         String   @default("ibkr_flex") // "ibkr_flex" | "manual"
+  asOf           DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, constitutionId, currency])
 }
 
 model PasswordResetToken {

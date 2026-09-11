@@ -25,6 +25,7 @@ import { activePortfolioContext } from "@/lib/active-portfolio"
 import { openPositionValuation } from "@/lib/valuation"
 import { getConstitution } from "@/lib/constitutions"
 import { getCachedUsdSgdRate } from "@/lib/fx-cache"
+import { getCashBalanceSgd } from "@/lib/holdings-sync"
 
 // Live refresh can poll IBKR Flex (~25s) to sync share counts — allow headroom.
 export const maxDuration = 60
@@ -35,7 +36,7 @@ async function getPortfolioData(userId: string, governedTickers: string[], scope
   // an SBR book to a dedicated component and return. Every sleeve question below therefore has
   // to name its book, or SBR's own rows get judged against Atlas's sleeve names and bands.
   const isAtlas = scope === "atlas-core"
-  const [rawHoldings, trades, usdSgdRate] = await Promise.all([
+  const [rawHoldings, trades, usdSgdRate, brokerCashSgd] = await Promise.all([
     db.holding.findMany({
       where: { userId },
       include: { snapshots: { orderBy: { date: "desc" }, take: 8 } },
@@ -43,6 +44,7 @@ async function getPortfolioData(userId: string, governedTickers: string[], scope
     }),
     db.trade.findMany({ where: { userId }, orderBy: { date: "asc" } }),
     getCachedUsdSgdRate(),
+    getCashBalanceSgd(userId, scope),
   ])
 
   // Duplicate same-ticker rows (a legacy importer bug could mint them): detect for the
@@ -61,7 +63,8 @@ async function getPortfolioData(userId: string, governedTickers: string[], scope
     else { const su = a.units > 0 ? a.sgd / a.units : 0; const uu = a.units > 0 ? a.usd / a.units : 0; const rem = Math.max(0, a.units - t.units); a.units = rem; a.sgd = rem * su; a.usd = rem * uu }
   }
 
-  const totalValue = holdings.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0)
+  // Settled brokerage cash (SGD, from IBKR Flex) is part of NAV — see getCashBalanceSgd.
+  const totalValue = holdings.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0) + brokerCashSgd
   const hasBalance = totalValue > 0
 
   // Economic-sleeve effective targets (identity over ticker): BTC runs off while IBIT
