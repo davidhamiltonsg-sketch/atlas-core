@@ -28,7 +28,7 @@ type NavGroupDef = { label: string; items: NavItem[] }
 // Per-constitution branding + navigation. Atlas Core (David) keeps the full surface; Silicon
 // Brick Road (Dami) shows only the surfaces its constitution actually uses.
 const BRAND: Record<ConstitutionId, { name: string; version: string }> = {
-  "atlas-core":         { name: "Atlas Core",         version: `v${ATLAS_CORE.version} · GDEA` },
+  "atlas-core":         { name: "Atlas Core",         version: `v${ATLAS_CORE.version} · AC` },
   "silicon-brick-road": { name: "Silicon Brick Road", version: `v${SILICON_BRICK_ROAD.version} · SBR` },
 }
 
