@@ -110,11 +110,13 @@ function complianceBanner(gov: { overall: "ok" | "watch" | "breach"; breaches: n
 
 const SBR_FUND_TICKERS = SBR.funds.map(f => f.ticker)
 async function getSbrForecastData(userId: string) {
-  const [holdings, owner] = await Promise.all([
+  const [holdings, owner, brokerCashSgd] = await Promise.all([
     db.holding.findMany({ where: { userId, ticker: { in: SBR_FUND_TICKERS } }, include: { snapshots: { orderBy: { date: "desc" }, take: 1 } } }),
     db.user.findUnique({ where: { id: userId }, select: { monthlyContribution: true, annualLumpSum: true, contributionGrowthRate: true } }),
+    getCashBalanceSgd(userId, "silicon-brick-road"),
   ])
-  const totalValue = holdings.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0)
+  // Settled brokerage cash (SGD, from IBKR Flex) is part of NAV — see getCashBalanceSgd.
+  const totalValue = holdings.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0) + brokerCashSgd
   const allocMap: Record<string, number> = {}
   for (const h of holdings) {
     const value = h.snapshots[0]?.value ?? 0
