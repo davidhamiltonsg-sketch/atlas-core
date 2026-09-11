@@ -25,10 +25,9 @@ import { BitcoinCycleExplainerCard } from "@/components/mission-control/bitcoin-
 // SBR spectral identities. Server findings remain authoritative; styling never
 // changes calculations or mutates portfolio data.
 //
-//   navy   #0A0F1E  base            gold  #C9A84C  wealth / precision accent
-//   card   #1A2035  surface         blue  #4A9EFF  data / AI
-//   line   #26304A  hairline        green #2ECC9A  positive signal
-//   text   #C7D0E4  body            red   #E05555  alert
+// Palette is the live --deck-*/--mc-* token set (app/globals.css), which is
+// porcelain-light with a per-book accent — not the dark console this file
+// started as. See .mc-console's custom-property block for the current values.
 //
 // The "agents" are the app's real analytical engines. Dispatching one streams
 // its findings into the ops feed and flips its tile to ACTIVE. Both Atlas and
@@ -582,7 +581,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null,
                 >
                   <span
                     className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-                    style={{ background: "rgba(255,255,255,0.04)", color: agent.accent }}
+                    style={{ background: "color-mix(in srgb, var(--deck-text) 5%, transparent)", color: agent.accent }}
                   >
                     <Icon className="h-4 w-4" />
                   </span>
@@ -595,7 +594,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null,
                       {agent.codename}
                     </span>
                     {st === "active" && (
-                      <span className="mt-2 block h-1 w-full overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.06)" }}>
+                      <span className="mt-2 block h-1 w-full overflow-hidden rounded-full" style={{ background: "color-mix(in srgb, var(--deck-text) 7%, transparent)" }}>
                         <span className="block h-full rounded-full transition-all duration-300" style={{ width: `${progress[agent.id] ?? 0}%`, background: agent.accent }} />
                       </span>
                     )}
@@ -615,7 +614,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null,
           <section className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl" style={{ background: "rgba(255,255,255,0.04)", color: selectedAgent.accent }}>
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl" style={{ background: "color-mix(in srgb, var(--deck-text) 5%, transparent)", color: selectedAgent.accent }}>
                   <selectedAgent.icon className="h-5 w-5" />
                 </span>
                 <div>
@@ -663,7 +662,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null,
                     <button
                       onClick={() => setSelected(AGENTS.find(x => x.codename === a.codename)?.id ?? selected)}
                       className="flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors hover:brightness-125"
-                      style={{ borderColor: C.line, background: "rgba(255,255,255,0.02)" }}
+                      style={{ borderColor: C.line, background: "color-mix(in srgb, var(--deck-text) 3%, transparent)" }}
                     >
                       <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ background: a.accent }} />
                       <span className="min-w-0 flex-1">
@@ -764,7 +763,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null,
               )}
             </div>
             {/* stacked allocation bar */}
-            <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.05)" }}>
+            <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full" style={{ background: "color-mix(in srgb, var(--deck-text) 6%, transparent)" }}>
               {context.holdings.map(h => (
                 <span key={h.ticker} style={{ width: `${h.pct}%`, background: h.color }} title={`${h.ticker} ${h.pct.toFixed(1)}%`} />
               ))}
@@ -846,7 +845,7 @@ function SectionLabel({ children, mono }: { children: React.ReactNode; mono: str
 
 function Telemetry({ label, value, color, mono }: { label: string; value: string; color: string; mono: string }) {
   return (
-    <div className="rounded-lg border px-3 py-2" style={{ borderColor: C.line, background: "rgba(255,255,255,0.02)" }}>
+    <div className="rounded-lg border px-3 py-2" style={{ borderColor: C.line, background: "color-mix(in srgb, var(--deck-text) 3%, transparent)" }}>
       <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>{label}</p>
       <p className={`${mono} mt-0.5 truncate text-xs font-bold`} style={{ color }}>{value}</p>
     </div>

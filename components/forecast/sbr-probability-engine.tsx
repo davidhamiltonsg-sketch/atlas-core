@@ -90,8 +90,8 @@ export function SbrProbabilityEngine({
     currencySymbol: 'S$',
     milestones: [
       { value: 500_000, label: 'S$500K', color: '#22d3ee' },
-      { value: 1_000_000, label: 'S$1M', color: '#a78bfa' },
-      { value: 1_500_000, label: 'S$1.5M', color: '#c084fc' },
+      { value: 1_000_000, label: 'S$1M', color: '#0ea5e9' },
+      { value: 1_500_000, label: 'S$1.5M', color: '#0369a1' },
     ],
     xGridStepYears: 5,
     // Flexible horizon — no fixed target year, so mark whichever waypoints fall within range
