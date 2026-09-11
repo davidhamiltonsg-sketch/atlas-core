@@ -144,6 +144,10 @@ export default async function CompliancePage() {
   // evaluateGovernance/evaluateSbrGovernance call the dashboard and mission-control use.
   let govAlignment: { checks: { id: string; label: string; status: Align; detail: string }[]; breaches: number; watches: number; overall: Align }
   let concentrationPct = 0
+  // Both computeLookThrough and computeSbrLookThrough already work out how old the underlying
+  // fund-composition data is (ageDays/freshness) — previously computed every render and then
+  // discarded, so this page never told a viewer how current its own §4 caps were.
+  let ltFreshness: { ageDays: number; freshness: "fresh" | "review" | "stale" } | null = null
   if (sbr) {
     const sbrPositions: SbrPosition[] = c.funds.map(f => {
       const h = holdings.find(x => x.ticker === f.ticker)
@@ -158,6 +162,7 @@ export default async function CompliancePage() {
     const sbrLt = computeSbrLookThrough(sbrPositions, new Date())
     govAlignment = evaluateSbrGovernance(sbrPositions, totalValue, undefined, new Date(), sbrLt)
     concentrationPct = Math.max(sbrLt.topCompany.pct, sbrLt.topCountry.pct) / 100
+    ltFreshness = { ageDays: sbrLt.ageDays, freshness: sbrLt.freshness }
   } else {
     const positions = applyEconomicSleeves(holdings.map(h => {
       const value = h.snapshots[0]?.value ?? 0
@@ -168,6 +173,7 @@ export default async function CompliancePage() {
     }), scope)
     const refreshedLt = await refreshedLookThroughData()
     const lookThrough = computeLookThrough(positions, new Date(), refreshedLt.updatedAt, refreshedLt.weights)
+    ltFreshness = { ageDays: lookThrough.ageDays, freshness: lookThrough.freshness }
     // Supply the US-situs values so Article VII's estate checks materialise here too —
     // this is the page that now renders the check list.
     const usdSgdRateForGov = await getCachedUsdSgdRate()
@@ -220,6 +226,27 @@ export default async function CompliancePage() {
           <div className="rounded-xl border border-danger/40 bg-danger/10 px-5 py-4 text-xs text-danger">
             <b className="block text-sm mb-1">Constitution integrity check failed</b>
             Version v{c.version} first recorded on {versionDrift.recordedAt.toISOString().slice(0, 10)} with different governing content than what is now live under the same version number. Article VI requires a version increment for any material change — resolve by either reverting the unintended edit or bumping the version.
+          </div>
+        )}
+
+        {ltFreshness && (
+          <div
+            className={`rounded-xl border px-4 py-2.5 text-xs flex flex-wrap items-center gap-1.5 ${
+              ltFreshness.freshness === "stale"
+                ? "border-danger/40 bg-danger/10 text-danger"
+                : ltFreshness.freshness === "review"
+                ? "border-warning/40 bg-warning/10 text-warning"
+                : "border-border bg-muted/40 text-muted-foreground"
+            }`}
+          >
+            <span className="font-medium">
+              Fund composition data last refreshed {ltFreshness.ageDays} day{ltFreshness.ageDays === 1 ? "" : "s"} ago
+            </span>
+            {ltFreshness.freshness !== "fresh" && (
+              <span>
+                — {ltFreshness.freshness === "stale" ? "wait for this to update before acting on any concentration warning below" : "due for a refresh soon"}
+              </span>
+            )}
           </div>
         )}
 

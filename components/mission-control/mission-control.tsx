@@ -540,10 +540,10 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null,
             <span className="mc-live-dot" style={{ background: activeCount ? C.green : brand }} />
             <div>
               <h1 className={`${spaceGrotesk} text-sm font-bold tracking-wide`} style={{ color: C.bright }}>
-                {context.variant === "sbr" ? "SILICON BRICK ROAD" : "ATLAS MISSION CONTROL"}
+                {context.variant === "sbr" ? "Silicon Brick Road" : "Atlas Mission Control"}
               </h1>
-              <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>
-                {copy.subtitle} · {context.label.toUpperCase()}
+              <p className={`${mono} text-[11px] tracking-wide`} style={{ color: C.dim }}>
+                {copy.subtitle} · {context.label}
               </p>
             </div>
           </div>
@@ -702,9 +702,6 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null,
                     </span>
                   </div>
                 ))}
-                <div className="flex gap-2.5">
-                  <span className="mc-cursor" style={{ color: C.green }}>▊</span>
-                </div>
               </div>
             </div>
           </section>
