@@ -240,15 +240,20 @@ export const SILICON_BRICK_ROAD: Constitution = {
   id: "silicon-brick-road",
   name: "Silicon Brick Road — Investment Constitution",
   shortName: "Silicon Brick Road",
-  version: "10.6",
-  updated: "2026-07",
+  // Restarted at 1.0 — SBR is still being built and structured to align with how it's
+  // actually governed in the app; the prior 10.x numbering implied a maturity/amendment
+  // history this constitution doesn't have yet. Same restart Atlas Core made (v11.4 → v1.2,
+  // see the "the number went backwards on purpose" rule card below) — a standalone
+  // ratification with no amendment history legitimately restarts numbering.
+  version: "1.0",
+  updated: "2026-09",
   motto: "Discipline Over Prediction",
   objective: "Grow medium-term wealth through a simple global portfolio with no required end date. A future spending need must be written down before de-risking begins.",
   targetValue: null,
   currency: SBR_SPEC.currency,
   monthlyContribution: SBR_SPEC.monthlyContribution,
   broker: "IBKR Singapore",
-  docPath: "/downloads/silicon-brick-road-constitution-v10.6.html",
+  docPath: "/downloads/silicon-brick-road-constitution-v1.0.html",
   funds: SBR_FUNDS,
   combined: { tickers: [...SBR_SPEC.combined.tickers], warning: SBR_SPEC.combined.warning, hard: SBR_SPEC.combined.hard, resume: SBR_SPEC.combined.resume, label: "Combined EQAC + SMH ceiling" },
   totalEquityMaxPct: SBR_SPEC.totalEquityMaxPct,
@@ -264,6 +269,7 @@ export const SILICON_BRICK_ROAD: Constitution = {
     { n: 6, title: "None of the above — the portfolio is on mandate.", detail: "Continue the monthly contribution. Do not trade merely because markets moved or a forecast changed." },
   ],
   rules: [
+    { category: "Authority", title: "This is version 1.0 — SBR is still being built and structured to align", description: "The prior 10.x numbering implied an amendment history this constitution doesn't actually have. Restarting at 1.0 is the same move Atlas Core made (v11.4 → v1.2) for the same reason: a standalone ratification with no amendment history legitimately restarts numbering, rather than pretending to a maturity the document hasn't earned yet." },
     { category: "The Ground Rules", title: "Flexible medium-term growth", description: "SBR has no fixed end date or pre-assigned spending purpose. It remains in growth mode until Dami writes down a genuine use, SGD amount and date." },
     { category: "How to Split Your Money", title: "One broad core, four bounded sleeves and an SGD anchor", description: "Target VWRA 65%, EQAC 10%, SMH 5%, Bitcoin 5%, DBMFE managed futures 10% and A35 Singapore bonds 5%. Approved funds are identified by immutable instrument identity, not ticker alone." },
     { category: "Keeping Things in Balance", title: "Use contributions before selling", description: "Route each contribution to the furthest-underweight eligible holding. Soft bands guide new cash; hard caps require a documented correction. Market falls alone never force a sale." },
@@ -277,7 +283,7 @@ export const SILICON_BRICK_ROAD: Constitution = {
     { category: "Staying Disciplined", title: "A35 is not the emergency reserve", description: "A35 is an in-portfolio bond holding subject to market price and interest-rate risk \u2014 it can fall in value like any other position here. Dami's external SGD reserve is separate emergency liquidity held outside SBR and is not invested. Never treat A35, DBMFE or Bitcoin as emergency cash." },
     { category: "Future Spending", title: "Define the liability before de-risking", description: "Record the purpose, SGD amount, earliest and latest date, and flexibility after a market fall. Only then should required money transition toward suitable SGD-safe assets \u2014 on top of the standing 5% A35 sleeve, which exists from day one regardless of whether a liability has been declared." },
     { category: "Future Spending", title: "A35 is a standing anchor, not a liability-triggered buffer", description: "A35 is part of the canonical target from day one \u2014 a permanent SGD-denominated ballast against currency and rate risk, distinct from any future liability-driven de-risking. When a real SGD liability is recorded, additional funds move to SGD-safe assets on top of the standing A35 position; that incremental movement is governed separately from A35's baseline presence." },
-    { category: "Changing the Rules", title: "Changes require evidence and cooling-off", description: `Material allocation changes need a written case and ${GOVERNANCE_PERIODS.coolingOffDays}-day cooling-off period, reduced from 30 days by the governance meeting of 19 August 2026. Recent performance, fear or a persuasive forecast is not sufficient evidence — that has not changed, and it is the part that does the work.` },
+    { category: "Changing the Rules", title: "Changes require evidence and cooling-off", description: `Material allocation changes need a written case and a ${GOVERNANCE_PERIODS.coolingOffDays}-day cooling-off period. Recent performance, fear or a persuasive forecast is not sufficient evidence — that has not changed, and it is the part that does the work.` },
     { category: "Changing the Rules", title: "Bands are re-examined every year", description: "The wide VWRA band (60\u201370%) is a deliberate choice, not an accident. Each annual review re-examines every band against how the portfolio actually behaved; tightening them is a one-line amendment if drift proves troublesome." },
     { category: "Changing the Rules", title: "Redesign moratorium", description: "No change to a target weight, band or hard cap within 90 days of the last such change. No full structural redesign more than once per calendar year without a documented trigger \u2014 a genuine life change, horizon change, liquidity need, risk-tolerance change, or a sustained income change greater than 15% held 12 or more consecutive months. Rule-mandated trims, migrations and the Bitcoin cycle-overlay's own adjustments are exempt \u2014 this throttles discretionary redesign, not governance mechanics." },
   ],
