@@ -1027,8 +1027,20 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 }
 .mc-scan { position: relative; }
 
+/* A new execution-log line eases in from below with a soft highlight wash, rather than
+   just appearing — the premium-app equivalent of the old blinking terminal cursor: it
+   reads as "something just happened" without looking like a console prompt. */
+.mc-log-line {
+  animation: mc-log-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes mc-log-enter {
+  from { opacity: 0; transform: translateY(6px); background-color: color-mix(in srgb, var(--deck-accent) 10%, transparent); }
+  60%  { background-color: color-mix(in srgb, var(--deck-accent) 10%, transparent); }
+  to   { opacity: 1; transform: translateY(0); background-color: transparent; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .mc-live-dot, .mc-ping, .mc-tile-active { animation: none; }
+  .mc-live-dot, .mc-ping, .mc-tile-active, .mc-log-line { animation: none; }
 }
 
 /* ─── Portfolio Command Deck 2026 ───────────────────────────────────────────

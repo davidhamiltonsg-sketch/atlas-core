@@ -686,6 +686,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null,
               <div className="flex items-center gap-2">
                 <Activity className="h-3.5 w-3.5" style={{ color: C.green }} />
                 <span className={`${mono} text-[11px] font-semibold tracking-widest`} style={{ color: C.text }}>{copy.log}</span>
+                <span className="mc-live-dot" style={{ background: C.green, width: 6, height: 6 }} />
               </div>
               <button onClick={resetAll} className={`${mono} flex items-center gap-1 text-[11px] transition-colors hover:opacity-80`} style={{ color: C.dim }}>
                 <Square className="h-3 w-3" /> CLEAR
@@ -693,8 +694,8 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null,
             </div>
             <div ref={logScrollRef} className="mc-scan flex-1 overflow-y-auto px-4 py-3">
               <div className={`${mono} space-y-1 text-[12px] leading-relaxed`}>
-                {log.map(l => (
-                  <div key={l.id} className="flex gap-2.5">
+                {log.map((l, i) => (
+                  <div key={l.id} className="mc-log-line flex gap-2.5" style={i === log.length - 1 ? undefined : { animation: "none" }}>
                     <span className="shrink-0 tabular-nums" style={{ color: C.timestamp }}>{l.time}</span>
                     <span className="w-[86px] shrink-0 truncate" style={{ color: l.accent }}>{l.codename}</span>
                     <span className="min-w-0 flex-1" style={{ color: LEVEL_COLOR[l.level] }}>
