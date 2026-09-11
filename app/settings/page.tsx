@@ -9,6 +9,7 @@ import { getConstitution } from "@/lib/constitutions"
 import { ATLAS_SPEC } from "@/lib/portfolio-spec"
 import { ExternalLiquidityToggle } from "@/components/sbr/external-liquidity-toggle"
 import { getExternalLiquidityVerified } from "@/lib/external-liquidity"
+import { GettingStartedGuide } from "@/components/getting-started-guide"
 
 export default async function SettingsPage() {
   const session = await getSession()
@@ -43,6 +44,9 @@ export default async function SettingsPage() {
           />
         </div>
       )}
+      <div className="mt-5">
+        <GettingStartedGuide />
+      </div>
     </Shell>
   )
 }

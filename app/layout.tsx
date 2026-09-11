@@ -35,15 +35,16 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       </head>
       <body className="h-full">
-        {/* The command deck has no light palette: --deck-bg/--deck-text are defined only
-            under .command-shell[data-theme], and the shell forces them with !important. A
-            user who toggled light got near-white text on white cards — unreadable, not
-            merely off-brand. Forcing dark until a real light palette exists is the honest
-            state; the toggle is removed from the sidebar to match. */}
+        {/* The command deck's --deck-* tokens now define a real light (porcelain/premium)
+            palette — see app/globals.css. Light is the deliberate default: an "iOS private
+            bank" register reads as airy and light, not as a dark console. Forced (not just
+            default) for the same reason dark was forced before: there is still only one
+            considered palette, and the toggle stays out of the sidebar until a dark palette
+            gets the same design attention. */}
         <ThemeProvider
           attribute="class"
-          defaultTheme="dark"
-          forcedTheme="dark"
+          defaultTheme="light"
+          forcedTheme="light"
           enableSystem={false}
           disableTransitionOnChange
         >

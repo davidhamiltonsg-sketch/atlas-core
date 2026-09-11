@@ -240,13 +240,17 @@ body {
     radial-gradient(700px 300px at 18% 0%, hsl(var(--brand-a) / .18), transparent 62%),
     linear-gradient(145deg, hsl(257 30% 10% / .98), hsl(222 38% 7% / .98));
   box-shadow: 0 28px 90px rgb(0 0 0 / .38), inset 0 1px 0 rgb(255 255 255 / .04);
-  color: #eef2ff;
+  /* This base rule's own dark gradient background above is always replaced by
+     .command-shell .atlas-flightdeck's light one — but this text colour, tuned for
+     that dark gradient, was never replaced alongside it, leaving near-white-on-white
+     text (h2/p/span children with no color of their own inherit straight from here). */
+  color: var(--deck-text, #eef2ff);
 }
 .atlas-flightdeck-head { display:flex;justify-content:space-between;gap:24px;align-items:flex-start;padding:25px 28px 20px;border-bottom:1px solid rgb(255 255 255 / .08); }
 .atlas-flightdeck-head h2 { margin:5px 0 4px;font:600 clamp(26px,4vw,44px)/1 var(--font-fraunces);letter-spacing:-.035em; }
-.atlas-flightdeck-head p:not(.atlas-kicker) { margin:0;color:#94a3b8;font-size:12px; }
-.atlas-kicker,.atlas-panel-title span,.atlas-value-stats span,.atlas-command-line span,.atlas-flightdeck-foot span { color:#8190a7;font:700 9px/1.3 var(--font-ibm-plex-mono);letter-spacing:.18em;text-transform:uppercase; }
-.atlas-freshness { display:flex;align-items:center;gap:8px;color:#94a3b8;font:600 10px var(--font-ibm-plex-mono);white-space:nowrap; }
+.atlas-flightdeck-head p:not(.atlas-kicker) { margin:0;color:var(--deck-soft, #94a3b8);font-size:12px; }
+.atlas-kicker,.atlas-panel-title span,.atlas-value-stats span,.atlas-command-line span,.atlas-flightdeck-foot span { color:var(--deck-soft, #8190a7);font:650 11px/1.3 var(--font-interface, var(--font-ibm-plex-mono));letter-spacing:.04em;text-transform:uppercase; }
+.atlas-freshness { display:flex;align-items:center;gap:8px;color:var(--deck-soft, #94a3b8);font:600 10px var(--font-ibm-plex-mono);white-space:nowrap; }
 .atlas-freshness span { width:7px;height:7px;border-radius:50%;background:#5ee0ae;box-shadow:0 0 16px #5ee0ae; }
 .atlas-freshness span.warn { background:#f6bd60;box-shadow:0 0 16px #f6bd60; }
 .atlas-flightdeck-grid { display:grid;grid-template-columns:minmax(290px,.85fr) minmax(380px,1.35fr) minmax(260px,.65fr); }
@@ -261,12 +265,12 @@ body {
 .up { color:var(--deck-positive,#5ee0ae); }.down { color:var(--deck-negative,#ff7c8e); }
 .atlas-command-line { margin-top:20px;padding:16px;border:1px solid hsl(var(--brand-a) / .32);background:linear-gradient(110deg,hsl(var(--brand-a) / .13),transparent); }
 .atlas-command-line b { display:block;margin-top:7px;font:600 17px var(--font-fraunces); }
-.atlas-command-line p { margin:5px 0 0;color:#a7b2c4;font-size:11px;line-height:1.55; }
+.atlas-command-line p { margin:5px 0 0;color:var(--deck-soft, #a7b2c4);font-size:11px;line-height:1.55; }
 .atlas-panel-title { display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:18px; }
 .atlas-panel-title span,.atlas-panel-title b { display:block; }.atlas-panel-title b { margin-top:6px;font:600 14px var(--font-geist-sans); }
 .atlas-panel-title strong { font:700 11px var(--font-ibm-plex-mono); }.atlas-panel-title em { color:#a78bfa;font:600 10px var(--font-geist-sans);font-style:normal; }
 .atlas-chart-bay .recharts-responsive-container { min-height:250px; }
-.atlas-empty-chart { min-height:250px;display:grid;place-items:center;align-content:center;gap:12px;color:#718096;text-align:center;font-size:11px; }
+.atlas-empty-chart { min-height:250px;display:grid;place-items:center;align-content:center;gap:12px;color:var(--deck-soft, #718096);text-align:center;font-size:11px; }
 .atlas-empty-chart svg { width:24px;height:24px;color:#a78bfa; }
 .atlas-orbit-bay .recharts-responsive-container { min-height:230px; }
 .atlas-flightdeck-foot { display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid rgb(255 255 255 / .08);background:rgb(0 0 0 / .14); }
@@ -1021,28 +1025,50 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
   0%, 100% { box-shadow: 0 0 0 0 rgba(74,158,255,0); }
   50%      { box-shadow: 0 0 18px -2px rgba(74,158,255,0.35); }
 }
-.mc-cursor { animation: mc-blink 1.1s step-end infinite; }
-@keyframes mc-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 .mc-scan { position: relative; }
 
+/* A new execution-log line eases in from below with a soft highlight wash, rather than
+   just appearing — the premium-app equivalent of the old blinking terminal cursor: it
+   reads as "something just happened" without looking like a console prompt. */
+.mc-log-line {
+  animation: mc-log-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes mc-log-enter {
+  from { opacity: 0; transform: translateY(6px); background-color: color-mix(in srgb, var(--deck-accent) 10%, transparent); }
+  60%  { background-color: color-mix(in srgb, var(--deck-accent) 10%, transparent); }
+  to   { opacity: 1; transform: translateY(0); background-color: transparent; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .mc-live-dot, .mc-ping, .mc-tile-active, .mc-cursor { animation: none; }
+  .mc-live-dot, .mc-ping, .mc-tile-active, .mc-log-line { animation: none; }
 }
 
 /* ─── Portfolio Command Deck 2026 ───────────────────────────────────────────
    One authenticated visual system for Atlas and SBR. The portfolio changes
    spectral accent; the instrument architecture, hierarchy and typography do not. */
+/* Command Deck — Swiss/private-bank register: porcelain-light surfaces, the same
+   identity accents (violet for Atlas, cyan for SBR) carried over unchanged from the
+   previous dark console build, just used as accents on light ground instead of neon
+   glow on near-black. --deck-warn is semantic (not identity) — darkened here purely
+   for AA-legible text/border contrast on a white surface. */
+/* NOTE: --deck-accent/--deck-accent-2/--deck-signal/--deck-bg/rail/surface/line/text/soft
+   below are also re-declared, further down this file, under "Command Deck 11 · final
+   visual authority" — that later block wins the cascade for those specific properties (same
+   selector, later source order), so this block's real, LIVE contribution is only
+   --deck-surface-hi/--deck-line-hi/--deck-warn (not re-declared later). Kept numerically
+   identical to the later block anyway, everywhere they overlap, so reading either block
+   alone gives the true rendered color — no silently-conflicting values. */
 .command-shell[data-theme="atlas-core"] {
-  --deck-bg: #07101c; --deck-rail: #050b14; --deck-surface: #0b1522;
-  --deck-surface-hi: #101b2b; --deck-line: #213044; --deck-line-hi: #3c5270;
-  --deck-accent: #8567ff; --deck-accent-2: #c25cff; --deck-signal: #52e3bd;
-  --deck-soft: #8da4bc; --deck-text: #e7eef7; --deck-warn: #ffb454;
+  --deck-bg: #f7f5fb; --deck-rail: #f1edf9; --deck-surface: #ffffff;
+  --deck-surface-hi: #f7f3fd; --deck-line: #e3ddf1; --deck-line-hi: #cabbe9;
+  --deck-accent: #8b6cff; --deck-accent-2: #c665ff; --deck-signal: #55e6bb;
+  --deck-soft: #726c82; --deck-text: #1c1330; --deck-warn: #a3660c;
 }
 .command-shell[data-theme="sbr"] {
-  --deck-bg: #061219; --deck-rail: #040d12; --deck-surface: #0a1921;
-  --deck-surface-hi: #0d202a; --deck-line: #1d3843; --deck-line-hi: #315966;
-  --deck-accent: #28b7ec; --deck-accent-2: #45e0c4; --deck-signal: #45e0c4;
-  --deck-soft: #88aab5; --deck-text: #e5f4f7; --deck-warn: #ffbd62;
+  --deck-bg: #eff9fc; --deck-rail: #e6f3f9; --deck-surface: #ffffff;
+  --deck-surface-hi: #f2fbfd; --deck-line: #d7e9f1; --deck-line-hi: #b4d8e8;
+  --deck-accent: #24c3f2; --deck-accent-2: #48e1c1; --deck-signal: #48e1c1;
+  --deck-soft: #5c7182; --deck-text: #0e1c30; --deck-warn: #a3660c;
 }
 .command-shell {
   background: var(--deck-bg) !important; color: var(--deck-text) !important;
@@ -1062,14 +1088,14 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .command-shell .atlas-sidebar > div:first-of-type { height: 112px; padding-inline: 22px; border-color: var(--deck-line); }
 .command-shell .atlas-sidebar nav { padding: 22px 0; }
 .command-shell .deck-active-portfolio { border-color:var(--deck-line); background:color-mix(in srgb,var(--deck-surface) 72%,transparent); }
-.command-shell .deck-active-portfolio p { color:var(--deck-soft); font-family:var(--font-ibm-plex-mono),monospace; font-size:10px; letter-spacing:.14em; }
+.command-shell .deck-active-portfolio p { color:var(--deck-soft); font-family:var(--font-interface),sans-serif; font-weight:600; font-size:11px; letter-spacing:.06em; }
 .command-shell .deck-active-portfolio strong { display:block; margin-top:10px; color:var(--deck-text); font-size:17px; }
-.command-shell .deck-active-portfolio span { display:flex; align-items:center; gap:8px; margin-top:14px; color:var(--deck-signal); font-family:var(--font-ibm-plex-mono),monospace; font-size:10px; letter-spacing:.06em; }
-.command-shell .deck-active-portfolio i { width:5px; height:5px; border-radius:50%; background:var(--deck-signal); box-shadow:0 0 12px var(--deck-signal); }
+.command-shell .deck-active-portfolio span { display:flex; align-items:center; gap:8px; margin-top:14px; color:var(--deck-positive); font-family:var(--font-interface),sans-serif; font-weight:600; font-size:11px; }
+.command-shell .deck-active-portfolio i { width:5px; height:5px; border-radius:50%; background:var(--deck-signal); box-shadow:0 0 8px var(--deck-signal); }
 .command-shell .atlas-sidebar nav > div { margin: 0 0 12px; }
 .command-shell .atlas-sidebar nav p {
-  padding: 10px 24px 7px; color: #607489 !important; font-family: var(--font-ibm-plex-mono), monospace;
-  font-size: 10px; font-weight: 700; letter-spacing: .16em;
+  padding: 10px 24px 7px; color: var(--deck-soft) !important; font-family: var(--font-interface), sans-serif;
+  font-size: 11px; font-weight: 650; letter-spacing: .02em;
 }
 .command-shell .atlas-sidebar nav a {
   min-height: 48px; border-radius: 0 !important; padding: 0 24px; gap: 16px;
@@ -1118,8 +1144,8 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .command-shell .bg-primary { background: var(--deck-accent) !important; }
 .command-shell .ph-eyebrow,.command-shell .atlas-kicker,
 .command-shell h3.text-xs.font-bold.uppercase {
-  color: var(--deck-soft) !important; font-family: var(--font-ibm-plex-mono), monospace;
-  letter-spacing: .16em !important; font-size: 10px !important;
+  color: var(--deck-soft) !important; font-family: var(--font-interface), sans-serif; font-weight: 650;
+  letter-spacing: .04em !important; font-size: 11px !important;
 }
 
 /* Atlas flight deck: square command bays, no luxury-card remnants. */
@@ -1134,7 +1160,7 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .command-shell .atlas-chart-bay .recharts-responsive-container { min-height: 260px !important; }
 .command-shell .atlas-total { color: var(--deck-text); }
 .command-shell .atlas-command-line { border-radius: 0; border-color: color-mix(in srgb,var(--deck-accent) 52%,var(--deck-line)); background: color-mix(in srgb,var(--deck-accent) 7%,var(--deck-bg)); }
-.command-shell .atlas-command-line span,.command-shell .atlas-panel-title span { color: var(--deck-soft); font-family: var(--font-ibm-plex-mono),monospace; letter-spacing:.14em; }
+.command-shell .atlas-command-line span,.command-shell .atlas-panel-title span { color: var(--deck-soft); font-family: var(--font-interface),sans-serif; font-weight:650; letter-spacing:.03em; }
 .command-shell .atlas-flightdeck-foot { border-color: var(--deck-line); background: var(--deck-rail); }
 
 /* Tables read as position ledgers, not SaaS cards. */
@@ -1188,7 +1214,7 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 
 .deck-ledger { border:1px solid var(--deck-line); background:var(--deck-panel); overflow:hidden; }
 .deck-ledger-head { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1.35rem 1.5rem; border-bottom:1px solid var(--deck-line); }
-.deck-ledger-head span { color:var(--deck-muted); font:700 var(--type-label)/1 var(--font-ibm-plex-mono); letter-spacing:.18em; }
+.deck-ledger-head span { color:var(--deck-muted); font:650 var(--type-label)/1 var(--font-interface); letter-spacing:.04em; }
 .deck-ledger-head h2 { margin:.45rem 0 0; }
 .deck-ledger-head a { color:var(--deck-accent); font-size:var(--type-small); font-weight:700; }
 .deck-ledger-scroll { overflow-x:auto; }
@@ -1217,33 +1243,42 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
   --font-jetbrains-mono:var(--font-data-face),"Cascadia Mono",monospace;
   --deck-panel:var(--deck-surface);
   --deck-muted:var(--deck-soft);
-  --deck-positive:var(--deck-signal);
-  --deck-negative:#ff687c;
+  /* --deck-signal/--deck-gold stay exactly as before (identity/decorative — glows, dots,
+     chips read fine at any lightness). --deck-positive/--deck-negative are TEXT colours
+     (every "up"/"down" P&L figure in the app) and needed their own AA-legible values once
+     the surface went from near-black to white — the original mint/coral read fine on
+     #050914 but fail contrast on #ffffff. */
+  --deck-positive:#188463;
+  --deck-negative:#d1293d;
   font-family:var(--font-interface),sans-serif;
   background:var(--deck-bg);
 }
 .command-shell[data-theme="atlas-core"] {
-  --deck-bg:#050914;--deck-rail:#070c18;--deck-surface:#0a1120;--deck-elevated:#0e1729;
-  --deck-line:#202b42;--deck-text:#f3f5ff;--deck-soft:#8190aa;--deck-accent:#8b6cff;
+  --deck-bg:#f7f5fb;--deck-rail:#f1edf9;--deck-surface:#ffffff;--deck-elevated:#fbf9ff;
+  --deck-line:#e3ddf1;--deck-text:#1c1330;--deck-soft:#726c82;--deck-accent:#8b6cff;
   --deck-accent-2:#c665ff;--deck-signal:#55e6bb;--deck-gold:#d8b66a;
-  --deck-shadow:0 34px 90px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.035);
+  --deck-shadow:0 1px 2px rgba(28,19,48,.05),0 24px 48px -16px rgba(28,19,48,.16);
 }
 .command-shell[data-theme="sbr"] {
-  --deck-bg:#031016;--deck-rail:#04151d;--deck-surface:#071c24;--deck-elevated:#092630;
-  --deck-line:#163b47;--deck-text:#eefcff;--deck-soft:#7fa2ad;--deck-accent:#24c3f2;
+  --deck-bg:#eff9fc;--deck-rail:#e6f3f9;--deck-surface:#ffffff;--deck-elevated:#f7fdff;
+  --deck-line:#d7e9f1;--deck-text:#0e1c30;--deck-soft:#5c7182;--deck-accent:#24c3f2;
   --deck-accent-2:#48e1c1;--deck-signal:#48e1c1;--deck-gold:#f0b65d;
-  --deck-shadow:0 34px 90px rgba(0,5,8,.46),inset 0 1px rgba(255,255,255,.035);
+  --deck-shadow:0 1px 2px rgba(10,26,40,.05),0 24px 48px -16px rgba(10,26,40,.14);
 }
+/* A quiet colour wash in one corner, not a wall of glow — legible restraint reads as
+   "considered," a loud one reads as "trying too hard" on a light, porcelain ground. */
 .command-shell::before {
-  display:block!important;content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.78;
-  background:radial-gradient(55rem 32rem at 82% -8%,color-mix(in srgb,var(--deck-accent) 15%,transparent),transparent 68%),radial-gradient(42rem 28rem at 8% 108%,color-mix(in srgb,var(--deck-accent-2) 9%,transparent),transparent 72%);
+  display:block!important;content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.55;
+  background:radial-gradient(55rem 32rem at 82% -8%,color-mix(in srgb,var(--deck-accent) 7%,transparent),transparent 68%),radial-gradient(42rem 28rem at 8% 108%,color-mix(in srgb,var(--deck-accent-2) 4%,transparent),transparent 72%);
 }
-.command-shell[data-theme="atlas-core"]::after {
-  content:"";position:fixed;right:-19rem;top:-24rem;width:60rem;height:60rem;border:1px solid rgba(139,108,255,.12);border-radius:50%;pointer-events:none;box-shadow:0 0 0 9rem rgba(139,108,255,.025),0 0 0 18rem rgba(198,101,255,.018);
-}
-.command-shell[data-theme="sbr"]::after {
-  content:"";position:fixed;inset:45% -10% -20%;pointer-events:none;opacity:.18;transform:perspective(500px) rotateX(64deg);transform-origin:center bottom;
-  background-image:linear-gradient(rgba(36,195,242,.42) 1px,transparent 1px),linear-gradient(90deg,rgba(36,195,242,.34) 1px,transparent 1px);background-size:64px 44px;mask-image:linear-gradient(to top,#000,transparent 86%);
+/* SBR previously had a distinct "trading-floor" perspective grid here — a HUD/gaming
+   motif at odds with a private-bank register. Both books now share one restrained ring
+   motif (identity carried entirely by --deck-accent), matching the comment above that
+   cyan is identity, not a second visual system. */
+.command-shell::after {
+  content:"";position:fixed;right:-19rem;top:-24rem;width:60rem;height:60rem;
+  border:1px solid color-mix(in srgb,var(--deck-accent) 14%,transparent);border-radius:50%;pointer-events:none;
+  box-shadow:0 0 0 9rem color-mix(in srgb,var(--deck-accent) 3%,transparent),0 0 0 18rem color-mix(in srgb,var(--deck-accent-2) 2%,transparent);
 }
 .command-shell .atlas-sidebar { z-index:40; }
 .command-shell .atlas-topbar,.command-stage { position:relative;z-index:1; }
@@ -1262,8 +1297,11 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
   box-shadow:var(--deck-shadow),0 0 80px color-mix(in srgb,var(--deck-accent) 7%,transparent)!important;isolation:isolate;
 }
 .command-shell .atlas-flightdeck::before { content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:radial-gradient(35rem 18rem at 14% 0%,color-mix(in srgb,var(--deck-accent) 16%,transparent),transparent 72%); }
-.command-shell[data-theme="atlas-core"] .atlas-flightdeck::after { content:"";position:absolute;right:-5rem;top:-10rem;width:28rem;height:28rem;border:1px solid rgba(139,108,255,.16);border-radius:50%;z-index:-1;box-shadow:0 0 0 4rem rgba(139,108,255,.025),0 0 0 8rem rgba(198,101,255,.016); }
-.command-shell[data-theme="sbr"] .atlas-flightdeck::after { content:"";position:absolute;right:-5%;bottom:-50%;width:60%;height:70%;z-index:-1;opacity:.2;transform:perspective(350px) rotateX(65deg);background-image:linear-gradient(rgba(36,195,242,.45) 1px,transparent 1px),linear-gradient(90deg,rgba(36,195,242,.35) 1px,transparent 1px);background-size:44px 32px;mask-image:linear-gradient(to top,#000,transparent); }
+.command-shell .atlas-flightdeck::after {
+  content:"";position:absolute;right:-5rem;top:-10rem;width:28rem;height:28rem;z-index:-1;border-radius:50%;
+  border:1px solid color-mix(in srgb,var(--deck-accent) 16%,transparent);
+  box-shadow:0 0 0 4rem color-mix(in srgb,var(--deck-accent) 3%,transparent),0 0 0 8rem color-mix(in srgb,var(--deck-accent-2) 2%,transparent);
+}
 .command-shell .atlas-flightdeck-head { padding:32px 34px 27px;background:transparent!important; }
 .command-shell .atlas-flightdeck-head h2 { font-family:var(--font-editorial),serif!important;font-weight:520!important;letter-spacing:-.055em!important; }
 .command-shell .atlas-total { font-family:var(--font-interface),sans-serif!important;font-weight:720!important;letter-spacing:-.065em!important;text-shadow:0 0 32px color-mix(in srgb,var(--deck-accent) 12%,transparent); }

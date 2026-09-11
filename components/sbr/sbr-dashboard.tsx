@@ -9,11 +9,9 @@ import { buildPortfolioTimeline } from "@/lib/portfolio-metrics"
 import { SILICON_BRICK_ROAD as SBR } from "@/lib/constitutions"
 import { computeSbrNextMove, computeSbrDca, computeSbrHealth, type SbrPosition } from "@/lib/sbr-engine"
 import { sbrBlendedGrowthRate } from "@/lib/sbr-forecast"
-import { evaluateSbrGovernance } from "@/lib/sbr-governance"
 import { DownloadReportCard } from "@/components/reports/download-report-card"
 import { HoldingsTable, type HoldingRow } from "@/components/dashboard/holdings-table"
 import { getRecentExecutions } from "@/lib/execution-actions"
-import type { GovAlignment } from "@/lib/governance-status"
 import { GovernanceSeal, type SealDimension } from "@/components/cockpit/governance-seal"
 import { PortfolioHistoryChart } from "@/components/charts/portfolio-history-chart"
 import { AllocationDonut } from "@/components/charts/allocation-donut"
@@ -21,13 +19,10 @@ import { AnimatedNumber } from "@/components/animated-number"
 import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { getDealingWindow, isInDealingWindow } from "@/lib/constitution"
 import { CommitteeMinuteForm } from "@/components/sbr/committee-minute-form"
-import { computeSbrLookThrough } from "@/lib/sbr-look-through"
-import { refreshedLookThroughData } from "@/lib/look-through-data"
 import { openPositionValuation } from "@/lib/valuation"
 import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { PortfolioUpdateButton } from "@/components/portfolio-update-button"
 import { ensureSbrPresentation } from "@/lib/holdings-sync"
-import { GettingStartedGuide } from "@/components/getting-started-guide"
 import { getBitcoinCyclePhase, getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 import { BitcoinCycleBadge } from "@/components/bitcoin-cycle-badge"
 import { computeNextMovePlan } from "@/lib/next-move-plan"
@@ -52,7 +47,7 @@ async function getSbrData(userId: string) {
   // at zero units with its constitutional target) so the first IBKR sync matches by
   // ticker instead of minting a zero-target holding. Idempotent, SBR-gated inside.
   await ensureSbrPresentation(userId)
-  const [rawHoldings, market, recentExec, usdSgdRate, cashBank, recentMinute, owner, lookThroughSources, brokerCashSgd, contributionRecords] = await Promise.all([
+  const [rawHoldings, market, recentExec, usdSgdRate, cashBank, recentMinute, owner, brokerCashSgd, contributionRecords] = await Promise.all([
     // Dami's owner ledger is SBR. Load every open instrument so an out-of-plan brokerage
     // holding remains visible and stays inside NAV/concentration denominators.
     db.holding.findMany({ where: { userId }, include: { snapshots: { orderBy: { date: "desc" }, take: 8 } } }),
@@ -65,7 +60,6 @@ async function getSbrData(userId: string) {
       orderBy: { date: "desc" },
     }),
     db.user.findUnique({ where: { id: userId }, select: { monthlyContribution: true } }),
-    db.etfLookThrough.findMany({ where: { ticker: { in: SBR_FUND_TICKERS } }, select: { ticker: true, updatedAt: true } }),
     // Settled brokerage cash (SGD, from IBKR Flex) — see getCashBalanceSgd. Not yet part of
     // NAV below without this: every fund weight/drift band would otherwise silently exclude it.
     getCashBalanceSgd(userId, "silicon-brick-road"),
@@ -123,14 +117,6 @@ async function getSbrData(userId: string) {
   const allocMap: Record<string, number> = {}
   for (const p of positions) allocMap[p.ticker] = p.actualPct
   const growthRates = sbrBlendedGrowthRate(allocMap)
-
-  // Governance status — shared with the PDF report so both surfaces agree.
-  const lookThroughAsOf=lookThroughSources.length===SBR_FUND_TICKERS.length?new Date(Math.min(...lookThroughSources.map(x=>x.updatedAt.getTime()))):new Date(0)
-  const refreshedLt = await refreshedLookThroughData()
-  const lookThrough = computeSbrLookThrough(positions,new Date(),lookThroughAsOf,refreshedLt.weights)
-  const excludedPct=totalValue>0?Math.max(0,100-positions.reduce((s,p)=>s+p.actualPct,0)):0
-  if(excludedPct>0.005){lookThrough.unclassifiedPct+=excludedPct;lookThrough.warnings.unshift(`${excludedPct.toFixed(1)}% of NAV is outside the target universe and is included as unclassified.`)}
-  const govAlignment: GovAlignment = evaluateSbrGovernance(positions, totalValue, lookThroughAsOf,new Date(),lookThrough)
 
   // Holdings rows
   // Inclusive (>=/<=): a holding sitting exactly at its hard cap or floor is already AT the
@@ -208,14 +194,15 @@ async function getSbrData(userId: string) {
   for (const h of holdings) accrualMap[h.ticker] = h.accrualBalanceSgd ?? 0
 
   return {
-    totalValue, valueChange, nextMove, dca, holdingsRows, govAlignment, health,
+    totalValue, valueChange, nextMove, dca, holdingsRows, health,
     btcCyclePhase: getBitcoinCyclePhase(new Date()),
     marketStale: market.stale, marketAsOf: market.asOf, lastDone: recentExec[0] ?? null,
+    snapshotAgeDays, latestSnapshotDate: latest,
     historyPoints, donutData, growthRates,
     usdSgdRate, fxDeviation, fxOutOfBand,
     dealingWindow, windowOpen, nextWindowOpens,
     emeActive, emeMinuteFiled, drawdownPct,
-    accrualMap, cashBankBalance: cashBank?.balance ?? 0, lookThrough, monthlyContribution, growthSinceStart,
+    accrualMap, cashBankBalance: cashBank?.balance ?? 0, monthlyContribution, growthSinceStart,
     // For the Update Values modal — lets the owner sync from her own IBKR account
     // (the sync routes pick the SBR Flex credentials from the active portfolio) or
     // seed the portfolio the first time: the confirm step creates missing holdings.
@@ -260,9 +247,11 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
             <p>Value, performance, ownership and the next rule-permitted action in one view.</p>
           </div>
           <div className="flex flex-col items-end gap-2">
-            <div className="atlas-freshness" aria-label={d.marketStale ? "Market data needs refreshing" : "Market data is current"}>
-              <span className={d.marketStale ? "warn" : "ok"} />
-              {d.marketStale ? "IBKR snapshot · refresh due" : "IBKR snapshot · current"}
+            <div className="atlas-freshness" aria-label={d.snapshotAgeDays > 3 ? "Portfolio data needs refreshing" : "Portfolio data is current"}>
+              <span className={d.snapshotAgeDays > 3 ? "warn" : "ok"} />
+              {d.latestSnapshotDate === null
+                ? "Awaiting first sync"
+                : `IBKR snapshot · ${d.snapshotAgeDays === 0 ? "today" : `${d.snapshotAgeDays}d old`} · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
             </div>
             <BitcoinCycleBadge phase={d.btcCyclePhase} scope="silicon-brick-road" />
             {/* Update path for SBR — sync from the SBR IBKR account, type values in, or
@@ -281,11 +270,6 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
               <div><span>Unrealised P&amp;L</span><b className={totalUnrealised!==null&&totalUnrealised<0?"down":"up"}>{totalUnrealised===null?"—":`${totalUnrealised>=0?"+":"−"}${formatCurrency(Math.abs(totalUnrealised),"SGD")}`}</b></div>
               <div><span>Unrealised return</span><b className={totalReturnPct!==null&&totalReturnPct<0?"down":"up"}>{totalReturnPct===null?<Link href="/portfolio" className="underline decoration-dotted underline-offset-2">Needs reconciliation</Link>:`${totalReturnPct>=0?"+":""}${totalReturnPct.toFixed(1)}%`}</b></div>
             </div>
-            <div className="atlas-command-line">
-              <span>CONSTITUTION SAYS</span>
-              <b>{d.nextMove.action}</b>
-              <p>{d.nextMove.what}</p>
-            </div>
           </div>
 
           <div className="atlas-chart-bay">
@@ -300,9 +284,6 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
         </div>
 
         <div className="atlas-flightdeck-foot">
-          <div><span>Next contribution</span><b>{formatCurrency(d.monthlyContribution,"SGD")}</b></div>
-          <div><span>Cash waiting for the next purchase</span><b>{formatCurrency(d.cashBankBalance,"SGD")}</b></div>
-          <div><span>Portfolio health</span><b>{d.health.overall}/100</b></div>
           <div><span>Horizon</span><b>Flexible · no end date</b></div>
           {/* Cash-flow-adjusted (XIRR) growth since Dami's first contribution — measured, not
               assumed. "—" until there's at least one recorded contribution to solve against. */}
@@ -415,25 +396,6 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
 
           {isAdmin && !d.emeActive && <section className="atlas-command-band"><div><span>DECISION JOURNAL</span><h2>Record a governed exception</h2><p>Use this only after a rule has triggered a decision. The minute records the authority and audit trail.</p></div><CommitteeMinuteForm /></section>}
 
-          {/* Portfolio-level look-through — actual holdings only, never target weights. */}
-          <div className="rounded-2xl card-lux p-5">
-            <div className="flex items-start justify-between gap-3 mb-4">
-              <div><p className="text-[11px] font-bold uppercase tracking-widest text-sky-400">Risk look-through</p><h3 className="text-base font-semibold mt-1">What SBR owns underneath</h3></div>
-              <span className={`text-[11px] rounded-full border px-2.5 py-1 ${d.lookThrough.stale ? "border-red-500/40 text-red-400" : "border-green-500/40 text-green-400"}`}>{d.lookThrough.stale ? "STALE" : `${d.lookThrough.ageDays}D OLD`}</span>
-            </div>
-            {!hasBalance ? <p className="text-xs text-muted-foreground">No securities are held, so company, country and industry exposure is not applicable. Targets are not substituted for actual holdings.</p> : <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[
-                  ["Largest company", `${d.lookThrough.topCompany.name} ${d.lookThrough.topCompany.pct.toFixed(1)}%`],
-                  ["Largest country", `${d.lookThrough.topCountry.name} ${d.lookThrough.topCountry.pct.toFixed(1)}%`],
-                  ["Largest industry", `${d.lookThrough.topIndustry.name} ${d.lookThrough.topIndustry.pct.toFixed(1)}%`],
-                  ["Equity assets", `${(d.lookThrough.assets.find(x => x.name === "Equity")?.pct ?? 0).toFixed(1)}%`],
-                ].map(([label, value]) => <div key={label} className="rounded-xl border border-border bg-muted/20 p-3"><p className="text-[11px] text-muted-foreground">{label}</p><p className="text-sm font-bold mt-1">{value}</p></div>)}
-              </div>
-              {d.lookThrough.warnings.length > 0 && <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-3"><p className="text-[11px] font-bold uppercase tracking-widest text-amber-400 mb-1">Review queue</p>{d.lookThrough.warnings.map(w => <p key={w} className="text-xs text-muted-foreground">• {w}</p>)}</div>}
-            </>}
-          </div>
-
           {/* 7. Flexible-horizon mode */}
           <div className="rounded-xl border border-sky-500/30 bg-sky-500/[0.04] p-5">
             <div className="flex items-start justify-between gap-3">
@@ -463,9 +425,6 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
 
           {/* 9. Download report */}
           {hasBalance && <DownloadReportCard endpoint="/api/reports/sbr" accent="sky" title="Download Your Plan Report" subtitle="A premium PDF — what's happening, what's changed, what's owned, and what to do next." />}
-
-          {/* CLUTTER, BOTTOM OF PAGE — static onboarding copy, not live portfolio state. */}
-          <GettingStartedGuide />
 
         </div>
       </div>

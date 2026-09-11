@@ -32,11 +32,9 @@ import { CORE_DEFAULTS } from "@/lib/core-holdings"
 import { SbrDashboard } from "@/components/sbr/sbr-dashboard"
 import { AnimatedNumber } from "@/components/animated-number"
 import { blendedGrowthRates, projectPortfolio } from "@/lib/forecast"
-import { getAwardPipeline, vestExtraContributionsForUser } from "@/lib/external-awards"
-import { ExternalAwardCard, type AwardCardData } from "@/components/cockpit/external-award-card"
+import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { openPositionValuation, COST_BASIS_STALE_DAYS } from "@/lib/valuation"
-import { GettingStartedGuide } from "@/components/getting-started-guide"
 import { computeNextMovePlan } from "@/lib/next-move-plan"
 import { NextMovePreviewCard } from "@/components/next-move/next-move-preview-card"
 import { LogExecutionButton } from "@/components/next-move/log-execution-button"
@@ -46,7 +44,6 @@ import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { BitcoinCycleBadge } from "@/components/bitcoin-cycle-badge"
 import { getBitcoinCyclePhase, getBitcoinSleeveHardCap } from "@/lib/bitcoin-cycle"
 import { sgtToday, sgtDateOnly, dealingWindowStatus } from "@/lib/sgt-date"
-import { money, convert } from "@/lib/money"
 import { StatusChip } from "@/components/ui/status-chip"
 
 // This is a personal, auth-gated dashboard whose server render includes live
@@ -424,30 +421,6 @@ async function getDashboardData(userId: string) {
     latestUnits: h.snapshots[0]?.units ?? 0, latestPrice: h.snapshots[0]?.price ?? 0,
   }))
 
-  // Outside-Atlas award card rows (display-only; `editable` is decided by the caller
-  // from the session). Values in USD with an SGD gross rider at the live rate.
-  const awardPipeline = await getAwardPipeline(userId)
-  const awardCard: AwardCardData | null = awardPipeline
-    ? {
-        label: awardPipeline.award.label,
-        ticker: awardPipeline.award.ticker,
-        priceUsd: awardPipeline.priceUsd,
-        priceIsLive: awardPipeline.priceIsLive,
-        taxRatePct: awardPipeline.award.taxRatePct,
-        vests: awardPipeline.vests.map((v) => ({
-          dateLabel: v.date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
-          units: v.units,
-          grossUsd: v.grossUsd,
-          afterTaxUsd: v.afterTaxUsd,
-          grossSgd: convert(money(v.grossUsd, "USD"), "SGD", usdSgdRate).amount,
-        })),
-        nextVestDays: awardPipeline.vests.length
-          ? Math.max(0, Math.ceil((awardPipeline.vests[0].date.getTime() - Date.now()) / 86_400_000))
-          : null,
-        tranchesRaw: awardPipeline.award.tranches,
-      }
-    : null
-
   return {
     totalValue, hasBalance, positions, holdingsRows, driftAlerts, maxDrift,
     activeRules, totalRules, snapshotAgeDays, health, hardBreaches, softBreaches,
@@ -460,7 +433,6 @@ async function getDashboardData(userId: string) {
     lastDone: recentExecutions[0] ?? null,
     cashBankBalance: cashBank?.balance ?? 0,
     btcCyclePhase,
-    awardCard,
     sinceInceptionReturn,
     retirementSgd,
     combinedNetWorthSgd,
@@ -584,7 +556,11 @@ export default async function Dashboard() {
         </div>
         <div className="atlas-freshness">
           <span className={d.daysSinceUpdate !== null && d.daysSinceUpdate > 3 ? "warn" : "ok"} />
-          {d.daysSinceUpdate === null ? "Awaiting first sync" : `IBKR snapshot · ${d.daysSinceUpdate === 0 ? "today" : `${d.daysSinceUpdate}d old`}`}
+          {d.daysSinceUpdate === null
+            ? "Awaiting first sync"
+            : `IBKR snapshot · ${d.daysSinceUpdate === 0 ? "today" : `${d.daysSinceUpdate}d old`}${
+                d.latestSnapshotDate ? ` · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""
+              }`}
         </div>
       </div>
 
@@ -596,11 +572,6 @@ export default async function Dashboard() {
             <div><span>Cost basis</span><b>{valuationComplete && totalCostBasis > 0 ? formatCurrency(totalCostBasis, "SGD") : <Link href="/portfolio" className="underline decoration-dotted underline-offset-2">Needs reconciliation</Link>}</b>{valuationComplete && costBasisStale && <em className="block text-[11px] font-normal not-italic text-muted-foreground mt-0.5">Not confirmed via IBKR in {COST_BASIS_STALE_DAYS}+ days — <Link href="/portfolio" className="underline decoration-dotted underline-offset-2">reconcile</Link></em>}</div>
             <div><span>Unrealised P&amp;L</span><b className={totalUnrealised !== null && totalUnrealised < 0 ? "down" : "up"}>{totalUnrealised === null ? "—" : `${totalUnrealised >= 0 ? "+" : "−"}${formatCurrency(Math.abs(totalUnrealised), "SGD")}`}</b></div>
             <div><span>Unrealised return</span><b className={totalReturnPct !== null && totalReturnPct < 0 ? "down" : "up"}>{totalReturnPct === null ? <Link href="/portfolio" className="underline decoration-dotted underline-offset-2">Needs reconciliation</Link> : `${totalReturnPct >= 0 ? "+" : ""}${totalReturnPct.toFixed(1)}%`}</b></div>
-          </div>
-          <div className="atlas-command-line">
-            <span>CONSTITUTION SAYS</span>
-            <b>{d.ladder.headline}</b>
-            <p>{d.ladder.instruction}</p>
           </div>
         </div>
 
@@ -616,11 +587,6 @@ export default async function Dashboard() {
       </div>
 
       <div className="atlas-flightdeck-foot">
-        {/* Art. III plan figures are USD (owner setting is stored in USD); reporting stays SGD,
-            so the SGD equivalent at the live rate rides along via the one convert() boundary. */}
-        <div><span>Next contribution</span><b>{d.nextContributionLabel} · {formatCurrency(d.monthlyContribution, "USD")} ≈ {formatCurrency(convert(money(d.monthlyContribution, "USD"), "SGD", d.usdSgdRate).amount, "SGD")}</b></div>
-        <div><span>DCA cash bank</span><b>{formatCurrency(d.cashBankBalance, "SGD")}</b></div>
-        <div><span>Portfolio health</span><b>{d.health.overall}/100 · {d.health.overallLabel}</b></div>
         <div><span>2045 base case</span><b>{d.base2045 >= 1_000_000 ? `S$${(d.base2045 / 1_000_000).toFixed(1)}M` : `S$${(d.base2045 / 1_000).toFixed(0)}K`}</b></div>
         {/* Cash-flow-adjusted (XIRR) since-inception return — measured, not assumed. Null
             until there's at least one recorded contribution and a positive NAV to solve against. */}
@@ -706,12 +672,6 @@ export default async function Dashboard() {
           </div>
           <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-violet-500 transition-colors shrink-0">Open forecast →</span>
         </Link>
-
-        {/* ── OUTSIDE ATLAS — employer RSU pipeline (never NAV) ─────── */}
-        <ExternalAwardCard data={d.awardCard} editable={canMutateOwner} />
-
-        {/* ── CLUTTER, BOTTOM OF PAGE — static onboarding copy, not live portfolio state. ── */}
-        <GettingStartedGuide />
 
       </div>
 
