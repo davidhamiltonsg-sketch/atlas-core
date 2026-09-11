@@ -14,7 +14,7 @@ const PORTFOLIO_META: Record<ConstitutionId, { theme: string; name: string; vers
   "atlas-core": {
     theme: "atlas-core",
     name: "Atlas Core",
-    version: `v${CONSTITUTIONS["atlas-core"].version} · GDEA · Sign in to continue`,
+    version: `v${CONSTITUTIONS["atlas-core"].version} · AC · Sign in to continue`,
     placeholder: "admin@atlas.local",
     footer: "Atlas Core is a private investment dashboard. Access is restricted.",
   },
@@ -51,7 +51,7 @@ function LoginForm() {
       <div className="w-full max-w-sm">
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
-          <Mark className="mb-4 h-16 w-16 drop-shadow-[0_12px_28px_hsl(var(--primary)/.28)]" />
+          <Mark className="brand-mark-enter mb-4 h-16 w-16" />
           <h1 className="font-display text-xl font-semibold tracking-tight">{meta.name}</h1>
           <p className="text-xs text-muted-foreground mt-1">{meta.version}</p>
         </div>
