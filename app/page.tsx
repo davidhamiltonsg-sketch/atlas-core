@@ -17,6 +17,7 @@ import { computeMarketAwareDca, applyEconomicSleeves, BITCOIN_SLEEVE_TARGET_PCT,
 import { economicSleeveTicker } from "@/lib/instrument-identity"
 import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { getCashBalanceSgd } from "@/lib/holdings-sync"
+import { computeSinceInceptionReturn } from "@/lib/since-inception-return"
 import { computeLadder } from "@/lib/ladder"
 import { getLiveMarketPositions } from "@/lib/finnhub"
 import { computeLookThrough, worstLookThroughBreach, worstLookThroughApproach, largestContributor } from "@/lib/look-through"
@@ -62,7 +63,7 @@ type ActionStatus = "healthy" | "soft" | "hard"
 
 async function getDashboardData(userId: string) {
   await ensureRuntimeSchema()
-  const [user, rawHoldings, usdSgdRate, trades, cashBank, brokerCashSgd] = await Promise.all([
+  const [user, rawHoldings, usdSgdRate, trades, cashBank, brokerCashSgd, contributionRecords] = await Promise.all([
     db.user.findUnique({ where: { id: userId } }),
     db.holding.findMany({
       where: { userId },
@@ -72,6 +73,7 @@ async function getDashboardData(userId: string) {
     db.trade.findMany({ where: { userId }, orderBy: { date: "asc" } }),
     db.dcaCashBank.findUnique({ where: { userId_constitutionId_currency: { userId, constitutionId: "atlas-core", currency: "SGD" } } }),
     getCashBalanceSgd(userId, "atlas-core"),
+    db.contributionRecord.findMany({ where: { userId }, orderBy: { date: "asc" } }),
   ])
 
   // Duplicate same-ticker rows fold into one canonical row (units/value summed) so the
@@ -108,6 +110,10 @@ async function getDashboardData(userId: string) {
   // of NAV: every sleeve weight and drift band below is computed against totalValue, and
   // excluding real cash from it understates NAV and overstates every invested sleeve's %.
   const totalValue = holdings.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0) + brokerCashSgd
+
+  // Money-weighted (XIRR) since-inception return — what actually happened, separate from the
+  // forward-looking growth-rate assumption below. See lib/since-inception-return.ts.
+  const sinceInceptionReturn = computeSinceInceptionReturn(contributionRecords, totalValue, new Date())
   const hasBalance = totalValue > 0
   const valueChange = historyPoints.length >= 2
     ? historyPoints[historyPoints.length - 1].value - historyPoints[historyPoints.length - 2].value
@@ -442,6 +448,7 @@ async function getDashboardData(userId: string) {
     cashBankBalance: cashBank?.balance ?? 0,
     btcCyclePhase,
     awardCard,
+    sinceInceptionReturn,
   }
 }
 
@@ -599,6 +606,9 @@ export default async function Dashboard() {
         <div><span>DCA cash bank</span><b>{formatCurrency(d.cashBankBalance, "SGD")}</b></div>
         <div><span>Portfolio health</span><b>{d.health.overall}/100 · {d.health.overallLabel}</b></div>
         <div><span>2045 base case</span><b>{d.base2045 >= 1_000_000 ? `S$${(d.base2045 / 1_000_000).toFixed(1)}M` : `S$${(d.base2045 / 1_000).toFixed(0)}K`}</b></div>
+        {/* Cash-flow-adjusted (XIRR) since-inception return — measured, not assumed. Null
+            until there's at least one recorded contribution and a positive NAV to solve against. */}
+        <div><span>Since inception</span><b>{d.sinceInceptionReturn == null ? "—" : `${d.sinceInceptionReturn >= 0 ? "+" : ""}${(d.sinceInceptionReturn * 100).toFixed(1)}%/yr`}</b></div>
       </div>
     </section>
 
