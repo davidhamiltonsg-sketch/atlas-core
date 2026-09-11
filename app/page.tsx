@@ -51,6 +51,14 @@ import { StatusChip } from "@/components/ui/status-chip"
 // a countdown can never be frozen by an accidental static/edge cache.
 export const dynamic = "force-dynamic"
 
+// The current Atlas sleeves, derived from the single source of truth instead of a hardcoded
+// list — a literal ticker array here previously went stale across a ratified amendment (still
+// named the pre-migration SMH/VFEM/BTC/V, plus two tickers that were never Atlas's — EQAC and
+// DBMFE are Silicon Brick Road's own funds), which excluded the real current holdings
+// (SMHLN, VFEA) from the dashboard's own target ledger and donut while showing dead rows for
+// tickers Atlas doesn't hold.
+const CORE_TICKERS = ATLAS_SPEC.funds.map((f) => f.ticker)
+
 // Fallback defaults (overridden by user DB settings)
 const DEFAULT_MONTHLY = 3000
 const DEFAULT_ANNUAL_LUMP_SUM = 20000
@@ -274,7 +282,7 @@ async function getDashboardData(userId: string) {
   const daysToContribution = Math.ceil((nextContribution.getTime() - todayMidnight.getTime()) / 86_400_000)
   const nextContributionLabel = nextContribution.toLocaleDateString("en-GB", { day: "numeric", month: "short" })
 
-  const donutData = holdings.filter(h=>["VWRA","SMH","VFEM","MMLP","V","BTC","IBIT","GBTC","EQAC","DBMFE","EQQQ","SEMI"].includes(h.ticker)).map((h) => {
+  const donutData = holdings.filter(h=>CORE_TICKERS.includes(h.ticker)).map((h) => {
     const value = h.snapshots[0]?.value ?? 0
     const actualPct = totalValue > 0 ? (value / totalValue) * 100 : 0
     return { ticker: h.ticker, name: h.name, actualPct, targetPct: h.targetPct, color: CORE_DEFAULTS[h.ticker]?.color ?? h.color, value }
@@ -604,7 +612,7 @@ export default async function Dashboard() {
 
         {/* ── TARGET POSITION LEDGER — promoted directly under the hero: this + the hero
             above IS "portfolio target holdings and performance visible at first glance." ── */}
-        <section className="deck-ledger" aria-labelledby="atlas-ledger-title"><div className="deck-ledger-head"><div><span>TARGET POSITION LEDGER</span><h2 id="atlas-ledger-title">Current target holdings</h2><p>Closed and migrating instruments remain in Activity, not in this target view.</p></div><Link href="/portfolio">Open history and activity →</Link></div><div className="deck-ledger-scroll"><table><thead><tr><th>Asset</th><th>Allocation</th><th>Position in band</th><th>Units</th><th>Current price</th><th>Market value</th><th>Cost basis</th><th>Unrealised P/L</th></tr></thead><tbody>{d.holdingsRows.filter(row=>["VWRA","SMH","VFEM","MMLP","V","BTC","IBIT","EQAC","DBMFE"].includes(row.ticker)).map(row=>{const basis=row.unrealisedSgd===null?null:row.value-row.unrealisedSgd;return <tr key={row.ticker}><td><b>{row.ticker}</b><small>{row.name}</small></td><td>{row.actualPct.toFixed(1)}%</td><td><BandBar actualPct={row.actualPct} targetPct={row.targetPct} toleranceBand={row.toleranceBand} hardCapPct={row.hardCapPct} hardFloorPct={row.hardFloorPct} status={row.status} /></td><td>{row.aggregate?(row.parts?.length?<SleeveParts parts={row.parts} field="units"/>:"—"):row.units.toLocaleString("en-SG",{maximumFractionDigits:4})}</td><td>{row.aggregate?(row.parts?.length?<SleeveParts parts={row.parts} field="price"/>:"—"):(!(row.units>0&&row.value>0)?"—":formatCurrency(row.value/row.units,"SGD"))}</td><td><b>{formatCurrency(row.value,"SGD")}</b></td><td>{basis===null?"Needs reconciliation":formatCurrency(basis,"SGD")}</td><td className={row.unrealisedSgd!==null&&row.unrealisedSgd<0?"down":"up"}>{row.unrealisedSgd===null?"—":`${row.unrealisedSgd>=0?"+":"−"}${formatCurrency(Math.abs(row.unrealisedSgd),"SGD")}`}</td></tr>})}</tbody></table></div></section>
+        <section className="deck-ledger" aria-labelledby="atlas-ledger-title"><div className="deck-ledger-head"><div><span>TARGET POSITION LEDGER</span><h2 id="atlas-ledger-title">Current target holdings</h2><p>Closed and migrating instruments remain in Activity, not in this target view.</p></div><Link href="/portfolio">Open history and activity →</Link></div><div className="deck-ledger-scroll"><table><thead><tr><th>Asset</th><th>Allocation</th><th>Position in band</th><th>Units</th><th>Current price</th><th>Market value</th><th>Cost basis</th><th>Unrealised P/L</th></tr></thead><tbody>{d.holdingsRows.filter(row=>CORE_TICKERS.includes(row.ticker)).map(row=>{const basis=row.unrealisedSgd===null?null:row.value-row.unrealisedSgd;return <tr key={row.ticker}><td><b>{row.ticker}</b><small>{row.name}</small></td><td>{row.actualPct.toFixed(1)}%</td><td><BandBar actualPct={row.actualPct} targetPct={row.targetPct} toleranceBand={row.toleranceBand} hardCapPct={row.hardCapPct} hardFloorPct={row.hardFloorPct} status={row.status} /></td><td>{row.aggregate?(row.parts?.length?<SleeveParts parts={row.parts} field="units"/>:"—"):row.units.toLocaleString("en-SG",{maximumFractionDigits:4})}</td><td>{row.aggregate?(row.parts?.length?<SleeveParts parts={row.parts} field="price"/>:"—"):(!(row.units>0&&row.value>0)?"—":formatCurrency(row.value/row.units,"SGD"))}</td><td><b>{formatCurrency(row.value,"SGD")}</b></td><td>{basis===null?"Needs reconciliation":formatCurrency(basis,"SGD")}</td><td className={row.unrealisedSgd!==null&&row.unrealisedSgd<0?"down":"up"}>{row.unrealisedSgd===null?"—":`${row.unrealisedSgd>=0?"+":"−"}${formatCurrency(Math.abs(row.unrealisedSgd),"SGD")}`}</td></tr>})}</tbody></table></div></section>
 
         {/* ── WHAT'S NEXT — a real action card, not a repeat of the hero's command line.
             Replaces the old "WHERE IT STANDS"/"WHY" bands, which only re-stated the ladder
