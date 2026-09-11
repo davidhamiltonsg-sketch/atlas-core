@@ -301,7 +301,7 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
 
         <div className="atlas-flightdeck-foot">
           <div><span>Next contribution</span><b>{formatCurrency(d.monthlyContribution,"SGD")}</b></div>
-          <div><span>Waiting to invest</span><b>{formatCurrency(d.cashBankBalance,"SGD")}</b></div>
+          <div><span>Cash waiting for the next purchase</span><b>{formatCurrency(d.cashBankBalance,"SGD")}</b></div>
           <div><span>Portfolio health</span><b>{d.health.overall}/100</b></div>
           <div><span>Horizon</span><b>Flexible · no end date</b></div>
           {/* Cash-flow-adjusted (XIRR) growth since Dami's first contribution — measured, not
