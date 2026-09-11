@@ -1415,8 +1415,12 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .mc-console .mc-live-dot { box-shadow:0 0 0 5px color-mix(in srgb,var(--mc-accent) 10%,transparent),0 0 18px var(--mc-accent); }
 
 /* Cinematic portfolio-aware loader — no placeholder card. */
-.premium-loader { --loader-accent:#8b6cff;--loader-accent-2:#c665ff;position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;background:#050914;color:#f4f5ff;font-family:var(--font-interface),sans-serif; }
-.premium-loader.is-sbr { --loader-accent:#24c3f2;--loader-accent-2:#48e1c1;background:#031016; }
+/* Same light porcelain register as the rest of the app (app.globals.css's --deck-bg/text
+   values, inlined here since this splash renders standalone, before .command-shell mounts).
+   This used to hardcode the pre-redesign dark navy — a page transition would flash a dark
+   console screen in between two light pages, the most visible seam the redesign could have. */
+.premium-loader { --loader-accent:#8b6cff;--loader-accent-2:#c665ff;position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;background:#f7f5fb;color:#1c1330;font-family:var(--font-interface),sans-serif; }
+.premium-loader.is-sbr { --loader-accent:#24c3f2;--loader-accent-2:#48e1c1;background:#eff9fc;color:#0e1c30; }
 .loader-atmosphere { position:absolute;inset:-20%;background:radial-gradient(circle at 50% 46%,color-mix(in srgb,var(--loader-accent) 17%,transparent),transparent 24%),radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--loader-accent-2) 7%,transparent),transparent 45%);animation:loader-breathe 3.6s ease-in-out infinite; }
 .loader-instrument { position:relative;width:220px;height:220px;display:grid;place-items:center; }
 .loader-crest { width:84px;height:84px;position:relative;z-index:3;filter:drop-shadow(0 0 24px color-mix(in srgb,var(--loader-accent) 35%,transparent));animation:crest-arrive .8s cubic-bezier(.2,.8,.2,1) both; }
@@ -1429,9 +1433,9 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .loader-copy { position:absolute;top:calc(50% + 118px);width:min(82vw,420px);text-align:center; }
 .loader-copy > p { color:var(--loader-accent);font:600 10px/1 var(--font-data-face),monospace;letter-spacing:.24em; }
 .loader-copy h1 { margin:10px 0 22px;font:520 clamp(30px,5vw,44px)/1 var(--font-editorial),serif;letter-spacing:-.045em; }
-.loader-progress { height:1px;background:rgba(255,255,255,.1);overflow:hidden; }
+.loader-progress { height:1px;background:color-mix(in srgb,var(--loader-accent) 12%,transparent);overflow:hidden; }
 .loader-progress span { display:block;width:42%;height:100%;background:linear-gradient(90deg,transparent,var(--loader-accent),var(--loader-accent-2),transparent);filter:drop-shadow(0 0 5px var(--loader-accent));animation:loader-progress 1.7s ease-in-out infinite; }
-.loader-states { position:relative;height:24px;margin-top:13px;color:#8290a8;font-size:11px; }
+.loader-states { position:relative;height:24px;margin-top:13px;color:#6b6478;font-size:11px; }
 .loader-states span { position:absolute;inset:0;opacity:0;animation:loader-state 4.8s infinite; }.loader-states span:nth-child(2){animation-delay:1.6s}.loader-states span:nth-child(3){animation-delay:3.2s}
 @keyframes loader-orbit{to{transform:rotate(360deg)}}@keyframes loader-pulse{0%{transform:scale(.72);opacity:.8}100%{transform:scale(1.5);opacity:0}}@keyframes loader-progress{0%{transform:translateX(-110%)}100%{transform:translateX(330%)}}@keyframes loader-breathe{50%{transform:scale(1.05);opacity:.82}}@keyframes crest-arrive{from{opacity:0;transform:scale(.7) rotate(-8deg)}to{opacity:1;transform:none}}@keyframes loader-state{0%,7%{opacity:0;transform:translateY(5px)}12%,28%{opacity:1;transform:none}34%,100%{opacity:0;transform:translateY(-5px)}}
 
@@ -1633,6 +1637,11 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
      any of them sitting in an overflow-hidden card was clipped with no way to scroll. */
   .deck-ledger table,.allocation-ledger table,.reconciliation-table table{min-width:650px!important}
   .deck-ledger th:first-child,.deck-ledger td:first-child,.allocation-ledger th:first-child,.allocation-ledger td:first-child,.reconciliation-table th:first-child,.reconciliation-table td:first-child,.risk-deck th:first-child,.risk-deck td:first-child,.forecast-deck th:first-child,.forecast-deck td:first-child,.mc-console th:first-child,.mc-console td:first-child{position:sticky;left:0;z-index:2;background:var(--deck-surface);box-shadow:8px 0 14px rgba(0,0,0,.18)}
+  /* The rule above alone leaves the sticky HEADER cell white against the rest of that same
+     header row's shaded --deck-rail background (thead sets that at line ~1255) — a visible
+     seam down the "FUND"/first-column header on every mobile table. Header cells need the
+     row's own background, not the body's. */
+  .deck-ledger th:first-child,.allocation-ledger th:first-child,.reconciliation-table th:first-child,.risk-deck th:first-child,.forecast-deck th:first-child,.mc-console th:first-child{background:var(--deck-rail)}
   .deck-ledger-head,.allocation-ledger header,.reconciliation-card header{padding:20px 17px!important}
   .deck-ledger-head{align-items:flex-start;flex-direction:column}
   .report-decision{grid-template-columns:1fr!important}.report-decision article{padding:22px 18px!important}.report-matrices{gap:14px}
