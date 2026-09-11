@@ -33,6 +33,8 @@ import { BitcoinCycleBadge } from "@/components/bitcoin-cycle-badge"
 import { computeNextMovePlan } from "@/lib/next-move-plan"
 import { NextMovePreviewCard } from "@/components/next-move/next-move-preview-card"
 import { LogExecutionButton } from "@/components/next-move/log-execution-button"
+import { getCashBalanceSgd } from "@/lib/holdings-sync"
+import { computeSinceInceptionReturn } from "@/lib/since-inception-return"
 
 const SBR_FUND_TICKERS = SBR.funds.map(f => f.ticker)
 
@@ -50,7 +52,7 @@ async function getSbrData(userId: string) {
   // at zero units with its constitutional target) so the first IBKR sync matches by
   // ticker instead of minting a zero-target holding. Idempotent, SBR-gated inside.
   await ensureSbrPresentation(userId)
-  const [rawHoldings, market, recentExec, usdSgdRate, cashBank, recentMinute, owner, lookThroughSources] = await Promise.all([
+  const [rawHoldings, market, recentExec, usdSgdRate, cashBank, recentMinute, owner, lookThroughSources, brokerCashSgd, contributionRecords] = await Promise.all([
     // Dami's owner ledger is SBR. Load every open instrument so an out-of-plan brokerage
     // holding remains visible and stays inside NAV/concentration denominators.
     db.holding.findMany({ where: { userId }, include: { snapshots: { orderBy: { date: "desc" }, take: 8 } } }),
@@ -64,13 +66,20 @@ async function getSbrData(userId: string) {
     }),
     db.user.findUnique({ where: { id: userId }, select: { monthlyContribution: true } }),
     db.etfLookThrough.findMany({ where: { ticker: { in: SBR_FUND_TICKERS } }, select: { ticker: true, updatedAt: true } }),
+    // Settled brokerage cash (SGD, from IBKR Flex) — see getCashBalanceSgd. Not yet part of
+    // NAV below without this: every fund weight/drift band would otherwise silently exclude it.
+    getCashBalanceSgd(userId, "silicon-brick-road"),
+    db.contributionRecord.findMany({ where: { userId }, orderBy: { date: "asc" } }),
   ])
   // Duplicate same-ticker rows fold into one row (units/value summed) — see lib/holding-duplicates.ts.
   const holdings = foldDuplicateHoldings(rawHoldings)
   const fundOrder = SBR.funds.map((f) => f.ticker)
   const orderOf=(ticker:string)=>{const i=fundOrder.indexOf(ticker);return i<0?Number.MAX_SAFE_INTEGER:i}
   const holdingsSorted = [...holdings].sort((a, b) => orderOf(a.ticker) - orderOf(b.ticker))
-  const totalValue = holdings.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0)
+  const totalValue = holdings.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0) + brokerCashSgd
+  // Growth since Dami's first contribution, cash-flow-adjusted (XIRR) — what actually
+  // happened, not a forward-looking growth assumption. See lib/since-inception-return.ts.
+  const growthSinceStart = computeSinceInceptionReturn(contributionRecords, totalValue, new Date())
 
   const priceMap = market.positions
   const positions: SbrPosition[] = holdingsSorted.filter(h=>SBR_FUND_TICKERS.includes(h.ticker)).map((h) => {
@@ -206,7 +215,7 @@ async function getSbrData(userId: string) {
     usdSgdRate, fxDeviation, fxOutOfBand,
     dealingWindow, windowOpen, nextWindowOpens,
     emeActive, emeMinuteFiled, drawdownPct,
-    accrualMap, cashBankBalance: cashBank?.balance ?? 0, lookThrough, monthlyContribution,
+    accrualMap, cashBankBalance: cashBank?.balance ?? 0, lookThrough, monthlyContribution, growthSinceStart,
     // For the Update Values modal — lets the owner sync from her own IBKR account
     // (the sync routes pick the SBR Flex credentials from the active portfolio) or
     // seed the portfolio the first time: the confirm step creates missing holdings.
@@ -292,9 +301,12 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
 
         <div className="atlas-flightdeck-foot">
           <div><span>Next contribution</span><b>{formatCurrency(d.monthlyContribution,"SGD")}</b></div>
-          <div><span>DCA cash bank</span><b>{formatCurrency(d.cashBankBalance,"SGD")}</b></div>
+          <div><span>Waiting to invest</span><b>{formatCurrency(d.cashBankBalance,"SGD")}</b></div>
           <div><span>Portfolio health</span><b>{d.health.overall}/100</b></div>
           <div><span>Horizon</span><b>Flexible · no end date</b></div>
+          {/* Cash-flow-adjusted (XIRR) growth since Dami's first contribution — measured, not
+              assumed. "—" until there's at least one recorded contribution to solve against. */}
+          <div><span>Growth since you started</span><b>{d.growthSinceStart == null ? "—" : `${d.growthSinceStart >= 0 ? "+" : ""}${(d.growthSinceStart * 100).toFixed(1)}%/yr`}</b></div>
         </div>
       </section>
 
