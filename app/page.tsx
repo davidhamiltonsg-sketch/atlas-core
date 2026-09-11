@@ -18,6 +18,7 @@ import { economicSleeveTicker } from "@/lib/instrument-identity"
 import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { getCashBalanceSgd } from "@/lib/holdings-sync"
 import { computeSinceInceptionReturn } from "@/lib/since-inception-return"
+import { getCachedHkdSgdRate, getCachedAudSgdRate, convertRetirementToSgd } from "@/lib/retirement-fx"
 import { computeLadder } from "@/lib/ladder"
 import { getLiveMarketPositions } from "@/lib/finnhub"
 import { computeLookThrough, worstLookThroughBreach, worstLookThroughApproach, largestContributor } from "@/lib/look-through"
@@ -63,7 +64,7 @@ type ActionStatus = "healthy" | "soft" | "hard"
 
 async function getDashboardData(userId: string) {
   await ensureRuntimeSchema()
-  const [user, rawHoldings, usdSgdRate, trades, cashBank, brokerCashSgd, contributionRecords] = await Promise.all([
+  const [user, rawHoldings, usdSgdRate, trades, cashBank, brokerCashSgd, contributionRecords, retirementAccounts, hkdSgdRate, audSgdRate] = await Promise.all([
     db.user.findUnique({ where: { id: userId } }),
     db.holding.findMany({
       where: { userId },
@@ -74,6 +75,9 @@ async function getDashboardData(userId: string) {
     db.dcaCashBank.findUnique({ where: { userId_constitutionId_currency: { userId, constitutionId: "atlas-core", currency: "SGD" } } }),
     getCashBalanceSgd(userId, "atlas-core"),
     db.contributionRecord.findMany({ where: { userId }, orderBy: { date: "asc" } }),
+    db.retirementAccount.findMany({ where: { userId } }),
+    getCachedHkdSgdRate(),
+    getCachedAudSgdRate(),
   ])
 
   // Duplicate same-ticker rows fold into one canonical row (units/value summed) so the
@@ -114,6 +118,15 @@ async function getDashboardData(userId: string) {
   // Money-weighted (XIRR) since-inception return — what actually happened, separate from the
   // forward-looking growth-rate assumption below. See lib/since-inception-return.ts.
   const sinceInceptionReturn = computeSinceInceptionReturn(contributionRecords, totalValue, new Date())
+
+  // Combined net worth: Atlas Core NAV plus the manually-entered retirement accounts (Sun Life
+  // HK MPF, Australian Retirement Trust super — see app/retirement/page.tsx). NOT an Atlas/SBR
+  // merge — those two governed books stay isolated per the constitution's own principle; this
+  // combines Atlas with accounts that were never inside any governed book to begin with.
+  const retirementSgd = retirementAccounts.reduce(
+    (s, a) => s + convertRetirementToSgd(a.balance, a.currency, hkdSgdRate, audSgdRate), 0,
+  )
+  const combinedNetWorthSgd = totalValue + retirementSgd
   const hasBalance = totalValue > 0
   const valueChange = historyPoints.length >= 2
     ? historyPoints[historyPoints.length - 1].value - historyPoints[historyPoints.length - 2].value
@@ -449,6 +462,9 @@ async function getDashboardData(userId: string) {
     btcCyclePhase,
     awardCard,
     sinceInceptionReturn,
+    retirementSgd,
+    combinedNetWorthSgd,
+    hasRetirementAccounts: retirementAccounts.length > 0,
   }
 }
 
@@ -609,6 +625,11 @@ export default async function Dashboard() {
         {/* Cash-flow-adjusted (XIRR) since-inception return — measured, not assumed. Null
             until there's at least one recorded contribution and a positive NAV to solve against. */}
         <div><span>Since inception</span><b>{d.sinceInceptionReturn == null ? "—" : `${d.sinceInceptionReturn >= 0 ? "+" : ""}${(d.sinceInceptionReturn * 100).toFixed(1)}%/yr`}</b></div>
+        {/* Atlas NAV + retirement accounts (HK MPF, AU super) — NOT an Atlas/SBR merge, those
+            stay isolated. Only shown once a retirement account is actually recorded. */}
+        {d.hasRetirementAccounts && (
+          <div><span>Combined net worth</span><b>{formatCurrency(d.combinedNetWorthSgd, "SGD")}</b></div>
+        )}
       </div>
     </section>
 
