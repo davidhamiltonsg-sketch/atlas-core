@@ -73,9 +73,9 @@ export function getBitcoinSleeveHardCap(scope: SleeveScope, currentDate: Date = 
 // the combined sleeve, never to a single ticker's row alone.
 //
 // Membership, not a sleeve-name comparison. The two constitutions now disagree about what to
-// CALL the sleeve (Atlas v1.2 keys it on IBIT, SBR v10.6 on BTC) while agreeing exactly on
-// which instruments are bitcoin, so asking the question through a name made this function
-// silently wrong for whichever book was not the default.
+// CALL the sleeve (Atlas v1.2 keys it on IBIT, SBR on BTC) while agreeing exactly on which
+// instruments are bitcoin, so asking the question through a name made this function silently
+// wrong for whichever book was not the default.
 export function isBitcoinSleeveTicker(ticker: string): boolean {
   return BITCOIN_VEHICLES.has(ticker.trim().toUpperCase())
 }
