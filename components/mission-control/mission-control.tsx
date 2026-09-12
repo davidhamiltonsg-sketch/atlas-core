@@ -15,7 +15,6 @@ import {
 } from "@/lib/sbr-look-through"
 import { recordGovernanceSweep } from "@/app/mission-control/actions"
 import { LogExecutionButton } from "@/components/next-move/log-execution-button"
-import { DivergenceTrackerCard } from "@/components/mission-control/divergence-tracker-card"
 import { BitcoinCycleExplainerCard } from "@/components/mission-control/bitcoin-cycle-explainer-card"
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -609,7 +608,10 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null,
         {/* ── Centre: active mission + execution log ─────────────────────── */}
         <main className="flex min-w-0 flex-col gap-4">
           <BuildingBlockBasis variant={context.variant} mono={mono} lastUpdated={lookThroughUpdatedAt} />
-          {context.variant === "atlas" && <DivergenceTrackerCard mono={mono} />}
+          {/* §5.6's divergence has been resolved by amendment — the tracker card that showed
+              the live countdown/stand-in table was retired along with it. That history belongs
+              in the constitution document's own §5.6 and changelog, not as a standing
+              dashboard card describing an event that already happened. */}
           <BitcoinCycleExplainerCard scope={context.variant === "sbr" ? "silicon-brick-road" : "atlas-core"} mono={mono} />
           {/* Active mission card */}
           <section className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>

@@ -44,7 +44,6 @@ import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { BitcoinCycleBadge } from "@/components/bitcoin-cycle-badge"
 import { getBitcoinCyclePhase, getBitcoinSleeveHardCap } from "@/lib/bitcoin-cycle"
 import { sgtToday, sgtDateOnly, dealingWindowStatus } from "@/lib/sgt-date"
-import { StatusChip } from "@/components/ui/status-chip"
 
 // This is a personal, auth-gated dashboard whose server render includes live
 // date maths (dealing-window and contribution countdowns). Pin it to dynamic so
@@ -521,13 +520,25 @@ export default async function Dashboard() {
       <RefreshPricesButton />
       <PortfolioUpdateButton label="Closing Refresh" defaultMode="ibkr" holdings={d.updateHoldings} />
       <BitcoinCycleBadge phase={d.btcCyclePhase} scope="atlas-core" />
-      {d.dealingWindow.isOpen && (
-        <StatusChip status="good" label={`DEALING WINDOW OPEN · CLOSES ${d.dealingWindow.windowClosesLabel}`} className="px-3 py-1.5 font-bold" />
-      )}
-      {!d.dealingWindow.isOpen && d.dealingWindow.daysUntilOpen !== null && (
-        <span className="inline-flex items-center text-[11px] font-semibold px-3 py-1.5 rounded-full border border-border text-muted-foreground">
-          WINDOW OPENS IN {d.dealingWindow.daysUntilOpen}d
-        </span>
+      {/* Same card type as the cycle badge beside it (.cycle-badge) — this used to be either a
+          solid-fill StatusChip pill or a plain bordered span, two more shapes in a row that
+          already had two different button styles. */}
+      {d.dealingWindow.isOpen ? (
+        <div className="cycle-badge is-bull">
+          <span className="dot" aria-hidden="true" />
+          <div>
+            <p>Dealing window open</p>
+            <p>Closes {d.dealingWindow.windowClosesLabel}.</p>
+          </div>
+        </div>
+      ) : d.dealingWindow.daysUntilOpen !== null && (
+        <div className="cycle-badge is-normal">
+          <span className="dot" aria-hidden="true" />
+          <div>
+            <p>Window opens in {d.dealingWindow.daysUntilOpen}d</p>
+            <p>Closed until then.</p>
+          </div>
+        </div>
       )}
     </div>
 

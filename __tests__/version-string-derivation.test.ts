@@ -24,11 +24,10 @@ const SKIP_DIRS = new Set(["node_modules", ".next", "downloads"])
 // A served download filename names the version it IS, which is correct, not stale.
 const HISTORICAL = [/constitution-v\d+\.\d+(-\w+)?\.html/, /public\/downloads/]
 
-// The compliance page's amendment panel and the mission-control divergence tracker's resolved
-// state are RECORDS of a specific past amendment — a v11.0-against-v11.1 comparison, or "§5.6
-// resolved in v1.3", is meaningless if the version labels float to whatever is current.
-// Excluded by path, deliberately, rather than by loosening the rule everywhere.
-const HISTORICAL_FILES = new Set(["app/compliance/page.tsx", "components/mission-control/divergence-tracker-card.tsx"])
+// The compliance page's amendment panel is a RECORD of a specific past amendment — a
+// v11.0-against-v11.1 comparison is meaningless if the version labels float to whatever is
+// current. Excluded by path, deliberately, rather than by loosening the rule everywhere.
+const HISTORICAL_FILES = new Set(["app/compliance/page.tsx"])
 
 /** Strips whole-line comments. A version named in a comment is documentation, not UI. */
 function isComment(line: string): boolean {

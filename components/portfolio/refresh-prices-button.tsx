@@ -29,10 +29,13 @@ export function RefreshPricesButton() {
 
   return (
     <div className="flex flex-col gap-2">
+      {/* Same pill type as "Closing Refresh" (.deck-button-refresh) — these two sat side by
+          side as a solid-filled primary button next to a white outline one, reading as two
+          different kinds of control rather than two peers offering different refresh depths. */}
       <button
         onClick={handleRefresh}
         disabled={isPending}
-        className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-sm hover:opacity-90 transition-opacity disabled:opacity-50"
+        className="deck-button-refresh disabled:opacity-50"
       >
         <RefreshCw className={`h-3.5 w-3.5 ${isPending ? "animate-spin" : ""}`} />
         {isPending ? "Fetching prices…" : "Refresh Live Prices"}

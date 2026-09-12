@@ -85,6 +85,11 @@ export interface LookThroughResult {
   estimated: boolean
   hardSignalsActionable: boolean
   warnings: string[]
+  /** Held, currently-required tickers with no freshness row in the DB at all — as opposed to
+   *  one with an old but real date. Empty in the common case; when non-empty, `ageDays` was
+   *  computed against the Unix epoch for these and should not be shown to a person as a
+   *  literal day count (see the "never refreshed" UI branch instead). */
+  neverRefreshedTickers: string[]
 }
 
 export interface FundLookThroughWeights {
@@ -143,6 +148,12 @@ export function computeLookThrough(
 
   let unclassifiedPct = 0, managedFuturesPct = 0, cryptoPct = 0
   const requiredDates: Date[] = []
+  // Tickers that fell into the new Date(0) branch below — held, requiring a freshness date,
+  // but absent from the DB freshness map entirely (never reconciled by the Look-Through
+  // Engine, e.g. right after a §5.6 vehicle migration onto an instrument the engine has no
+  // row for yet). Surfaced separately from ageDays so the UI can say "never refreshed for
+  // SMH" instead of a nonsense multi-thousand-day count computed against the Unix epoch.
+  const neverRefreshedTickers: string[] = []
   for (const p of positions) {
     const heldTicker = p.ticker.trim().toUpperCase()
     const ticker = lookThroughTicker(p.ticker)
@@ -159,6 +170,7 @@ export function computeLookThrough(
     if (p.actualPct > 0 && ticker !== "BTC" && ticker !== "IBIT" && ticker !== "DBMFE" && ticker !== "V") {
       // When a DB freshness map is supplied, a missing required fund is not silently
       // replaced with today's/static estimate: it makes the set stale until refreshed.
+      if (!supplied && sourceUpdatedAt) neverRefreshedTickers.push(ticker)
       const d = supplied ? new Date(supplied) : sourceUpdatedAt ? new Date(0) : new Date(ETF_WEIGHTS_AS_OF)
       if (Number.isFinite(d.getTime())) requiredDates.push(d)
     }
@@ -212,13 +224,14 @@ export function computeLookThrough(
   const warnings: string[] = []
   if (unclassifiedPct > 0) warnings.push(`${unclassifiedPct.toFixed(1)}% of NAV is unclassified; concentration totals are incomplete.`)
   if (managedFuturesPct > 0) warnings.push(`${managedFuturesPct.toFixed(1)}% is managed futures and is reported separately from equity sectors.`)
-  if (freshness !== "fresh") warnings.push(`Oldest required source is ${ageDays} days old; refresh before a concentration-led allocation change.`)
+  if (neverRefreshedTickers.length > 0) warnings.push(`No fund-composition source on file yet for ${neverRefreshedTickers.join(", ")}; refresh the Look-Through Engine before a concentration-led allocation change.`)
+  else if (freshness !== "fresh") warnings.push(`Oldest required source is ${ageDays} days old; refresh before a concentration-led allocation change.`)
   warnings.push("Look-through values are estimates. They may pause or redirect contributions, but never create an automatic sell signal.")
   // Actionability itself is always true here — the callers (worstLookThroughBreach,
   // worstLookThroughApproach) separately gate on `stale` and `unclassifiedPct > 0` before
   // treating a breach as real, so a hard cap on fresh, fully-classified data must be able to
   // reach the pause/redirect path this function's own warning text promises below.
-  return { companies, sectors, geographies, assets, unclassifiedPct, managedFuturesPct, cryptoPct, ageDays, freshness, stale: freshness === "stale", estimated: true, hardSignalsActionable: true, warnings }
+  return { companies, sectors, geographies, assets, unclassifiedPct, managedFuturesPct, cryptoPct, ageDays, freshness, stale: freshness === "stale", estimated: true, hardSignalsActionable: true, warnings, neverRefreshedTickers: [...new Set(neverRefreshedTickers)] }
 }
 
 /** The single worst look-through breach (hard cap exceeded), if any — for the engine. */
