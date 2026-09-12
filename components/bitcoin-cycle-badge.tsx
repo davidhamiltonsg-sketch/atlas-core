@@ -1,6 +1,5 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
 import { bitcoinCycleCaps, type BitcoinCyclePhase } from "@/lib/bitcoin-cycle"
 import type { SleeveScope } from "@/lib/instrument-identity"
 
@@ -15,23 +14,23 @@ interface BitcoinCycleBadgeProps {
   scope: SleeveScope
 }
 
-function phaseConfig(scope: SleeveScope): Record<BitcoinCyclePhase, { label: string; description: string; bgColor: string }> {
+function phaseConfig(scope: SleeveScope): Record<BitcoinCyclePhase, { label: string; description: string; className: string }> {
   const caps = bitcoinCycleCaps(scope)
   return {
     "post-halving-bull": {
       label: "Post-Halving Bull",
       description: `12–24 months post-halving. ${caps["post-halving-bull"]}% cap.`,
-      bgColor: "bg-emerald-50 border-emerald-200",
+      className: "is-bull",
     },
     normal: {
       label: "Normal",
       description: `No active halving catalyst. ${caps.normal}% cap.`,
-      bgColor: "bg-blue-50 border-blue-200",
+      className: "is-normal",
     },
     bear: {
       label: "Bear / Risk-Off",
       description: `Drawdown >50% from the post-halving cycle high. ${caps.bear}% cap (defensive).`,
-      bgColor: "bg-amber-50 border-amber-200",
+      className: "is-bear",
     },
   }
 }
@@ -40,12 +39,11 @@ export function BitcoinCycleBadge({ phase, scope }: BitcoinCycleBadgeProps) {
   const config = phaseConfig(scope)[phase]
 
   return (
-    <div className={`px-3 py-2 rounded-md border ${config.bgColor}`}>
-      <div className="flex items-center gap-2">
-        <div className="flex-1">
-          <p className="font-semibold text-sm">{config.label}</p>
-          <p className="text-xs text-gray-600">{config.description}</p>
-        </div>
+    <div className={`cycle-badge ${config.className}`}>
+      <span className="dot" aria-hidden="true" />
+      <div>
+        <p>{config.label}</p>
+        <p>{config.description}</p>
       </div>
     </div>
   )
