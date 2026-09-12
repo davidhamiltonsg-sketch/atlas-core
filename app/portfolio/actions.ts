@@ -9,7 +9,7 @@ import { upsertSnapshotToday, ensureCoreHoldings, ensureSbrPresentation, importI
 import { ibkrCredentialsFor } from "@/lib/ibkr-config"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import Anthropic from "@anthropic-ai/sdk"
-import { SBR_SPEC, ATLAS_SPEC } from "@/lib/portfolio-spec"
+import { SBR_SPEC, ATLAS_SPEC, reportingCurrencyForConstitution } from "@/lib/portfolio-spec"
 import { assertCanMutateOwner } from "@/lib/mutation-auth"
 import { economicSleeveTicker, instrumentIdentity, GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
 import { mandatedSleeveFor } from "@/lib/ratified/divergence"
@@ -160,12 +160,26 @@ export async function applyExtractedHoldings(
       continue
     }
     // Convert the extracted value into SGD using ITS OWN currency — never assume the
-    // screenshot's value column is already SGD. An account whose IBKR base currency is USD
-    // (Atlas's typically) shows a USD total there; treating that number as SGD without
-    // conversion is precisely the bug this currency field exists to prevent (missing
-    // `currency` is only a backward-compat fallback for older payloads — see the field's
-    // own doc comment on ExtractedRowInput).
-    const currency = r.currency?.trim().toUpperCase() || "SGD"
+    // screenshot's value column is already SGD. Missing `currency` (older payloads, or the
+    // model genuinely found no label) falls back to the BOOK's own reporting currency
+    // (reportingCurrencyForConstitution: Atlas is USD-native, SBR is SGD-native) rather than
+    // hardcoding SGD — Atlas's IBKR positions are shown in USD far more often than not.
+    const reportingCurrency = reportingCurrencyForConstitution(constitutionId)
+    let currency = r.currency?.trim().toUpperCase() || reportingCurrency
+    // Cross-check an explicit-but-unconfirmable "SGD" claim: IBKR's per-position columns are
+    // typically shown in the position's OWN trading currency (same as `price`), not the
+    // account's base currency — unlike the account-level summary total. A screenshot with no
+    // visible currency symbol gives the vision model nothing real to read, and it can default
+    // to "SGD" regardless. If the claimed "conversion" did nothing at all (value ≈ units ×
+    // price — no FX factor was actually applied) and this book's real reporting currency
+    // isn't SGD, the claim is almost certainly wrong: trust the book's own currency instead.
+    // This is exactly the bug that showed Atlas's raw USD total as if it were already SGD.
+    if (currency === "SGD" && reportingCurrency !== "SGD" && r.price && r.price > 0) {
+      const impliedNative = r.units * r.price
+      if (impliedNative > 0 && Math.abs(extractedValue - impliedNative) / impliedNative < 0.05) {
+        currency = reportingCurrency
+      }
+    }
     if (!isConvertibleToSgd(currency, eurSgdRate)) {
       if (!confirmed) needsConfirmation.push({ ticker: sym, units: r.units, price: r.price, value: r.value, currency: r.currency, unreadable: true, reason: `${sym}'s value was read in ${currency}, a currency this app can't convert to SGD yet — enter it manually instead.` })
       continue
@@ -900,12 +914,14 @@ For each holding visible, return a JSON array with objects containing:
 - ticker: the stock/ETF ticker symbol (string)
 - units: number of shares/units held (number)
 - price: current price per unit in the fund's own TRADING currency (USD/EUR/GBp), never a converted figure (number)
-- value: total market value in the ACCOUNT's own base/display currency — the column IBKR shows the position's value in (this is usually different from "price"'s trading currency for a non-USD/EUR listing). This is the authoritative field; read it directly from the screenshot, do not compute it (number)
-- currency: the 3-letter code of the account's base/display currency that "value" is denominated in, e.g. "SGD" or "USD" — read this from the screenshot itself (a currency label/column header, or the account summary), never assumed. Do NOT default this to "SGD": some accounts run a USD (or other) base currency, and getting this wrong makes every "value" figure wrong by a currency mismatch, not just a wrong number (string)
+- value: the position's total value AS SHOWN in the screenshot — read it directly, do not compute it. IMPORTANT: a brokerage app's positions TABLE usually shows every column (market value, cost basis, P&L) in the position's own TRADING currency, the SAME currency as "price" — it does NOT auto-convert to the account's base currency there, even though the account SUMMARY screen elsewhere does. Only treat "value" as base-currency-converted if you can see actual evidence of that on THIS screenshot (a currency column/header/toggle showing a different currency than price's, or per-unit figures that don't match "price" at all) (number)
+- currency: the 3-letter code of the currency "value" is actually denominated in (string). Base this on what you can SEE, not on an assumption:
+  - If "value" is just units × price in the same currency as "price" (the ordinary case for a positions table with no visible conversion), set currency to THAT trading currency (e.g. "USD"), never "SGD" by default.
+  - Only set currency to something other than price's trading currency when the screenshot shows explicit evidence of conversion (a labeled base-currency column, a currency toggle, or an account-summary total in a different, labeled currency).
+  - If you truly cannot tell, say so by matching currency to price's trading currency rather than guessing "SGD" — guessing SGD when the true currency is something else silently corrupts every downstream number, not just this one.
 
-If the screenshot only shows per-unit prices already converted to the account's base currency (no separate trading-currency column), still return that converted figure as "value" (with the matching "currency") and put the same figure in "price" — the app reconciles price against value and treats value as truth.
 Only include ETF/stock holdings, not cash. Return ONLY a valid JSON array, no explanation.
-Example: [{"ticker":"VWRA","units":428,"price":142.52,"value":61038.56,"currency":"SGD"}]`,
+Example (a USD-denominated position, value not converted to any base currency): [{"ticker":"VWRA","units":428,"price":142.52,"value":61038.56,"currency":"USD"}]`,
             },
           ],
         },
