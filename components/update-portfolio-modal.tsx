@@ -291,14 +291,18 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
 
   function handleConfirmScreenshot() {
     // Safe rows apply immediately; anything the server judges suspicious (unknown ticker,
-    // >5× unit jump, >3× portfolio swing) comes back as needsConfirmation and is shown for
-    // an explicit second confirmation — misread screenshots can no longer mint phantom
-    // positions or silently overwrite governed rows.
+    // >5× unit jump, >3× portfolio swing, or a row it can't read at all) comes back as
+    // needsConfirmation and is shown for an explicit second confirmation — misread
+    // screenshots can no longer mint phantom positions or silently overwrite governed rows.
     // value is the authoritative field the extractor's own prompt asks for (an OCR-read SGD
     // account-value column) — price is a secondary figure the model sometimes omits. A row
     // with a real value and no price is still a real position, not something to drop silently.
+    // Every extracted row with a ticker is sent — filtering out units<=0/value<=0 HERE, before
+    // the server ever saw the row, was the actual bug: a real holding whose units or value
+    // misread as blank/zero would vanish with no error and no needsConfirmation entry. The
+    // server now flags those instead of this client silently dropping them (see actions.ts).
     const rows = extractedRows
-      .filter((r) => r.units > 0 && r.value > 0)
+      .filter((r) => r.ticker && r.ticker.trim())
       .map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value }))
 
     startTransition(async () => {
@@ -315,11 +319,17 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
   }
 
   function handleConfirmFlagged() {
+    // Rows with no readable units/value write nothing even with confirmed:true — there is no
+    // number to write — so they are excluded here rather than resent behind a "saved" message
+    // that would otherwise silently lie about them being imported.
+    const writable = flaggedRows.filter((r) => !r.unreadable)
     startTransition(async () => {
-      await applyExtractedHoldings(
-        flaggedRows.map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value })),
-        { confirmed: true },
-      )
+      if (writable.length > 0) {
+        await applyExtractedHoldings(
+          writable.map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value })),
+          { confirmed: true },
+        )
+      }
       setFlaggedRows([])
       setTotalMismatch(null)
       setSaved(true)
@@ -904,17 +914,26 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                             ? `Applying this import would move the portfolio total from S$${totalMismatch.currentTotal.toLocaleString("en-SG")} to S$${totalMismatch.proposedTotal.toLocaleString("en-SG")} — that usually means one row below was misread, not that every row is wrong. Compare each "was → now" figure against your brokerage before confirming.`
                             : "Unknown tickers or very large jumps usually mean the screenshot was misread. Only confirm if the numbers match your brokerage exactly."}
                         </p>
+                        {flaggedRows.some((r) => r.unreadable) && (
+                          <p className="text-xs text-red-700/90 dark:text-red-400/90 mt-1">
+                            Rows marked in red were recognised but had no readable unit count or value — those won't be written even if you confirm below. Add them with Manual entry instead.
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
                   <div className="space-y-2 mb-1">
                     {flaggedRows.map((row) => (
-                      <div key={row.ticker} className="rounded-lg border border-amber-200 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-500/[0.06] px-3 py-2">
+                      <div key={row.ticker} className={`rounded-lg border px-3 py-2 ${row.unreadable ? "border-red-200 dark:border-red-500/20 bg-red-50/60 dark:bg-red-500/[0.06]" : "border-amber-200 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-500/[0.06]"}`}>
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold">{row.ticker}</span>
-                          <span className="text-[11px] text-muted-foreground tabular-nums">{row.units} × {row.price && row.price > 0 ? row.price : row.units > 0 ? (row.value / row.units).toFixed(2) : "—"} (fund ccy)</span>
+                          {row.unreadable ? (
+                            <span className="text-[11px] text-red-600 dark:text-red-400 font-semibold">not included below</span>
+                          ) : (
+                            <span className="text-[11px] text-muted-foreground tabular-nums">{row.units} × {row.price && row.price > 0 ? row.price : row.units > 0 ? (row.value / row.units).toFixed(2) : "—"} (fund ccy)</span>
+                          )}
                         </div>
-                        <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">{row.reason}</p>
+                        <p className={`text-[11px] mt-0.5 ${row.unreadable ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400"}`}>{row.reason}</p>
                       </div>
                     ))}
                   </div>
@@ -972,21 +991,26 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
               </button>
             )}
 
-            {mode === "screenshot" && screenshotState === "flagged" && (
-              <button
-                onClick={handleConfirmFlagged}
-                disabled={isPending || saved || flaggedRows.length === 0}
-                className="flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
-              >
-                {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AlertCircle className="h-3.5 w-3.5" />}
-                Import flagged row{flaggedRows.length !== 1 ? "s" : ""} anyway
-              </button>
-            )}
+            {mode === "screenshot" && screenshotState === "flagged" && (() => {
+              const writableCount = flaggedRows.filter((r) => !r.unreadable).length
+              return (
+                <button
+                  onClick={handleConfirmFlagged}
+                  disabled={isPending || saved || writableCount === 0}
+                  className="flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
+                >
+                  {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AlertCircle className="h-3.5 w-3.5" />}
+                  {writableCount > 0
+                    ? `Import ${writableCount} flagged row${writableCount !== 1 ? "s" : ""} anyway`
+                    : "Nothing importable — enter manually"}
+                </button>
+              )
+            })()}
 
             {mode === "screenshot" && screenshotState === "preview" && (
               <button
                 onClick={handleConfirmScreenshot}
-                disabled={isPending || saved || extractedRows.filter((r) => r.units > 0 && r.value > 0).length === 0}
+                disabled={isPending || saved || extractedRows.filter((r) => r.ticker && r.ticker.trim()).length === 0}
                 className="flex items-center gap-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
               >
                 {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}

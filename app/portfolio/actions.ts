@@ -94,6 +94,11 @@ export interface NeedsConfirmationRow extends ExtractedRowInput {
   // so the UI can show "was S$X, now S$Y" per row instead of repeating one long sentence
   // on every row (that repetition read as a bug — see the totalMismatch banner below).
   currentValue?: number | null
+  // True when the row has no usable units/value at all — re-sending it with confirmed:true
+  // still writes nothing (there is no number to write), unlike every other flagged reason,
+  // which confirmed:true DOES apply. The UI must not offer "Import anyway" for these rows,
+  // or a resend result silently no-ops behind a "saved" message.
+  unreadable?: boolean
 }
 
 export async function applyExtractedHoldings(
@@ -129,13 +134,24 @@ export async function applyExtractedHoldings(
 
   for (const r of rows) {
     const sym = r.ticker?.trim().toUpperCase()
+    if (!sym) continue // nothing to act on at all — not even a ticker was extracted
     // value is the authoritative field (see ExtractedRowInput) — a row with a real SGD value
     // but no price is still a real position, not a misread row. price > 0 alone (no value) is
     // no longer sufficient either: units × price needs a currency to become SGD, and this loop
     // has never had one to assume — that path relied on extractedSgd being non-null anyway.
-    if (!sym || !(r.units > 0)) continue
+    // A ticker WAS read here, so a bad units/value reading must surface as needsConfirmation,
+    // not vanish via a silent `continue` — that silent drop is exactly what made a real
+    // holding (SMH, on a screenshot where its unit count misread as blank/zero) disappear
+    // from a manual import with no error and no trace in the UI.
+    if (!(r.units > 0)) {
+      if (!confirmed) needsConfirmation.push({ ticker: sym, units: r.units, price: r.price, value: r.value, unreadable: true, reason: `${sym} was recognised but its unit count could not be read from the screenshot — enter it manually instead.` })
+      continue
+    }
     const extractedSgd = typeof r.value === "number" && Number.isFinite(r.value) && r.value > 0 ? r.value : null
-    if (extractedSgd === null) continue
+    if (extractedSgd === null) {
+      if (!confirmed) needsConfirmation.push({ ticker: sym, units: r.units, price: r.price, value: r.value, unreadable: true, reason: `${sym} was recognised but its SGD value could not be read from the screenshot — enter it manually instead.` })
+      continue
+    }
     const newValue = extractedSgd
     const held = byTicker.get(sym)
 
