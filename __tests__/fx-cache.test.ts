@@ -9,6 +9,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import {
   getCachedUsdSgdRate,
+  getCachedEurSgdRate,
   clearFxCache,
   getCacheState,
   _testResetCache,
@@ -269,6 +270,27 @@ describe("fx-cache", () => {
       expect(convertToSgd(1000, null, usdSgdRate)).toBe(1000)
       expect(convertToSgd(1000, undefined, usdSgdRate)).toBe(1000)
     })
+
+    // DBMFE (SBR's managed-futures sleeve) is IBKR's "R EUR" share class — the one governed
+    // fund actually reported in EUR. A caller that has fetched a EUR/SGD rate (holdings-sync,
+    // refreshLivePrices, the sync-ibkr preview route) must convert it, not pass it through raw
+    // — the exact bug that made SBR's NAV read lower than the real brokerage balance.
+    it("converts a EUR amount to SGD when a eurSgdRate is supplied", () => {
+      const eurSgdRate = 1.45
+      expect(convertToSgd(1000, "EUR", usdSgdRate, eurSgdRate)).toBeCloseTo(1450, 6)
+      expect(convertToSgd(1000, "eur", usdSgdRate, eurSgdRate)).toBeCloseTo(1450, 6) // case-insensitive
+    })
+
+    it("still passes EUR through unconverted when no eurSgdRate is supplied (backward compatible)", () => {
+      expect(convertToSgd(1000, "EUR", usdSgdRate)).toBe(1000)
+      expect(convertToSgd(1000, "EUR", usdSgdRate, undefined)).toBe(1000)
+    })
+
+    it("never lets a EUR rate leak into a USD or SGD conversion", () => {
+      const eurSgdRate = 1.45
+      expect(convertToSgd(1000, "USD", usdSgdRate, eurSgdRate)).toBeCloseTo(1000 * usdSgdRate, 6)
+      expect(convertToSgd(1000, "SGD", usdSgdRate, eurSgdRate)).toBe(1000)
+    })
   })
 
   describe("isConvertibleToSgd", () => {
@@ -282,6 +304,59 @@ describe("fx-cache", () => {
       expect(isConvertibleToSgd("GBP")).toBe(false)
       expect(isConvertibleToSgd(null)).toBe(false)
       expect(isConvertibleToSgd(undefined)).toBe(false)
+    })
+
+    it("is true for EUR only when a eurSgdRate is supplied", () => {
+      expect(isConvertibleToSgd("EUR", 1.45)).toBe(true)
+      expect(isConvertibleToSgd("eur", 1.45)).toBe(true) // case-insensitive
+      expect(isConvertibleToSgd("EUR")).toBe(false)
+      expect(isConvertibleToSgd("EUR", undefined)).toBe(false)
+    })
+
+    it("a supplied eurSgdRate never makes a different currency convertible", () => {
+      expect(isConvertibleToSgd("GBP", 1.45)).toBe(false)
+      expect(isConvertibleToSgd(null, 1.45)).toBe(false)
+    })
+  })
+
+  describe("getCachedEurSgdRate", () => {
+    it("fetches and caches independently of the USD/SGD rate", async () => {
+      mockFxRateValue = 1.45
+      const eurRate = await getCachedEurSgdRate()
+      expect(eurRate).toBe(1.45)
+      expect(mockFxRateCallCount).toBe(1)
+
+      // A cached USD call must not be satisfied by the EUR cache, or vice versa —
+      // they track genuinely different currency pairs.
+      mockFxRateValue = 1.35
+      const usdRate = await getCachedUsdSgdRate()
+      expect(usdRate).toBe(1.35)
+      expect(mockFxRateCallCount).toBe(2)
+
+      // EUR rate is still cached from the first call.
+      const eurRateAgain = await getCachedEurSgdRate()
+      expect(eurRateAgain).toBe(1.45)
+      expect(mockFxRateCallCount).toBe(2)
+    })
+
+    it("falls back to 1.45 when every Yahoo host fails", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => {
+        throw new Error("network down")
+      }))
+
+      const rate = await getCachedEurSgdRate()
+      expect(rate).toBe(1.45)
+    })
+
+    it("clearFxCache() also clears the EUR/SGD cache", async () => {
+      mockFxRateValue = 1.45
+      await getCachedEurSgdRate()
+
+      clearFxCache()
+      mockFxRateValue = 1.5
+      const rate = await getCachedEurSgdRate()
+      expect(rate).toBe(1.5)
+      expect(mockFxRateCallCount).toBe(2)
     })
   })
 })

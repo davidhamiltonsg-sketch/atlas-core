@@ -22,13 +22,17 @@
 
 const YF_HOSTS = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]
 const FALLBACK_RATE = 1.35
+// EUR/SGD fallback — DBMFE (SBR's managed-futures sleeve, "R EUR" share class, Euronext
+// Paris) is the one governed fund actually denominated in EUR; everything else in either
+// book trades in USD or SGD. Approximate spot as of when this was added — a live miss only
+// falls back to this for the rare case both Yahoo hosts are down.
+const FALLBACK_EUR_RATE = 1.45
 
-/** Fetch the live USD→SGD rate (uncached). Prefer getCachedUsdSgdRate(). */
-export async function getUsdSgdRate(): Promise<number> {
+async function fetchYahooRate(pair: string, fallback: number): Promise<number> {
   for (const host of YF_HOSTS) {
     try {
       const res = await fetch(
-        `https://${host}/v8/finance/chart/USDSGD=X?interval=1d&range=1d`,
+        `https://${host}/v8/finance/chart/${pair}?interval=1d&range=1d`,
         { headers: { "User-Agent": "Mozilla/5.0" }, cache: "no-store" }
       )
       if (res.ok) {
@@ -38,7 +42,17 @@ export async function getUsdSgdRate(): Promise<number> {
       }
     } catch {}
   }
-  return FALLBACK_RATE
+  return fallback
+}
+
+/** Fetch the live USD→SGD rate (uncached). Prefer getCachedUsdSgdRate(). */
+export async function getUsdSgdRate(): Promise<number> {
+  return fetchYahooRate("USDSGD=X", FALLBACK_RATE)
+}
+
+/** Fetch the live EUR→SGD rate (uncached). Prefer getCachedEurSgdRate(). */
+export async function getEurSgdRate(): Promise<number> {
+  return fetchYahooRate("EURSGD=X", FALLBACK_EUR_RATE)
 }
 
 interface CachedRate {
@@ -48,6 +62,8 @@ interface CachedRate {
 
 let cachedRate: CachedRate | null = null
 let pendingFetch: Promise<number> | null = null
+let cachedEurRate: CachedRate | null = null
+let pendingEurFetch: Promise<number> | null = null
 
 // Cache duration: 5 minutes — long enough that ordinary navigation between pages shows a
 // consistent rate, short enough that a genuinely stale rate self-heals without intervention.
@@ -80,6 +96,30 @@ export async function getCachedUsdSgdRate(): Promise<number> {
 }
 
 /**
+ * Get the EUR/SGD exchange rate with caching. Same shape and TTL as getCachedUsdSgdRate() —
+ * see that doc comment for the cross-page consistency rationale.
+ *
+ * @returns EUR/SGD rate (e.g., 1.45 means 1 EUR = 1.45 SGD)
+ */
+export async function getCachedEurSgdRate(): Promise<number> {
+  const now = Date.now()
+  if (cachedEurRate && now - cachedEurRate.timestamp < CACHE_DURATION_MS) {
+    return cachedEurRate.rate
+  }
+  if (pendingEurFetch) return pendingEurFetch
+  pendingEurFetch = (async () => {
+    try {
+      const rate = await getEurSgdRate()
+      cachedEurRate = { rate, timestamp: Date.now() }
+      return rate
+    } finally {
+      pendingEurFetch = null
+    }
+  })()
+  return pendingEurFetch
+}
+
+/**
  * Convert a position-level amount (positionValue, costBasis, unrealizedPnl — anything IBKR
  * reports per-position) from its OWN instrument currency to SGD.
  *
@@ -87,23 +127,27 @@ export async function getCachedUsdSgdRate(): Promise<number> {
  * suggesting otherwise — confirmed against a live account (`get_account_balances`: per-currency
  * stock_market_value is the raw, unconverted instrument-currency figure; only the BASE row is
  * true SGD) and against real Flex XML (positionValue / markPrice reproduces the unit count
- * exactly, with no FX factor applied). Only SGD (pass through) and USD (the app's only live
- * rate) can be converted correctly today — any other currency (EUR, GBp, ...) is returned
- * unconverted since guessing would trade one currency bug for another; callers should log when
- * that happens so a real occurrence is visible instead of silently wrong.
+ * exactly, with no FX factor applied). SGD (pass through), USD and — when a rate is supplied —
+ * EUR can be converted correctly; eurSgdRate is optional (not every caller has fetched one) so
+ * a caller that omits it keeps the old behaviour: EUR passes through unconverted rather than
+ * guessing. Any other currency (GBp, ...) is always returned unconverted, since guessing would
+ * trade one currency bug for another; callers should log when that happens so a real occurrence
+ * is visible instead of silently wrong.
  */
-export function convertToSgd(value: number, currency: string | null | undefined, usdSgdRate: number): number {
+export function convertToSgd(value: number, currency: string | null | undefined, usdSgdRate: number, eurSgdRate?: number): number {
   const c = currency?.trim().toUpperCase()
   if (c === "SGD") return value
   if (c === "USD") return value * usdSgdRate
+  if (c === "EUR" && eurSgdRate != null) return value * eurSgdRate
   return value
 }
 
 /** True when convertToSgd() can actually convert this currency (used to decide whether to log
- *  an "unhandled currency" warning at the call site). */
-export function isConvertibleToSgd(currency: string | null | undefined): boolean {
+ *  an "unhandled currency" warning at the call site). Pass eurSgdRate when the caller has one,
+ *  so a EUR position with a real rate available doesn't log a false "unhandled" warning. */
+export function isConvertibleToSgd(currency: string | null | undefined, eurSgdRate?: number): boolean {
   const c = currency?.trim().toUpperCase()
-  return c === "SGD" || c === "USD"
+  return c === "SGD" || c === "USD" || (c === "EUR" && eurSgdRate != null)
 }
 
 /**
@@ -112,11 +156,12 @@ export function isConvertibleToSgd(currency: string | null | undefined): boolean
  */
 export function clearFxCache(): void {
   cachedRate = null
+  cachedEurRate = null
 }
 
 /**
  * Get the current cache state (for testing/debugging).
- * @returns Current cached rate or null if not cached
+ * @returns Current cached USD/SGD rate or null if not cached
  */
 export function getCacheState(): CachedRate | null {
   return cachedRate
@@ -129,4 +174,6 @@ export function getCacheState(): CachedRate | null {
 export function _testResetCache(): void {
   cachedRate = null
   pendingFetch = null
+  cachedEurRate = null
+  pendingEurFetch = null
 }

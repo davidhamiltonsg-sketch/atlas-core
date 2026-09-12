@@ -10,7 +10,7 @@ import { assertCanMutateOwner } from "@/lib/mutation-auth"
 import { canSyncWithIbkr, recordIbkrSync, getTimeUntilNextIbkrSync, formatTimeRemaining } from "@/lib/ibkr-rate-limiter"
 import { recordSyncAttempt } from "@/lib/sync-status"
 import { applyFlexPositionsForUser, positionsClosedByReport } from "@/lib/holdings-sync"
-import { getCachedUsdSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
+import { getCachedUsdSgdRate, getCachedEurSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
 import { cacheFlexPreview, takeFlexPreview } from "@/lib/ibkr-flex-preview-cache"
 import type { FlexPosition, FlexCashBalance } from "@/lib/ibkr-flex"
 
@@ -75,6 +75,9 @@ export async function POST() {
   // pre-converted to SGD despite the field names (see convertToSgd's doc comment) — convert
   // here so the confirm-preview modal shows the same true SGD figures the PUT handler saves.
   const usdSgdRate = await getCachedUsdSgdRate()
+  // DBMFE (SBR's managed-futures sleeve) is IBKR's "R EUR" share class — the one governed
+  // fund actually reported in EUR by the brokerage. See convertToSgd's doc comment.
+  const eurSgdRate = await getCachedEurSgdRate()
 
   // Build preview payload — let the client confirm before writing
   const positions = result.positions.map((pos) => {
@@ -84,17 +87,17 @@ export async function POST() {
     // below, which already resolves identity the same way).
     const identity = instrumentIdentity({ symbol: pos.symbol, isin: pos.isin, cusip: pos.cusip, exchange: pos.exchange, conid: pos.conid })
     const holding = holdingMap.get(identity.ticker) ?? holdingMap.get(pos.symbol.toUpperCase())
-    if (!isConvertibleToSgd(pos.currency)) {
+    if (!isConvertibleToSgd(pos.currency, eurSgdRate)) {
       console.warn(`[sync-ibkr] ${pos.symbol} reported in unhandled currency "${pos.currency}" — preview value unconverted`)
     }
     return {
       symbol:        pos.symbol,
       units:         pos.units,
       markPrice:     pos.markPrice,
-      positionValue: convertToSgd(pos.positionValue, pos.currency, usdSgdRate),
+      positionValue: convertToSgd(pos.positionValue, pos.currency, usdSgdRate, eurSgdRate),
       currency:      pos.currency,
-      costBasis:     pos.costBasis != null ? convertToSgd(pos.costBasis, pos.currency, usdSgdRate) : pos.costBasis,
-      unrealizedPnl: pos.unrealizedPnl != null ? convertToSgd(pos.unrealizedPnl, pos.currency, usdSgdRate) : pos.unrealizedPnl,
+      costBasis:     pos.costBasis != null ? convertToSgd(pos.costBasis, pos.currency, usdSgdRate, eurSgdRate) : pos.costBasis,
+      unrealizedPnl: pos.unrealizedPnl != null ? convertToSgd(pos.unrealizedPnl, pos.currency, usdSgdRate, eurSgdRate) : pos.unrealizedPnl,
       holdingId:     holding?.id ?? null,
       matched:       !!holding,
       prevUnits:     holding?.snapshots[0]?.units ?? null,
