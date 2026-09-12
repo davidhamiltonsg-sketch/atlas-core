@@ -1,33 +1,31 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Atlas Core Constitution v1.2 §5.6 — the gap between the mandated book and the held book.
+// Atlas Core Constitution §5.6 — the gap between the mandated book and the held book.
 //
-// §5.1 names five vehicles. The account holds three of them by economic exposure and none of
-// them by instrument in two cases: the semiconductor sleeve mandates the Irish UCITS SMH LN
-// and holds NASDAQ-listed SMH; the emerging-markets sleeve mandates VFEA and holds VWO; the
-// bitcoin sleeve mandates IBIT alone under §5.4 and holds IBIT plus a second trust.
+// At ratification, §5.1 named five vehicles and the account held three of them by economic
+// exposure but not by instrument in two cases: the semiconductor sleeve mandated the Irish
+// UCITS SMH LN and held NASDAQ-listed SMH; the emerging-markets sleeve mandated VFEA and held
+// VWO; the bitcoin sleeve mandated IBIT alone under §5.4 and held IBIT plus a second trust.
 //
-// Previous constitutions left that gap implicit — the app simply governed a book that did
-// not exist and reported verdicts as though it did. v1.2 makes the divergence a first-class,
-// dated, EXPIRING state with its own restrictions, and this module is that state.
+// Previous constitutions left that kind of gap implicit — the app simply governed a book that
+// did not exist and reported verdicts as though it did. v1.2 made the divergence a first-class,
+// dated, EXPIRING state with its own restrictions, and this module was that state.
 //
-// Three properties matter and are the reason this is a pure function of a supplied date:
+// v1.3 (2026-09-12) RESOLVED it: the Principal logged a written decision — Path A, migrate —
+// ahead of the 1 Dec 2026 deadline, and the account now holds the mandated vehicle for every
+// sleeve it funds. `RATIFIED_IMPLEMENTATION.resolved` is true, and `divergenceState()` below
+// short-circuits on it before the deadline math runs at all, so every date returns "resolved":
+// a logged decision does not lapse back to "open" because the date it is compared against
+// changes.
 //
-//   1. It EXPIRES. The decision is due 1 Dec 2026, and from 2 Dec it becomes a Red defect
-//      that pauses all contributions. A deadline that only fires when the wall clock says so
-//      is a deadline nobody can test until it is too late to fix.
-//
-//   2. It compares SGT CALENDAR DATES, not UTC instants. The owner is in Singapore; the
-//      infrastructure clock is UTC. 2 Dec 07:59 UTC is still 1 Dec in Singapore, so a naive
-//      instant comparison pauses contributions eight hours early — on a day the constitution
-//      says is still available.
-//
-//   3. It RESTRICTS CONTRIBUTIONS while it holds. Only sleeves whose held vehicle matches
-//      the mandate may receive new money, which today is VWRA and IBIT. That is the document
-//      working as written, and it is deliberately narrow: buying more of a vehicle you may
-//      be about to migrate away from is the thing §5.6 exists to stop.
+// The deadline ladder (open/due/red) and its two properties stay in the module below as
+// correct HISTORY — exactly what governed the account from ratification until the decision was
+// logged — and because a second divergence could in principle be opened by a future amendment
+// and would need the same machinery: an EXPIRING state compared on SGT CALENDAR DATES, not UTC
+// instants (the owner is in Singapore; a naive instant comparison would flip phases up to eight
+// hours early on the day the constitution still calls available).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { RATIFIED_IMPLEMENTATION } from "@/lib/ratified/atlas-v1-2"
+import { RATIFIED_IMPLEMENTATION } from "@/lib/ratified/atlas-v1-3"
 import { sgtToday, sgtDateOnly, type SgtDate } from "@/lib/sgt-date"
 
 /**
@@ -120,6 +118,8 @@ export type DivergencePhase =
   | "due"
   /** Past the deadline with no decision logged. A Red defect: ALL contributions pause. */
   | "red"
+  /** A written decision has been logged (v1.3). Every sleeve eligible; nothing provisional. */
+  | "resolved"
 
 export interface DivergenceState {
   phase: DivergencePhase
@@ -153,6 +153,21 @@ function parseIsoAsSgtDate(iso: string): SgtDate {
  * Singapore calendar date, never to `new Date()`.
  */
 export function divergenceState(today: SgtDate = sgtToday()): DivergenceState {
+  // v1.3: once a decision is logged, it is logged for good — the deadline ladder below is what
+  // governed the account UP TO that point, not a state that can flip back to "open" because the
+  // calendar date it was compared against changes. Checking this first, before the deadline math
+  // runs at all, is what makes a resolved decision permanent rather than merely "not overdue yet".
+  if (RATIFIED_IMPLEMENTATION.resolved) {
+    return {
+      phase: "resolved",
+      daysUntilDeadline: 0,
+      deadline: DECISION_DEADLINE,
+      contributionEligibleSleeves: RATIFIED_IMPLEMENTATION.contributionEligibleSleeves,
+      contributionsPaused: false,
+      verdictsProvisional: RATIFIED_IMPLEMENTATION.verdictsProvisional,
+    }
+  }
+
   const deadline = parseIsoAsSgtDate(DECISION_DEADLINE)
   const dayMs = 86_400_000
   const daysUntilDeadline = Math.round(

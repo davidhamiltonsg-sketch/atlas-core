@@ -16,7 +16,7 @@ const TOTAL = LIVE.reduce((s, r) => s + r.v, 0)
 const livePositions = LIVE.map((r) => ({ ticker: r.ticker, actualPct: (r.v / TOTAL) * 100 }))
 
 /** Instruments that carry no equity composition — classified by rule, not by a weight table. */
-const NON_EQUITY = new Set(["BTC", "IBIT", "GBTC", "DBMFE", "DBMF", "DBMG", "A35", "SGOV"])
+const NON_EQUITY = new Set(["BTC", "IBIT", "GBTC", "DBMFE", "DBMF", "DBMG", "SGOV"])
 
 describe("every provisioned instrument reaches a composition", () => {
   it("leaves no ticker the app can hold without look-through coverage", () => {

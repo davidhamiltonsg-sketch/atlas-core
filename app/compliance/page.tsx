@@ -458,25 +458,75 @@ export default async function CompliancePage() {
             // rule is the one thing a governance system must never do.
             const d = divergenceState()
             const overdue = d.phase === "red"
+            const resolved = d.phase === "resolved"
             const fmt = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
             return (
           // Anchored: the provisional chip on every affected /portfolio row links here, so a
           // reader who meets the disclosure on a position lands on the article that explains it
-          // rather than on the top of a long page.
+          // rather than on the top of a long page. v1.3 resolved the divergence itself (Path A,
+          // migrate) — this panel now records that outcome rather than tracking a live deadline.
           <section id="vehicle-divergence" className="rule-register amendment-pending scroll-mt-4">
             <header>
               <div>
-                <p>{overdue ? "RED DEFECT — CONTRIBUTIONS PAUSED" : "SECTION 5.6 — VEHICLE DIVERGENCE"}</p>
+                <p>{overdue ? "RED DEFECT — CONTRIBUTIONS PAUSED" : resolved ? "SECTION 5.6 — RESOLVED (v1.3)" : "SECTION 5.6 — VEHICLE DIVERGENCE"}</p>
                 <h2>{overdue
                   ? "The §5.6 decision is overdue. All contributions are paused."
+                  : resolved
+                  ? "The mandated book and the held book are now the same book."
                   : "The mandated book and the held book are not the same book."}</h2>
                 <span>{overdue
                   ? `The decision was due ${fmt(d.deadline)} and has not been logged. §5.6 makes an overdue decision a Red defect: contributions stop until it is resolved — not narrowed, stopped.`
+                  : resolved
+                  ? `Resolved 12 September 2026, ahead of the ${fmt(d.deadline)} deadline: the Principal confirmed Path A — migrate — has been executed. Every sleeve is now held in its §5.1-mandated vehicle, and no verdict is provisional.`
                   : `A decision is due ${fmt(d.deadline)}${d.daysUntilDeadline > 0 ? ` — ${d.daysUntilDeadline} day${d.daysUntilDeadline === 1 ? "" : "s"} from now` : ", today"}. Until then new money reaches only the sleeves whose held vehicle matches the mandate, and every verdict reached through a mapping is provisional.`}</span>
               </div>
             </header>
 
             <div>
+              {resolved ? (
+                <>
+                  <p className="rule-note amendment-override">
+                    <b>The mapping this section built is retired, not deleted.</b>{" "}
+                    §5.6&apos;s vehicle-mapping table (SMH.US→SMHLN, VWO→VFEA, the second bitcoin
+                    trust→IBIT) remains in the codebase as a standing definition of what those
+                    tickers WOULD mean if ever held again — it simply matches nothing today,
+                    because nothing today is a stand-in. Amendment v1.3 treats this as a
+                    correction of fact under §10.4: the interim safeguards only ever restricted,
+                    and retiring them relaxes no target, band, cap, or floor.
+                  </p>
+
+                  <h3 className="rule-subhead">What changed</h3>
+                  <div className="amendment-deltas">
+                    <table>
+                      <thead><tr><th scope="col">Sleeve</th><th scope="col">§5.1 mandate</th><th scope="col">Previously held</th><th scope="col">Now held</th></tr></thead>
+                      <tbody>
+                        <tr><th scope="row">SMHLN</th><td>SMH LN (UCITS, IE00BMC38736)</td><td>SMH (NASDAQ-listed)</td><td>SMH LN — matches</td></tr>
+                        <tr><th scope="row">VFEA</th><td>VFEA (IE00BK5BR733)</td><td>VWO (US-listed, FTSE EM All Cap)</td><td>VFEA — matches</td></tr>
+                        <tr><th scope="row">IBIT</th><td>IBIT only per §5.4</td><td>IBIT + second bitcoin trust</td><td>IBIT only — matches</td></tr>
+                        <tr><th scope="row">MMLP</th><td>MMLP (IE00BKPTXQ89)</td><td>Nothing — unfunded</td><td>Funded — matches</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="rule-note">
+                    MMLP&apos;s funding was the one item Path A&apos;s original plan (§5.6, v1.2)
+                    named alongside the vehicle swaps rather than a divergence of its own — there
+                    was never a wrong vehicle held, only nothing held. It is now funded too, so
+                    Path A is complete without exception across all five sleeves.
+                  </p>
+
+                  <h3 className="rule-subhead">Where new money may go</h3>
+                  <p className="rule-note">Every sleeve — VWRA, SMH LN, VFEA, MMLP, and IBIT — is eligible for new contributions. §7.1&apos;s furthest-below-target rule now runs unrestricted, exactly as it did before the divergence was ever disclosed.</p>
+
+                  <h3 className="rule-subhead">The second bitcoin vehicle</h3>
+                  <p className="rule-note">
+                    Divested per §5.4, the path §5.6 named for it. IBIT is now the only bitcoin
+                    vehicle held, and §11.1&apos;s A-ESTATE-1 estate-tax analysis — which names
+                    IBIT specifically — now describes the account as actually held, not only the
+                    mandated destination.
+                  </p>
+                </>
+              ) : (
+                <>
               <p className="rule-note amendment-override">
                 <b>A verdict on a book you do not hold is an opinion, not a measurement.</b>{" "}
                 Three sleeves are judged through §5.6&apos;s vehicle mapping rather than on the
@@ -516,6 +566,8 @@ export default async function CompliancePage() {
                 vehicle rule is breached. §5.6 leaves the resolution open — divest under §5.4, or
                 write the situs analysis that would justify keeping it. Neither happens by itself.
               </p>
+                </>
+              )}
             </div>
           </section>
             )

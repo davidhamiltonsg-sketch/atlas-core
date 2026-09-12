@@ -11,10 +11,10 @@ const expect=(ok:boolean,msg:string)=>{if(!ok)failures.push(msg)}
 // failure they actually guard against is "spec changed, served documents not regenerated" —
 // pinning both sides by hand only guarantees they were edited together, not that the HTML
 // on disk was rebuilt.
-expect(ATLAS_CORE.version==="1.2","Atlas runtime version is not 1.2")
+expect(ATLAS_CORE.version==="1.3","Atlas runtime version is not 1.3")
 expect(SILICON_BRICK_ROAD.version==="1.0","SBR runtime version is not 1.0")
 expect(ATLAS_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:66|SMHLN:8|VFEA:14|MMLP:4|IBIT:8","Atlas canonical weights drifted")
-expect(SBR_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:64|EQAC:10|SMH:5|BTC:5|DBMFE:10|A35:5|IBKR:1","SBR canonical weights drifted")
+expect(SBR_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:64|EQAC:10|SMH:5|BTC:5|DBMFE:15|IBKR:1","SBR canonical weights drifted")
 // Download filenames are derived from the runtime version, matching generate-constitutions.ts.
 const atlasDownload=`public/downloads/atlas-core-constitution-v${ATLAS_CORE.version}.html`
 const sbrDownload=`public/downloads/silicon-brick-road-constitution-v${SILICON_BRICK_ROAD.version}.html`
@@ -23,7 +23,7 @@ const sbrDownload=`public/downloads/silicon-brick-road-constitution-v${SILICON_B
 // block and a SHA-256 hash over it (§10.5), and generating a second document from the spec
 // would produce an unhashed rival to the one the Principal signed. So the guard here is a
 // different and stronger one: the block embedded in the served document must be BYTE-
-// IDENTICAL to constitution/atlas-core-v1.2.json, which is what scripts/check-integrity.ts
+// IDENTICAL to constitution/atlas-core-v1.3.json, which is what scripts/check-integrity.ts
 // hashes. If they ever diverge, the app is deriving its rules from a file nobody is serving.
 {
   const served=read("public/atlas-core-constitution.html")
@@ -31,7 +31,7 @@ const sbrDownload=`public/downloads/silicon-brick-road-constitution-v${SILICON_B
   const block=/<script[^>]*id="atlas-core-state"[^>]*>([\s\S]*?)<\/script>/.exec(served)
   expect(block!==null,"served Atlas constitution has no #atlas-core-state block")
   if(block){
-    expect(block[1].trim()===read("constitution/atlas-core-v1.2.json").trim(),
+    expect(block[1].trim()===read("constitution/atlas-core-v1.3.json").trim(),
       "the served Atlas constitution's state block is not the one the app derives its rules from")
   }
   expect(served.includes(ATLAS_SPEC.contentHash),"served Atlas constitution does not carry the ratified content hash")
@@ -41,7 +41,7 @@ const sbrDownload=`public/downloads/silicon-brick-road-constitution-v${SILICON_B
 }
 
 // SBR still IS generated, so the served document must carry the spec's own numbers.
-for(const [file,version,weights] of [["public/silicon-brick-road.html",`v${SILICON_BRICK_ROAD.version}`,"VWRA 64 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10 · A35 5 · IBKR 1"],[sbrDownload,`v${SILICON_BRICK_ROAD.version}`,"VWRA 64 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10 · A35 5 · IBKR 1"]] as const){const t=read(file);expect(t.includes(version),`${file}: wrong version`);expect(t.includes(weights),`${file}: wrong target`);expect(t.includes("LU2951555403")&&t.includes("iMGP DBi Managed Futures"),`${file}: DBMFE identity missing`)}
+for(const [file,version,weights] of [["public/silicon-brick-road.html",`v${SILICON_BRICK_ROAD.version}`,"VWRA 64 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 15 · IBKR 1"],[sbrDownload,`v${SILICON_BRICK_ROAD.version}`,"VWRA 64 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 15 · IBKR 1"]] as const){const t=read(file);expect(t.includes(version),`${file}: wrong version`);expect(t.includes(weights),`${file}: wrong target`);expect(t.includes("LU2951555403")&&t.includes("iMGP DBi Managed Futures"),`${file}: DBMFE identity missing`)}
 expect(read("public/silicon-brick-road.html")===read(sbrDownload),"SBR served/download constitutions differ")
 for(const file of ["lib/next-best-move.ts","lib/ladder.ts","lib/sbr-governance.ts","components/sbr/sbr-dashboard.tsx","components/reports/sbr-report-page.tsx","app/api/cron/monthly/route.ts"]){const t=read(file);for(const p of [/Start with IMID/i,/IMID 80%/i,/IB01 5%/i,/Constitution v3\.[12]/i])expect(!p.test(t),`${file}: stale active instruction ${p}`)}
 const init=read("scripts/init-db.mjs");expect(!/IMID 52%|IWQU 29%/.test(init),"init-db still seeds retired Atlas mandate")

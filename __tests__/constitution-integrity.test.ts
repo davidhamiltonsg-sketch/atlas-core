@@ -4,12 +4,12 @@ import { describe, it, expect } from "vitest"
 import { canonicalise, parsePreservingNumbers, numberOf, isRawNumber } from "@/lib/ratified/canonical-json"
 import { verifyIntegrity, hashedScope, sha256 } from "@/lib/ratified/integrity"
 
-const DOC_PATH = path.join(process.cwd(), "constitution", "atlas-core-v1.2.json")
+const DOC_PATH = path.join(process.cwd(), "constitution", "atlas-core-v1.3.json")
 const RAW = fs.readFileSync(DOC_PATH, "utf8")
 
 // The hash the Principal signed. If this constant ever has to change, a rule changed — that is
 // the whole point of the check, and the change belongs in a commit of its own.
-const RATIFIED_HASH = "7e7bee7701186d551caa07069bec074e03260322cbc30efafe1ab13c42c5f828"
+const RATIFIED_HASH = "a5d58bbdc39a6f4704c27382b6a05119b750a1f838d2ba9a6846e35529a3e291"
 
 describe("§10.5 integrity check", () => {
   it("reproduces the ratified hash from the checked-in document", () => {
@@ -17,7 +17,7 @@ describe("§10.5 integrity check", () => {
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.sha256).toBe(RATIFIED_HASH)
-      expect(result.version).toBe("1.2")
+      expect(result.version).toBe("1.3")
     }
   })
 
@@ -41,13 +41,13 @@ describe("§10.5 integrity check", () => {
   })
 
   it("still passes when only changelog prose changes — it is outside the hashed scope by rule", () => {
-    const prose = RAW.replace('"type": "disclosure_amendment"', '"type": "disclosure-amendment"')
+    const prose = RAW.replace('"type": "resolution_amendment"', '"type": "resolution-amendment"')
     expect(prose).not.toBe(RAW)
     expect(verifyIntegrity(prose).ok).toBe(true)
   })
 
   it("catches a version bump that was never logged — the gap the changelog exclusion leaves open", () => {
-    const unlogged = RAW.replace('"document_version": "1.2"', '"document_version": "1.3"')
+    const unlogged = RAW.replace('"document_version": "1.3"', '"document_version": "1.4"')
     expect(unlogged).not.toBe(RAW)
 
     const result = verifyIntegrity(unlogged)

@@ -8,64 +8,38 @@ import {
   DECISION_DEADLINE,
   DIVERGENCES,
 } from "@/lib/ratified/divergence"
-import { RATIFIED_SLEEVES } from "@/lib/ratified/atlas-v1-2"
+import { RATIFIED_SLEEVES } from "@/lib/ratified/atlas-v1-3"
 import { isActuallyUsSited, UCITS_TICKERS } from "@/lib/approved-alternatives"
 import type { SgtDate } from "@/lib/sgt-date"
 
 /** SGT calendar date, 1-based month for readability at the call site. */
 const on = (y: number, m: number, d: number): SgtDate => ({ y, m: m - 1, d })
 
-describe("§5.6 deadline ladder", () => {
+describe("§5.6 resolution (v1.3)", () => {
+  // The Principal logged Path A (migrate) on 2026-09-12, ahead of the 2026-12-01 deadline.
+  // divergenceState() short-circuits on RATIFIED_IMPLEMENTATION.resolved before the deadline
+  // math runs at all, so the phase is "resolved" on every date — including dates that would
+  // otherwise fall in the old open/due/red ladder.
   it("reads its deadline from the ratified document, not from a literal here", () => {
     expect(DECISION_DEADLINE).toBe("2026-12-01")
   })
 
-  it("is open the day before the deadline", () => {
-    const s = divergenceState(on(2026, 11, 30))
-    expect(s.phase).toBe("open")
-    expect(s.daysUntilDeadline).toBe(1)
-    expect(s.contributionsPaused).toBe(false)
-    expect(s.contributionEligibleSleeves).toEqual(["VWRA", "IBIT"])
+  it("is resolved regardless of the calendar date, including dates the old ladder would call open, due, or red", () => {
+    for (const day of [on(2026, 9, 1), on(2026, 11, 30), on(2026, 12, 1), on(2026, 12, 2), on(2027, 3, 15)]) {
+      const s = divergenceState(day)
+      expect(s.phase).toBe("resolved")
+      expect(s.contributionsPaused).toBe(false)
+    }
   })
 
-  it("is due ON the deadline — the decision day is still available", () => {
-    const s = divergenceState(on(2026, 12, 1))
-    expect(s.phase).toBe("due")
-    expect(s.daysUntilDeadline).toBe(0)
-    // The whole point: contributions do NOT stop on the deadline itself.
-    expect(s.contributionsPaused).toBe(false)
-    expect(s.contributionEligibleSleeves).toEqual(["VWRA", "IBIT"])
+  it("makes every governed sleeve contribution-eligible once resolved", () => {
+    const s = divergenceState(on(2026, 9, 12))
+    expect(s.contributionEligibleSleeves).toEqual(["VWRA", "SMHLN", "VFEA", "MMLP", "IBIT"])
   })
 
-  it("turns Red the day after, and pauses ALL contributions", () => {
-    const s = divergenceState(on(2026, 12, 2))
-    expect(s.phase).toBe("red")
-    expect(s.daysUntilDeadline).toBe(-1)
-    expect(s.contributionsPaused).toBe(true)
-    // Not "narrower" — nothing is eligible. The consequence of an overdue decision is that
-    // contributions stop, not that they route somewhere else.
-    expect(s.contributionEligibleSleeves).toEqual([])
-  })
-
-  it("stays Red rather than lapsing back", () => {
-    expect(divergenceState(on(2027, 3, 15)).phase).toBe("red")
-    expect(divergenceState(on(2027, 3, 15)).contributionsPaused).toBe(true)
-  })
-
-  it("counts days on the SGT calendar, so a UTC evening is not tomorrow", () => {
-    // 2 Dec 07:59 UTC is still 1 Dec in Singapore. A state derived from a UTC instant would
-    // flip to Red here and pause contributions eight hours early, on a day the constitution
-    // says is still available. Injecting the SGT calendar date is what prevents that.
-    const utcInstant = new Date("2026-12-02T07:59:00Z")
-    const asSgtCalendarDate = on(2026, 12, 1)
-    expect(divergenceState(asSgtCalendarDate).phase).toBe("due")
-    // Sanity: the same instant read naively in UTC really is a different calendar day.
-    expect(utcInstant.toISOString().slice(0, 10)).toBe("2026-12-02")
-  })
-
-  it("always discloses that verdicts are provisional while the divergence holds", () => {
+  it("no longer discloses any verdict as provisional once resolved", () => {
     for (const day of [on(2026, 9, 1), on(2026, 11, 30), on(2026, 12, 1), on(2026, 12, 2)]) {
-      expect(divergenceState(day).verdictsProvisional).toBe(true)
+      expect(divergenceState(day).verdictsProvisional).toBe(false)
     }
   })
 })
@@ -188,35 +162,35 @@ describe("§5.6 names the instrument line that carries each sleeve", () => {
   })
 })
 
-describe("§5.6 matches the document's own divergence table", () => {
-  it("marks exactly the sleeves the document marks", () => {
-    const documented = new Set(DIVERGENCES.filter((d) => d.status.startsWith("divergent")).map((d) => d.sleeve))
-    expect([...documented].sort()).toEqual(["IBIT", "SMHLN", "VFEA"])
+describe("§5.6 matches the document's own resolution (v1.3)", () => {
+  it("carries an empty disclosure table now that the divergence is resolved", () => {
+    // v1.2 disclosed three divergent sleeves here; v1.3 resolved all three, and
+    // RATIFIED_IMPLEMENTATION.divergences reflects the CURRENT state, not the historical one
+    // (that history lives in the changelog, which this module does not read).
+    expect(DIVERGENCES).toEqual([])
+  })
 
-    // Every documented-divergent sleeve must have at least one stand-in vehicle mapped to it,
-    // or the app would show it as compliant while the document says it is not.
-    for (const sleeve of documented) {
+  it("still knows which vehicles WOULD stand in for a sleeve, even though none is held", () => {
+    // The mapping is retired, not deleted (§5.6 prose): SMH.US, VWO, BTC and GBTC are still
+    // recorded as stand-ins for their sleeves, so a future divergence would be recognised
+    // immediately rather than needing this table rebuilt from scratch.
+    for (const sleeve of ["SMHLN", "VFEA", "IBIT"]) {
       const standIns = Object.values(HELD_TO_MANDATED_SLEEVE).filter((v) => v.sleeve === sleeve && v.role === "stand_in")
-      expect(standIns.length, `${sleeve} is documented divergent but has no stand-in vehicle`).toBeGreaterThan(0)
+      expect(standIns.length, `${sleeve} should still have a recorded stand-in mapping`).toBeGreaterThan(0)
     }
   })
 
-  it("leaves the compliant and unfunded sleeves with no stand-ins", () => {
+  it("leaves the sleeves that never had a stand-in with none", () => {
     for (const sleeve of ["VWRA", "MMLP"]) {
       const standIns = Object.values(HELD_TO_MANDATED_SLEEVE).filter((v) => v.sleeve === sleeve && v.role === "stand_in")
       expect(standIns, `${sleeve} should have no stand-in vehicles`).toEqual([])
     }
   })
 
-  it("restricts contributions to sleeves whose held vehicle matches the mandate", () => {
-    const eligible = divergenceState(on(2026, 9, 1)).contributionEligibleSleeves
-    for (const sleeve of eligible) {
-      const standIns = Object.values(HELD_TO_MANDATED_SLEEVE).filter((v) => v.sleeve === sleeve && v.role === "stand_in")
-      // VWRA has no stand-in at all. IBIT does (the second trust), but the mandated vehicle
-      // itself is held and §5.6 permits buying it — `bitcoin_contributions_buy: "IBIT only"`.
-      expect(["VWRA", "IBIT"]).toContain(sleeve)
-      if (sleeve === "VWRA") expect(standIns).toEqual([])
-    }
+  it("makes every mandated sleeve contribution-eligible now that the decision is logged", () => {
+    const eligible = divergenceState(on(2026, 9, 12)).contributionEligibleSleeves
+    const mandatedSleeves = new Set(Object.values(HELD_TO_MANDATED_SLEEVE).filter((v) => v.role === "mandate").map((v) => v.sleeve))
+    expect(new Set(eligible)).toEqual(mandatedSleeves)
   })
 })
 

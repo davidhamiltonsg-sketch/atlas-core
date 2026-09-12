@@ -31,7 +31,14 @@ export default function RootLayout({
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" />
+        {/* One typeface app-wide (see app/globals.css's --font-interface) — Manrope is the
+            real web font behind it; Aptos leads the CSS stack for devices that already have
+            it installed, and Manrope is what everyone else actually renders. Loaded as a
+            variable-weight range (200..800), not a fixed list, because the deck's type scale
+            uses in-between weights (520, 650, 680, 720…) that a handful of static cuts would
+            otherwise snap to the nearest neighbour. Fraunces and IBM Plex Mono are no longer
+            used anywhere in the app now that every --font-* alias resolves to --font-interface. */}
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       </head>
       <body className="h-full">

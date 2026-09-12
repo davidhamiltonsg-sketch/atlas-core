@@ -14,7 +14,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { verifyIntegrity } from "../lib/ratified/integrity"
 
-const DOC = path.join(process.cwd(), "constitution", "atlas-core-v1.2.json")
+const DOC = path.join(process.cwd(), "constitution", "atlas-core-v1.3.json")
 
 if (!fs.existsSync(DOC)) {
   console.error(`Constitution integrity gate FAILED: ${DOC} is missing.`)

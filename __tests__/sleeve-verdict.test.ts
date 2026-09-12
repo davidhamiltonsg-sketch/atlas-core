@@ -138,18 +138,21 @@ describe("§5.6 provisional and contribution eligibility", () => {
     expect(v.provisional).toBe(false)
   })
 
-  it("restricts contributions to VWRA and IBIT while the divergence is open", () => {
+  it("makes every sleeve contribution-eligible now that §5.6 is resolved (v1.3)", () => {
     const verdicts = judgeAtlasSleeves(LIVE, on(2026, 9, 1))
     const eligible = [...verdicts.values()].filter((v) => v.contributionEligible).map((v) => v.sleeve)
-    expect(eligible.sort()).toEqual(["IBIT", "VWRA"])
+    expect(eligible.sort()).toEqual(["IBIT", "MMLP", "SMHLN", "VFEA", "VWRA"])
   })
 
-  it("makes every sleeve ineligible once the §5.6 deadline passes", () => {
-    // The Red defect pauses ALL contributions rather than routing them elsewhere.
+  it("stays eligible past the old §5.6 deadline — a resolved decision does not lapse", () => {
+    // v1.2's Red defect would have paused ALL contributions from 2 Dec 2026 with no decision
+    // logged. v1.3 logged one (Path A, migrate) on 2026-09-12, so divergenceState() returns
+    // "resolved" on every date, including this one, and eligibility never narrows again.
     const verdicts = judgeAtlasSleeves(LIVE, on(2026, 12, 2))
-    expect([...verdicts.values()].filter((v) => v.contributionEligible)).toEqual([])
-    // The bands themselves are unaffected — an overdue decision stops new money, it does not
-    // change what the constitution says about the weights already held.
+    const eligible = [...verdicts.values()].filter((v) => v.contributionEligible).map((v) => v.sleeve)
+    expect(eligible.sort()).toEqual(["IBIT", "MMLP", "SMHLN", "VFEA", "VWRA"])
+    // The bands themselves are unaffected either way — eligibility is a routing question, not
+    // a statement about what the constitution says about the weights already held.
     expect(verdicts.get("VWRA")!.isSoft).toBe(true)
   })
 })

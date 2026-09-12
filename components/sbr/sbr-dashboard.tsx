@@ -43,7 +43,7 @@ const FX_REFERENCE_USDSGD = 1.35
 const FX_BAND_PCT = 5 // ±5% from reference triggers a note
 
 async function getSbrData(userId: string) {
-  // Self-heal the governed rows first (creates any fund added by amendment, e.g. A35,
+  // Self-heal the governed rows first (creates any fund added by amendment, e.g. IBKR,
   // at zero units with its constitutional target) so the first IBKR sync matches by
   // ticker instead of minting a zero-target holding. Idempotent, SBR-gated inside.
   await ensureSbrPresentation(userId)
@@ -66,7 +66,16 @@ async function getSbrData(userId: string) {
     db.contributionRecord.findMany({ where: { userId }, orderBy: { date: "asc" } }),
   ])
   // Duplicate same-ticker rows fold into one row (units/value summed) — see lib/holding-duplicates.ts.
+  //
+  // Dead rows — no units, no value, and no (effective) governed target — are dropped here,
+  // at the source. This does NOT contradict "load every open instrument" above: a row with
+  // zero value isn't open, it's a fully-closed run-off line (or a zeroed erroneous row) with
+  // nothing left to keep visible. A genuinely held out-of-plan position (like IBKR before its
+  // admission) still has value > 0 and stays exactly as visible as it always has. DB rows and
+  // their history are untouched — this only affects what renders. Mirrors the equivalent
+  // filter in app/portfolio/page.tsx's getPortfolioData / app/page.tsx's getDashboardData.
   const holdings = foldDuplicateHoldings(rawHoldings)
+    .filter((h) => (h.snapshots[0]?.value ?? 0) > 0 || (h.snapshots[0]?.units ?? 0) > 0 || h.targetPct > 0)
   const fundOrder = SBR.funds.map((f) => f.ticker)
   const orderOf=(ticker:string)=>{const i=fundOrder.indexOf(ticker);return i<0?Number.MAX_SAFE_INTEGER:i}
   const holdingsSorted = [...holdings].sort((a, b) => orderOf(a.ticker) - orderOf(b.ticker))

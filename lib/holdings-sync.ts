@@ -8,7 +8,7 @@ import { mandatedSleeveFor } from "@/lib/ratified/divergence"
 import { recordDcaBankMovement } from "@/lib/dca-bank-service"
 import { portfolioOwner } from "@/lib/active-portfolio"
 import { ibkrCredentialsFor } from "@/lib/ibkr-config"
-import { getCachedUsdSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
+import { getCachedUsdSgdRate, getCachedEurSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
 import {
   parseFlexDate, naturalKey, executionNaturalKey,
   selectExecutionsToImport, selectStaleDuplicateTrades, type ExistingTradeRow,
@@ -107,7 +107,7 @@ export async function ensureCoreHoldings(userId: string): Promise<number> {
  * Keep an SBR user's holding rows in sync with the Silicon Brick Road registry:
  * presentation (name, colour) self-heals after a palette rebrand, and any governed fund
  * missing a row is CREATED at zero units with its constitutional target — so a fund added
- * by amendment (A35, v10.4) exists before the first IBKR sync instead of being minted by
+ * by amendment (IBKR, v1.0) exists before the first IBKR sync instead of being minted by
  * the sync with a zero target. SBR ONLY (silently returns for Atlas users). Idempotent.
  */
 export async function ensureSbrPresentation(userId: string): Promise<void> {
@@ -344,6 +344,11 @@ export async function applyFlexPositionsForUser(userId: string, positions: FlexP
     ? "silicon-brick-road"
     : "atlas-core"
   const usdSgdRate = await getCachedUsdSgdRate()
+  // DBMFE (SBR's managed-futures sleeve) is IBKR's "R EUR" share class — the one governed
+  // fund actually reported in EUR. Fetched unconditionally rather than gated on scope, since
+  // this function serves both books and a future EUR-denominated Atlas line should convert
+  // correctly too without someone remembering to wire the rate in here again.
+  const eurSgdRate = await getCachedEurSgdRate()
   let holdings = await db.holding.findMany({ where: { userId }, include: { snapshots: { orderBy: { date: "desc" }, take: 1 } } })
 
   // Provision a row for any broker line no existing holding can claim. A position the account
@@ -417,15 +422,15 @@ export async function applyFlexPositionsForUser(userId: string, positions: FlexP
     // positionValue/costBasis/unrealizedPnl are in the position's OWN trading currency, not
     // pre-converted to the account base currency despite the field names — confirmed against
     // a live account balance breakdown and real Flex XML (positionValue reproduces units ×
-    // markPrice exactly, no FX factor applied). Only SGD/USD convert correctly today; anything
-    // else is passed through unconverted with a warning rather than silently guessed.
-    if (!isConvertibleToSgd(pos.currency)) {
+    // markPrice exactly, no FX factor applied). SGD/USD/EUR convert correctly; anything else
+    // is passed through unconverted with a warning rather than silently guessed.
+    if (!isConvertibleToSgd(pos.currency, eurSgdRate)) {
       console.warn(`[holdings-sync] ${pos.symbol} reported in unhandled currency "${pos.currency}" — value/cost basis stored unconverted`)
     }
     await upsertSnapshotToday(h.id, {
-      units: pos.units, price: pos.markPrice, value: convertToSgd(pos.positionValue, pos.currency, usdSgdRate),
-      costBasis: pos.costBasis != null ? convertToSgd(pos.costBasis, pos.currency, usdSgdRate) : pos.costBasis,
-      unrealizedPnl: pos.unrealizedPnl != null ? convertToSgd(pos.unrealizedPnl, pos.currency, usdSgdRate) : pos.unrealizedPnl,
+      units: pos.units, price: pos.markPrice, value: convertToSgd(pos.positionValue, pos.currency, usdSgdRate, eurSgdRate),
+      costBasis: pos.costBasis != null ? convertToSgd(pos.costBasis, pos.currency, usdSgdRate, eurSgdRate) : pos.costBasis,
+      unrealizedPnl: pos.unrealizedPnl != null ? convertToSgd(pos.unrealizedPnl, pos.currency, usdSgdRate, eurSgdRate) : pos.unrealizedPnl,
       // IBKR's Flex report doesn't always carry cost basis for every position (see
       // lib/valuation.ts) — only mark this as an authoritative, freshly-confirmed source
       // when it actually supplied one, not on every sync regardless of what came back.
@@ -445,7 +450,7 @@ export async function applyFlexPositionsForUser(userId: string, positions: FlexP
     }
   }
   if (cashBalances.length > 0) {
-    await upsertCashBalanceForUser(userId, scope, cashBalances, usdSgdRate)
+    await upsertCashBalanceForUser(userId, scope, cashBalances, usdSgdRate, eurSgdRate)
   }
   return { snapshots, created, closed }
 }
@@ -455,21 +460,21 @@ export async function applyFlexPositionsForUser(userId: string, positions: FlexP
  * ground-truth convention every Snapshot.value already uses (lib/unit-price.ts), so NAV can
  * add cash to invested value without a second currency system to reconcile.
  *
- * Sums every row in a currency convertToSgd can actually handle (SGD/USD, the same set
+ * Sums every row in a currency convertToSgd can actually handle (SGD/USD/EUR, the same set
  * position values are restricted to); a currency it can't convert is logged and excluded from
  * the total rather than guessed — the same rule already applied to position values above.
  * Stored as a single row per (userId, constitutionId) under currency "SGD", since the value is
  * already converted; a future genuinely multi-currency need can still add more currency rows
  * without a schema change (@@unique includes currency for exactly that reason).
  */
-async function upsertCashBalanceForUser(userId: string, constitutionId: string, cashBalances: FlexCashBalance[], usdSgdRate: number): Promise<void> {
+async function upsertCashBalanceForUser(userId: string, constitutionId: string, cashBalances: FlexCashBalance[], usdSgdRate: number, eurSgdRate?: number): Promise<void> {
   let totalSgd = 0
   for (const c of cashBalances) {
-    if (!isConvertibleToSgd(c.currency)) {
+    if (!isConvertibleToSgd(c.currency, eurSgdRate)) {
       console.warn(`[holdings-sync] cash balance in unhandled currency "${c.currency}" (${c.endingCash}) excluded from NAV`)
       continue
     }
-    totalSgd += convertToSgd(c.endingCash, c.currency, usdSgdRate)
+    totalSgd += convertToSgd(c.endingCash, c.currency, usdSgdRate, eurSgdRate)
   }
   await db.cashBalance.upsert({
     where: { userId_constitutionId_currency: { userId, constitutionId, currency: "SGD" } },

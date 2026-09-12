@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Atlas Core Constitution v1.2 — the ratified rules, read from the document itself.
+// Atlas Core Constitution v1.3 — the ratified rules, read from the document itself.
 //
-// constitution/atlas-core-v1.2.json is the #atlas-core-state block exactly as ratified, and
+// constitution/atlas-core-v1.3.json is the #atlas-core-state block exactly as ratified, and
 // lib/ratified/integrity.ts proves (at build time, via scripts/check-integrity.ts) that it
 // still hashes to the value the Principal signed. This module is the second half of that
 // bargain: having proved the document is intact, READ THE RULES FROM IT rather than
@@ -25,7 +25,7 @@
 // the ratified document say?
 // ─────────────────────────────────────────────────────────────────────────────
 
-import doc from "@/constitution/atlas-core-v1.2.json"
+import doc from "@/constitution/atlas-core-v1.3.json"
 
 /**
  * Fraction → whole-number percent.
@@ -332,10 +332,21 @@ export interface RatifiedDivergence {
   status: string
 }
 
+/** The raw shape of one `implementation_state.divergences` entry. Typed explicitly because the
+ *  array is empty as of v1.3 — TypeScript infers `never[]` from an empty JSON literal, and a
+ *  future divergence re-populating it should not have to fight that inference again. */
+interface RawDivergence {
+  sleeve: string
+  mandated: string
+  held: string | null
+  value_usd: number
+  status: string
+}
+
 export const RATIFIED_IMPLEMENTATION = {
   asOf: doc.implementation_state.as_of,
   nlvUsd: num(doc.implementation_state.nlv_usd, "implementation_state.nlv_usd"),
-  divergences: doc.implementation_state.divergences.map((d, i) => ({
+  divergences: (doc.implementation_state.divergences as RawDivergence[]).map((d, i) => ({
     sleeve: d.sleeve,
     mandated: d.mandated,
     held: d.held,
@@ -346,6 +357,15 @@ export const RATIFIED_IMPLEMENTATION = {
   verdictsProvisional: doc.implementation_state.interim_rules.verdicts_via_vehicle_mapping === "provisional",
   decisionDeadline: doc.implementation_state.resolution.decision_deadline,
   overdueConsequence: doc.implementation_state.resolution.overdue_consequence,
+  /**
+   * §5.6 resolved (v1.3): true once the Principal has logged a written decision for the
+   * migrate-vs-amend question, ahead of or at `decisionDeadline`. Read directly rather than
+   * derived from `divergences.length === 0`, because an empty disclosure table and a *resolved*
+   * disclosure table are different claims — the first is silent, the second says why.
+   */
+  resolved: doc.implementation_state.resolution.resolved === true,
+  resolvedDate: (doc.implementation_state.resolution as { resolved_date?: string }).resolved_date ?? null,
+  decidedPath: (doc.implementation_state.resolution as { decided_path?: string }).decided_path ?? null,
 } as const
 
 // ── document identity ────────────────────────────────────────────────────────

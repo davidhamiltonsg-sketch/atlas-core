@@ -1,6 +1,6 @@
 import { TICKER_TARGETS, OPERATING_ASSUMPTIONS, US_SITUS_PORTFOLIO_TRIGGERS } from "@/lib/constants"
 import { ATLAS_SPEC } from "@/lib/portfolio-spec"
-import { RATIFIED_ATLAS } from "@/lib/ratified/atlas-v1-2"
+import { RATIFIED_ATLAS } from "@/lib/ratified/atlas-v1-3"
 import { isInScope } from "@/lib/approved-alternatives"
 import { ATLAS_CORE } from "@/lib/constitutions"
 import { evaluateFundLimits, evaluateCombinedSleeve, sleeveActuals, summarize, withDynamicBitcoinCap, type Align, type GovCheck } from "@/lib/governance-engine"

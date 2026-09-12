@@ -1,5 +1,5 @@
 import { ATLAS_SPEC, atlasStoredHardCapPct } from "@/lib/portfolio-spec"
-import { RATIFIED_ATLAS } from "@/lib/ratified/atlas-v1-2"
+import { RATIFIED_ATLAS } from "@/lib/ratified/atlas-v1-3"
 import { GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
 
 /**

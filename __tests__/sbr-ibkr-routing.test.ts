@@ -2,8 +2,9 @@ import { describe, it, expect } from "vitest"
 import { sbrRoute, computeSbrNextMove, computeSbrDca, type SbrPosition } from "@/lib/sbr-engine"
 
 // IBKR was admitted as SBR's 7th governed holding (target 1%, band 0-2%, hard cap 3%,
-// no floor) after this session's constitution change — these scenarios were never
-// exercised by the pre-existing fixtures, all of which predate IBKR's admission.
+// no floor) — these scenarios were never exercised by the pre-existing fixtures, all
+// of which predate IBKR's admission. A35 was later retired (its 5% target rolled into
+// DBMFE), bringing the book back to 6 funds; these fixtures use DBMFE at its new 15%.
 // value defaults to actualPct against a fictitious 100,000 total — computeSbrDca derives
 // its own zero-check from summed `.value`, not `.actualPct` (both real call sites,
 // lib/next-move-plan.ts and components/sbr/sbr-dashboard.tsx, always populate both fields
@@ -21,8 +22,9 @@ const FULL_BOOK_MINUS_IBKR = [
   pos({ ticker: "EQAC", actualPct: 10, targetPct: 10, hardCap: 15, rangeLow: 7.5, rangeHigh: 12.5 }),
   pos({ ticker: "SMH", actualPct: 5, targetPct: 5, hardCap: 10, rangeLow: 3.75, rangeHigh: 6.25 }),
   pos({ ticker: "BTC", actualPct: 5, targetPct: 5, floor: 2, hardCap: 8, rangeLow: 3.75, rangeHigh: 6.25 }),
-  pos({ ticker: "DBMFE", actualPct: 10, targetPct: 10, floor: 5, hardCap: 15, rangeLow: 7.5, rangeHigh: 12.5 }),
-  pos({ ticker: "A35", actualPct: 5, targetPct: 5, hardCap: 10, rangeLow: 3.75, rangeHigh: 6.25 }),
+  // DBMFE absorbed A35's retired 5% target (10 -> 15); band/floor/hardCap scale by the
+  // same multipliers DBMFE already used at 10% (see lib/portfolio-spec.ts).
+  pos({ ticker: "DBMFE", actualPct: 15, targetPct: 15, floor: 7.5, hardCap: 22.5, rangeLow: 11.25, rangeHigh: 18.75 }),
 ]
 
 describe("SBR routing — IBKR (the single-stock satellite)", () => {
@@ -54,8 +56,7 @@ describe("SBR routing — IBKR (the single-stock satellite)", () => {
       pos({ ticker: "EQAC", actualPct: 10, targetPct: 10, hardCap: 15, rangeLow: 7.5, rangeHigh: 12.5 }),
       pos({ ticker: "SMH", actualPct: 5, targetPct: 5, hardCap: 10, rangeLow: 3.75, rangeHigh: 6.25 }),
       pos({ ticker: "BTC", actualPct: 5, targetPct: 5, floor: 2, hardCap: 8, rangeLow: 3.75, rangeHigh: 6.25 }),
-      pos({ ticker: "DBMFE", actualPct: 10, targetPct: 10, floor: 5, hardCap: 15, rangeLow: 7.5, rangeHigh: 12.5 }),
-      pos({ ticker: "A35", actualPct: 5, targetPct: 5, hardCap: 10, rangeLow: 3.75, rangeHigh: 6.25 }),
+      pos({ ticker: "DBMFE", actualPct: 15, targetPct: 15, floor: 7.5, hardCap: 22.5, rangeLow: 11.25, rangeHigh: 18.75 }),
       pos({ ticker: "IBKR", actualPct: 0, targetPct: 1, hardCap: 3, rangeLow: 0, rangeHigh: 2 }),
     ]
     // "standard", not "underweight": IBKR's rangeLow is 0 (no floor — see
@@ -89,8 +90,7 @@ describe("SBR routing — IBKR (the single-stock satellite)", () => {
       pos({ ticker: "EQAC", actualPct: 10, targetPct: 10, hardCap: 15, rangeLow: 7.5, rangeHigh: 12.5 }),
       pos({ ticker: "SMH", actualPct: 5, targetPct: 5, hardCap: 10, rangeLow: 3.75, rangeHigh: 6.25 }),
       pos({ ticker: "BTC", actualPct: 5, targetPct: 5, floor: 2, hardCap: 8, rangeLow: 3.75, rangeHigh: 6.25 }),
-      pos({ ticker: "DBMFE", actualPct: 10, targetPct: 10, floor: 5, hardCap: 15, rangeLow: 7.5, rangeHigh: 12.5 }),
-      pos({ ticker: "A35", actualPct: 5, targetPct: 5, hardCap: 10, rangeLow: 3.75, rangeHigh: 6.25 }),
+      pos({ ticker: "DBMFE", actualPct: 15, targetPct: 15, floor: 7.5, hardCap: 22.5, rangeLow: 11.25, rangeHigh: 18.75 }),
       pos({ ticker: "IBKR", actualPct: 3, targetPct: 1, hardCap: 3, rangeLow: 0, rangeHigh: 2 }),
     ]
     const branch = sbrRoute(positions, 100_000)

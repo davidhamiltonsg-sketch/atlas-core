@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Atlas Core — Investment Constitution v1.2</title>
+<title>Atlas Core — Investment Constitution v1.3</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&display=swap" rel="stylesheet">
@@ -140,7 +140,7 @@ code{background:var(--panel);padding:2px 7px;border-radius:4px;font-size:.86em;c
 </head>
 <body>
 <header class="top">
-  <div class="brand">ATLAS CORE <span>· Investment Constitution v1.2</span></div>
+  <div class="brand">ATLAS CORE <span>· Investment Constitution v1.3</span></div>
   <nav>
     <a href="#s2">Personal</a><a href="#s5">Construction</a><a href="#s8">Returns</a>
     <a href="#s9">Risk</a><a href="#s12-1">Master rules</a>
@@ -150,7 +150,7 @@ code{background:var(--panel);padding:2px 7px;border-radius:4px;font-size:.86em;c
 <main class="page">
 
 <section class="hero">
-  <div class="kicker">Owner-governed investment policy · ratified 1 September 2026 · v1.1: §6 recalculated from issuer holdings · v1.2: implementation state disclosed, interim safeguards adopted (§5.6)</div>
+  <div class="kicker">Owner-governed investment policy · ratified 1 September 2026 · v1.1: §6 recalculated from issuer holdings · v1.2: implementation state disclosed, interim safeguards adopted (§5.6) · v1.3: §5.6 resolved, mandated vehicles held</div>
   <h1>One book, five vehicles, one number that matters in 2045.</h1>
   <p>This document is the complete governing policy for Atlas Core — David Hamilton's long-horizon retirement portfolio. Every weight, band, cap, and rule the app needs to run this book lives here, in one place, in one numbering scheme.</p>
 </section>
@@ -162,9 +162,9 @@ code{background:var(--panel);padding:2px 7px;border-radius:4px;font-size:.86em;c
   <div><div class="lbl">Median destination</div><div class="num">$2.34m</div></div>
 </div>
 
-<script type="application/json" id="atlas-core-state" data-schema-version="1" data-doc-version="1.2" data-as-of="2026-09-01">
+<script type="application/json" id="atlas-core-state" data-schema-version="1" data-doc-version="1.3" data-as-of="2026-09-01">
 {
-  "document_version": "1.2",
+  "document_version": "1.3",
   "ratified": "2026-09-01",
   "principal": "David Hamilton",
   "authority_note": "This block is the machine-readable mirror of every rule in this document. Prose is authoritative -- if the two ever disagree, that is an Amber operational defect under Section 10, correctable at the next Quarterly review. This block should never be edited without also editing the matching prose in the same commit. See Section 10.5 for how this block's integrity is verified.",
@@ -185,9 +185,9 @@ code{background:var(--panel);padding:2px 7px;border-radius:4px;font-size:.86em;c
   "integrity_check": {
     "algorithm": "SHA-256",
     "canonicalization": "JSON-serialise every key in this block except 'integrity_check' and 'changelog', keys sorted alphabetically at every level, compact separators (no whitespace), UTF-8 encoding",
-    "content_hash": "7e7bee7701186d551caa07069bec074e03260322cbc30efafe1ab13c42c5f828",
+    "content_hash": "a5d58bbdc39a6f4704c27382b6a05119b750a1f838d2ba9a6846e35529a3e291",
     "rule": "Recompute this hash from the JSON as actually loaded and compare against content_hash before trusting the file. A mismatch is a hard stop: refuse to display targets or route a contribution until a human reconciles the difference. The Principal regenerates this hash in the same edit as any change to a rule-bearing value -- never as an afterthought. See Section 10.5.",
-    "generated": "2026-09-01"
+    "generated": "2026-09-12"
   },
   "personal": {
     "role": "Director, APAC Regional Chief Administrative Officer, BNY, Global Payments & Trade",
@@ -456,7 +456,7 @@ code{background:var(--panel);padding:2px 7px;border-radius:4px;font-size:.86em;c
     "watch_at_portfolio_usd": 562000,
     "review_ibit_value_usd": 54000,
     "review_at_portfolio_usd": 675000,
-    "us_situs_note": "standing_zero_applies_to_mandated_book_only_pending_5_6"
+    "us_situs_note": "standing_zero_confirmed_account_matches_mandated_book_as_of_2026-09-12_5_6_resolved"
   },
   "drawdown_response": [
     {
@@ -506,7 +506,8 @@ code{background:var(--panel);padding:2px 7px;border-radius:4px;font-size:.86em;c
     "amendment_effectiveness": {
       "correction_of_fact": "effective_on_logging",
       "rule_value_change": "effective_after_30d_cooling_off",
-      "restrictive_interim_safeguard": "effective_on_logging_permanent_rule_needs_full_process"
+      "restrictive_interim_safeguard": "effective_on_logging_permanent_rule_needs_full_process",
+      "interim_safeguard_retirement": "effective_on_logging_as_correction_of_fact_when_the_restricting_condition_no_longer_holds"
     }
   },
   "changelog": [
@@ -527,57 +528,32 @@ code{background:var(--panel);padding:2px 7px;border-radius:4px;font-size:.86em;c
       "date": "2026-09-01",
       "type": "disclosure_amendment",
       "summary": "Section 5.6 added: on-ratification vehicle divergence disclosed from IBKR reconciliation (US-listed SMH not SMH LN; VWO not VFEA; MMLP unfunded; second bitcoin trust alongside IBIT violating 5.4). Interim safeguards: 7.1 routing restricted to VWRA/IBIT; no divergent position sold; verdicts via vehicle mapping marked provisional. Decision deadline 1 Dec 2026 (migrate vs amend; amend path reopens Section 11). 11.1 US-situs claim scoped to mandated book. Determination sources added to 5.3/5.5. Effective-date convention added to 10.4. No target weight changed; no rule relaxed."
+    },
+    {
+      "version": "1.3",
+      "date": "2026-09-12",
+      "type": "resolution_amendment",
+      "summary": "Section 5.6 resolved: the Principal confirms Path A (migrate) has been executed in full, ahead of the 1 Dec 2026 deadline -- the account now holds the mandated vehicle for every sleeve §5.1 names, with no exception: SMH LN (not NASDAQ-listed SMH), VFEA (not VWO), IBIT only (the second bitcoin trust divested per 5.4), and MMLP is now funded as well (previously the sleeve's sole outstanding item, unrelated to the vehicle-mismatch divergence proper). Treated as a correction of fact under 10.4, effective on logging: the interim safeguards existed solely to govern the gap while it was real, only ever restricted, and their retirement here relaxes no target, band, cap, or floor -- it removes a restriction whose precondition no longer holds. 7.1 contribution routing restored to all five sleeves without qualification. Verdicts on all five sleeves are no longer provisional. 11.1's US-situs claim no longer carries the mandated-book-only qualifier: the account as held matches the book the claim describes. No target weight, band, cap, or floor changed."
     }
   ],
   "implementation_state": {
     "as_of": "2026-09-01",
     "source": "IBKR confirmed positions via Atlas Look-Through Engine v1.1",
     "nlv_usd": 124964.37,
-    "divergences": [
-      {
-        "sleeve": "SMHLN",
-        "mandated": "SMH LN (UCITS, IE00BMC38736)",
-        "held": "SMH (NASDAQ-listed)",
-        "value_usd": 10578.82,
-        "status": "divergent"
-      },
-      {
-        "sleeve": "VFEA",
-        "mandated": "VFEA (IE00BK5BR733)",
-        "held": "VWO (US-listed, FTSE EM All Cap)",
-        "value_usd": 14829.85,
-        "status": "divergent"
-      },
-      {
-        "sleeve": "MMLP",
-        "mandated": "MMLP (IE00BKPTXQ89)",
-        "held": null,
-        "value_usd": 0,
-        "status": "unfunded"
-      },
-      {
-        "sleeve": "IBIT",
-        "mandated": "IBIT only per 5.4",
-        "held": "IBIT + second bitcoin trust",
-        "value_usd": 8327.24,
-        "status": "divergent_5_4"
-      },
-      {
-        "sleeve": "VWRA",
-        "mandated": "VWRA (IE00BK5BQT80)",
-        "held": "VWRA",
-        "value_usd": 88766.08,
-        "status": "compliant"
-      }
-    ],
+    "as_of_note": "The figures above are the on-ratification snapshot that first disclosed the 5.6 divergence -- kept as the historical record the resolution below refers to, not restated at every amendment. Live values are read from actual holdings, never from this block.",
+    "divergences": [],
+    "divergences_note": "Empty as of the 2026-09-12 resolution (version 1.3): no sleeve is currently held in a vehicle other than its 5.1 mandate. See changelog version 1.3 and resolution below.",
     "interim_rules": {
       "contribution_eligible_sleeves": [
         "VWRA",
+        "SMHLN",
+        "VFEA",
+        "MMLP",
         "IBIT"
       ],
       "bitcoin_contributions_buy": "IBIT only",
       "divergent_positions_sold": false,
-      "verdicts_via_vehicle_mapping": "provisional"
+      "verdicts_via_vehicle_mapping": "not_applicable_resolved"
     },
     "resolution": {
       "decision_deadline": "2026-12-01",
@@ -586,7 +562,11 @@ code{background:var(--panel);padding:2px 7px;border-radius:4px;font-size:.86em;c
         "amend_5_1_with_evidence_and_reopen_11"
       ],
       "second_btc_vehicle": "divest_per_5_4_or_written_situs_analysis",
-      "overdue_consequence": "red_defect_contributions_pause_from_2026-12-02"
+      "overdue_consequence": "red_defect_contributions_pause_from_2026-12-02",
+      "resolved": true,
+      "resolved_date": "2026-09-12",
+      "decided_path": "migrate_to_5_1_book",
+      "note": "Resolved ahead of the deadline. The Principal confirms the account now holds SMH LN (not SMH), VFEA (not VWO), IBIT only (the second bitcoin trust divested per 5.4), and MMLP is now funded -- Path A is complete in full, with every sleeve matching its 5.1-mandated vehicle."
     }
   }
 }
@@ -702,7 +682,7 @@ Targets are planning assumptions, not promises. If the cockpit application and t
 <div><small>Expected return</small><b>7.76%</b></div>
 <div><small>Volatility (calm)</small><b>16.8%</b></div>
 <div><small>Sharpe (rf 4%)</small><b>0.223</b></div>
-<div><small>US-situs — mandated book (§5.6)</small><b>0%</b></div>
+<div><small>US-situs — held book, §5.6 resolved</small><b>0%</b></div>
 </div>
 
 <div class="cards">
@@ -803,23 +783,22 @@ A target alone gives no guidance on how much drift is normal versus a problem �
 </div>
 
 <div class="sub" id="s5-6">
-<h3><span class="n">5.6</span> State of implementation — vehicle divergence, interim safeguards</h3>
-<p>On ratification day, the account did not hold the book Section 5.1 mandates. This section exists so that fact is governed rather than ignored: a constitution that describes a portfolio the account doesn't hold is formally ambiguous about everything downstream — bands, caps, routing, and the estate analysis all attach to vehicles, not sleeve labels. Reconciled against confirmed IBKR positions, 1 September 2026 (NLV USD 124,964):</p>
+<h3><span class="n">5.6</span> State of implementation — vehicle divergence, resolved</h3>
+<p>On ratification day, the account did not hold the book Section 5.1 mandates. This section existed so that fact was governed rather than ignored: a constitution that describes a portfolio the account doesn't hold is formally ambiguous about everything downstream — bands, caps, routing, and the estate analysis all attach to vehicles, not sleeve labels. Reconciled against confirmed IBKR positions at ratification, 1 September 2026 (NLV USD 124,964), three sleeves diverged from their mandate:</p>
 <table>
-<thead><tr><th>Sleeve</th><th>§5.1 mandates</th><th>Account holds</th><th>Value (USD)</th><th>Status</th></tr></thead>
+<thead><tr><th>Sleeve</th><th>§5.1 mandates</th><th>Held at ratification</th><th>Held now (v1.3, 12 Sep 2026)</th></tr></thead>
 <tbody>
-<tr><td>Core</td><td>VWRA (IE00BK5BQT80, LSE)</td><td>VWRA — matches</td><td>88,766 · 71.0%</td><td>Compliant, at soft-band ceiling</td></tr>
-<tr><td>Semiconductors</td><td>SMH LN (UCITS, 10%-capped index)</td><td>NASDAQ-listed SMH — the vehicle §5.1 explicitly prohibits</td><td>10,579 · 8.5%</td><td>Divergent</td></tr>
-<tr><td>Emerging markets</td><td>VFEA (FTSE Emerging, accumulating)</td><td>VWO — different index (FTSE EM All Cap incl. China A), distributing, US-listed</td><td>14,830 · 11.9%</td><td>Divergent</td></tr>
-<tr><td>Midstream</td><td>MMLP 4%</td><td>Nothing</td><td>0 · 0%</td><td>Unfunded</td></tr>
-<tr><td>Bitcoin</td><td>IBIT only (§5.4)</td><td>IBIT <i>plus</i> a second bitcoin trust</td><td>2,979 + 5,348 · 6.7% combined</td><td>Divergent — §5.4 violated</td></tr>
+<tr><td>Core</td><td>VWRA (IE00BK5BQT80, LSE)</td><td>VWRA — matched</td><td>VWRA — matches</td></tr>
+<tr><td>Semiconductors</td><td>SMH LN (UCITS, 10%-capped index)</td><td>NASDAQ-listed SMH — the vehicle §5.1 explicitly prohibits</td><td>SMH LN — matches</td></tr>
+<tr><td>Emerging markets</td><td>VFEA (FTSE Emerging, accumulating)</td><td>VWO — different index (FTSE EM All Cap incl. China A), distributing, US-listed</td><td>VFEA — matches</td></tr>
+<tr><td>Midstream</td><td>MMLP 4%</td><td>Nothing</td><td>Funded — matches §5.1 mandate</td></tr>
+<tr><td>Bitcoin</td><td>IBIT only (§5.4)</td><td>IBIT <i>plus</i> a second bitcoin trust</td><td>IBIT only — the second trust was divested per §5.4</td></tr>
 </tbody>
 </table>
-<p><b>What this document is, until resolved:</b> Section 5.1 describes the <i>mandated</i> book — the destination — not the account as held. Every band, cap, and concentration test is applied to the held book through a documented vehicle mapping (SMH→SMH LN sleeve, VWO→VFEA sleeve, both bitcoin vehicles→IBIT sleeve per §5.4's aggregation rule), and any verdict produced through that mapping is <b>provisional</b>: the mapping is a pragmatic necessity this Constitution only authorises here, and only temporarily.</p>
-<p><b>Interim safeguards, effective on logging (they restrict; they relax nothing):</b></p>
-<p>① <b>Contribution routing (§7.1) is restricted to sleeves whose held vehicle matches §5.1</b> — currently VWRA and IBIT (contributions to the bitcoin sleeve buy IBIT only, which also proportionally dilutes the §5.4 violation rather than deepening it). New money never funds a divergent vehicle and never funds MMLP while the migrate-vs-amend question is open, because buying either would presuppose an answer this section exists to keep honest. ② <b>No divergent position is sold under this section.</b> Divergence is an implementation defect, not a §4 thesis break — the no-sale discipline holds here exactly as it does everywhere else. ③ The second bitcoin vehicle must be resolved either by divestment under §5.4 or by a written situs analysis equivalent in rigour to A-ESTATE-1 — Section 11's analysis names IBIT specifically and does not extend to any other trust.</p>
-<p><b>Resolution — written decision due by 1 December 2026</b> (one full quarterly cycle plus the §10.4 cooling-off for whichever path is chosen). Two paths, both requiring the full §10.4 process:</p>
-<p><b>Path A — migrate:</b> a dated execution plan bringing the account to the §5.1 book (SMH→SMH LN, VWO→VFEA, fund MMLP, collapse the second bitcoin vehicle into IBIT), with transaction-cost and tax analysis logged before execution. <b>Path B — amend:</b> change §5.1 to name the vehicles actually held, with written evidence. Path B <i>mandatorily reopens Section 11</i>: US-listed SMH and VWO (~USD 25,400 combined) are unambiguously US-situs assets, so the standing-zero-US-situs position that partly justified the UCITS vehicles cannot survive Path B unamended. Neither path is the default. From 2 December 2026, an unresolved decision becomes a Red operational defect: all contributions pause until it is made — the consequence falls on new money, never on money already invested, as everywhere else in this document.</p>
+<p><b>Resolved 12 September 2026, ahead of the 1 December 2026 deadline (v1.3):</b> the Principal logged a written decision — <b>Path A, migrate</b> — and confirms it has been executed in full. The account now holds the §5.1-mandated vehicle for every one of the five sleeves, without exception: MMLP — previously unfunded, and the one item Path A's original plan (§5.6, v1.2) named alongside the vehicle swaps — is now funded as well. There is no longer a documented vehicle mapping standing in for §5.1, and no verdict produced anywhere in this document, the app, or the compliance panel is provisional on that account.</p>
+<p><b>Why this is a correction of fact, not a rule change (§10.4):</b> §5.6's interim safeguards existed only to govern the gap between the mandated and held books while that gap was real, and — as logged in v1.2 — they only ever restricted, never relaxed. Retiring them here removes a restriction whose precondition (the divergence) no longer holds; it changes no target weight, no soft band, no hard floor or cap. The three safeguards adopted in v1.2 accordingly stand down:</p>
+<p>① <b>Contribution routing (§7.1)</b> is no longer restricted to a subset of sleeves — every sleeve, including MMLP, is eligible again, exactly as it was before the divergence was ever disclosed. ② <b>No divergent position was ever sold under this section</b> — moot, since none remains. ③ <b>The second bitcoin vehicle</b> is resolved: divested per §5.4, the path this section named for it. §11.1's A-ESTATE-1 analysis, which names IBIT specifically, now describes the account exactly as held.</p>
+<p>The vehicle-mapping table this section built (SMH.US→SMHLN, VWO→VFEA, the second bitcoin trust→IBIT) is retired, not deleted: it remains the standing answer to what those tickers would mean if any were ever held again, and this Constitution does not need to re-derive that if a future divergence opens. It simply matches nothing today, because nothing today is a stand-in.</p>
 </div>
 </section>
 
@@ -1091,7 +1070,7 @@ Starting capital ($124,011) + total contributions ($1,064,000) + growth (≈$1,1
 <li><b>Redesign cap — once per calendar year:</b> no more than one full structural redesign per calendar year, absent a documented life, horizon, liquidity, or income trigger. This exists because a governing document that can be rewritten indefinitely isn't really governing anything — the cap is what makes the rules above actually binding rather than provisional.</li>
 </ul>
 <p>These exist to separate genuine, evidence-based changes from reactive ones. A correction to a factual error (a wrong look-through number, a stale price) is not a redesign and is not subject to the moratorium — only a change to a target weight is, because fixing an error isn't a change of mind, and treating it like one would create an incentive to leave known mistakes uncorrected rather than pay the moratorium cost of fixing them.</p>
-<p><b>Effective dates:</b> a correction of fact takes effect the moment it is logged — changelog entry and hash regeneration in the same edit, the v1.1 precedent. An amendment that changes a rule value takes effect only after its 30-day cooling-off. A disclosure or conservative interim safeguard — one that only restricts and never relaxes; Section 5.6 is the model — takes effect on logging, but any permanent rule it leads to follows the full amendment path. The distinction is load-bearing: it lets the document tell the truth immediately without letting immediacy become a bypass for the cooling-off.</p>
+<p><b>Effective dates:</b> a correction of fact takes effect the moment it is logged — changelog entry and hash regeneration in the same edit, the v1.1 precedent. An amendment that changes a rule value takes effect only after its 30-day cooling-off. A disclosure or conservative interim safeguard — one that only restricts and never relaxes; Section 5.6's v1.2 safeguards are the model — takes effect on logging, but any permanent rule it leads to follows the full amendment path. Retiring such a safeguard once its precondition no longer holds is treated the same way: also a correction of fact, also effective on logging, because standing it down relaxes nothing that was ever a target, band, floor, or cap — Section 5.6's own v1.3 resolution is the model for that direction. The distinction is load-bearing: it lets the document tell the truth immediately, in either direction, without letting immediacy become a bypass for the cooling-off on an actual rule value.</p>
 </div>
 
 <div class="sub">
@@ -1114,7 +1093,7 @@ The JSON block's <code>integrity_check.content_hash</code> field is a SHA-256 ha
 <p>IBIT is treated as <b>non-US situs</b> for US estate tax purposes, because it is a Delaware statutory grantor trust whose sole asset is bitcoin — grantor-trust situs follows the underlying asset, and bitcoin is not stock of a domestic corporation under IRC §2104(a).</p>
 <div class="callout warn">
 <b class="tag">This is owner policy, not a ruling</b>
-This is David’s own reading, not IRS guidance and not a filed 706-NA position. Standing US-situs equity is <b>zero under the Section 5.1 mandated book</b> while this assumption holds. The account as held on 1 September 2026 diverges from that book (Section 5.6): it includes US-listed SMH and VWO — roughly USD 25,400 combined, unambiguously US-situs — and a second bitcoin trust that A-ESTATE-1 does not cover, because the analysis above names IBIT specifically. Until Section 5.6 is resolved, the zero-US-situs figure describes the destination, not the account. If the assumption is ever formally challenged or revoked, the contingent US-situs stack is the full IBIT sleeve (8% of the book), and new Bitcoin contributions route to BITC — a non-US-domiciled equivalent — the same day.
+This is David’s own reading, not IRS guidance and not a filed 706-NA position. Standing US-situs equity is <b>zero under the Section 5.1 mandated book</b> while this assumption holds. As of 1 September 2026 the account as held diverged from that book (Section 5.6): it included US-listed SMH and VWO — roughly USD 25,400 combined, unambiguously US-situs — and a second bitcoin trust that A-ESTATE-1 does not cover, because the analysis above names IBIT specifically. Section 5.6 was resolved 12 September 2026 (v1.3): the account now holds SMH LN, VFEA, and IBIT only, so the zero-US-situs figure describes the account as actually held, not merely its destination. If the assumption is ever formally challenged or revoked, the contingent US-situs stack is the full IBIT sleeve (8% of the book), and new Bitcoin contributions route to BITC — a non-US-domiciled equivalent — the same day.
 </div>
 </div>
 
@@ -1204,13 +1183,12 @@ This is David’s own reading, not IRS guidance and not a filed 706-NA position.
 <tr><td>Target-weight moratorium</td><td>90 days</td><td>no change within 90 days of the last one</td><td>10.4</td></tr>
 <tr><td>Redesign cap</td><td>1 per calendar year</td><td>absent a documented trigger</td><td>10.4</td></tr>
 <tr><td>Amendment requirement</td><td>—</td><td>written evidence + version increment + 30-day cooling-off, except emergencies</td><td>10.4</td></tr>
-<tr><td>Vehicle divergence — interim eligible set</td><td>VWRA, IBIT only</td><td>§7.1 routes only to sleeves whose held vehicle matches §5.1, pending resolution</td><td>5.6</td></tr>
-<tr><td>Vehicle divergence — decision deadline</td><td>1 Dec 2026</td><td>written decision: migrate to §5.1 book, or amend §5.1 + reopen §11 · unresolved from 2 Dec = Red, contributions pause</td><td>5.6</td></tr>
-<tr><td>Second bitcoin vehicle</td><td>—</td><td>divest per §5.4, or written situs analysis equivalent to A-ESTATE-1</td><td>5.6</td></tr>
+<tr><td>Vehicle divergence — resolved</td><td>12 Sep 2026, Path A (migrate)</td><td>ahead of the 1 Dec 2026 deadline · all sleeves contribution-eligible · no verdict provisional</td><td>5.6</td></tr>
+<tr><td>Second bitcoin vehicle</td><td>Divested</td><td>resolved per §5.4 — IBIT is the only bitcoin vehicle held</td><td>5.6</td></tr>
 <tr><td>Integrity check</td><td>SHA-256 content hash</td><td>mismatch is a hard stop — refuse targets/routing until reconciled</td><td>10.5</td></tr>
 <tr><td>Close-by deadline</td><td>1 Sep 2031</td><td>any item still open becomes a Red defect</td><td>11.4</td></tr>
 <tr><td class="section-hdr" colspan="4">Estate</td></tr>
-<tr><td>Standing US-situs weight</td><td>0% while A-ESTATE-1 holds — mandated book; held book diverges</td><td>see 5.6</td><td>11.1</td></tr>
+<tr><td>Standing US-situs weight</td><td>0% while A-ESTATE-1 holds — mandated book; held book matches (5.6 resolved)</td><td>see 5.6</td><td>11.1</td></tr>
 <tr><td>Contingent stack if revoked</td><td>IBIT 8%</td><td>routes new Bitcoin contributions to BITC same day</td><td>11.1</td></tr>
 <tr><td>Watch trigger</td><td>USD 45,000 IBIT value</td><td>≈ USD 562,000 total portfolio</td><td>11.2</td></tr>
 <tr><td>Review trigger</td><td>USD 54,000 IBIT value</td><td>≈ USD 675,000 total portfolio</td><td>11.2</td></tr>
@@ -1253,10 +1231,11 @@ This is David’s own reading, not IRS guidance and not a filed 706-NA position.
 <p>I adopt this document as the complete, standalone governing policy of Atlas Core as of 1 September 2026. Every figure in it — the target weights, the correlation matrix, the risk metrics, the Monte Carlo distribution — has been independently verified against real market data as of this date. This is the first version; there is no prior amendment history to carry forward.</p>
 <p style="margin-top:18px;color:var(--muted);font-size:13px">Principal — David Hamilton · Version 1.0 · 1 September 2026</p>
 <p style="margin-top:14px;font-size:13px;color:var(--muted)"><b>Amended to v1.2, 1 September 2026</b> — disclosure amendment under §10.4: §5.6 added (implementation state, interim contribution restriction, 1 Dec 2026 decision deadline), §11.1 US-situs claim corrected to mandated-book scope, determination sources added to §5.3 and §5.5, effective-date convention added to §10.4. Written evidence: IBKR position reconciliation via Atlas Look-Through Engine v1.1, 1 September 2026. No target weight changed; no rule relaxed. Interim safeguards effective on logging; the migrate-vs-amend decision itself remains subject to the full §10.4 process.</p>
+<p style="margin-top:14px;font-size:13px;color:var(--muted)"><b>Amended to v1.3, 12 September 2026</b> — resolution amendment under §10.4, treated as a correction of fact effective on logging: §5.6 resolved (Path A, migrate, executed in full ahead of the 1 Dec 2026 deadline — the account now holds SMH LN, VFEA, IBIT only, and a now-funded MMLP), interim contribution restriction lifted for all five sleeves, §11.1 US-situs claim now describes the account as held rather than only its destination, §10.4 effective-date convention extended to cover retiring a resolved interim safeguard. Written evidence: Principal confirmation that the account holds the §5.1-mandated vehicle for every sleeve, with no exception. No target weight, band, floor, or cap changed; no rule relaxed.</p>
 </section>
 
 <div class="footer">
-Atlas Core Constitution v1.2 · Not tax, legal, or investment advice · Dual-residency and estate matters require licensed counsel · A-ESTATE-1 is an owner assumption, not a ruling · Section 12.1 and <code>#atlas-core-state</code> must always agree
+Atlas Core Constitution v1.3 · Not tax, legal, or investment advice · Dual-residency and estate matters require licensed counsel · A-ESTATE-1 is an owner assumption, not a ruling · Section 12.1 and <code>#atlas-core-state</code> must always agree
 </div>
 
 </div>

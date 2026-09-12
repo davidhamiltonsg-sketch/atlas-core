@@ -16,7 +16,7 @@ import { mandatedSleeveFor } from "@/lib/ratified/divergence"
 import { GOVERNANCE_UNIVERSE } from "@/lib/approved-alternatives"
 import { valueConsistentPrice } from "@/lib/unit-price"
 import { findDuplicateGroups } from "@/lib/holding-duplicates"
-import { getCachedUsdSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
+import { getCachedUsdSgdRate, getCachedEurSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
 import { recordSyncAttempt } from "@/lib/sync-status"
 import { canSyncWithIbkr, getTimeUntilNextIbkrSync, formatTimeRemaining, recordIbkrSync } from "@/lib/ibkr-rate-limiter"
 
@@ -534,6 +534,9 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
   }
 
   const usdSgdRate = await getCachedUsdSgdRate()
+  // DBMFE (SBR's managed-futures sleeve) is IBKR's "R EUR" share class — the one governed
+  // fund actually reported in EUR by the brokerage. See convertToSgd's doc comment.
+  const eurSgdRate = await getCachedEurSgdRate()
 
   let updated = 0
   let unitsUpdated = 0
@@ -566,11 +569,11 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
       units = pos.units
       // positionValue is in the position's OWN trading currency, not pre-converted to SGD
       // despite the field name — see convertToSgd's doc comment for how this was confirmed.
-      if (!isConvertibleToSgd(pos.currency)) {
+      if (!isConvertibleToSgd(pos.currency, eurSgdRate)) {
         console.warn(`[refreshLivePrices] ${holding.ticker} reported in unhandled currency "${pos.currency}" — value stored unconverted`)
       }
       const rawValue = pos.positionValue > 0 ? pos.positionValue : pos.units * pos.markPrice
-      value = convertToSgd(rawValue, pos.currency, usdSgdRate)
+      value = convertToSgd(rawValue, pos.currency, usdSgdRate, eurSgdRate)
       // IBKR's positionValue is now converted to SGD above; keep the stored price consistent
       // with it (a stray mark in the wrong currency would otherwise contradict the value).
       price = valueConsistentPrice(units, pos.markPrice, value, usdSgdRate)
@@ -612,12 +615,12 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
           targetPct: 0, hardCapPct: null, toleranceBand: 2.5, color: "#64748b",
         },
       })
-      if (!isConvertibleToSgd(p.currency)) {
+      if (!isConvertibleToSgd(p.currency, eurSgdRate)) {
         console.warn(`[refreshLivePrices] new position ${sym} reported in unhandled currency "${p.currency}" — value stored unconverted`)
       }
       await upsertSnapshotToday(created.id, {
         units: p.units, price: p.markPrice,
-        value: convertToSgd(p.positionValue > 0 ? p.positionValue : p.units * p.markPrice, p.currency, usdSgdRate),
+        value: convertToSgd(p.positionValue > 0 ? p.positionValue : p.units * p.markPrice, p.currency, usdSgdRate, eurSgdRate),
       })
       added++
     }

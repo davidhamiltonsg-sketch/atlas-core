@@ -87,7 +87,16 @@ async function getDashboardData(userId: string) {
 
   // Duplicate same-ticker rows fold into one canonical row (units/value summed) so the
   // cockpit can't render colliding rows or double sleeves — see lib/holding-duplicates.ts.
+  //
+  // Dead rows — no units, no value, and no (effective) governed target: a run-off line
+  // that fully closed, or a zeroed erroneous row. Dropped here, at the source, so every
+  // downstream consumer (the ledger, the donut, the Closing Refresh update list) is clean
+  // without each one re-deriving the same check — mirrors the equivalent filter in
+  // app/portfolio/page.tsx's getPortfolioData. A governed placeholder (0 units, live
+  // target) still stays visible; only a truly dead, off-mandate row is removed. DB rows
+  // and their history are untouched — this only affects what renders.
   const holdings = foldDuplicateHoldings(rawHoldings)
+    .filter((h) => (h.snapshots[0]?.value ?? 0) > 0 || (h.snapshots[0]?.units ?? 0) > 0 || h.targetPct > 0)
 
   // Weighted-average cost basis per ticker from trades
   const avgCost: Record<string, { units: number; sgd: number; usd: number }> = {}

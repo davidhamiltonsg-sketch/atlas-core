@@ -51,7 +51,7 @@ describe("assetConfigFromAllocation", () => {
   })
 
   it("SBR: blends by current allocation and includes the new IBKR satellite", () => {
-    const alloc = { VWRA: 64, EQAC: 10, SMH: 5, BTC: 5, DBMFE: 10, A35: 5, IBKR: 1 }
+    const alloc = { VWRA: 64, EQAC: 10, SMH: 5, BTC: 5, DBMFE: 15, IBKR: 1 }
     const assets = assetConfigFromAllocation(SBR_SPEC.funds, alloc, sbrResolve)
     const ibkr = assets.find(a => a.ticker === "IBKR")!
     expect(ibkr.weight).toBeCloseTo(0.01, 5)
@@ -60,7 +60,7 @@ describe("assetConfigFromAllocation", () => {
   })
 
   it("SBR: a drifted account (no IBKR held yet) still simulates correctly with zero weight", () => {
-    const alloc = { VWRA: 68, EQAC: 12, SMH: 6, BTC: 6, DBMFE: 5, A35: 3 }
+    const alloc = { VWRA: 68, EQAC: 12, SMH: 6, BTC: 6, DBMFE: 8 }
     const assets = assetConfigFromAllocation(SBR_SPEC.funds, alloc, sbrResolve)
     const ibkr = assets.find(a => a.ticker === "IBKR")!
     expect(ibkr.weight).toBe(0)
@@ -84,8 +84,7 @@ describe("runMC — correlation matrix repair", () => {
       { ticker: "EQAC", weight: 0.10, mu: [0.05, 0.105, 0.15] },
       { ticker: "SMH", weight: 0.05, mu: [0.04, 0.115, 0.18] },
       { ticker: "BTC", weight: 0.05, mu: [-0.10, 0.12, 0.25] },
-      { ticker: "DBMFE", weight: 0.10, mu: [0, 0.06, 0.10] },
-      { ticker: "A35", weight: 0.05, mu: [0.02, 0.03, 0.04] },
+      { ticker: "DBMFE", weight: 0.15, mu: [0, 0.06, 0.10] },
       { ticker: "IBKR", weight: 0.01, mu: [-0.15, 0.07, 0.20] },
     ]
     const r = runMC(assets, 500, 1, 11_000, 15, 1_000, 0, 0, [500_000, 1_000_000, 1_500_000], [5, 10, 15])

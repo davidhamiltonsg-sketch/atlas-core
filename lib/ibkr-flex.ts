@@ -48,9 +48,10 @@ export interface FlexExecution {
   symbol: string
   buySell: "BUY" | "SELL"
   quantity: number   // always positive; buySell distinguishes direction
-  price: number      // USD per unit
-  currency: string   // instrument currency (usually USD)
-  fxRate: number     // fxRateToBase = USDSGD at execution time
+  price: number      // per unit, in the trade's own `currency` (see below) — not always USD
+  currency: string   // instrument currency (USD for most holdings; EUR for DBMFE)
+  fxRate: number     // IBKR's own fxRateToBase for THIS trade's currency at execution time —
+                     // not always USDSGD; e.g. a EUR-denominated DBMFE trade reports EURSGD
   tradeDate: string  // YYYYMMDD
   commission?: number
   realizedPnl?: number | null

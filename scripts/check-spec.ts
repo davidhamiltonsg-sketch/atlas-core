@@ -23,7 +23,7 @@ import { grossEstateTax, nraEstateTax, NRA_UNIFIED_CREDIT_USD } from "../lib/us-
 import { GOVERNANCE_UNIVERSE, isUsSited, CORE_TICKERS } from "../lib/approved-alternatives"
 import { economicSleeveTicker, instrumentIdentity } from "../lib/instrument-identity"
 import { sleeveMandateTicker, applyEconomicSleeves } from "../lib/atlas-sleeves"
-import { RATIFIED_ATLAS } from "../lib/ratified/atlas-v1-2"
+import { RATIFIED_ATLAS } from "../lib/ratified/atlas-v1-3"
 import { divergenceState, mandatedSleeveFor, isDivergentVehicle } from "../lib/ratified/divergence"
 import { FUND_COMPANY_WEIGHTS, FUND_SECTOR_WEIGHTS, FUND_GEO_WEIGHTS } from "../lib/fund-weights"
 
@@ -99,7 +99,7 @@ for (const f of SBR_SPEC.funds) {
     [f.target, f.rangeLow, f.rangeHigh, f.hardCap, f.floor ?? null])
 }
 eq("SBR identities", SBR_SPEC.funds.map(f => [f.ticker, f.isin ?? null, f.cusip ?? null]), [
-  ["VWRA","IE00BK5BQT80",null],["EQAC","IE00BFZXGZ54",null],["SMH","IE00BMC38736",null],["BTC",null,"46438F101"],["DBMFE","LU2951555403",null],["A35","SG1S08926457",null],["IBKR",null,"45841N107"],
+  ["VWRA","IE00BK5BQT80",null],["EQAC","IE00BFZXGZ54",null],["SMH","IE00BMC38736",null],["BTC",null,"46438F101"],["DBMFE","LU2951555403",null],["IBKR",null,"45841N107"],
 ])
 eq("SBR monthly", SBR.monthlyContribution, SBR_SPEC.monthlyContribution)
 eq("SBR target value", SBR.targetValue, SBR_SPEC.hasFixedTarget ? SBR_SPEC.targetValue : null)
@@ -120,9 +120,9 @@ for (const p of SBR_SPEC.phases) {
 // hand-transcribed spec. Under v1.2 both sides of that comparison come from the same file, so
 // what is worth asserting changes: not "do the two copies agree" but "is the derivation
 // faithful, and is the rule set internally coherent".
-console.log("\nConstitution v1.2 — the ratified rule set")
+console.log("\nConstitution v1.3 — the ratified rule set")
 
-eq("in-force constitution is v1.2", ATLAS_CORE.version, "1.2")
+eq("in-force constitution is v1.3", ATLAS_CORE.version, "1.3")
 eq("the spec carries the document's own hash", ATLAS_SPEC.contentHash, RATIFIED_ATLAS.contentHash)
 eq("every sleeve derives from the document, in its order",
   ATLAS_SPEC.funds.map((f) => [f.ticker, f.target, f.soft.low, f.soft.high, f.hardFloor]),
@@ -214,20 +214,23 @@ eq("the Grayscale lines accumulate into IBIT",
 eq("there is no core accumulation pair — VWRA is the mandate, not a run-off line",
   ACCUMULATION_PAIRS.some((p) => p.runoff === "VWRA"), false)
 
-// The deadline ladder. Injected dates, because a rule that only fires on a wall clock cannot
-// be verified before the day it matters.
-eq("the divergence decision is due 1 Dec 2026", divergenceState({ y: 2026, m: 10, d: 30 }).deadline, "2026-12-01")
-eq("contributions continue the day before the deadline",
-  [divergenceState({ y: 2026, m: 10, d: 30 }).phase, divergenceState({ y: 2026, m: 10, d: 30 }).contributionsPaused], ["open", false])
-eq("contributions continue ON the deadline — the decision day is still available",
-  [divergenceState({ y: 2026, m: 11, d: 1 }).phase, divergenceState({ y: 2026, m: 11, d: 1 }).contributionsPaused], ["due", false])
-eq("contributions STOP the day after",
-  [divergenceState({ y: 2026, m: 11, d: 2 }).phase, divergenceState({ y: 2026, m: 11, d: 2 }).contributionsPaused], ["red", true])
-eq("nothing is eligible once the decision is overdue",
-  divergenceState({ y: 2026, m: 11, d: 2 }).contributionEligibleSleeves, [])
-eq("eligibility is restricted to matching sleeves while the divergence holds",
-  divergenceState({ y: 2026, m: 8, d: 1 }).contributionEligibleSleeves, ["VWRA", "IBIT"])
-eq("verdicts are disclosed as provisional", divergenceState({ y: 2026, m: 8, d: 1 }).verdictsProvisional, true)
+// §5.6 resolution (v1.3). The Principal logged Path A — migrate — on 2026-09-12, ahead of the
+// 1 Dec 2026 deadline, so divergenceState() now returns "resolved" on every date rather than
+// walking the open/due/red ladder — a logged decision does not lapse back to "open" because the
+// date it is compared against changes. Injected dates, including ones the old ladder would have
+// called open, due, and red, prove the short-circuit actually runs before the deadline math.
+eq("the divergence decision was due 1 Dec 2026", divergenceState({ y: 2026, m: 10, d: 30 }).deadline, "2026-12-01")
+eq("resolved before the deadline — no ladder phase, no pause",
+  [divergenceState({ y: 2026, m: 10, d: 30 }).phase, divergenceState({ y: 2026, m: 10, d: 30 }).contributionsPaused], ["resolved", false])
+eq("resolved ON the old deadline date too",
+  [divergenceState({ y: 2026, m: 11, d: 1 }).phase, divergenceState({ y: 2026, m: 11, d: 1 }).contributionsPaused], ["resolved", false])
+eq("resolved past the old deadline — it does not turn Red",
+  [divergenceState({ y: 2026, m: 11, d: 2 }).phase, divergenceState({ y: 2026, m: 11, d: 2 }).contributionsPaused], ["resolved", false])
+eq("every mandated sleeve is eligible now the decision is logged",
+  divergenceState({ y: 2026, m: 11, d: 2 }).contributionEligibleSleeves, ["VWRA", "SMHLN", "VFEA", "MMLP", "IBIT"])
+eq("eligibility is unrestricted now that the divergence is resolved",
+  divergenceState({ y: 2026, m: 8, d: 1 }).contributionEligibleSleeves, ["VWRA", "SMHLN", "VFEA", "MMLP", "IBIT"])
+eq("verdicts are no longer disclosed as provisional", divergenceState({ y: 2026, m: 8, d: 1 }).verdictsProvisional, false)
 
 // §11 — the estate assumption, and the division that would otherwise be by zero.
 console.log("\nSection 11 — the estate assumption")

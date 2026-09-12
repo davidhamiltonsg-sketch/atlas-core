@@ -23,10 +23,7 @@ export function PortfolioUpdateButton({ holdings, defaultMode = "choose", label 
 
   return (
     <>
-      <button
-        onClick={() => setOpen(true)}
-        className="flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card hover:bg-accent px-3 py-2 text-xs font-medium text-foreground transition-colors"
-      >
+      <button onClick={() => setOpen(true)} className="deck-button-refresh">
         <RefreshCw className="h-3.5 w-3.5" />
         {label}
       </button>
