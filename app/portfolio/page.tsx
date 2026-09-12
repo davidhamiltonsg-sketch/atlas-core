@@ -414,7 +414,7 @@ export default async function Portfolio() {
             </div>
             <p className="text-xs text-muted-foreground">Keep your holdings current — choose how you&apos;d like to enter new prices</p>
           </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-px bg-border">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-px bg-border">
             <div className="px-5 py-4 flex items-start gap-3 bg-card">
               <div className="shrink-0 h-8 w-8 rounded-lg bg-violet-500/10 flex items-center justify-center mt-0.5">
                 <span className="text-sm">🔄</span>
@@ -482,24 +482,29 @@ export default async function Portfolio() {
               </div>
             </div>
 
-            {/* Live prices panel */}
-            <div className="px-5 py-4 flex items-start gap-3 bg-card">
+            {/* Live prices panel — spans the full row on its own beneath the three even
+                columns above, matching the reconciliation panel's full-width treatment. */}
+            <div className="sm:col-span-2 lg:col-span-3 px-5 py-4 flex items-start gap-3 bg-card">
               <div className="shrink-0 h-8 w-8 rounded-lg bg-green-500/10 flex items-center justify-center mt-0.5">
                 <span className="text-sm">📡</span>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold mb-1">Refresh live prices</p>
-                <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
-                  Fetch current market prices automatically. Your existing unit counts are kept — only the price per unit is updated.
-                </p>
-                <RefreshPricesButton />
+              <div className="flex-1 min-w-0 flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold mb-1">Refresh live prices</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
+                    Fetch current market prices automatically. Your existing unit counts are kept — only the price per unit is updated.
+                  </p>
+                </div>
+                <div className="shrink-0">
+                  <RefreshPricesButton />
+                </div>
               </div>
             </div>
 
             {/* Reconciliation panel — spans the full row rather than sitting alone next to
                 empty grid cells (5 cards in a 4-column grid), and states plainly how many
                 holdings are actually affected rather than a generic "if you see..." caveat. */}
-            <div id="reconcile" className="sm:col-span-2 lg:col-span-4 px-5 py-4 flex items-start gap-4 bg-card scroll-mt-24">
+            <div id="reconcile" className="sm:col-span-2 lg:col-span-3 px-5 py-4 flex items-start gap-4 bg-card scroll-mt-24">
               <div className="shrink-0 h-8 w-8 rounded-lg bg-amber-500/10 flex items-center justify-center mt-0.5">
                 <span className="text-sm">🧮</span>
               </div>
