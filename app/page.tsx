@@ -193,7 +193,7 @@ async function getDashboardData(userId: string) {
     // IBKR's open-position report is authoritative for live cost basis and unrealised P/L.
     // Reconstructing from the full trade table can double-count re-imported or partial history,
     // so the trade ledger is used only when the latest IBKR snapshot omitted these fields.
-    const valuation = openPositionValuation({value,units:latestSnapshot?.units??0,snapshotCostBasis:latestSnapshot?.costBasis,snapshotUnrealizedPnl:latestSnapshot?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate,costBasisAsOf:latestSnapshot?.costBasisAsOf})
+    const valuation = openPositionValuation({value,units:latestSnapshot?.units??0,snapshotCostBasis:latestSnapshot?.costBasis,snapshotUnrealizedPnl:latestSnapshot?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate,costBasisAsOf:latestSnapshot?.costBasisAsOf,costBasisSource:latestSnapshot?.costBasisSource})
     return { ticker: h.ticker, name: h.name, color: CORE_DEFAULTS[h.ticker]?.color ?? h.color, value, actualPct, targetPct: effTarget, driftPct, status, hardCapPct: liveHardCapPct, hardFloorPct: verdict?.hardFloorPct ?? null, toleranceBand: h.toleranceBand, latestPrice, priceChangePct, priceHistory, avgCostUsd:valuation.averagePriceInstrumentCurrency, costBasisSgd:valuation.costBasis??0, unrealisedSgd:valuation.reconciles?valuation.unrealizedPnl:null, unrealisedPct:valuation.reconciles?valuation.unrealizedReturnPct:null, valuationSource:valuation.source, valuationReconciles:valuation.reconciles, valuationStale:valuation.costBasisStale, units: h.snapshots[0]?.units ?? 0 }
   })
 

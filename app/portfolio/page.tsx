@@ -10,6 +10,7 @@ import { HoldingsTableInteractive } from "@/components/portfolio/holdings-table-
 import { RefreshPricesButton } from "@/components/portfolio/refresh-prices-button"
 import { ReconcileButton } from "@/components/portfolio/reconcile-button"
 import { DataCorrectionPanel } from "@/components/portfolio/data-correction-panel"
+import { ManualCostBasisPanel } from "@/components/portfolio/manual-cost-basis-panel"
 import { ExternalAwardCard, type AwardCardData } from "@/components/cockpit/external-award-card"
 import { getAwardPipeline } from "@/lib/external-awards"
 import { getSyncStatus, formatSyncStatus } from "@/lib/sync-status"
@@ -133,7 +134,7 @@ async function getPortfolioData(userId: string, governedTickers: string[], scope
       const sparklineValues = h.snapshots.map(s => s.value)
 
       const cb = avgCostMap[h.ticker]
-      const valuation=openPositionValuation({value,units:latest?.units??0,snapshotCostBasis:latest?.costBasis,snapshotUnrealizedPnl:latest?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate,costBasisAsOf:latest?.costBasisAsOf})
+      const valuation=openPositionValuation({value,units:latest?.units??0,snapshotCostBasis:latest?.costBasis,snapshotUnrealizedPnl:latest?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate,costBasisAsOf:latest?.costBasisAsOf,costBasisSource:latest?.costBasisSource})
       const avgCostUsd=valuation.averagePriceInstrumentCurrency, unrealisedSgd=valuation.reconciles?valuation.unrealizedPnl:null, unrealisedPct=valuation.reconciles?valuation.unrealizedReturnPct:null
 
       return { ...h, targetPct: tgt, hardCapPct: liveHardCapPct, latestSnapshot: latest ?? null, value, actualPct, drift, withinBand, overCap, isHard, isSoft, sparklineValues, avgCostUsd, unrealisedSgd, unrealisedPct, sleeveKey, isLegacy, provisional, contributionEligible, judged }
@@ -268,6 +269,9 @@ export default async function Portfolio() {
   // stays null until openPositionValuation confirms IBKR-sourced cost basis) — surfaced here
   // as a count so the reconcile panel says something concrete instead of just "check yours".
   const needsReconcileCount = holdings.filter((h) => h.value > 0 && h.unrealisedSgd === null).length
+  const needsReconcileRows = holdings
+    .filter((h) => h.value > 0 && h.unrealisedSgd === null)
+    .map((h) => ({ holdingId: h.id, ticker: h.ticker, name: h.name, valueSgd: h.value }))
 
   const donutData = displaySlots.map((h) => ({
     ticker: h.ticker,
@@ -529,6 +533,15 @@ export default async function Portfolio() {
             </div>
           </div>
         </div>
+
+        {/* Fallback for when the one-click reconcile above can't reach IBKR at all — owner
+            enters cost basis straight from their own broker statement instead. Rendered
+            unconditionally (like ReconcileButton) rather than gated on needsReconcileRows —
+            gating on the very count a successful submission zeroes out would unmount this
+            panel, and its own success message, the instant the fallback actually works. */}
+        {canCorrect && (
+          <ManualCostBasisPanel rows={needsReconcileRows} plainEnglish={isSbr} />
+        )}
 
         {/* Owner data correction — recovery from erroneous/phantom data. Snapshots carry
             no provenance marker (see correctPositions), so the fix is owner-entered truth. */}

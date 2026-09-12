@@ -702,6 +702,62 @@ async function reconcileCostBasisImpl(ownerId: string, constitutionId: Parameter
   return { success: true, tradesImported, dividendsImported, ledgerImported, contributionsImported }
 }
 
+// Manual cost-basis reconciliation — the fallback when reconcileCostBasis (above) can't reach
+// IBKR's Activity Flex feed at all (broker-side outage, misconfigured query, etc.). The owner
+// reads the total cost basis for a holding directly off their own broker statement and enters
+// it here. Recorded as costBasisSource "manual" (not "ibkr") so it's never mistaken for a
+// broker-confirmed figure; the next successful reconcileCostBasis/IBKR sync still overwrites
+// it with the authoritative one, same as upsertSnapshotToday's existing carry-forward rule.
+type ManualCostBasisEntry = { holdingId: string; costBasisSgd: number }
+type ManualReconcileResult = { success?: true; applied?: number; error?: string }
+
+export async function reconcileCostBasisManually(entries: ManualCostBasisEntry[]): Promise<ManualReconcileResult> {
+  const session = await getSession()
+  if (!session) return { error: "Unauthenticated." }
+  const active = await activePortfolioContext(session)
+  try { assertCanMutateOwner(session, active.owner.id) } catch (error) {
+    return { error: error instanceof Error ? error.message : "Read-only access." }
+  }
+  if (!Array.isArray(entries) || entries.length === 0) return { error: "Nothing to reconcile." }
+  if (entries.length > 100) return { error: "Too many entries in one batch." }
+
+  let applied = 0
+  for (const e of entries) {
+    if (!Number.isFinite(e.costBasisSgd) || e.costBasisSgd < 0) continue
+    const holding = await db.holding.findFirst({
+      where: { id: e.holdingId, userId: active.owner.id },
+      include: { snapshots: { orderBy: { date: "desc" }, take: 1 } },
+    })
+    if (!holding) continue
+    const latest = holding.snapshots[0]
+    if (!latest || latest.units <= 0) continue // nothing open to attach a cost basis to
+
+    const unrealizedPnl = latest.value - e.costBasisSgd
+    await upsertSnapshotToday(holding.id, {
+      units: latest.units,
+      price: latest.price,
+      value: latest.value,
+      costBasis: e.costBasisSgd,
+      unrealizedPnl,
+      costBasisSource: "manual",
+      costBasisAsOf: new Date(),
+    })
+    await db.governanceLog.create({
+      data: {
+        userId: active.owner.id,
+        event: "EXCEPTION_LOGGED",
+        details: `Manual cost-basis reconciliation: ${holding.ticker} cost basis set to S$${Math.round(e.costBasisSgd).toLocaleString("en-SG")} from the owner's own broker statement (IBKR activity feed unreachable). Unrealised P&L now S$${Math.round(unrealizedPnl).toLocaleString("en-SG")}.`,
+      },
+    })
+    applied++
+  }
+
+  if (applied > 0) {
+    for (const p of ["/portfolio", "/", "/reports", "/forecast", "/compliance", "/risk", "/mission-control"]) revalidatePath(p)
+  }
+  return { success: true, applied }
+}
+
 type ExtractResult =
   | { success: true; data: Array<{ ticker: string; units: number; price: number; value: number }> }
   | { success: false; error: string }
