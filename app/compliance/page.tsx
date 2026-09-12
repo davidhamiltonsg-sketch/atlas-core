@@ -503,13 +503,15 @@ export default async function CompliancePage() {
                         <tr><th scope="row">SMHLN</th><td>SMH LN (UCITS, IE00BMC38736)</td><td>SMH (NASDAQ-listed)</td><td>SMH LN — matches</td></tr>
                         <tr><th scope="row">VFEA</th><td>VFEA (IE00BK5BR733)</td><td>VWO (US-listed, FTSE EM All Cap)</td><td>VFEA — matches</td></tr>
                         <tr><th scope="row">IBIT</th><td>IBIT only per §5.4</td><td>IBIT + second bitcoin trust</td><td>IBIT only — matches</td></tr>
+                        <tr><th scope="row">MMLP</th><td>MMLP (IE00BKPTXQ89)</td><td>Nothing — unfunded</td><td>Funded — matches</td></tr>
                       </tbody>
                     </table>
                   </div>
                   <p className="rule-note">
-                    MMLP is untouched by this amendment: it remains unfunded, which was never a
-                    vehicle mismatch, only a target the account has not yet funded. It re-enters
-                    ordinary §7.1 furthest-below-target routing along with every other sleeve.
+                    MMLP&apos;s funding was the one item Path A&apos;s original plan (§5.6, v1.2)
+                    named alongside the vehicle swaps rather than a divergence of its own — there
+                    was never a wrong vehicle held, only nothing held. It is now funded too, so
+                    Path A is complete without exception across all five sleeves.
                   </p>
 
                   <h3 className="rule-subhead">Where new money may go</h3>

@@ -21,7 +21,7 @@
   "integrity_check": {
     "algorithm": "SHA-256",
     "canonicalization": "JSON-serialise every key in this block except 'integrity_check' and 'changelog', keys sorted alphabetically at every level, compact separators (no whitespace), UTF-8 encoding",
-    "content_hash": "a4410f1df7d647147a0e2d693bf430e1e9f44c9c7b0d2bcf79ff09d53cce1d1c",
+    "content_hash": "a5d58bbdc39a6f4704c27382b6a05119b750a1f838d2ba9a6846e35529a3e291",
     "rule": "Recompute this hash from the JSON as actually loaded and compare against content_hash before trusting the file. A mismatch is a hard stop: refuse to display targets or route a contribution until a human reconciles the difference. The Principal regenerates this hash in the same edit as any change to a rule-bearing value -- never as an afterthought. See Section 10.5.",
     "generated": "2026-09-12"
   },
@@ -369,7 +369,7 @@
       "version": "1.3",
       "date": "2026-09-12",
       "type": "resolution_amendment",
-      "summary": "Section 5.6 resolved: the Principal confirms Path A (migrate) has been executed ahead of the 1 Dec 2026 deadline -- the account now holds the mandated vehicle for all three previously divergent sleeves (SMH LN, not NASDAQ-listed SMH; VFEA, not VWO; IBIT only, the second bitcoin trust divested per 5.4). Treated as a correction of fact under 10.4, effective on logging: the interim safeguards existed solely to govern the gap while it was real, only ever restricted, and their retirement here relaxes no target, band, cap, or floor -- it removes a restriction whose precondition no longer holds. 7.1 contribution routing restored to all five sleeves, including MMLP; MMLP's exclusion existed only to avoid presupposing a migrate-vs-amend answer, which is now moot, but MMLP itself remains unfunded and is not addressed by this amendment -- it re-enters ordinary furthest-below-target routing like any other underweight sleeve. Verdicts on all five sleeves are no longer provisional. 11.1's US-situs claim no longer carries the mandated-book-only qualifier: the account as held matches the book the claim describes. No target weight, band, cap, or floor changed."
+      "summary": "Section 5.6 resolved: the Principal confirms Path A (migrate) has been executed in full, ahead of the 1 Dec 2026 deadline -- the account now holds the mandated vehicle for every sleeve §5.1 names, with no exception: SMH LN (not NASDAQ-listed SMH), VFEA (not VWO), IBIT only (the second bitcoin trust divested per 5.4), and MMLP is now funded as well (previously the sleeve's sole outstanding item, unrelated to the vehicle-mismatch divergence proper). Treated as a correction of fact under 10.4, effective on logging: the interim safeguards existed solely to govern the gap while it was real, only ever restricted, and their retirement here relaxes no target, band, cap, or floor -- it removes a restriction whose precondition no longer holds. 7.1 contribution routing restored to all five sleeves without qualification. Verdicts on all five sleeves are no longer provisional. 11.1's US-situs claim no longer carries the mandated-book-only qualifier: the account as held matches the book the claim describes. No target weight, band, cap, or floor changed."
     }
   ],
   "implementation_state": {
@@ -402,7 +402,7 @@
       "resolved": true,
       "resolved_date": "2026-09-12",
       "decided_path": "migrate_to_5_1_book",
-      "note": "Resolved ahead of the deadline. The Principal confirms the account now holds SMH LN (not SMH), VFEA (not VWO), and IBIT only (the second bitcoin trust divested per 5.4). MMLP remains unfunded -- a separate, ordinary underweight position with no vehicle mismatch -- and is not addressed by this resolution; it is simply no longer excluded from 7.1 routing."
+      "note": "Resolved ahead of the deadline. The Principal confirms the account now holds SMH LN (not SMH), VFEA (not VWO), IBIT only (the second bitcoin trust divested per 5.4), and MMLP is now funded -- Path A is complete in full, with every sleeve matching its 5.1-mandated vehicle."
     }
   }
 }

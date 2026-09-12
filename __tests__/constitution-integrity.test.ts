@@ -9,7 +9,7 @@ const RAW = fs.readFileSync(DOC_PATH, "utf8")
 
 // The hash the Principal signed. If this constant ever has to change, a rule changed — that is
 // the whole point of the check, and the change belongs in a commit of its own.
-const RATIFIED_HASH = "a4410f1df7d647147a0e2d693bf430e1e9f44c9c7b0d2bcf79ff09d53cce1d1c"
+const RATIFIED_HASH = "a5d58bbdc39a6f4704c27382b6a05119b750a1f838d2ba9a6846e35529a3e291"
 
 describe("§10.5 integrity check", () => {
   it("reproduces the ratified hash from the checked-in document", () => {
