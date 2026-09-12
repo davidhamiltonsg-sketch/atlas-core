@@ -18,10 +18,15 @@ interface Holding {
 interface ExtractedRow {
   ticker: string
   units: number
-  // Optional: the vision extractor's prompt treats value (an OCR-read SGD account-value
-  // column) as authoritative and price as a secondary figure it sometimes omits.
+  // Optional: the vision extractor's prompt treats value (an OCR-read account-value column,
+  // in the account's OWN base currency) as authoritative and price as a secondary figure it
+  // sometimes omits.
   price?: number
   value: number
+  // The currency "value" is denominated in, e.g. "SGD" or "USD" — read from the screenshot,
+  // never assumed. The server converts through this; treating value as already-SGD when the
+  // account's own base currency is USD was the bug that made Atlas show a raw USD figure.
+  currency?: string
 }
 
 interface IBKRPosition {
@@ -294,16 +299,19 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
     // >5× unit jump, >3× portfolio swing, or a row it can't read at all) comes back as
     // needsConfirmation and is shown for an explicit second confirmation — misread
     // screenshots can no longer mint phantom positions or silently overwrite governed rows.
-    // value is the authoritative field the extractor's own prompt asks for (an OCR-read SGD
-    // account-value column) — price is a secondary figure the model sometimes omits. A row
-    // with a real value and no price is still a real position, not something to drop silently.
+    // value is the authoritative field the extractor's own prompt asks for (an OCR-read
+    // account-value column, in the account's own base currency) — price is a secondary
+    // figure the model sometimes omits. A row with a real value and no price is still a real
+    // position, not something to drop silently. currency MUST be forwarded: the server
+    // converts value through it rather than assuming SGD (an account run in USD would
+    // otherwise have its raw USD total stored and displayed as if it were SGD).
     // Every extracted row with a ticker is sent — filtering out units<=0/value<=0 HERE, before
     // the server ever saw the row, was the actual bug: a real holding whose units or value
     // misread as blank/zero would vanish with no error and no needsConfirmation entry. The
     // server now flags those instead of this client silently dropping them (see actions.ts).
     const rows = extractedRows
       .filter((r) => r.ticker && r.ticker.trim())
-      .map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value }))
+      .map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value, currency: r.currency }))
 
     startTransition(async () => {
       const result = await applyExtractedHoldings(rows)
@@ -326,7 +334,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
     startTransition(async () => {
       if (writable.length > 0) {
         await applyExtractedHoldings(
-          writable.map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value })),
+          writable.map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value, currency: r.currency })),
           { confirmed: true },
         )
       }
@@ -892,7 +900,15 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                             {offScope && <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">not in plan</span>}
                           </div>
                           <div className="text-right">
-                            <span className="text-xs font-semibold">S${row.value.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                            {/* row.value is still in ITS OWN currency here — conversion to SGD happens
+                                server-side in applyExtractedHoldings. Labeling a USD (or other)
+                                figure "S$" at this stage is exactly the bug this fixes: an account
+                                whose IBKR base currency isn't SGD had its raw total shown as if it
+                                already were. */}
+                            <span className="text-xs font-semibold">
+                              {row.currency && row.currency.trim().toUpperCase() !== "SGD" ? `${row.currency.trim().toUpperCase()} ` : "S$"}
+                              {row.value.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
                             <span className="text-[11px] text-muted-foreground ml-2">{row.units} × {row.price && row.price > 0 ? row.price : row.units > 0 ? (row.value / row.units).toFixed(2) : "—"} (fund ccy)</span>
                           </div>
                         </div>

@@ -85,9 +85,17 @@ const UNIT_DELTA_LIMIT = 5   // flag a >5× (or <1/5×) unit change on an existi
 const TOTAL_DELTA_LIMIT = 3  // flag an import that moves the portfolio total >3× either way
 
 // price is OPTIONAL, value is not: the vision extractor's own prompt calls value "the
-// authoritative field" (an OCR-read SGD account-value column) and price a secondary,
-// derivable figure — a model that omits price for a row should not lose the row.
-export interface ExtractedRowInput { ticker: string; units: number; price?: number; value: number }
+// authoritative field" (an OCR-read account-value column, in the account's OWN base
+// currency) and price a secondary, derivable figure — a model that omits price for a row
+// should not lose the row.
+// currency is OPTIONAL too, but only for backward compatibility with older extraction
+// payloads — the current prompt always asks for it. When absent, value is assumed to
+// already be SGD (the pre-existing behavior, correct for an SGD-base account like SBR's).
+// It must NOT be assumed for every account: an account whose IBKR base currency is USD
+// (Atlas's, typically) shows a USD total in that same "value" column, and treating it as
+// SGD without conversion is exactly the bug this field exists to prevent — the app was
+// storing (and displaying) the raw USD figure as if it were SGD.
+export interface ExtractedRowInput { ticker: string; units: number; price?: number; value: number; currency?: string }
 export interface NeedsConfirmationRow extends ExtractedRowInput {
   reason: string
   // Only set for rows held by the portfolio-total guard: the holding's current DB value,
@@ -122,6 +130,7 @@ export async function applyExtractedHoldings(
   const confirmed = opts.confirmed === true
 
   const usdSgdRate = await getCachedUsdSgdRate()
+  const eurSgdRate = await getCachedEurSgdRate()
   const existing = await db.holding.findMany({
     where: { userId: ownerId },
     include: { snapshots: { orderBy: { date: "desc" }, take: 1 } },
@@ -135,11 +144,9 @@ export async function applyExtractedHoldings(
   for (const r of rows) {
     const sym = r.ticker?.trim().toUpperCase()
     if (!sym) continue // nothing to act on at all — not even a ticker was extracted
-    // value is the authoritative field (see ExtractedRowInput) — a row with a real SGD value
-    // but no price is still a real position, not a misread row. price > 0 alone (no value) is
-    // no longer sufficient either: units × price needs a currency to become SGD, and this loop
-    // has never had one to assume — that path relied on extractedSgd being non-null anyway.
-    // A ticker WAS read here, so a bad units/value reading must surface as needsConfirmation,
+    // value is the authoritative field (see ExtractedRowInput) — a row with a real value but
+    // no price is still a real position, not a misread row. A ticker WAS read here, so a bad
+    // units/value reading must surface as needsConfirmation,
     // not vanish via a silent `continue` — that silent drop is exactly what made a real
     // holding (SMH, on a screenshot where its unit count misread as blank/zero) disappear
     // from a manual import with no error and no trace in the UI.
@@ -147,12 +154,23 @@ export async function applyExtractedHoldings(
       if (!confirmed) needsConfirmation.push({ ticker: sym, units: r.units, price: r.price, value: r.value, unreadable: true, reason: `${sym} was recognised but its unit count could not be read from the screenshot — enter it manually instead.` })
       continue
     }
-    const extractedSgd = typeof r.value === "number" && Number.isFinite(r.value) && r.value > 0 ? r.value : null
-    if (extractedSgd === null) {
-      if (!confirmed) needsConfirmation.push({ ticker: sym, units: r.units, price: r.price, value: r.value, unreadable: true, reason: `${sym} was recognised but its SGD value could not be read from the screenshot — enter it manually instead.` })
+    const extractedValue = typeof r.value === "number" && Number.isFinite(r.value) && r.value > 0 ? r.value : null
+    if (extractedValue === null) {
+      if (!confirmed) needsConfirmation.push({ ticker: sym, units: r.units, price: r.price, value: r.value, unreadable: true, reason: `${sym} was recognised but its value could not be read from the screenshot — enter it manually instead.` })
       continue
     }
-    const newValue = extractedSgd
+    // Convert the extracted value into SGD using ITS OWN currency — never assume the
+    // screenshot's value column is already SGD. An account whose IBKR base currency is USD
+    // (Atlas's typically) shows a USD total there; treating that number as SGD without
+    // conversion is precisely the bug this currency field exists to prevent (missing
+    // `currency` is only a backward-compat fallback for older payloads — see the field's
+    // own doc comment on ExtractedRowInput).
+    const currency = r.currency?.trim().toUpperCase() || "SGD"
+    if (!isConvertibleToSgd(currency, eurSgdRate)) {
+      if (!confirmed) needsConfirmation.push({ ticker: sym, units: r.units, price: r.price, value: r.value, currency: r.currency, unreadable: true, reason: `${sym}'s value was read in ${currency}, a currency this app can't convert to SGD yet — enter it manually instead.` })
+      continue
+    }
+    const newValue = convertToSgd(extractedValue, currency, usdSgdRate, eurSgdRate)
     const held = byTicker.get(sym)
 
     if (!held) {
@@ -882,11 +900,12 @@ For each holding visible, return a JSON array with objects containing:
 - ticker: the stock/ETF ticker symbol (string)
 - units: number of shares/units held (number)
 - price: current price per unit in the fund's own TRADING currency (USD/EUR/GBp), never a converted figure (number)
-- value: total market value in SGD — the account BASE-currency column. This is the authoritative field; read it directly from the screenshot, do not compute it (number)
+- value: total market value in the ACCOUNT's own base/display currency — the column IBKR shows the position's value in (this is usually different from "price"'s trading currency for a non-USD/EUR listing). This is the authoritative field; read it directly from the screenshot, do not compute it (number)
+- currency: the 3-letter code of the account's base/display currency that "value" is denominated in, e.g. "SGD" or "USD" — read this from the screenshot itself (a currency label/column header, or the account summary), never assumed. Do NOT default this to "SGD": some accounts run a USD (or other) base currency, and getting this wrong makes every "value" figure wrong by a currency mismatch, not just a wrong number (string)
 
-If the screenshot only shows SGD-converted per-unit prices (no trading-currency column), still return the SGD market value in "value" and put the SGD per-unit figure in "price" — the app reconciles price against value and treats value as truth.
+If the screenshot only shows per-unit prices already converted to the account's base currency (no separate trading-currency column), still return that converted figure as "value" (with the matching "currency") and put the same figure in "price" — the app reconciles price against value and treats value as truth.
 Only include ETF/stock holdings, not cash. Return ONLY a valid JSON array, no explanation.
-Example: [{"ticker":"VWRA","units":428,"price":142.52,"value":61038.56}]`,
+Example: [{"ticker":"VWRA","units":428,"price":142.52,"value":61038.56,"currency":"SGD"}]`,
             },
           ],
         },
