@@ -7,8 +7,9 @@
  *   1. Import boundary — SBR experience files must not import Atlas-only business
  *      logic (health engine, decision ladder, governance digest), and the Atlas
  *      engine must not import SBR-specific modules.
- *   2. A35 (the SGD bond anchor) is the one ticker that exists ONLY in SBR — it
- *      must never appear in Atlas-only engine files.
+ *   2. A35 (the SGD bond anchor) and IBKR (a single-stock satellite) are the two
+ *      tickers that exist ONLY in SBR — neither must ever appear in Atlas-only
+ *      engine files.
  *   3. Ownership routing — dutszm@gmail.com must map to silicon-brick-road, the
  *      Atlas owner and unknown emails to atlas-core (lib/constitutions.ts).
  *   4. SbrDashboard must only be rendered behind a silicon-brick-road gate.
@@ -59,11 +60,15 @@ const RULES: Array<{ name: string; files: RegExp; forbidden: RegExp[] }> = [
     ],
   },
   {
-    // Both portfolios share VWRA/EQAC/SMH/BTC/DBMFE; A35 is the single ticker
-    // that remains SBR-only. It must never leak into Atlas-only engine paths.
-    name: "Atlas Core engine must not reference the SBR-only ticker A35",
+    // Both portfolios share VWRA/EQAC/SMH/BTC/DBMFE; A35 and IBKR are the two tickers
+    // that remain SBR-only (IBKR — Interactive Brokers Group stock — admitted after the
+    // account was found actually holding it; not to be confused with "IBKR" the broker,
+    // which legitimately appears throughout these files as "IBKR Singapore" and similar —
+    // this rule matches only the bare, standalone ticker string). Neither must leak into
+    // Atlas-only engine paths.
+    name: "Atlas Core engine must not reference the SBR-only tickers A35 or IBKR",
     files: /\/(lib\/(constants|next-best-move|health|ladder|cycle|core-holdings)\.tsx?)/,
-    forbidden: [/["']A35["']/],
+    forbidden: [/["']A35["']/, /["']IBKR["']/],
   },
 ]
 

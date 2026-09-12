@@ -2,17 +2,8 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { SBR_SPEC } from '@/lib/portfolio-spec'
-import { runMC, drawFanCanvas, formatFanValue, heatCell, type AssetConfig, type MCResult } from '@/lib/gbm-engine'
-
-// Asset weights and expected returns are sourced from SBR_SPEC.funds instead of being
-// duplicated here — see the matching comment in probability-engine.tsx (Atlas) for why.
-const SBR_ASSETS: AssetConfig[] = SBR_SPEC.funds
-  .filter((f): f is typeof f & { expectedReturn: NonNullable<typeof f.expectedReturn> } => f.expectedReturn !== undefined)
-  .map(f => ({
-    ticker: f.ticker,
-    weight: f.target / 100,
-    mu: [f.expectedReturn.conservative, f.expectedReturn.base, f.expectedReturn.aggressive],
-  }))
+import { economicSleeveTicker } from '@/lib/instrument-identity'
+import { runMC, drawFanCanvas, formatFanValue, heatCell, assetConfigFromAllocation, type MCResult } from '@/lib/gbm-engine'
 
 const CYAN = '#06b6d4'
 
@@ -38,12 +29,19 @@ export function SbrProbabilityEngine({
   monthlyDca,
   annualBonus,
   contributionGrowthRate,
+  currentAllocation,
 }: {
   startValue: number
   monthlyDca: number
   annualBonus: number
   contributionGrowthRate: number
+  /** Ticker -> % of NAV (0-100) from actual current holdings, not target weights. */
+  currentAllocation: Record<string, number>
 }) {
+  const assets = useMemo(
+    () => assetConfigFromAllocation(SBR_SPEC.funds, currentAllocation, t => economicSleeveTicker(t, "silicon-brick-road")),
+    [currentAllocation],
+  )
   const [dca, setDca] = useState(monthlyDca)
   const [bonus, setBonus] = useState(annualBonus)
   const [sv, setSv] = useState(Math.max(0, Math.round(startValue)))
@@ -62,14 +60,14 @@ export function SbrProbabilityEngine({
     setIsRunning(true)
     setTimeout(() => {
       try {
-        const r = runMC(SBR_ASSETS, _np, _si, _sv, _horizon, _dca, _bonus, contributionGrowthRate, MS, MSY)
+        const r = runMC(assets, _np, _si, _sv, _horizon, _dca, _bonus, contributionGrowthRate, MS, MSY)
         setResult(r)
         setHasRun(true)
       } finally {
         setIsRunning(false)
       }
     }, 20)
-  }, [contributionGrowthRate])
+  }, [assets, contributionGrowthRate])
 
   const scheduleRun = useCallback((
     _dca: number, _bonus: number, _sv: number, _si: number, _np: number, _horizon: number
@@ -370,8 +368,9 @@ export function SbrProbabilityEngine({
       <div className="px-5 py-3 bg-muted/20">
         <p className="text-[11px] text-muted-foreground leading-relaxed">
           <strong>Methodology:</strong> GBM with Itô-corrected drift, monthly steps, Cholesky correlation. Asset weights
-          and expected returns are sourced from the SBR constitution&apos;s fund registry; volatility and correlation are
-          separate planning assumptions, not constitution requirements. A35 is the SGD anchor.
+          are blended from your actual current holdings, not target allocation; expected returns per asset come from the
+          SBR constitution&apos;s fund registry. Volatility and correlation are separate planning assumptions, not
+          constitution requirements. A35 is the SGD anchor.
           {scenario === 0 && ' Conservative μ: blended ~6.5% p.a.'}
           {scenario === 1 && ' Base μ: blended ~8.8% p.a.'}
           {scenario === 2 && ' Aggressive μ: blended ~11.2% p.a.'}

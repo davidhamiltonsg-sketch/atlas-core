@@ -3,7 +3,7 @@ import {computeLookThrough} from "../lib/look-through"
 import {computeSbrLookThrough} from "../lib/sbr-look-through"
 
 const atlas=[{ticker:"VWRA",actualPct:60.2},{ticker:"SMH",actualPct:13.1},{ticker:"VFEM",actualPct:12.1},{ticker:"MMLP",actualPct:4},{ticker:"IBIT",actualPct:5.6},{ticker:"V",actualPct:5}]
-const sbr=[{ticker:"VWRA",actualPct:65},{ticker:"EQAC",actualPct:10},{ticker:"SMH",actualPct:5},{ticker:"BTC",actualPct:5},{ticker:"DBMFE",actualPct:10},{ticker:"A35",actualPct:5}]
+const sbr=[{ticker:"VWRA",actualPct:64},{ticker:"EQAC",actualPct:10},{ticker:"SMH",actualPct:5},{ticker:"BTC",actualPct:5},{ticker:"DBMFE",actualPct:10},{ticker:"A35",actualPct:5},{ticker:"IBKR",actualPct:1}]
 const near=(a:number,b:number,label:string)=>assert.ok(Math.abs(a-b)<0.0001,`${label}: ${a} != ${b}`)
 const a=computeLookThrough(atlas,new Date("2026-07-12"))
 for(const line of [...a.companies,...a.sectors,...a.geographies,...a.assets])near(line.pct,line.contributors.reduce((sum,row)=>sum+row.contributionPct,0),`Atlas ${line.label}`)

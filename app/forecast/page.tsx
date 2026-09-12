@@ -145,7 +145,7 @@ async function getSbrForecastData(userId: string) {
     base: futureValue(years, growthRates.base),
     aggressive: futureValue(years, growthRates.aggressive),
   }))
-  return { totalValue, growthRates, monthly, annual, growth, horizons }
+  return { totalValue, allocMap, growthRates, monthly, annual, growth, horizons }
 }
 
 async function SbrForecast({ userId, userName, isAdmin }: { userId: string; userName: string; isAdmin: boolean }) {
@@ -230,6 +230,7 @@ async function SbrForecast({ userId, userName, isAdmin }: { userId: string; user
         monthlyDca={d.monthly}
         annualBonus={d.annual}
         contributionGrowthRate={d.growth}
+        currentAllocation={d.allocMap}
       />
       </div>
     </Shell>
@@ -668,6 +669,7 @@ export default async function Forecast() {
         monthlyDca={MONTHLY_CONTRIBUTION}
         annualBonus={ANNUAL_LUMP_SUM}
         contributionGrowthRate={CONTRIBUTION_GROWTH_RATE}
+        currentAllocation={allocMap}
       />
       </div>
     </Shell>

@@ -56,6 +56,8 @@ export const ASSET_VOLATILITY: Record<string, number> = {
   // A stand-in is modelled on the sleeve it stands in for: the exposure is what the forecast
   // is projecting, and using a different figure would model a book nobody holds.
   EQAC: 0.23, DBMFE: 0.135, A35: 0.08,
+  // A single financial-sector stock — higher than a diversified equity fund, lower than crypto.
+  IBKR: 0.35,
   SMH: RATIFIED_VOL.SMHLN, "SMH.US": RATIFIED_VOL.SMHLN, SMGB: RATIFIED_VOL.SMHLN,
   VWO: RATIFIED_VOL.VFEA, VFEM: RATIFIED_VOL.VFEA,
   BTC: RATIFIED_VOL.IBIT, GBTC: RATIFIED_VOL.IBIT,
@@ -88,18 +90,21 @@ function ratifiedCorrelation(): Record<string, Record<string, number>> {
 }
 
 const SBR_CORRELATION: Record<string, Record<string, number>> = {
-  EQAC:  { EQAC: 1.00, DBMFE: 0.00, A35: 0.15 },
-  DBMFE: { EQAC: 0.00, DBMFE: 1.00, A35: 0.00 },
-  A35:   { EQAC: 0.15, DBMFE: 0.00, A35: 1.00 },
+  EQAC:  { EQAC: 1.00, DBMFE: 0.00, A35: 0.15, IBKR: 0.55 },
+  DBMFE: { EQAC: 0.00, DBMFE: 1.00, A35: 0.00, IBKR: 0.00 },
+  A35:   { EQAC: 0.15, DBMFE: 0.00, A35: 1.00, IBKR: 0.05 },
+  // A US brokerage stock: meaningful equity-market beta (hence the EQAC correlation above),
+  // near-zero to managed futures and SGD government bonds.
+  IBKR:  { EQAC: 0.55, DBMFE: 0.00, A35: 0.05, IBKR: 1.00 },
 }
 
 /** Cross-book pairs the ratified matrix does not cover, kept from the previous estimates. */
 const CROSS_BOOK: Record<string, Record<string, number>> = {
-  VWRA:  { EQAC: 0.88, DBMFE: 0.00, A35: 0.30 },
-  SMHLN: { EQAC: 0.82, DBMFE: 0.00, A35: 0.10 },
-  VFEA:  { EQAC: 0.65, DBMFE: 0.00, A35: 0.15 },
-  MMLP:  { EQAC: 0.25, DBMFE: 0.00, A35: 0.05 },
-  IBIT:  { EQAC: 0.35, DBMFE: 0.00, A35: 0.05 },
+  VWRA:  { EQAC: 0.88, DBMFE: 0.00, A35: 0.30, IBKR: 0.60 },
+  SMHLN: { EQAC: 0.82, DBMFE: 0.00, A35: 0.10, IBKR: 0.45 },
+  VFEA:  { EQAC: 0.65, DBMFE: 0.00, A35: 0.15, IBKR: 0.40 },
+  MMLP:  { EQAC: 0.25, DBMFE: 0.00, A35: 0.05, IBKR: 0.20 },
+  IBIT:  { EQAC: 0.35, DBMFE: 0.00, A35: 0.05, IBKR: 0.15 },
 }
 
 export const ASSET_CORRELATION: Record<string, Record<string, number>> = (() => {
@@ -124,10 +129,131 @@ export const ASSET_CORRELATION: Record<string, Record<string, number>> = (() => 
   return out
 })()
 
+/**
+ * Classic Jacobi eigenvalue algorithm for a small symmetric matrix (at most a dozen assets
+ * here, so a handful of sweeps is more than enough to converge to machine precision).
+ */
+function jacobiEigen(A: number[][]): { values: number[]; vectors: number[][] } {
+  const n = A.length
+  const a = A.map(row => [...row])
+  const v: number[][] = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)))
+  for (let sweep = 0; sweep < 100; sweep++) {
+    let off = 0
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += a[p][q] ** 2
+    if (off < 1e-14) break
+    for (let p = 0; p < n; p++) {
+      for (let q = p + 1; q < n; q++) {
+        if (Math.abs(a[p][q]) < 1e-15) continue
+        const theta = (a[q][q] - a[p][p]) / (2 * a[p][q])
+        const t = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1))
+        const c = 1 / Math.sqrt(t * t + 1), s = t * c
+        const app = a[p][p], aqq = a[q][q], apq = a[p][q]
+        a[p][p] = c * c * app - 2 * s * c * apq + s * s * aqq
+        a[q][q] = s * s * app + 2 * s * c * apq + c * c * aqq
+        a[p][q] = 0; a[q][p] = 0
+        for (let i = 0; i < n; i++) {
+          if (i !== p && i !== q) {
+            const aip = a[i][p], aiq = a[i][q]
+            a[i][p] = c * aip - s * aiq; a[p][i] = a[i][p]
+            a[i][q] = s * aip + c * aiq; a[q][i] = a[i][q]
+          }
+        }
+        for (let i = 0; i < n; i++) {
+          const vip = v[i][p], viq = v[i][q]
+          v[i][p] = c * vip - s * viq
+          v[i][q] = s * vip + c * viq
+        }
+      }
+    }
+  }
+  return { values: a.map((row, i) => row[i]), vectors: v }
+}
+
+/**
+ * Repairs a hand-assembled correlation matrix that may not be positive semi-definite into
+ * the nearest one that is, so a single inconsistent pairwise estimate can never blow up the
+ * Cholesky decomposition (see chol()) into astronomical values that overflow to NaN a few
+ * steps later in runMC.
+ *
+ * This is a real, not theoretical, risk: ASSET_CORRELATION is assembled from independently
+ * hand-set pairwise assumptions (its own comment calls them "planning assumptions, not
+ * measured data"), and nothing enforced that VWRA-EQAC, VWRA-SMH and EQAC-SMH could not
+ * imply a self-contradictory joint structure — which they did, for exactly the asset mix
+ * every default SBR portfolio holds (VWRA/EQAC/SMH/BTC/DBMFE/A35), silently NaN-ing the
+ * entire SBR probability engine (fan chart, drawdown table, milestone table) regardless of
+ * whether the simulation used target or actual current weights.
+ *
+ * Standard technique (a simplified Higham nearest-correlation-matrix step): eigendecompose,
+ * clip any negative or near-zero eigenvalue to a small positive floor, reconstruct, then
+ * rescale back to a unit diagonal — a correlation matrix's diagonal is always exactly 1, and
+ * the eigenvalue clip alone does not preserve that. On an already-valid matrix this is a
+ * no-op to machine precision; it only intervenes on the inconsistent case.
+ */
+function nearestValidCorrelation(C: number[][]): number[][] {
+  const n = C.length
+  const { values, vectors } = jacobiEigen(C)
+  const floor = 1e-6
+  const clipped = values.map(v => Math.max(v, floor))
+  const out = Array.from({ length: n }, () => new Array(n).fill(0))
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      let s = 0
+      for (let k = 0; k < n; k++) s += vectors[i][k] * clipped[k] * vectors[j][k]
+      out[i][j] = s
+    }
+  }
+  const d = out.map((row, i) => Math.sqrt(Math.max(row[i], 1e-12)))
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out[i][j] /= d[i] * d[j]
+  return out
+}
+
 function buildCorrelationMatrix(tickers: string[]): number[][] {
-  return tickers.map(a =>
+  const raw = tickers.map(a =>
     tickers.map(b => (a === b ? 1 : ASSET_CORRELATION[a]?.[b] ?? 0.08))
   )
+  return nearestValidCorrelation(raw)
+}
+
+/**
+ * Per-asset weights for the Monte Carlo simulation, blended from the portfolio's ACTUAL
+ * current holdings rather than the constitution's target weights — the same principle
+ * `blendedGrowthRates`/`sbrBlendedGrowthRate` already apply to the deterministic projection
+ * (lib/forecast.ts, lib/sbr-forecast.ts). Before this, the fan chart quietly assumed the
+ * portfolio was always sitting exactly on target while the page's own headline numbers said
+ * "blended from your actual current holdings" a few pixels above it — two different bases for
+ * the same forecast, with no way for a reader to know they disagreed.
+ *
+ * `resolveTicker` folds an alternate-line or divergent holding onto its governed sleeve (the
+ * same `economicSleeveTicker` resolution the scalar blend uses), so e.g. GBTC counts toward
+ * IBIT's weight instead of vanishing as "unclassified." Weight is normalised over the matched
+ * (resolvable) portion of `allocPct` only — an unrecognised ticker is excluded from both the
+ * numerator and the denominator, exactly like `blendedGrowthRates`' own weight accumulator —
+ * so the returned weights still sum to 1 and `runMC`'s `wi * startValue` seeding is never
+ * quietly short of the real starting capital. Falls back to target weights when nothing in
+ * `allocPct` resolves (an empty account, or every holding unclassified).
+ */
+export function assetConfigFromAllocation<F extends { ticker: string; target: number; expectedReturn?: { conservative: number; base: number; aggressive: number } }>(
+  funds: F[],
+  allocPct: Record<string, number>,
+  resolveTicker: (ticker: string) => string,
+): AssetConfig[] {
+  const bySleeve = new Map<string, number>()
+  let matchedWeight = 0
+  const known = new Set(funds.map(f => f.ticker))
+  for (const [ticker, pct] of Object.entries(allocPct)) {
+    if (!(pct > 0)) continue
+    const sleeve = resolveTicker(ticker)
+    if (!known.has(sleeve)) continue
+    bySleeve.set(sleeve, (bySleeve.get(sleeve) ?? 0) + pct)
+    matchedWeight += pct
+  }
+  const priced = funds.filter((f): f is F & { expectedReturn: NonNullable<F["expectedReturn"]> } => f.expectedReturn !== undefined)
+  const mu = (f: F & { expectedReturn: NonNullable<F["expectedReturn"]> }): [number, number, number] =>
+    [f.expectedReturn.conservative, f.expectedReturn.base, f.expectedReturn.aggressive]
+  if (matchedWeight <= 0) {
+    return priced.map(f => ({ ticker: f.ticker, weight: f.target / 100, mu: mu(f) }))
+  }
+  return priced.map(f => ({ ticker: f.ticker, weight: (bySleeve.get(f.ticker) ?? 0) / matchedWeight, mu: mu(f) }))
 }
 
 // ── GBM math ──────────────────────────────────────────────────────────────────

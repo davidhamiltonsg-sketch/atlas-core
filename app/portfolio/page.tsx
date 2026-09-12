@@ -264,6 +264,10 @@ export default async function Portfolio() {
   const withinCount = displaySlots.filter((h) => h.withinBand && !h.overCap).length
   const hardBreaches = displaySlots.filter((h) => h.isHard).length
   const softBreaches = displaySlots.filter((h) => h.isSoft).length
+  // Same "reconciles" signal the ledger's own cost-basis column already reads (unrealisedSgd
+  // stays null until openPositionValuation confirms IBKR-sourced cost basis) — surfaced here
+  // as a count so the reconcile panel says something concrete instead of just "check yours".
+  const needsReconcileCount = holdings.filter((h) => h.value > 0 && h.unrealisedSgd === null).length
 
   const donutData = displaySlots.map((h) => ({
     ticker: h.ticker,
@@ -492,17 +496,30 @@ export default async function Portfolio() {
               </div>
             </div>
 
-            {/* Reconciliation panel */}
-            <div id="reconcile" className="px-5 py-4 flex items-start gap-3 bg-card scroll-mt-24">
+            {/* Reconciliation panel — spans the full row rather than sitting alone next to
+                empty grid cells (5 cards in a 4-column grid), and states plainly how many
+                holdings are actually affected rather than a generic "if you see..." caveat. */}
+            <div id="reconcile" className="sm:col-span-2 lg:col-span-4 px-5 py-4 flex items-start gap-4 bg-card scroll-mt-24">
               <div className="shrink-0 h-8 w-8 rounded-lg bg-amber-500/10 flex items-center justify-center mt-0.5">
                 <span className="text-sm">🧮</span>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold mb-1">Reconcile cost basis</p>
-                <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
-                  If cost basis or unrealised return shows &ldquo;Reconcile now&rdquo;, re-check every trade, dividend and cash entry against your broker in one pass.
-                </p>
-                <ReconcileButton />
+              <div className="flex-1 min-w-0 flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold mb-1">Reconcile cost basis</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
+                    Re-checks every trade, dividend and cash entry against your broker in one pass, and confirms cost basis and unrealised return for any holding still showing &ldquo;Reconcile now&rdquo;.
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 shrink-0">
+                  {needsReconcileCount > 0 ? (
+                    <span className="text-xs font-medium text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                      {needsReconcileCount} holding{needsReconcileCount === 1 ? "" : "s"} awaiting reconciliation
+                    </span>
+                  ) : hasBalance ? (
+                    <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">All holdings reconciled</span>
+                  ) : null}
+                  <ReconcileButton />
+                </div>
               </div>
             </div>
           </div>

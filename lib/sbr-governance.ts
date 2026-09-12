@@ -12,7 +12,7 @@ export function evaluateSbrGovernance(positions: SbrPosition[], totalValue: numb
   if (totalValue <= 0) return { checks: [], breaches: 0, watches: 0, overall: "ok" }
   const st = (breach: boolean, watch: boolean): Align => breach ? "breach" : watch ? "watch" : "ok"
   const actual = sleeveActuals(positions, "silicon-brick-road")
-  const equity = (actual.get("VWRA") ?? 0) + (actual.get("EQAC") ?? 0) + (actual.get("SMH") ?? 0)
+  const equity = (actual.get("VWRA") ?? 0) + (actual.get("EQAC") ?? 0) + (actual.get("SMH") ?? 0) + (actual.get("IBKR") ?? 0)
   const lt = computedLookThrough??computeSbrLookThrough(positions, now, weightsAsOf)
   // Per-fund hard cap / floor / soft-band and the combined EQAC+SMH ceiling are the shared
   // engine (lib/governance-engine.ts) — the exact same implementation Atlas's
