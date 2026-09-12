@@ -916,7 +916,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                         </p>
                         {flaggedRows.some((r) => r.unreadable) && (
                           <p className="text-xs text-red-700/90 dark:text-red-400/90 mt-1">
-                            Rows marked in red were recognised but had no readable unit count or value — those won't be written even if you confirm below. Add them with Manual entry instead.
+                            Rows marked in red were recognised but had no readable unit count or value — those will not be written even if you confirm below. Add them with Manual entry instead.
                           </p>
                         )}
                       </div>
