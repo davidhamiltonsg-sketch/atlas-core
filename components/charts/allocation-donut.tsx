@@ -58,7 +58,15 @@ export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }
   return (
     <div className="flex flex-col items-center gap-0 chart-enter">
       {/* Donut */}
-      <div className="relative w-full transition-transform duration-300 group-hover:scale-[1.03]" style={{ height: 260 }}>
+      {/* willChange/translateZ force this onto its own compositor layer — mobile Safari
+          sometimes fails to repaint a rapidly-changing SVG <path d> without this hint, so the
+          arc-sweep animation (Recharts drives it via requestAnimationFrame, not CSS) plays
+          correctly on desktop Chrome but can render as an instant jump-to-final-state on an
+          iPhone even though the underlying DOM values are genuinely animating the whole time. */}
+      <div
+        className="relative w-full transition-transform duration-300 group-hover:scale-[1.03]"
+        style={{ height: 260, willChange: "transform", transform: "translateZ(0)" }}
+      >
         <ResponsiveContainer width="100%" height={260}>
           <PieChart>
             {/* Outer ring: actual allocation */}
