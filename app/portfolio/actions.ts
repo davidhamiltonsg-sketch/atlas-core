@@ -88,12 +88,25 @@ const TOTAL_DELTA_LIMIT = 3  // flag an import that moves the portfolio total >3
 // authoritative field" (an OCR-read SGD account-value column) and price a secondary,
 // derivable figure — a model that omits price for a row should not lose the row.
 export interface ExtractedRowInput { ticker: string; units: number; price?: number; value: number }
-export interface NeedsConfirmationRow extends ExtractedRowInput { reason: string }
+export interface NeedsConfirmationRow extends ExtractedRowInput {
+  reason: string
+  // Only set for rows held by the portfolio-total guard: the holding's current DB value,
+  // so the UI can show "was S$X, now S$Y" per row instead of repeating one long sentence
+  // on every row (that repetition read as a bug — see the totalMismatch banner below).
+  currentValue?: number | null
+}
 
 export async function applyExtractedHoldings(
   rows: ExtractedRowInput[],
   opts: { confirmed?: boolean } = {},
-): Promise<{ updated: number; created: number; needsConfirmation: NeedsConfirmationRow[] }> {
+): Promise<{
+  updated: number
+  created: number
+  needsConfirmation: NeedsConfirmationRow[]
+  // Present only when the TOTAL_DELTA_LIMIT guard fired, so the UI can render ONE banner
+  // instead of duplicating the same sentence across every flagged row.
+  totalMismatch?: { currentTotal: number; proposedTotal: number }
+}> {
   const session = await getSession()
   if (!session) throw new Error("Unauthenticated")
   const active = await activePortfolioContext(session)
@@ -148,13 +161,26 @@ export async function applyExtractedHoldings(
 
   // Portfolio-total guard: an import that swings NAV by >3× either way is almost
   // certainly a misread screenshot — hold everything for confirmation.
+  let totalMismatch: { currentTotal: number; proposedTotal: number } | undefined
   if (!confirmed && candidates.length > 0) {
     const currentTotal = existing.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0)
     const candidateTickers = new Set(candidates.map((c) => c.sym))
     const proposedTotal = candidates.reduce((s, c) => s + c.newValue, 0)
       + existing.filter((h) => !candidateTickers.has(h.ticker)).reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0)
     if (currentTotal > 0 && (proposedTotal > currentTotal * TOTAL_DELTA_LIMIT || proposedTotal < currentTotal / TOTAL_DELTA_LIMIT)) {
-      for (const c of candidates) needsConfirmation.push({ ticker: c.sym, units: c.units, price: c.price, value: c.value, reason: `Applying this import would move the portfolio total from ${Math.round(currentTotal).toLocaleString("en-SG")} to ${Math.round(proposedTotal).toLocaleString("en-SG")} SGD — confirm before writing.` })
+      totalMismatch = { currentTotal: Math.round(currentTotal), proposedTotal: Math.round(proposedTotal) }
+      // Per-row reason stays short and row-specific (was/now) — the shared explanation lives
+      // once in totalMismatch, not repeated verbatim on every row (see update-portfolio-modal.tsx).
+      for (const c of candidates) {
+        const oldValue = byTicker.get(c.sym)?.snapshots[0]?.value ?? null
+        needsConfirmation.push({
+          ticker: c.sym, units: c.units, price: c.price, value: c.value,
+          currentValue: oldValue,
+          reason: oldValue !== null
+            ? `Was S$${Math.round(oldValue).toLocaleString("en-SG")}, now S$${Math.round(c.newValue).toLocaleString("en-SG")}.`
+            : `New position at S$${Math.round(c.newValue).toLocaleString("en-SG")}.`,
+        })
+      }
       candidates.length = 0
     }
   }
@@ -192,7 +218,7 @@ export async function applyExtractedHoldings(
   if (updated > 0 || created > 0) {
     for (const p of ["/portfolio", "/", "/reports", "/forecast", "/compliance", "/risk", "/mission-control", "/next"]) revalidatePath(p)
   }
-  return { updated, created, needsConfirmation }
+  return { updated, created, needsConfirmation, totalMismatch }
 }
 
 // ─── Owner data correction (phantom-position recovery) ──────────────────────

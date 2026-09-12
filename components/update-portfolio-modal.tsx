@@ -121,6 +121,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
   const [screenshotState, setScreenshotState] = useState<"idle" | "processing" | "preview" | "flagged" | "error">("idle")
   const [extractedRows, setExtractedRows] = useState<ExtractedRow[]>([])
   const [flaggedRows, setFlaggedRows] = useState<NeedsConfirmationRow[]>([])
+  const [totalMismatch, setTotalMismatch] = useState<{ currentTotal: number; proposedTotal: number } | null>(null)
   const [extractError, setExtractError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -304,6 +305,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
       const result = await applyExtractedHoldings(rows)
       if (result.needsConfirmation.length > 0) {
         setFlaggedRows(result.needsConfirmation)
+        setTotalMismatch(result.totalMismatch ?? null)
         setScreenshotState("flagged")
         return
       }
@@ -319,6 +321,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
         { confirmed: true },
       )
       setFlaggedRows([])
+      setTotalMismatch(null)
       setSaved(true)
       setTimeout(() => { setSaved(false); onClose() }, 1200)
     })
@@ -897,7 +900,9 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                       <div>
                         <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">These rows look wrong — nothing was written</p>
                         <p className="text-xs text-amber-700/80 dark:text-amber-400/80 mt-0.5">
-                          Unknown tickers or very large jumps usually mean the screenshot was misread. Only confirm if the numbers match your brokerage exactly.
+                          {totalMismatch
+                            ? `Applying this import would move the portfolio total from S$${totalMismatch.currentTotal.toLocaleString("en-SG")} to S$${totalMismatch.proposedTotal.toLocaleString("en-SG")} — that usually means one row below was misread, not that every row is wrong. Compare each "was → now" figure against your brokerage before confirming.`
+                            : "Unknown tickers or very large jumps usually mean the screenshot was misread. Only confirm if the numbers match your brokerage exactly."}
                         </p>
                       </div>
                     </div>
