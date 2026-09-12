@@ -102,7 +102,7 @@ function page(c:Constitution,body:string,download:string){return `<!doctype html
 // from the numbers the engine enforces.
 //
 // Atlas v1.2 is COPIED. The ratified document carries its own #atlas-core-state block and a
-// SHA-256 hash over it (§10.5), and constitution/atlas-core-v1.2.json is that block
+// SHA-256 hash over it (§10.5), and constitution/atlas-core-v1.3.json is that block
 // byte-for-byte. Generating a second Atlas document from the spec would produce an UNHASHED
 // rival to the one the Principal signed — two documents, one of them authoritative, and
 // nothing to say which a reader is looking at. §10.5 exists precisely to prevent that. So the
@@ -119,4 +119,4 @@ for (const [c, body, served] of [[SILICON_BRICK_ROAD, sbr(SILICON_BRICK_ROAD), "
   fs.writeFileSync(path.join(ROOT, served), html)
   fs.writeFileSync(path.join(ROOT, "public", download), html)
 }
-console.log("Generated the SBR constitution from its registry; served the ratified Atlas v1.2 document verbatim.")
+console.log(`Generated the SBR constitution from its registry; served the ratified Atlas v${ATLAS_CORE.version} document verbatim.`)

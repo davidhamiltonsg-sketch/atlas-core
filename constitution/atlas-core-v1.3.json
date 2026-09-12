@@ -1,6 +1,6 @@
 
 {
-  "document_version": "1.2",
+  "document_version": "1.3",
   "ratified": "2026-09-01",
   "principal": "David Hamilton",
   "authority_note": "This block is the machine-readable mirror of every rule in this document. Prose is authoritative -- if the two ever disagree, that is an Amber operational defect under Section 10, correctable at the next Quarterly review. This block should never be edited without also editing the matching prose in the same commit. See Section 10.5 for how this block's integrity is verified.",
@@ -21,9 +21,9 @@
   "integrity_check": {
     "algorithm": "SHA-256",
     "canonicalization": "JSON-serialise every key in this block except 'integrity_check' and 'changelog', keys sorted alphabetically at every level, compact separators (no whitespace), UTF-8 encoding",
-    "content_hash": "7e7bee7701186d551caa07069bec074e03260322cbc30efafe1ab13c42c5f828",
+    "content_hash": "a4410f1df7d647147a0e2d693bf430e1e9f44c9c7b0d2bcf79ff09d53cce1d1c",
     "rule": "Recompute this hash from the JSON as actually loaded and compare against content_hash before trusting the file. A mismatch is a hard stop: refuse to display targets or route a contribution until a human reconciles the difference. The Principal regenerates this hash in the same edit as any change to a rule-bearing value -- never as an afterthought. See Section 10.5.",
-    "generated": "2026-09-01"
+    "generated": "2026-09-12"
   },
   "personal": {
     "role": "Director, APAC Regional Chief Administrative Officer, BNY, Global Payments & Trade",
@@ -292,7 +292,7 @@
     "watch_at_portfolio_usd": 562000,
     "review_ibit_value_usd": 54000,
     "review_at_portfolio_usd": 675000,
-    "us_situs_note": "standing_zero_applies_to_mandated_book_only_pending_5_6"
+    "us_situs_note": "standing_zero_confirmed_account_matches_mandated_book_as_of_2026-09-12_5_6_resolved"
   },
   "drawdown_response": [
     {
@@ -342,7 +342,8 @@
     "amendment_effectiveness": {
       "correction_of_fact": "effective_on_logging",
       "rule_value_change": "effective_after_30d_cooling_off",
-      "restrictive_interim_safeguard": "effective_on_logging_permanent_rule_needs_full_process"
+      "restrictive_interim_safeguard": "effective_on_logging_permanent_rule_needs_full_process",
+      "interim_safeguard_retirement": "effective_on_logging_as_correction_of_fact_when_the_restricting_condition_no_longer_holds"
     }
   },
   "changelog": [
@@ -363,57 +364,32 @@
       "date": "2026-09-01",
       "type": "disclosure_amendment",
       "summary": "Section 5.6 added: on-ratification vehicle divergence disclosed from IBKR reconciliation (US-listed SMH not SMH LN; VWO not VFEA; MMLP unfunded; second bitcoin trust alongside IBIT violating 5.4). Interim safeguards: 7.1 routing restricted to VWRA/IBIT; no divergent position sold; verdicts via vehicle mapping marked provisional. Decision deadline 1 Dec 2026 (migrate vs amend; amend path reopens Section 11). 11.1 US-situs claim scoped to mandated book. Determination sources added to 5.3/5.5. Effective-date convention added to 10.4. No target weight changed; no rule relaxed."
+    },
+    {
+      "version": "1.3",
+      "date": "2026-09-12",
+      "type": "resolution_amendment",
+      "summary": "Section 5.6 resolved: the Principal confirms Path A (migrate) has been executed ahead of the 1 Dec 2026 deadline -- the account now holds the mandated vehicle for all three previously divergent sleeves (SMH LN, not NASDAQ-listed SMH; VFEA, not VWO; IBIT only, the second bitcoin trust divested per 5.4). Treated as a correction of fact under 10.4, effective on logging: the interim safeguards existed solely to govern the gap while it was real, only ever restricted, and their retirement here relaxes no target, band, cap, or floor -- it removes a restriction whose precondition no longer holds. 7.1 contribution routing restored to all five sleeves, including MMLP; MMLP's exclusion existed only to avoid presupposing a migrate-vs-amend answer, which is now moot, but MMLP itself remains unfunded and is not addressed by this amendment -- it re-enters ordinary furthest-below-target routing like any other underweight sleeve. Verdicts on all five sleeves are no longer provisional. 11.1's US-situs claim no longer carries the mandated-book-only qualifier: the account as held matches the book the claim describes. No target weight, band, cap, or floor changed."
     }
   ],
   "implementation_state": {
     "as_of": "2026-09-01",
     "source": "IBKR confirmed positions via Atlas Look-Through Engine v1.1",
     "nlv_usd": 124964.37,
-    "divergences": [
-      {
-        "sleeve": "SMHLN",
-        "mandated": "SMH LN (UCITS, IE00BMC38736)",
-        "held": "SMH (NASDAQ-listed)",
-        "value_usd": 10578.82,
-        "status": "divergent"
-      },
-      {
-        "sleeve": "VFEA",
-        "mandated": "VFEA (IE00BK5BR733)",
-        "held": "VWO (US-listed, FTSE EM All Cap)",
-        "value_usd": 14829.85,
-        "status": "divergent"
-      },
-      {
-        "sleeve": "MMLP",
-        "mandated": "MMLP (IE00BKPTXQ89)",
-        "held": null,
-        "value_usd": 0,
-        "status": "unfunded"
-      },
-      {
-        "sleeve": "IBIT",
-        "mandated": "IBIT only per 5.4",
-        "held": "IBIT + second bitcoin trust",
-        "value_usd": 8327.24,
-        "status": "divergent_5_4"
-      },
-      {
-        "sleeve": "VWRA",
-        "mandated": "VWRA (IE00BK5BQT80)",
-        "held": "VWRA",
-        "value_usd": 88766.08,
-        "status": "compliant"
-      }
-    ],
+    "as_of_note": "The figures above are the on-ratification snapshot that first disclosed the 5.6 divergence -- kept as the historical record the resolution below refers to, not restated at every amendment. Live values are read from actual holdings, never from this block.",
+    "divergences": [],
+    "divergences_note": "Empty as of the 2026-09-12 resolution (version 1.3): no sleeve is currently held in a vehicle other than its 5.1 mandate. See changelog version 1.3 and resolution below.",
     "interim_rules": {
       "contribution_eligible_sleeves": [
         "VWRA",
+        "SMHLN",
+        "VFEA",
+        "MMLP",
         "IBIT"
       ],
       "bitcoin_contributions_buy": "IBIT only",
       "divergent_positions_sold": false,
-      "verdicts_via_vehicle_mapping": "provisional"
+      "verdicts_via_vehicle_mapping": "not_applicable_resolved"
     },
     "resolution": {
       "decision_deadline": "2026-12-01",
@@ -422,7 +398,11 @@
         "amend_5_1_with_evidence_and_reopen_11"
       ],
       "second_btc_vehicle": "divest_per_5_4_or_written_situs_analysis",
-      "overdue_consequence": "red_defect_contributions_pause_from_2026-12-02"
+      "overdue_consequence": "red_defect_contributions_pause_from_2026-12-02",
+      "resolved": true,
+      "resolved_date": "2026-09-12",
+      "decided_path": "migrate_to_5_1_book",
+      "note": "Resolved ahead of the deadline. The Principal confirms the account now holds SMH LN (not SMH), VFEA (not VWO), and IBIT only (the second bitcoin trust divested per 5.4). MMLP remains unfunded -- a separate, ordinary underweight position with no vehicle mismatch -- and is not addressed by this resolution; it is simply no longer excluded from 7.1 routing."
     }
   }
 }

@@ -18,7 +18,7 @@ import {
   ratifiedSleeve,
   type BitcoinCyclePhaseKey,
   type RatifiedBand,
-} from "@/lib/ratified/atlas-v1-2"
+} from "@/lib/ratified/atlas-v1-3"
 
 export interface ReturnAssumption {
   conservative: number
@@ -96,7 +96,7 @@ export interface SbrFundSpec {
 
 // ── §10 governance periods — the waiting rules, as NUMBERS ──────────────────
 //
-// Every value here is READ FROM the ratified document (lib/ratified/atlas-v1-2.ts), not
+// Every value here is READ FROM the ratified document (lib/ratified/atlas-v1-3.ts), not
 // transcribed. These were prose-only until v11.2, appearing as literal text in the registry,
 // the rule cards, the generator and the served documents — six places with no relationship
 // to each other, where changing the period meant a text sweep and hoping nothing was missed.

@@ -11,7 +11,7 @@ const expect=(ok:boolean,msg:string)=>{if(!ok)failures.push(msg)}
 // failure they actually guard against is "spec changed, served documents not regenerated" —
 // pinning both sides by hand only guarantees they were edited together, not that the HTML
 // on disk was rebuilt.
-expect(ATLAS_CORE.version==="1.2","Atlas runtime version is not 1.2")
+expect(ATLAS_CORE.version==="1.3","Atlas runtime version is not 1.3")
 expect(SILICON_BRICK_ROAD.version==="1.0","SBR runtime version is not 1.0")
 expect(ATLAS_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:66|SMHLN:8|VFEA:14|MMLP:4|IBIT:8","Atlas canonical weights drifted")
 expect(SBR_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:64|EQAC:10|SMH:5|BTC:5|DBMFE:15|IBKR:1","SBR canonical weights drifted")
@@ -23,7 +23,7 @@ const sbrDownload=`public/downloads/silicon-brick-road-constitution-v${SILICON_B
 // block and a SHA-256 hash over it (§10.5), and generating a second document from the spec
 // would produce an unhashed rival to the one the Principal signed. So the guard here is a
 // different and stronger one: the block embedded in the served document must be BYTE-
-// IDENTICAL to constitution/atlas-core-v1.2.json, which is what scripts/check-integrity.ts
+// IDENTICAL to constitution/atlas-core-v1.3.json, which is what scripts/check-integrity.ts
 // hashes. If they ever diverge, the app is deriving its rules from a file nobody is serving.
 {
   const served=read("public/atlas-core-constitution.html")
@@ -31,7 +31,7 @@ const sbrDownload=`public/downloads/silicon-brick-road-constitution-v${SILICON_B
   const block=/<script[^>]*id="atlas-core-state"[^>]*>([\s\S]*?)<\/script>/.exec(served)
   expect(block!==null,"served Atlas constitution has no #atlas-core-state block")
   if(block){
-    expect(block[1].trim()===read("constitution/atlas-core-v1.2.json").trim(),
+    expect(block[1].trim()===read("constitution/atlas-core-v1.3.json").trim(),
       "the served Atlas constitution's state block is not the one the app derives its rules from")
   }
   expect(served.includes(ATLAS_SPEC.contentHash),"served Atlas constitution does not carry the ratified content hash")

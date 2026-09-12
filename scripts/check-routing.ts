@@ -121,13 +121,14 @@ console.log("\nHard floors and caps behave as the constitution states")
   ok("and is reported as a floor breach", /hard floor/.test(m.what), m.what)
 }
 {
-  // A floored sleeve whose held vehicle DIVERGES is ineligible even when it is below its
-  // floor. Buying more of a vehicle you may be about to migrate away from, BECAUSE you hold
-  // too little of it, is the outcome §5.6 exists to prevent — so this must route elsewhere
-  // rather than fund the divergent sleeve.
+  // Under v1.2 a floored sleeve whose held vehicle diverged was ineligible even below its
+  // floor — buying more of a vehicle you might be about to migrate away from, BECAUSE you hold
+  // too little of it, was the outcome §5.6 existed to prevent. §5.6 resolved in v1.3 (the
+  // Principal confirmed the mandated vehicles are held), so every sleeve is eligible again and
+  // a floor breach now takes contribution priority exactly like any other sleeve.
   const m = computeNextBestMove(book({ SMHLN: 3, VWRA: 71 }), 3000)
-  ok("a divergent sleeve below its floor is not funded", m.ticker !== "SMHLN", `got ${m.ticker}`)
-  ok("and routing still finds a destination", m.ticker !== null, `got action "${m.action}"`)
+  ok("a floored sleeve is funded now that §5.6 is resolved", m.ticker === "SMHLN", `got ${m.ticker}`)
+  ok("and is reported as a floor breach", /hard floor/.test(m.what), m.what)
 }
 {
   // The mandated sleeve with no position row at all — MMLP today. Must degrade to normal

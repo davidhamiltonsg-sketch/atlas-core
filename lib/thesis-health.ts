@@ -6,7 +6,7 @@
 // it never scores a thesis automatically.
 
 import { getBitcoinCyclePhase, btcDrawdownFromCycleHighPct, ATLAS_BITCOIN_CYCLE_HARD_CAP as BITCOIN_CYCLE_HARD_CAP } from "@/lib/bitcoin-cycle"
-import { RATIFIED_ATLAS } from "@/lib/ratified/atlas-v1-2"
+import { RATIFIED_ATLAS } from "@/lib/ratified/atlas-v1-3"
 
 export interface ThesisChecklistItem {
   id: string

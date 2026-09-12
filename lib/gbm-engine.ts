@@ -1,4 +1,4 @@
-import { RATIFIED_ATLAS } from "@/lib/ratified/atlas-v1-2"
+import { RATIFIED_ATLAS } from "@/lib/ratified/atlas-v1-3"
 // Shared GBM Monte Carlo engine for the Atlas Core and Silicon Brick Road probability
 // engines. Previously this math (Cholesky decomposition, seeded RNG, correlated draws, the
 // simulation loop, and the canvas fan-chart renderer) was duplicated near-verbatim across

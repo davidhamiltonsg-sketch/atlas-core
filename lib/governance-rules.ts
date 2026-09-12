@@ -1,7 +1,7 @@
 import { ATLAS_CORE, SILICON_BRICK_ROAD, type ConstitutionId } from "@/lib/constitutions"
 import { ATLAS_SPEC, SBR_SPEC, GOVERNANCE_PERIODS } from "@/lib/portfolio-spec"
 import { OPERATING_ASSUMPTIONS, US_SITUS_PORTFOLIO_TRIGGERS } from "@/lib/constants"
-import { RATIFIED_ATLAS } from "@/lib/ratified/atlas-v1-2"
+import { RATIFIED_ATLAS } from "@/lib/ratified/atlas-v1-3"
 import { DRAWDOWN_TIERS } from "@/lib/drawdown-protocol"
 import { LOOKTHROUGH_COMPANY_CAPS, LOOKTHROUGH_SECTOR_CAPS } from "@/lib/look-through"
 import {

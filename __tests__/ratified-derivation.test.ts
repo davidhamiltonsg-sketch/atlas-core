@@ -9,7 +9,7 @@ import {
   ratifiedSoftBand,
   ratifiedSleeve,
   type BitcoinCyclePhaseKey,
-} from "@/lib/ratified/atlas-v1-2"
+} from "@/lib/ratified/atlas-v1-3"
 
 /**
  * The derivation must reproduce the ratified document, value for value.
@@ -55,13 +55,13 @@ interface RawDoc {
   }
   implementation_state: {
     divergences: Array<{ sleeve: string }>
-    interim_rules: { contribution_eligible_sleeves: string[] }
-    resolution: { decision_deadline: string }
+    interim_rules: { contribution_eligible_sleeves: string[]; verdicts_via_vehicle_mapping: string }
+    resolution: { decision_deadline: string; resolved?: boolean }
   }
 }
 
 const RAW = JSON.parse(
-  fs.readFileSync(path.join(process.cwd(), "constitution", "atlas-core-v1.2.json"), "utf8"),
+  fs.readFileSync(path.join(process.cwd(), "constitution", "atlas-core-v1.3.json"), "utf8"),
 ) as RawDoc
 
 const PHASES: BitcoinCyclePhaseKey[] = ["post_halving_bull", "normal", "bear_risk_off"]
@@ -148,8 +148,11 @@ describe("the derived spec reproduces the ratified document", () => {
     expect(RATIFIED_ATLAS.implementation.contributionEligibleSleeves).toEqual(
       impl.interim_rules.contribution_eligible_sleeves,
     )
-    expect(RATIFIED_ATLAS.implementation.verdictsProvisional).toBe(true)
+    expect(RATIFIED_ATLAS.implementation.verdictsProvisional).toBe(
+      impl.interim_rules.verdicts_via_vehicle_mapping === "provisional",
+    )
     expect(RATIFIED_ATLAS.implementation.decisionDeadline).toBe(impl.resolution.decision_deadline)
+    expect(RATIFIED_ATLAS.implementation.resolved).toBe(impl.resolution.resolved === true)
   })
 })
 
