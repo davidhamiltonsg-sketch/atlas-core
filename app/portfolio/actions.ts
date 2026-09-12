@@ -412,8 +412,9 @@ export async function refreshLivePrices(opts: { withIbkr?: boolean; reconcile?: 
 
   await recordSyncAttempt(active.owner.id, "positions", result.success ? "success" : "failure", result.error)
 
-  // SBR refuses to value itself from public quotes, so a gated run surfaces there as a hard
-  // failure. Say why, rather than leaving "requires an authoritative IBKR positions report".
+  // A rate-limit gate downgrades to Yahoo (above), which now succeeds for SBR too — this
+  // only fires on top of an actual failure (e.g. Yahoo itself unreachable), to say why IBKR
+  // wasn't retried instead of leaving whatever generic error Yahoo failed with.
   if (gated && !result.success) {
     const remaining = formatTimeRemaining(await getTimeUntilNextIbkrSync(active.owner.id))
     return { ...result, error: `IBKR sync is rate limited for another ${remaining}. ${result.error ?? ""}`.trim() }
@@ -448,6 +449,11 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
   const symbols = yfSymbols.join(",")
 
   const priceMap: Record<string, number> = {}
+  // Populated only by the per-ticker v8/finance/chart fallback below, whose response carries
+  // an authoritative meta.currency per symbol — the batch v7/finance/quote endpoint's fields
+  // don't request one, so a batch-sourced price stays under the old isSgdPriced-or-USD
+  // assumption (unchanged behavior) rather than being guessed here.
+  const currencyMap: Record<string, string> = {}
   let batchSuccess = false
 
   for (const host of YF_HOSTS) {
@@ -482,8 +488,13 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
           )
           if (r.ok) {
             const d = await r.json()
-            const price = d?.chart?.result?.[0]?.meta?.regularMarketPrice
-            if (price) { priceMap[h.ticker] = price; break }
+            const meta = d?.chart?.result?.[0]?.meta
+            const price = meta?.regularMarketPrice
+            if (price) {
+              priceMap[h.ticker] = price
+              if (meta?.currency) currencyMap[h.ticker] = meta.currency
+              break
+            }
           }
         } catch {}
       }
@@ -525,12 +536,16 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
   }
   const haveIbkr = Object.keys(posMap).length > 0
 
-  // London UCITS lines can be quoted in USD, GBP or GBp. Until quote metadata is
-  // resolved by ISIN/venue/currency, SBR valuation refreshes must use IBKR's base-currency
-  // position value and must never infer SGD value from an unlabelled Yahoo number.
-  if (constitutionId === "silicon-brick-road" && !haveIbkr) {
-    return { success: false, error: ibkrError ? `SBR requires an authoritative IBKR positions report: ${ibkrError}` : "SBR requires an authoritative IBKR positions report; public quote fallback is disabled." }
-  }
+  // SBR previously refused to price itself from Yahoo at all — London-listed UCITS lines
+  // can in principle be quoted in USD, GBP or GBp, and inferring SGD value from an
+  // unlabelled Yahoo number risked a currency mixup (e.g. reading GBp as GBP is a 100x
+  // error). The per-ticker v8/finance/chart fallback above now captures each quote's own
+  // meta.currency, so that risk is resolved per holding rather than blocked wholesale: the
+  // value-computation loop below only trusts a Yahoo price when its currency is both known
+  // and convertible (isConvertibleToSgd), and otherwise leaves that one holding's price
+  // untouched — same fail-safe shape as an unhandled IBKR position currency, just scoped to
+  // the single holding instead of the whole refresh. IBKR Flex, when it succeeds, remains
+  // authoritative for both units and cost basis regardless.
 
   if (Object.keys(priceMap).length === 0 && !haveIbkr) {
     return {
@@ -588,12 +603,27 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
       if (!latest || Math.abs((latest.units ?? 0) - units) > 1e-6) unitsUpdated++
     } else if (yh && latest) {
       // Yahoo price-only — carry units forward (no brokerage data for this holding).
-      // Any explicitly SGD-priced ticker must not be multiplied by the USD→SGD rate.
-      const yfSym = YF_TICKER_MAP[holding.ticker]
-      const isSgdPriced = yfSym ? YF_SGD_PRICED.has(yfSym) : false
-      units = latest.units
-      price = yh
-      value = latest.units * yh * (isSgdPriced ? 1 : usdSgdRate)
+      const currency = currencyMap[holding.ticker]
+      if (currency) {
+        // Currency confirmed by the per-ticker chart fallback's own meta.currency — convert
+        // properly instead of guessing. An unconvertible currency (unhandled by
+        // convertToSgd) leaves this one holding's price untouched rather than risk a mixup.
+        if (!isConvertibleToSgd(currency, eurSgdRate)) {
+          console.warn(`[refreshLivePrices] ${holding.ticker} quoted by Yahoo in unhandled currency "${currency}" — price left unchanged`)
+          continue
+        }
+        units = latest.units
+        price = yh
+        value = convertToSgd(latest.units * yh, currency, usdSgdRate, eurSgdRate)
+      } else {
+        // Currency not confirmed (batch-quote path, whose fields don't request one) — fall
+        // back to the existing SGD-priced-ticker allowlist, unchanged from prior behavior.
+        const yfSym = YF_TICKER_MAP[holding.ticker]
+        const isSgdPriced = yfSym ? YF_SGD_PRICED.has(yfSym) : false
+        units = latest.units
+        price = yh
+        value = latest.units * yh * (isSgdPriced ? 1 : usdSgdRate)
+      }
     } else {
       continue
     }
