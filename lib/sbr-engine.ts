@@ -38,24 +38,40 @@ export function withLiveBitcoinCap(positions: SbrPosition[]): SbrPosition[] {
   return positions.map((p) => (isBitcoinSleeveTicker(p.ticker) ? { ...p, hardCap: getBitcoinSleeveHardCap("silicon-brick-road") } : p))
 }
 
+/** Tickers marked contributionsClosed in the constitution (currently A35) — held at their
+ *  standing target and weighed normally in NAV/drift, but never a contribution destination.
+ *  Centralized here rather than threaded through every SbrPosition-building call site: the
+ *  constitution `c` is already load-bearing for every other rule this engine reads. */
+function closedTickers(c: Constitution): Set<string> {
+  return new Set(c.funds.filter(f => f.contributionsClosed).map(f => f.ticker))
+}
+
 function route(positions: SbrPosition[], totalValue: number, c: Constitution, opts: SbrEngineOpts = {}): SbrBranch {
   if (totalValue <= 0) return { tag: "empty" }
+  const closed = closedTickers(c)
+  // Routable = everything except contribution-closed funds. A closed fund's own hard cap
+  // never fires (there is nothing to pause — no purchase can ever trigger it) and it is
+  // never the underweight/standard destination, but it still counts fully in `totalValue`
+  // and the combined-ceiling check below (unaffected here since A35 isn't in any combined
+  // set today).
+  const routable = positions.filter(p => !closed.has(p.ticker))
   // Inclusive (>=/<=) — a fund sitting exactly at its hard cap/floor is already AT the limit
   // Decision-ladder Step 1 names ("above a hard cap or below a required floor" is the
   // constitution's plain-English framing, but "at 8%, stop adding" in the same Article II
   // box is explicit that landing exactly on the number already triggers the stop). Matches
   // evaluateFundLimits (lib/governance-engine.ts) — routing must never send a contribution
   // toward a fund the compliance check already calls a breach.
-  const byGap = [...positions].sort((a,b) => (a.actualPct-a.targetPct)-(b.actualPct-b.targetPct))
-  const cap = positions.filter(p => p.hardCap !== null && p.actualPct >= p.hardCap).sort((a,b) => (b.actualPct-(b.hardCap??100))-(a.actualPct-(a.hardCap??100)))[0]
+  const byGap = [...routable].sort((a,b) => (a.actualPct-a.targetPct)-(b.actualPct-b.targetPct))
+  const cap = routable.filter(p => p.hardCap !== null && p.actualPct >= p.hardCap).sort((a,b) => (b.actualPct-(b.hardCap??100))-(a.actualPct-(a.hardCap??100)))[0]
   if (cap) return { tag: "hard_cap", fund: cap, cap: cap.hardCap! }
-  const floor = positions.filter(p => p.floor !== undefined && p.actualPct <= p.floor).sort((a,b) => (a.actualPct-(a.floor??0))-(b.actualPct-(b.floor??0)))[0]
+  const floor = routable.filter(p => p.floor !== undefined && p.actualPct <= p.floor).sort((a,b) => (a.actualPct-(a.floor??0))-(b.actualPct-(b.floor??0)))[0]
   if (floor) return { tag: "floor", fund: floor, floor: floor.floor! }
   const combined = positions.filter(p => c.combined?.tickers.includes(p.ticker)).reduce((s,p)=>s+p.actualPct,0)
   // Constitution levels (Article II, derived from each fund's own hard cap — same method as
-  // Atlas's combinedTech rule): pause satellites only above the hard ceiling (25%); a prior
-  // pause holds until combined falls back below the soft band (18.75%); crossing the soft band
-  // on the way up is an early warning only and never blocks routing.
+  // Atlas's combinedTech rule): pause satellites only above the hard ceiling; a prior
+  // pause holds until combined falls back below the soft band; crossing the soft band
+  // on the way up is an early warning only and never blocks routing. Values live in
+  // SBR_SPEC.combined (lib/portfolio-spec.ts), not hardcoded here.
   const hard = c.combined?.hard ?? 25, warning = c.combined?.warning ?? 18.75, resume = c.combined?.resume ?? 18.75
   if (combined >= hard || (opts.previouslyPaused && combined >= resume)) return { tag: "combined_hard", combined }
   if (combined >= warning) return { tag: "combined_watch", combined }
@@ -88,19 +104,20 @@ export function sbrLadderStatuses(tag: SbrBranch["tag"]): Record<number, SbrLadd
   return { ...base, 1: "passed", 2: "passed", 5: "passed", 6: "fired" }
 }
 
-function eligibleDestination(positions: SbrPosition[], excluded: Set<string>): SbrPosition | null {
+function eligibleDestination(positions: SbrPosition[], excluded: Set<string>, c: Constitution): SbrPosition | null {
+  const closed = closedTickers(c)
   return [...positions]
-    .filter(p => !excluded.has(p.ticker) && (p.hardCap === null || p.actualPct < p.hardCap))
+    .filter(p => !excluded.has(p.ticker) && !closed.has(p.ticker) && (p.hardCap === null || p.actualPct < p.hardCap))
     .sort((a,b) => (a.actualPct-a.targetPct)-(b.actualPct-b.targetPct))[0] ?? null
 }
 
 function result(branch: SbrBranch, c: Constitution, positions: SbrPosition[]): { move: NextMove; selected: string | null } {
   const core=c.funds[0], combined=c.combined
   if(branch.tag==="empty") return { selected:core.ticker, move:{severity:"none",ticker:core.ticker,action:`Start with ${core.ticker}`,what:`Invest the first contribution in ${core.ticker}.`,why:"SBR currently holds no securities; the global core is the first building block.",when:"At the next permitted dealing window.",color:core.color} }
-  if(branch.tag==="hard_cap") { const destination=eligibleDestination(positions,new Set([branch.fund.ticker])); return { selected:destination?.ticker??null, move:{severity:"critical",ticker:branch.fund.ticker,action:`Pause ${branch.fund.ticker}`,what:`${branch.fund.ticker} is ${branch.fund.actualPct.toFixed(1)}%, above its ${branch.cap}% hard cap.`,why:destination?`Document the correction and route new cash to ${destination.ticker}; no automatic sale is created.`:"No governed fund is currently eligible for new cash; bank the contribution pending review.",when:"Before the next contribution.",color:branch.fund.color} } }
+  if(branch.tag==="hard_cap") { const destination=eligibleDestination(positions,new Set([branch.fund.ticker]),c); return { selected:destination?.ticker??null, move:{severity:"critical",ticker:branch.fund.ticker,action:`Pause ${branch.fund.ticker}`,what:`${branch.fund.ticker} is ${branch.fund.actualPct.toFixed(1)}%, above its ${branch.cap}% hard cap.`,why:destination?`Document the correction and route new cash to ${destination.ticker}; no automatic sale is created.`:"No governed fund is currently eligible for new cash; bank the contribution pending review.",when:"Before the next contribution.",color:branch.fund.color} } }
   if(branch.tag==="floor") return { selected:branch.fund.ticker, move:{severity:"high",ticker:branch.fund.ticker,action:`Restore ${branch.fund.ticker}`,what:`${branch.fund.ticker} is ${branch.fund.actualPct.toFixed(1)}%, below its ${branch.floor}% hard floor.`,why:"The documented reserve floor takes priority for new cash.",when:"At the next permitted dealing window.",color:branch.fund.color} }
-  if(branch.tag==="combined_hard") { const destination=eligibleDestination(positions,new Set(combined?.tickers??[])); return { selected:destination?.ticker??null, move:{severity:"critical",ticker:destination?.ticker??core.ticker,action:"Pause growth satellites",what:`${combined?.label??"The growth satellites"} total ${branch.combined.toFixed(1)}%, above the ${combined?.hard}% ceiling. ${destination?`Route new cash to ${destination.ticker}.`:"Bank new cash pending review."}`,why:`Overlapping growth exposure is governed as one risk; the pause holds until the combined allocation falls below the ${combined?.resume}% resume level.`,when:`Until the combined allocation is below ${combined?.resume}%.`,color:destination?.color??core.color} } }
-  if(branch.tag==="combined_watch") { const destination=eligibleDestination(positions,new Set()); return { selected:destination?.ticker??null, move:{severity:"medium",ticker:destination?.ticker??core.ticker,action:destination?`Route cash to ${destination.ticker}`:"Bank this contribution",what:`${combined?.label??"The growth satellites"} total ${branch.combined.toFixed(1)}%, above the ${combined?.warning}% watch level. Contributions continue as normal${destination?` — new cash goes to ${destination.ticker}`:""}.`,why:`The watch level is an early warning only; a pause begins above ${combined?.hard}%.`,when:"At the next permitted dealing window.",color:destination?.color??core.color} } }
+  if(branch.tag==="combined_hard") { const destination=eligibleDestination(positions,new Set(combined?.tickers??[]),c); return { selected:destination?.ticker??null, move:{severity:"critical",ticker:destination?.ticker??core.ticker,action:"Pause growth satellites",what:`${combined?.label??"The growth satellites"} total ${branch.combined.toFixed(1)}%, above the ${combined?.hard}% ceiling. ${destination?`Route new cash to ${destination.ticker}.`:"Bank new cash pending review."}`,why:`Overlapping growth exposure is governed as one risk; the pause holds until the combined allocation falls below the ${combined?.resume}% resume level.`,when:`Until the combined allocation is below ${combined?.resume}%.`,color:destination?.color??core.color} } }
+  if(branch.tag==="combined_watch") { const destination=eligibleDestination(positions,new Set(),c); return { selected:destination?.ticker??null, move:{severity:"medium",ticker:destination?.ticker??core.ticker,action:destination?`Route cash to ${destination.ticker}`:"Bank this contribution",what:`${combined?.label??"The growth satellites"} total ${branch.combined.toFixed(1)}%, above the ${combined?.warning}% watch level. Contributions continue as normal${destination?` — new cash goes to ${destination.ticker}`:""}.`,why:`The watch level is an early warning only; a pause begins above ${combined?.hard}%.`,when:"At the next permitted dealing window.",color:destination?.color??core.color} } }
   return { selected:branch.fund.ticker, move:{severity:branch.tag==="underweight"?"medium":"none",ticker:branch.fund.ticker,action:`Route cash to ${branch.fund.ticker}`,what:`Direct the next contribution to ${branch.fund.ticker}.`,why:`It is ${branch.fund.actualPct.toFixed(1)}% versus its ${branch.fund.targetPct}% target and is the furthest-underweight eligible holding.`,when:"At the next permitted dealing window.",color:branch.fund.color} }
 }
 
@@ -132,8 +149,15 @@ export function computeSbrHealth(positions:SbrPosition[],totalValue:number,snaps
 export interface AccrualBalance { [ticker:string]:number }
 export interface ShareBuyInstruction { ticker:string; sharesToBuy:number; lotSize:number; costSgd:number; carryForward:number; priceSgd:number }
 export interface WholeSharBuyResult { instructions:ShareBuyInstruction[]; totalDeployed:number; totalCarried:number; note:string|null }
-export function computeWholeShareBuy(plan:DcaPlan,prices:Record<string,number>,accrual:AccrualBalance={},commissionSgd=0):WholeSharBuyResult {
+export function computeWholeShareBuy(plan:DcaPlan,prices:Record<string,number>,accrual:AccrualBalance={},commissionSgd=0,c:Constitution=SILICON_BRICK_ROAD):WholeSharBuyResult {
+  const closed=closedTickers(c)
   const instructions:ShareBuyInstruction[]=[]; let totalDeployed=0,totalCarried=0; let commissionRemaining=Math.max(0,commissionSgd)
-  for(const a of plan.allocations){ const available=Math.max(0,a.amount+(accrual[a.ticker]??0)-commissionRemaining); if(a.amount>0) commissionRemaining=0; const price=prices[a.ticker]??0; const shares=price>0?Math.floor(available/price):0; const cost=shares*price; const carry=available-cost; instructions.push({ticker:a.ticker,sharesToBuy:shares,lotSize:1,costSgd:cost,carryForward:carry,priceSgd:price}); totalDeployed+=cost; totalCarried+=carry }
+  for(const a of plan.allocations){
+    // A contribution-closed ticker (A35) never converts cash into shares here, even a stale
+    // accrual balance left over from before it was closed — its own leftover carries forward
+    // untouched rather than being spent on more of a fund routing is never allowed to buy.
+    if(closed.has(a.ticker)){ const carry=accrual[a.ticker]??0; instructions.push({ticker:a.ticker,sharesToBuy:0,lotSize:1,costSgd:0,carryForward:carry,priceSgd:prices[a.ticker]??0}); totalCarried+=carry; continue }
+    const available=Math.max(0,a.amount+(accrual[a.ticker]??0)-commissionRemaining); if(a.amount>0) commissionRemaining=0; const price=prices[a.ticker]??0; const shares=price>0?Math.floor(available/price):0; const cost=shares*price; const carry=available-cost; instructions.push({ticker:a.ticker,sharesToBuy:shares,lotSize:1,costSgd:cost,carryForward:carry,priceSgd:price}); totalDeployed+=cost; totalCarried+=carry
+  }
   return {instructions,totalDeployed,totalCarried,note:totalCarried>0?`SGD ${totalCarried.toFixed(2)} remains in the SBR DCA cash bank for a future whole-share purchase.`:null}
 }

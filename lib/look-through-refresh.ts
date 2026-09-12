@@ -9,9 +9,9 @@
 //     estimates track the funds' real rebalances instead of hand-typed tables
 //
 // Only GOVERNED funds are refreshed (Atlas v1.2: VWRA/SMH/VFEA/MMLP/IBIT, plus
-// EQAC/DBMFE which SBR still governs). Retired tickers (IMID, IWQU, IB01, A35…)
-// are deliberately absent: their DB rows go stale and the freshness logic
-// correctly ignores funds nobody holds.
+// EQAC/DBMFE which SBR still governs; SBR adds
+// A35). Retired tickers (IMID, IWQU, IB01…) are deliberately absent: their DB
+// rows go stale and the freshness logic correctly ignores funds nobody holds.
 // ─────────────────────────────────────────────────────────────────────────────
 import { db } from "@/lib/db"
 
@@ -309,9 +309,10 @@ const SOURCES = [
   // for an instrument no book governs is quota spent on data nothing reads.
   { ticker: "BTC", yahoo: null, source: "https://bitcoin.org/bitcoin.pdf", preset: "crypto" },
   { ticker: "DBMFE", yahoo: null, source: "https://imgp.com/product/imgp-dbi-managed-futures-fund-r-eur-hedged/", preset: "managed_futures" },
-  // A35 (SBR's SGD bond anchor) is gone: the constitution retired it and rolled its
-  // 5% target into DBMFE. A source row for an instrument no book governs is quota
-  // spent on data nothing reads.
+  // SBR-only SGD bond anchor, held but closed to new contributions (see SBR_SPEC). iBoxx
+  // ABF Singapore Bond Index: SGD government and quasi-government bonds — Singapore is a
+  // developed market, so intlDev 100.
+  { ticker: "A35", yahoo: null, source: "https://www.nikkoam.com.sg/etf/abf-singapore-bond", preset: "sgd_bonds" },
 ] as const
 
 export interface LookThroughRefreshResult {
@@ -346,10 +347,15 @@ export async function refreshEtfLookThrough(): Promise<LookThroughRefreshResult>
           sectorWeights: { semiconductor: 0, digital: 0, us: 0, ai: 0 },
           geoWeights: { us: 0, intlDev: 0, emerging: 0, crypto: 0 },
         }
-      // The "single_stock_financials" and "sgd_bonds" presets are gone with the Visa and
-      // A35 rows above: v1.2 removed Visa and the A35 retirement rolled its weight into
-      // DBMFE, and neither book holds either instrument now. TypeScript flags each branch
-      // as unreachable the moment its source row goes — the preset union is inferred from
+      } else if (preset === "sgd_bonds") {
+        data = {
+          companyWeights: {},
+          sectorWeights: { semiconductor: 0, digital: 0, us: 0, ai: 0 },
+          geoWeights: { us: 0, intlDev: 100, emerging: 0, crypto: 0 },
+        }
+      // The "single_stock_financials" preset is gone with Visa's row above: v1.2 removed it
+      // from the target set and neither book holds it. TypeScript flagged the branch as
+      // unreachable the moment the source row went — the preset union is inferred from
       // SOURCES itself, so a dead classifier cannot outlive the instrument it classified.
       } else {
         const result = await fetchYFHoldings(yahoo!)

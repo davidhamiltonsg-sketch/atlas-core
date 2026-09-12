@@ -4,7 +4,7 @@ Note the rosters OVERLAP by design — both books hold VWRA, SMH and BTC. Isolat
 
 Current rosters (authoritative source is `lib/portfolio-spec.ts` — read it rather than trusting this list):
 - Atlas Core v1.2: VWRA, SMHLN, VFEA, MMLP, IBIT
-- SBR v1.0: VWRA, EQAC, SMH, BTC, DBMFE, IBKR
+- SBR v1.1: VWRA, EQAC, SMH, BTC, DBMFE, IBKR, A35 (A35 is contributionsClosed — held, never a routing destination)
 
 ## What to verify
 
