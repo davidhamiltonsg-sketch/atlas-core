@@ -55,7 +55,7 @@ export const ASSET_VOLATILITY: Record<string, number> = {
   // Planning assumptions — SBR's book, and the Atlas lines §5.6 currently holds as stand-ins.
   // A stand-in is modelled on the sleeve it stands in for: the exposure is what the forecast
   // is projecting, and using a different figure would model a book nobody holds.
-  EQAC: 0.23, DBMFE: 0.135, A35: 0.08,
+  EQAC: 0.23, DBMFE: 0.135,
   // A single financial-sector stock — higher than a diversified equity fund, lower than crypto.
   IBKR: 0.35,
   SMH: RATIFIED_VOL.SMHLN, "SMH.US": RATIFIED_VOL.SMHLN, SMGB: RATIFIED_VOL.SMHLN,
@@ -90,21 +90,20 @@ function ratifiedCorrelation(): Record<string, Record<string, number>> {
 }
 
 const SBR_CORRELATION: Record<string, Record<string, number>> = {
-  EQAC:  { EQAC: 1.00, DBMFE: 0.00, A35: 0.15, IBKR: 0.55 },
-  DBMFE: { EQAC: 0.00, DBMFE: 1.00, A35: 0.00, IBKR: 0.00 },
-  A35:   { EQAC: 0.15, DBMFE: 0.00, A35: 1.00, IBKR: 0.05 },
+  EQAC:  { EQAC: 1.00, DBMFE: 0.00, IBKR: 0.55 },
+  DBMFE: { EQAC: 0.00, DBMFE: 1.00, IBKR: 0.00 },
   // A US brokerage stock: meaningful equity-market beta (hence the EQAC correlation above),
-  // near-zero to managed futures and SGD government bonds.
-  IBKR:  { EQAC: 0.55, DBMFE: 0.00, A35: 0.05, IBKR: 1.00 },
+  // near-zero to managed futures.
+  IBKR:  { EQAC: 0.55, DBMFE: 0.00, IBKR: 1.00 },
 }
 
 /** Cross-book pairs the ratified matrix does not cover, kept from the previous estimates. */
 const CROSS_BOOK: Record<string, Record<string, number>> = {
-  VWRA:  { EQAC: 0.88, DBMFE: 0.00, A35: 0.30, IBKR: 0.60 },
-  SMHLN: { EQAC: 0.82, DBMFE: 0.00, A35: 0.10, IBKR: 0.45 },
-  VFEA:  { EQAC: 0.65, DBMFE: 0.00, A35: 0.15, IBKR: 0.40 },
-  MMLP:  { EQAC: 0.25, DBMFE: 0.00, A35: 0.05, IBKR: 0.20 },
-  IBIT:  { EQAC: 0.35, DBMFE: 0.00, A35: 0.05, IBKR: 0.15 },
+  VWRA:  { EQAC: 0.88, DBMFE: 0.00, IBKR: 0.60 },
+  SMHLN: { EQAC: 0.82, DBMFE: 0.00, IBKR: 0.45 },
+  VFEA:  { EQAC: 0.65, DBMFE: 0.00, IBKR: 0.40 },
+  MMLP:  { EQAC: 0.25, DBMFE: 0.00, IBKR: 0.20 },
+  IBIT:  { EQAC: 0.35, DBMFE: 0.00, IBKR: 0.15 },
 }
 
 export const ASSET_CORRELATION: Record<string, Record<string, number>> = (() => {
@@ -179,7 +178,7 @@ function jacobiEigen(A: number[][]): { values: number[]; vectors: number[][] } {
  * hand-set pairwise assumptions (its own comment calls them "planning assumptions, not
  * measured data"), and nothing enforced that VWRA-EQAC, VWRA-SMH and EQAC-SMH could not
  * imply a self-contradictory joint structure — which they did, for exactly the asset mix
- * every default SBR portfolio holds (VWRA/EQAC/SMH/BTC/DBMFE/A35), silently NaN-ing the
+ * every default SBR portfolio holds (VWRA/EQAC/SMH/BTC/DBMFE/IBKR), silently NaN-ing the
  * entire SBR probability engine (fan chart, drawdown table, milestone table) regardless of
  * whether the simulation used target or actual current weights.
  *

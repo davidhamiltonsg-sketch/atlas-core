@@ -3,8 +3,8 @@ Check that Atlas Core and Silicon Brick Road (SBR) remain isolated. Atlas-only t
 Note the rosters OVERLAP by design — both books hold VWRA, SMH and BTC. Isolation is therefore about which SPEC and which ENGINE a code path reads, never about a ticker string appearing in a file. Do not report a shared ticker as contamination.
 
 Current rosters (authoritative source is `lib/portfolio-spec.ts` — read it rather than trusting this list):
-- Atlas Core v11.0: VWRA, SMH, VFEM, MMLP, BTC (accumulating via IBIT), V
-- SBR v10.6: VWRA, EQAC, SMH, BTC, DBMFE, A35
+- Atlas Core v1.2: VWRA, SMHLN, VFEA, MMLP, IBIT
+- SBR v1.0: VWRA, EQAC, SMH, BTC, DBMFE, IBKR
 
 ## What to verify
 

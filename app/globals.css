@@ -1694,17 +1694,23 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
   .mc-console .min-h-\[420px\]{min-height:280px!important}
 
   /* Tables: explicit horizontal affordance, sticky identity column. */
-  .deck-ledger-scroll,.allocation-ledger,.reconciliation-table,.risk-deck .overflow-x-auto,.forecast-deck .overflow-x-auto,.mc-console .overflow-x-auto{max-width:100%;overflow-x:auto!important;overscroll-behavior-inline:contain;scrollbar-width:thin}
+  .deck-ledger-scroll,.holdings-table-scroll,.allocation-ledger,.reconciliation-table,.risk-deck .overflow-x-auto,.forecast-deck .overflow-x-auto,.mc-console .overflow-x-auto{max-width:100%;overflow-x:auto!important;overscroll-behavior-inline:contain;scrollbar-width:thin}
   /* Only the genuinely wide ledgers get the 650px floor. Applying it to every table inside
      .risk-deck/.forecast-deck/.mc-console force-widened narrow two-column tables too, and
      any of them sitting in an overflow-hidden card was clipped with no way to scroll. */
   .deck-ledger table,.allocation-ledger table,.reconciliation-table table{min-width:650px!important}
-  .deck-ledger th:first-child,.deck-ledger td:first-child,.allocation-ledger th:first-child,.allocation-ledger td:first-child,.reconciliation-table th:first-child,.reconciliation-table td:first-child,.risk-deck th:first-child,.risk-deck td:first-child,.forecast-deck th:first-child,.forecast-deck td:first-child,.mc-console th:first-child,.mc-console td:first-child{position:sticky;left:0;z-index:2;background:var(--deck-surface);box-shadow:8px 0 14px rgba(0,0,0,.18)}
+  .deck-ledger th:first-child,.deck-ledger td:first-child,.holdings-table-scroll th:first-child,.holdings-table-scroll td:first-child,.allocation-ledger th:first-child,.allocation-ledger td:first-child,.reconciliation-table th:first-child,.reconciliation-table td:first-child,.risk-deck th:first-child,.risk-deck td:first-child,.forecast-deck th:first-child,.forecast-deck td:first-child,.mc-console th:first-child,.mc-console td:first-child{position:sticky;left:0;z-index:2;background:var(--deck-surface);box-shadow:8px 0 14px rgba(0,0,0,.18)}
   /* The rule above alone leaves the sticky HEADER cell white against the rest of that same
      header row's shaded --deck-rail background (thead sets that at line ~1255) — a visible
      seam down the "FUND"/first-column header on every mobile table. Header cells need the
      row's own background, not the body's. */
-  .deck-ledger th:first-child,.allocation-ledger th:first-child,.reconciliation-table th:first-child,.risk-deck th:first-child,.forecast-deck th:first-child,.mc-console th:first-child{background:var(--deck-rail)}
+  .deck-ledger th:first-child,.holdings-table-scroll th:first-child,.allocation-ledger th:first-child,.reconciliation-table th:first-child,.risk-deck th:first-child,.forecast-deck th:first-child,.mc-console th:first-child{background:var(--deck-rail)}
+  /* A horizontally-scrollable table has no visual cue that there's more to the right —
+     without one, a phone screen just looks like the missing columns don't exist. Same
+     pattern as .reconciliation-table's existing hint below, applied to the two other
+     wide dashboard ledgers (Atlas's Target Position Ledger, both books' Holdings table). */
+  .deck-ledger-scroll::after{content:"Swipe for price, value & P/L →";display:block;position:sticky;left:0;padding:8px 4px 2px;color:var(--deck-soft);font-size:11px}
+  .holdings-table-scroll::after{content:"Swipe for trend, price & this month →";display:block;position:sticky;left:0;padding:6px 4px 0;color:var(--deck-soft);font-size:11px}
   .deck-ledger-head,.allocation-ledger header,.reconciliation-card header{padding:20px 17px!important}
   .deck-ledger-head{align-items:flex-start;flex-direction:column}
   .report-decision{grid-template-columns:1fr!important}.report-decision article{padding:22px 18px!important}.report-matrices{gap:14px}

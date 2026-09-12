@@ -325,8 +325,12 @@ export const SBR_SPEC = {
     // (lib/bitcoin-cycle.ts) live-overrides it to 10 (post-halving bull) or 6 (bear) at every
     // governance and routing call site; never read this field directly for BTC.
     { ticker: "BTC", target: 5, rangeLow: 3.75, rangeHigh: 6.25, floor: 2, hardCap: 8, cusip: "46438F101", exchange: "NASDAQ", expectedReturn: { conservative: -0.10, base: 0.12, aggressive: 0.25 } },
-    { ticker: "DBMFE", target: 10, rangeLow: 7.5, rangeHigh: 12.5, floor: 5, hardCap: 15, isin: "LU2951555403", exchange: "EURONEXT PARIS", expectedReturn: { conservative: 0.00, base: 0.06, aggressive: 0.10 } },
-    { ticker: "A35", target: 5, rangeLow: 3.75, rangeHigh: 6.25, hardCap: 10, isin: "SG1S08926457", exchange: "SGX", expectedReturn: { conservative: 0.02, base: 0.03, aggressive: 0.04 } },
+    // A35 (ABF Singapore Bond Index Fund) was retired from the mandate — its 5% ballast
+    // role folds into DBMFE, the book's other low-correlation diversifier, rather than
+    // splitting across the growth sleeves. Target/band/floor/hardCap scale by the SAME
+    // multipliers DBMFE already used at its old 10% target (0.75x/1.25x/0.5x/1.5x), so
+    // this is a resize of an existing fund's role, not a redesign of its risk shape.
+    { ticker: "DBMFE", target: 15, rangeLow: 11.25, rangeHigh: 18.75, floor: 7.5, hardCap: 22.5, isin: "LU2951555403", exchange: "EURONEXT PARIS", expectedReturn: { conservative: 0.00, base: 0.06, aggressive: 0.10 } },
     // Admitted as a bounded single-stock satellite once the account was found actually holding
     // it (a small IBKR Flex-confirmed position, not a deliberate allocation): the broker's own
     // listed stock, distinct from "IBKR" the broker itself referenced elsewhere in this file.

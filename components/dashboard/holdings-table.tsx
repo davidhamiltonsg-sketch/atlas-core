@@ -85,7 +85,7 @@ export function HoldingsTable({ positions, totalValue, priceStale = false, contr
         subtitle={L.subtitle}
         right={priceStale ? <StaleBadge title="Live prices unavailable — values use the last verified prices." /> : undefined}
       />
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto holdings-table-scroll">
         <table className="w-full text-xs min-w-[920px] sm:min-w-[1000px]">
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground border-b border-border bg-muted/30">

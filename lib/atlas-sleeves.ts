@@ -78,8 +78,8 @@ export function sleeveMandateTicker(sleeve: string): string {
  * book: the call read as book-agnostic and silently was not. Naming the book at every call site
  * is the only thing that makes a new surface state which constitution it is judging.
  *
- * A DEEP NO-OP for Silicon Brick Road. Every SBR sleeve hits the guard below: VWRA, EQAC,
- * DBMFE and A35 have no stand-ins; SBR's `SMH` IS the mandate for sleeve SMHLN; SBR's `BTC`
+ * A DEEP NO-OP for Silicon Brick Road. Every SBR sleeve hits the guard below: VWRA, EQAC
+ * and DBMFE have no stand-ins; SBR's `SMH` IS the mandate for sleeve SMHLN; SBR's `BTC`
  * sleeve has no IBIT row. That is load-bearing — app/mission-control/page.tsx calls this for
  * whichever constitution is active, SBR included — so it is asserted in check-sbr-boundary
  * rather than left as reasoning.

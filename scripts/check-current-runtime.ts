@@ -14,7 +14,7 @@ const expect=(ok:boolean,msg:string)=>{if(!ok)failures.push(msg)}
 expect(ATLAS_CORE.version==="1.2","Atlas runtime version is not 1.2")
 expect(SILICON_BRICK_ROAD.version==="1.0","SBR runtime version is not 1.0")
 expect(ATLAS_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:66|SMHLN:8|VFEA:14|MMLP:4|IBIT:8","Atlas canonical weights drifted")
-expect(SBR_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:64|EQAC:10|SMH:5|BTC:5|DBMFE:10|A35:5|IBKR:1","SBR canonical weights drifted")
+expect(SBR_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:64|EQAC:10|SMH:5|BTC:5|DBMFE:15|IBKR:1","SBR canonical weights drifted")
 // Download filenames are derived from the runtime version, matching generate-constitutions.ts.
 const atlasDownload=`public/downloads/atlas-core-constitution-v${ATLAS_CORE.version}.html`
 const sbrDownload=`public/downloads/silicon-brick-road-constitution-v${SILICON_BRICK_ROAD.version}.html`
@@ -41,7 +41,7 @@ const sbrDownload=`public/downloads/silicon-brick-road-constitution-v${SILICON_B
 }
 
 // SBR still IS generated, so the served document must carry the spec's own numbers.
-for(const [file,version,weights] of [["public/silicon-brick-road.html",`v${SILICON_BRICK_ROAD.version}`,"VWRA 64 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10 · A35 5 · IBKR 1"],[sbrDownload,`v${SILICON_BRICK_ROAD.version}`,"VWRA 64 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 10 · A35 5 · IBKR 1"]] as const){const t=read(file);expect(t.includes(version),`${file}: wrong version`);expect(t.includes(weights),`${file}: wrong target`);expect(t.includes("LU2951555403")&&t.includes("iMGP DBi Managed Futures"),`${file}: DBMFE identity missing`)}
+for(const [file,version,weights] of [["public/silicon-brick-road.html",`v${SILICON_BRICK_ROAD.version}`,"VWRA 64 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 15 · IBKR 1"],[sbrDownload,`v${SILICON_BRICK_ROAD.version}`,"VWRA 64 · EQAC 10 · SMH 5 · BTC 5 · DBMFE 15 · IBKR 1"]] as const){const t=read(file);expect(t.includes(version),`${file}: wrong version`);expect(t.includes(weights),`${file}: wrong target`);expect(t.includes("LU2951555403")&&t.includes("iMGP DBi Managed Futures"),`${file}: DBMFE identity missing`)}
 expect(read("public/silicon-brick-road.html")===read(sbrDownload),"SBR served/download constitutions differ")
 for(const file of ["lib/next-best-move.ts","lib/ladder.ts","lib/sbr-governance.ts","components/sbr/sbr-dashboard.tsx","components/reports/sbr-report-page.tsx","app/api/cron/monthly/route.ts"]){const t=read(file);for(const p of [/Start with IMID/i,/IMID 80%/i,/IB01 5%/i,/Constitution v3\.[12]/i])expect(!p.test(t),`${file}: stale active instruction ${p}`)}
 const init=read("scripts/init-db.mjs");expect(!/IMID 52%|IWQU 29%/.test(init),"init-db still seeds retired Atlas mandate")

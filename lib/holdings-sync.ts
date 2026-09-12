@@ -107,7 +107,7 @@ export async function ensureCoreHoldings(userId: string): Promise<number> {
  * Keep an SBR user's holding rows in sync with the Silicon Brick Road registry:
  * presentation (name, colour) self-heals after a palette rebrand, and any governed fund
  * missing a row is CREATED at zero units with its constitutional target — so a fund added
- * by amendment (A35, v10.4) exists before the first IBKR sync instead of being minted by
+ * by amendment (IBKR, v1.0) exists before the first IBKR sync instead of being minted by
  * the sync with a zero target. SBR ONLY (silently returns for Atlas users). Idempotent.
  */
 export async function ensureSbrPresentation(userId: string): Promise<void> {

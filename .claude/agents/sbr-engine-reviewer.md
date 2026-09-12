@@ -18,26 +18,28 @@ Treat this document as a starting map, not gospel — always cross-check against
 - `lib/sbr-look-through.ts` — company/technology/semiconductor/country watch-hard thresholds
 - `lib/sbr-governance.ts` — evaluateSbrGovernance()
 
-## The SBR Constitution v10.6 — summary (verify version number against lib/constitutions.ts before relying on it)
+## The SBR Constitution v1.0 — summary (verify version number against lib/constitutions.ts before relying on it)
 
 ### Goal
 Flexible-horizon SGD growth. No fixed target value, no required end date (`hasFixedTarget: false`). This is a deliberate difference from Atlas Core's fixed 2045 horizon — do not flag the absence of a target date as a bug.
 
 ### Six funds (SBR_SPEC.funds in lib/portfolio-spec.ts)
-- VWRA: 65% target, range 60–70%, hard cap 75%
+- VWRA: 64% target, range 60–70%, hard cap 75%
 - EQAC: 10% target, range 7.5–12.5%, hard cap 15%, **no hard floor** (constitution Article II states floor/cap = 0%/15% — confirmed intentional, not a gap)
 - SMH: 5% target, range 3.75–6.25%, hard cap 10%, no hard floor
-- BTC: 5% target, range 3.75–6.25%, hard floor 2%, hard cap 8%
-- DBMFE: 10% target, range 7.5–12.5%, hard floor 5%, hard cap 15%
-- A35 (SGD anchor bond, SBR-only): 5% target, range 3.75–6.25%, hard cap 10%
+- BTC: 5% target, range 3.75–6.25%, hard floor 2%, hard cap 8% baseline (cycle-aware overlay, see lib/bitcoin-cycle.ts)
+- DBMFE: 15% target, range 11.25–18.75%, hard floor 7.5%, hard cap 22.5% (absorbed A35's retired 5% ballast target on top of its own original 10% — same proportional band multipliers, not a redesign)
+- IBKR (single-stock satellite, SBR-only): 1% target, range 0–2%, **no hard floor**, hard cap 3%
 
-VWRA, EQAC, SMH, BTC, and DBMFE are **shared current tickers with Atlas Core** — both constitutions independently approve them with their own targets/bands. That is not an isolation leak. A35 is SBR-only.
+A35 (SGD bond anchor) was retired from the mandate; its target rolled entirely into DBMFE. If you see A35 referenced anywhere as a live, routable fund, that is a regression.
+
+VWRA, EQAC, SMH, BTC, and DBMFE are **shared current tickers with Atlas Core** — both constitutions independently approve them with their own targets/bands. That is not an isolation leak. IBKR is SBR-only.
 
 ### Combined ceiling (EQAC + SMH)
 Warning 18.75%, hard 25%, resume 18.75% — derived the same way as Atlas's own `combinedTech` rule (each fund's own hard cap summed: EQAC 15% + SMH 10% = 25% hard; soft band tops summed: 12.5% + 6.25% = 18.75%). If you see different numbers in code, that is very likely a regression — this exact drift happened once already (code had drifted to 32.5%/25%/22.5% with no documented source; corrected 2026-07-17).
 
 ### Total equity maximum
-VWRA + EQAC + SMH + BTC must stay at or below 90% combined (`totalEquityMaxPct: 90`).
+VWRA + EQAC + SMH + IBKR must stay at or below 90% combined (`totalEquityMaxPct: 90`) — see lib/sbr-governance.ts. BTC (crypto) and DBMFE (managed futures) are deliberately excluded from this equity sum; they are not equity.
 
 ### Drawdown trigger
 A 30% portfolio drawdown pauses discretionary increases (`drawdownTriggerPct: 30`) — this pauses, it does not sell.
@@ -47,7 +49,7 @@ Governance philosophy is identical to Atlas Core: a hard limit **pauses addition
 
 ### Routing logic (lib/sbr-engine.ts `route()`), in priority order
 1. Any fund above its hard cap → pause that fund's additions
-2. Any fund below its hard floor (only BTC 2% and DBMFE 5% have floors) → route contributions there
+2. Any fund below its hard floor (only BTC 2% and DBMFE 7.5% have floors) → route contributions there
 3. EQAC + SMH combined > hard ceiling (25%) → pause both, route elsewhere (holds via hysteresis until back below the resume level, 18.75%)
 4. EQAC + SMH combined ≥ warning (18.75%) → early warning only, does not block routing
 5. Any fund below its soft-band low → route to the furthest-underweight eligible fund
@@ -89,7 +91,7 @@ All user-facing text in the SBR experience must be understandable by a lay reade
 
 1. `constitutionIdForEmail("dutszm@gmail.com")` returns `"silicon-brick-road"` and nothing else
 2. No Atlas-only legacy ticker (VT, VWO, QQQM, GBTC — the instruments Atlas is migrating away from per its Article VII / governance-rules.ts "history" rule) appears in any SBR-specific file
-3. A35 never appears in Atlas Core's fund list, health scoring, or look-through logic
+3. IBKR never appears in Atlas Core's fund list, health scoring, or look-through logic
 4. The SBR dashboard component (SbrDashboard) is only rendered when the active constitution is `"silicon-brick-road"`
 5. VWRA, EQAC, SMH, BTC, DBMFE appearing in BOTH portfolios' specs is expected and correct — do not flag this as leakage. Flag it only if the *target/band/cap numbers* for a shared ticker have been copy-pasted from one constitution into the other instead of independently sourced from each spec.
 
