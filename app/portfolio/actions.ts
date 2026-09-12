@@ -84,7 +84,10 @@ const isAtlasLegacyTicker = (t: string) => mandatedSleeveFor(t) === null && !GOV
 const UNIT_DELTA_LIMIT = 5   // flag a >5× (or <1/5×) unit change on an existing holding
 const TOTAL_DELTA_LIMIT = 3  // flag an import that moves the portfolio total >3× either way
 
-export interface ExtractedRowInput { ticker: string; units: number; price: number; value?: number }
+// price is OPTIONAL, value is not: the vision extractor's own prompt calls value "the
+// authoritative field" (an OCR-read SGD account-value column) and price a secondary,
+// derivable figure — a model that omits price for a row should not lose the row.
+export interface ExtractedRowInput { ticker: string; units: number; price?: number; value: number }
 export interface NeedsConfirmationRow extends ExtractedRowInput { reason: string }
 
 export async function applyExtractedHoldings(
@@ -113,9 +116,14 @@ export async function applyExtractedHoldings(
 
   for (const r of rows) {
     const sym = r.ticker?.trim().toUpperCase()
-    if (!sym || !(r.units > 0) || !(r.price > 0)) continue
+    // value is the authoritative field (see ExtractedRowInput) — a row with a real SGD value
+    // but no price is still a real position, not a misread row. price > 0 alone (no value) is
+    // no longer sufficient either: units × price needs a currency to become SGD, and this loop
+    // has never had one to assume — that path relied on extractedSgd being non-null anyway.
+    if (!sym || !(r.units > 0)) continue
     const extractedSgd = typeof r.value === "number" && Number.isFinite(r.value) && r.value > 0 ? r.value : null
-    const newValue = extractedSgd ?? r.units * r.price * usdSgdRate
+    if (extractedSgd === null) continue
+    const newValue = extractedSgd
     const held = byTicker.get(sym)
 
     if (!held) {
@@ -177,7 +185,7 @@ export async function applyExtractedHoldings(
     // column directly; prefer it when present and sane (already folded into newValue).
     // Value is authoritative SGD; a misread OCR price (e.g. an SGD-converted column)
     // must not be stored as-is next to it — see lib/unit-price.ts.
-    await upsertSnapshotToday(holding.id, { units: c.units, price: valueConsistentPrice(c.units, c.price, c.newValue, usdSgdRate), value: c.newValue })
+    await upsertSnapshotToday(holding.id, { units: c.units, price: valueConsistentPrice(c.units, c.price ?? 0, c.newValue, usdSgdRate), value: c.newValue })
     updated++
   }
 

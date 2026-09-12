@@ -18,7 +18,9 @@ interface Holding {
 interface ExtractedRow {
   ticker: string
   units: number
-  price: number
+  // Optional: the vision extractor's prompt treats value (an OCR-read SGD account-value
+  // column) as authoritative and price as a secondary figure it sometimes omits.
+  price?: number
   value: number
 }
 
@@ -291,8 +293,11 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
     // >5× unit jump, >3× portfolio swing) comes back as needsConfirmation and is shown for
     // an explicit second confirmation — misread screenshots can no longer mint phantom
     // positions or silently overwrite governed rows.
+    // value is the authoritative field the extractor's own prompt asks for (an OCR-read SGD
+    // account-value column) — price is a secondary figure the model sometimes omits. A row
+    // with a real value and no price is still a real position, not something to drop silently.
     const rows = extractedRows
-      .filter((r) => r.units > 0 && r.price > 0)
+      .filter((r) => r.units > 0 && r.value > 0)
       .map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value }))
 
     startTransition(async () => {
@@ -875,7 +880,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                           </div>
                           <div className="text-right">
                             <span className="text-xs font-semibold">S${row.value.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                            <span className="text-[11px] text-muted-foreground ml-2">{row.units} × {row.price} (fund ccy)</span>
+                            <span className="text-[11px] text-muted-foreground ml-2">{row.units} × {row.price && row.price > 0 ? row.price : row.units > 0 ? (row.value / row.units).toFixed(2) : "—"} (fund ccy)</span>
                           </div>
                         </div>
                       )
@@ -902,7 +907,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                       <div key={row.ticker} className="rounded-lg border border-amber-200 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-500/[0.06] px-3 py-2">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold">{row.ticker}</span>
-                          <span className="text-[11px] text-muted-foreground tabular-nums">{row.units} × {row.price} (fund ccy)</span>
+                          <span className="text-[11px] text-muted-foreground tabular-nums">{row.units} × {row.price && row.price > 0 ? row.price : row.units > 0 ? (row.value / row.units).toFixed(2) : "—"} (fund ccy)</span>
                         </div>
                         <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">{row.reason}</p>
                       </div>
@@ -976,7 +981,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
             {mode === "screenshot" && screenshotState === "preview" && (
               <button
                 onClick={handleConfirmScreenshot}
-                disabled={isPending || saved || extractedRows.filter((r) => r.units > 0 && r.price > 0).length === 0}
+                disabled={isPending || saved || extractedRows.filter((r) => r.units > 0 && r.value > 0).length === 0}
                 className="flex items-center gap-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
               >
                 {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
