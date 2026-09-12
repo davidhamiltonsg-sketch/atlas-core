@@ -3,7 +3,7 @@ import { FUND_COMPANY_WEIGHTS, FUND_SECTOR_WEIGHTS, FUND_WEIGHTS_AS_OF } from "@
 
 // SBR look-through. These fund-level coefficients are planning estimates and must
 // carry an as-of date; actual portfolio weights always come from the owner account.
-// Governed funds only (VWRA/EQAC/SMH/BTC/DBMFE/A35). Baselines come from the same
+// Governed funds only (VWRA/EQAC/SMH/BTC/DBMFE/A35/IBKR). Baselines come from the same
 // fact sheets as lib/look-through.ts, so the as-of date is the same single source
 // (lib/fund-weights.ts) rather than a second hand-set date that can drift from it —
 // two engines sharing one weight table previously carried two different "as of"
@@ -47,6 +47,8 @@ const INDUSTRIES: Record<string, Record<string, number>> = {
   BTC: { Crypto: 100 },
   DBMFE: { "Managed futures": 100 },
   A35: { "Singapore government bonds": 100 },
+  // A direct single-stock holding, not a fund — its entire weight is its own industry.
+  IBKR: { Financials: 100 },
 }
 const COUNTRIES: Record<string, Record<string, number>> = {
   EQAC: { "United States": 97, Other: 3 },
@@ -55,17 +57,19 @@ const COUNTRIES: Record<string, Record<string, number>> = {
   BTC: { Global: 100 },
   DBMFE: { Global: 100 },
   A35: { Singapore: 100 },
+  IBKR: { "United States": 100 },
 }
 // Company weights are the canonical FUND_COMPANY_WEIGHTS (shared with Atlas), which
 // already carries this same data — including SMH's ASML/AMD, which Atlas's own company
-// cap set doesn't track but its engine harmlessly ignores.
-const COMPANIES: Record<string, Record<string, number>> = { EQAC: FUND_COMPANY_WEIGHTS.EQAC, SMH: FUND_COMPANY_WEIGHTS.SMH, VWRA: FUND_COMPANY_WEIGHTS.VWRA }
+// cap set doesn't track but its engine harmlessly ignores. IBKR is not a fund lookup —
+// it IS the company, at its full portfolio weight, the same treatment Atlas gives Visa.
+const COMPANIES: Record<string, Record<string, number>> = { EQAC: FUND_COMPANY_WEIGHTS.EQAC, SMH: FUND_COMPANY_WEIGHTS.SMH, VWRA: FUND_COMPANY_WEIGHTS.VWRA, IBKR: { "Interactive Brokers Group": 100 } }
 const ASSETS: Record<string, Record<string, number>> = {
   EQAC: { Equity: 100 }, SMH: { Equity: 100 },
   VWRA: { Equity: 100 }, BTC: { Crypto: 100 }, DBMFE: { "Managed futures": 100 },
-  A35: { "SGD government bonds": 100 },
+  A35: { "SGD government bonds": 100 }, IBKR: { Equity: 100 },
 }
-const SEMICONDUCTORS: Record<string, number> = { EQAC: FUND_SECTOR_WEIGHTS.EQAC.semiconductor, SMH: FUND_SECTOR_WEIGHTS.SMH.semiconductor, VWRA: FUND_SECTOR_WEIGHTS.VWRA.semiconductor, BTC: 0, DBMFE: 0, A35: 0 }
+const SEMICONDUCTORS: Record<string, number> = { EQAC: FUND_SECTOR_WEIGHTS.EQAC.semiconductor, SMH: FUND_SECTOR_WEIGHTS.SMH.semiconductor, VWRA: FUND_SECTOR_WEIGHTS.VWRA.semiconductor, BTC: 0, DBMFE: 0, A35: 0, IBKR: 0 }
 
 export interface ExposureLine { name: string; pct: number; contributors?: Array<{ticker:string;portfolioWeightPct:number;underlyingWeightPct:number;contributionPct:number}> }
 export interface SbrLookThrough {

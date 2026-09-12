@@ -8,7 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { GOVERNED_LINE_ALIASES, economicSleeveTicker } from "@/lib/instrument-identity"
-import { ATLAS_SPEC } from "@/lib/portfolio-spec"
+import { ATLAS_SPEC, SBR_SPEC } from "@/lib/portfolio-spec"
 import { sleeveMandateTicker } from "@/lib/atlas-sleeves"
 import { isDivergentVehicle } from "@/lib/ratified/divergence"
 
@@ -122,8 +122,10 @@ export const CORE_TICKERS = [
   "SMH.US", "SMGB", "VWO", "VFEM", "BTC", "GBTC", "V", "DBMF", "DBMG", "FWRA",
 ] as const
 
-// SBR-specific tickers: all UCITS/SGX from day one.
-export const SBR_TICKERS = ["VWRA", "EQAC", "SMH", "BTC", "DBMFE"] as const
+// SBR-specific tickers. Derived from SBR_SPEC.funds rather than hand-copied — a literal list
+// here silently drifted out of sync with the spec (missing A35) until this fix, exactly the
+// stale-allowlist failure mode that once excluded real Atlas holdings from the dashboard.
+export const SBR_TICKERS = SBR_SPEC.funds.map((f) => f.ticker)
 
 export const GOVERNANCE_UNIVERSE: ReadonlySet<string> = new Set<string>([
   // Sleeve KEYS. Governed, but never provisioned — isUsSited and the look-through paths

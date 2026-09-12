@@ -31,7 +31,7 @@ eq("Atlas approved tickers", ATLAS_SPEC.funds.map(f => f.ticker), ["VWRA", "SMHL
 // not read as legacy; v1.2 RESTORES the sleeve to a 4% target, and the "held but not
 // mandated" problem it was solving is now §5.6's vehicle map instead.
 eq("no sleeve carries a 0% target", ATLAS_SPEC.funds.filter(f => f.target === 0).map(f => f.ticker), [])
-eq("SBR approved tickers", SBR_SPEC.funds.map(f => f.ticker), ["VWRA", "EQAC", "SMH", "BTC", "DBMFE", "A35"])
+eq("SBR approved tickers", SBR_SPEC.funds.map(f => f.ticker), ["VWRA", "EQAC", "SMH", "BTC", "DBMFE", "A35", "IBKR"])
 // VFEA is IE00BK5BR733 — a DIFFERENT fund from the VFEM (IE00B3VVMM84) that v11 mandated.
 eq("UCITS identities", ATLAS_SPEC.funds.filter(f => f.isin).map(f => f.isin), ["IE00BK5BQT80", "IE00BMC38736", "IE00BK5BR733", "IE00BKPTXQ89"])
 // One US-listed vehicle remains in the mandated book, and A-ESTATE-1 holds even that to be
