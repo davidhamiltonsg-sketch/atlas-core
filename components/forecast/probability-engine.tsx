@@ -2,20 +2,9 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { ATLAS_SPEC } from '@/lib/portfolio-spec'
-import { runMC, drawFanCanvas, formatFanValue, heatCell, type AssetConfig, type MCResult } from '@/lib/gbm-engine'
+import { economicSleeveTicker } from '@/lib/instrument-identity'
+import { runMC, drawFanCanvas, formatFanValue, heatCell, assetConfigFromAllocation, type MCResult } from '@/lib/gbm-engine'
 import { yearsToHorizon } from '@/lib/forecast'
-
-// Asset weights and expected returns are sourced from ATLAS_SPEC.funds (the same governed
-// registry the rest of the app uses) instead of being duplicated here — this is exactly the
-// kind of drift-prone duplication that caused the SBR combined-tech-ceiling bug and the
-// fabricated "Bitcoin 7/8%" look-through claim found elsewhere in the app.
-const ATLAS_ASSETS: AssetConfig[] = ATLAS_SPEC.funds
-  .filter((f): f is typeof f & { expectedReturn: NonNullable<typeof f.expectedReturn> } => f.expectedReturn !== undefined)
-  .map(f => ({
-    ticker: f.ticker,
-    weight: f.target / 100,
-    mu: [f.expectedReturn.conservative, f.expectedReturn.base, f.expectedReturn.aggressive],
-  }))
 
 const GREEN = '#00d68f'
 
@@ -41,12 +30,22 @@ export function ProbabilityEngine({
   monthlyDca,
   annualBonus,
   contributionGrowthRate,
+  currentAllocation,
 }: {
   startValue: number
   monthlyDca: number
   annualBonus: number
   contributionGrowthRate:number
+  /** Ticker -> % of NAV (0-100) from actual current holdings, not target weights — see
+   *  assetConfigFromAllocation for why the simulation is blended from this instead of
+   *  ATLAS_SPEC's fixed targets. */
+  currentAllocation: Record<string, number>
 }) {
+  // Recomputed only when the actual allocation changes, not on every slider drag.
+  const assets = useMemo(
+    () => assetConfigFromAllocation(ATLAS_SPEC.funds, currentAllocation, t => economicSleeveTicker(t, "atlas-core")),
+    [currentAllocation],
+  )
   const [dca, setDca] = useState(monthlyDca)
   const [bonus, setBonus] = useState(annualBonus)
   const [sv, setSv] = useState(Math.max(0, Math.round(startValue)))
@@ -64,14 +63,14 @@ export function ProbabilityEngine({
     setIsRunning(true)
     setTimeout(() => {
       try {
-        const r = runMC(ATLAS_ASSETS, _np, _si, _sv, NY, _dca, _bonus, contributionGrowthRate, MS, MSY)
+        const r = runMC(assets, _np, _si, _sv, NY, _dca, _bonus, contributionGrowthRate, MS, MSY)
         setResult(r)
         setHasRun(true)
       } finally {
         setIsRunning(false)
       }
     }, 20)
-  }, [contributionGrowthRate])
+  }, [assets, contributionGrowthRate])
 
   const scheduleRun = useCallback((
     _dca: number, _bonus: number, _sv: number, _si: number, _np: number
@@ -389,9 +388,10 @@ export function ProbabilityEngine({
       <div className="px-5 py-3 bg-muted/20">
         <p className="text-[11px] text-muted-foreground leading-relaxed">
           <strong>Methodology:</strong> GBM with Itô-corrected drift — S(t+Δt) = S(t)·exp[(μ−σ²/2)Δt + σ√Δt·Z], monthly steps.
-          Correlated normals via Cholesky decomposition of a planning correlation matrix. Asset weights and expected
-          returns are sourced from the Atlas Core constitution&apos;s fund registry; volatility and correlation are separate
-          planning assumptions, not constitution requirements.
+          Correlated normals via Cholesky decomposition of a planning correlation matrix. Asset weights are blended
+          from your actual current holdings, not target allocation — a drifted portfolio&apos;s simulation reflects
+          what you really hold; expected returns per asset come from the Atlas Core constitution&apos;s fund registry.
+          Volatility and correlation are separate planning assumptions, not constitution requirements.
           {scenario === 0 && ' Conservative μ: blended ~7.1% p.a.'}
           {scenario === 1 && ' Base μ: blended ~10.3% p.a.'}
           {scenario === 2 && ' Aggressive μ: blended ~13.9% p.a.'}
