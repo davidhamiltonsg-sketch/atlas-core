@@ -27,9 +27,16 @@ const YF_SGD_PRICED = new Set<string>()
 const YF_HOSTS = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]
 
 // Manual update: create new snapshots for one or more holdings.
-// Pass currency: "SGD" for an SGD-priced instrument to skip USD→SGD conversion.
+// `currency` names the currency the typed "price" is actually in — the UI's own field label
+// ("Price (fund currency)") already asks for a native-currency price, and the owner's currency
+// selector confirms which one, so this is trusted the same way the screenshot import's
+// AI-guessed currency now is: converted through convertToSgd, never assumed to already be SGD.
+// Omitted currency (an older client) falls back to the book's own reporting currency —
+// Atlas is USD-native, SBR is SGD-native — rather than unconditionally assuming USD, which
+// silently double-converted any SGD-native entry (SBR's A35) and mis-converted any EUR one
+// (SBR's DBMFE) before this fix.
 export async function updateHoldingsManually(
-  updates: Array<{ holdingId: string; units: number; price: number; currency?: "USD" | "SGD" }>
+  updates: Array<{ holdingId: string; units: number; price: number; currency?: string }>
 ) {
   const session = await getSession()
   if (!session) throw new Error("Unauthenticated")
@@ -37,6 +44,8 @@ export async function updateHoldingsManually(
   assertCanMutateOwner(session, active.owner.id)
 
   const usdSgdRate = await getCachedUsdSgdRate()
+  const eurSgdRate = await getCachedEurSgdRate()
+  const reportingCurrency = reportingCurrencyForConstitution(active.constitutionId)
 
   for (const u of updates) {
     // Verify holding belongs to this user
@@ -45,7 +54,10 @@ export async function updateHoldingsManually(
     })
     if (!holding) continue
 
-    const fxMultiplier = u.currency === "SGD" ? 1 : usdSgdRate
+    const currency = u.currency?.trim().toUpperCase() || reportingCurrency
+    if (!isConvertibleToSgd(currency, eurSgdRate)) {
+      console.warn(`[updateHoldingsManually] ${holding.ticker} priced in unhandled currency "${currency}" — value stored unconverted`)
+    }
     // upsertSnapshotToday, not a raw create: this was the only writer in the app that used
     // db.snapshot.create directly, so two manual edits on the same day left two snapshots for
     // the same holding — breaking the one-row-per-holding-per-day invariant the value-history
@@ -53,7 +65,7 @@ export async function updateHoldingsManually(
     await upsertSnapshotToday(u.holdingId, {
       units: u.units,
       price: u.price,
-      value: u.units * u.price * fxMultiplier,
+      value: convertToSgd(u.units * u.price, currency, usdSgdRate, eurSgdRate),
     })
   }
 

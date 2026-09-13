@@ -121,6 +121,11 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
   const [manualValues, setManualValues] = useState<Record<string, { units: string; price: string }>>(
     Object.fromEntries(holdings.map((h) => [h.id, { units: String(h.latestUnits), price: String(h.latestPrice) }]))
   )
+  // One currency for the whole batch — matching how someone actually fills this in (typing
+  // numbers off a single broker screen at a time). Explicit and owner-set rather than assumed:
+  // an unstated default here (previously always USD) silently mis-converted anything typed for
+  // an SGD-native holding (SBR's A35) or a EUR-native one (SBR's DBMFE).
+  const [manualCurrency, setManualCurrency] = useState<"USD" | "SGD" | "EUR">("USD")
 
   // Screenshot state
   const [screenshotState, setScreenshotState] = useState<"idle" | "processing" | "preview" | "flagged" | "error">("idle")
@@ -214,7 +219,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
       return { holdingId: h.id, unitsRaw: v.units, units: parseFloat(v.units), price: parseFloat(v.price) || 0 }
     })
       .filter((u) => u.unitsRaw.trim() !== "" && Number.isFinite(u.units) && u.units >= 0 && u.price > 0)
-      .map(({ holdingId, units, price }) => ({ holdingId, units, price }))
+      .map(({ holdingId, units, price }) => ({ holdingId, units, price, currency: manualCurrency }))
 
     startTransition(async () => {
       await updateHoldingsManually(updates)
@@ -810,10 +815,27 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
           {/* Manual input */}
           {mode === "manual" && (
             <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-medium text-muted-foreground">Prices below are in:</span>
+                <div className="inline-flex rounded-lg border border-border p-0.5">
+                  {(["SGD", "USD", "EUR"] as const).map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setManualCurrency(c)}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        manualCurrency === c ? "bg-violet-600 text-white" : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="grid grid-cols-[minmax(0,1fr)_70px_70px] gap-2 px-1 text-[11px] font-medium text-muted-foreground sm:grid-cols-[1fr_90px_90px] sm:text-[11px]">
                 <span>Holding</span>
                 <span className="text-right">Units</span>
-                <span className="text-right">Price (fund currency)</span>
+                <span className="text-right">Price ({manualCurrency})</span>
               </div>
               {holdings.map((h) => (
                 <div key={h.id} className="grid grid-cols-[minmax(0,1fr)_70px_70px] items-center gap-2 sm:grid-cols-[1fr_90px_90px]">
