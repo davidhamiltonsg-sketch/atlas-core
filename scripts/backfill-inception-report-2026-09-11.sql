@@ -41,14 +41,14 @@ SET costBasis = 7708.680611 * 1.2671,
     costBasisSource = 'manual',
     costBasisAsOf = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
     date = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-WHERE holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com') AND h.ticker = 'IBIT')
+WHERE holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'admin@atlas.local') AND h.ticker = 'IBIT')
   AND date >= date('now');
 
 INSERT INTO "Snapshot" (id, holdingId, date, units, price, value, currency, costBasis, unrealizedPnl, costBasisSource, costBasisAsOf, createdAt)
 SELECT lower(hex(randomblob(16))), s.holdingId, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), s.units, s.price, s.value, 'SGD',
        7708.680611 * 1.2671, s.value - (7708.680611 * 1.2671), 'manual', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 FROM "Snapshot" s
-WHERE s.holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com') AND h.ticker = 'IBIT')
+WHERE s.holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'admin@atlas.local') AND h.ticker = 'IBIT')
   AND s.date = (SELECT MAX(date) FROM "Snapshot" WHERE holdingId = s.holdingId)
   AND NOT EXISTS (SELECT 1 FROM "Snapshot" WHERE holdingId = s.holdingId AND date >= date('now'));
 
@@ -59,14 +59,14 @@ SET costBasis = 5001.96 * 1.2671,
     costBasisSource = 'manual',
     costBasisAsOf = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
     date = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-WHERE holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com') AND h.ticker = 'MMLP')
+WHERE holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'admin@atlas.local') AND h.ticker = 'MMLP')
   AND date >= date('now');
 
 INSERT INTO "Snapshot" (id, holdingId, date, units, price, value, currency, costBasis, unrealizedPnl, costBasisSource, costBasisAsOf, createdAt)
 SELECT lower(hex(randomblob(16))), s.holdingId, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), s.units, s.price, s.value, 'SGD',
        5001.96 * 1.2671, s.value - (5001.96 * 1.2671), 'manual', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 FROM "Snapshot" s
-WHERE s.holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com') AND h.ticker = 'MMLP')
+WHERE s.holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'admin@atlas.local') AND h.ticker = 'MMLP')
   AND s.date = (SELECT MAX(date) FROM "Snapshot" WHERE holdingId = s.holdingId)
   AND NOT EXISTS (SELECT 1 FROM "Snapshot" WHERE holdingId = s.holdingId AND date >= date('now'));
 
@@ -77,14 +77,14 @@ SET costBasis = 10372.930168 * 1.2671,
     costBasisSource = 'manual',
     costBasisAsOf = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
     date = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-WHERE holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com') AND h.ticker = 'SMH')
+WHERE holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'admin@atlas.local') AND h.ticker = 'SMH')
   AND date >= date('now');
 
 INSERT INTO "Snapshot" (id, holdingId, date, units, price, value, currency, costBasis, unrealizedPnl, costBasisSource, costBasisAsOf, createdAt)
 SELECT lower(hex(randomblob(16))), s.holdingId, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), s.units, s.price, s.value, 'SGD',
        10372.930168 * 1.2671, s.value - (10372.930168 * 1.2671), 'manual', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 FROM "Snapshot" s
-WHERE s.holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com') AND h.ticker = 'SMH')
+WHERE s.holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'admin@atlas.local') AND h.ticker = 'SMH')
   AND s.date = (SELECT MAX(date) FROM "Snapshot" WHERE holdingId = s.holdingId)
   AND NOT EXISTS (SELECT 1 FROM "Snapshot" WHERE holdingId = s.holdingId AND date >= date('now'));
 
@@ -95,14 +95,14 @@ SET costBasis = 14914.924206 * 1.2671,
     costBasisSource = 'manual',
     costBasisAsOf = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
     date = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-WHERE holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com') AND h.ticker = 'VFEA')
+WHERE holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'admin@atlas.local') AND h.ticker = 'VFEA')
   AND date >= date('now');
 
 INSERT INTO "Snapshot" (id, holdingId, date, units, price, value, currency, costBasis, unrealizedPnl, costBasisSource, costBasisAsOf, createdAt)
 SELECT lower(hex(randomblob(16))), s.holdingId, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), s.units, s.price, s.value, 'SGD',
        14914.924206 * 1.2671, s.value - (14914.924206 * 1.2671), 'manual', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 FROM "Snapshot" s
-WHERE s.holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com') AND h.ticker = 'VFEA')
+WHERE s.holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'admin@atlas.local') AND h.ticker = 'VFEA')
   AND s.date = (SELECT MAX(date) FROM "Snapshot" WHERE holdingId = s.holdingId)
   AND NOT EXISTS (SELECT 1 FROM "Snapshot" WHERE holdingId = s.holdingId AND date >= date('now'));
 
@@ -113,21 +113,21 @@ SET costBasis = 79552.715675 * 1.2671,
     costBasisSource = 'manual',
     costBasisAsOf = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
     date = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-WHERE holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com') AND h.ticker = 'VWRA')
+WHERE holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'admin@atlas.local') AND h.ticker = 'VWRA')
   AND date >= date('now');
 
 INSERT INTO "Snapshot" (id, holdingId, date, units, price, value, currency, costBasis, unrealizedPnl, costBasisSource, costBasisAsOf, createdAt)
 SELECT lower(hex(randomblob(16))), s.holdingId, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), s.units, s.price, s.value, 'SGD',
        79552.715675 * 1.2671, s.value - (79552.715675 * 1.2671), 'manual', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 FROM "Snapshot" s
-WHERE s.holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com') AND h.ticker = 'VWRA')
+WHERE s.holdingId = (SELECT h.id FROM "Holding" h WHERE h.userId = (SELECT id FROM "User" WHERE email = 'admin@atlas.local') AND h.ticker = 'VWRA')
   AND s.date = (SELECT MAX(date) FROM "Snapshot" WHERE holdingId = s.holdingId)
   AND NOT EXISTS (SELECT 1 FROM "Snapshot" WHERE holdingId = s.holdingId AND date >= date('now'));
 
 -- Log each backfill to the governance audit trail (append-only, matches
 -- reconcileCostBasisManually's own convention).
 INSERT INTO "GovernanceLog" (id, userId, date, event, details, createdAt)
-SELECT lower(hex(randomblob(16))), (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com'),
+SELECT lower(hex(randomblob(16))), (SELECT id FROM "User" WHERE email = 'admin@atlas.local'),
        strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), 'EXCEPTION_LOGGED',
        'Cost-basis backfill from IBKR''s official "Since Inception" report (Oct 29 2024 - Sep 11 2026, Open Position Summary): IBIT, MMLP, SMH, VFEA, VWRA cost basis set from the broker''s own dated figures (USD x 1.2671 FXRateToBase). Reconcile Cost Basis had never completed successfully against this account.',
        strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
@@ -143,7 +143,7 @@ SELECT lower(hex(randomblob(16))), (SELECT id FROM "User" WHERE email = 'davidha
 -- SQLite has no "VALUES (...) AS v(col1, col2)" derived-table column-aliasing (that's a
 -- Postgres extension) — a UNION ALL of aliased SELECTs is the portable equivalent.
 INSERT OR IGNORE INTO "IbkrLedgerEntry" (id, userId, externalId, category, symbol, amount, currency, amountBase, fxRate, date, description, rawType, createdAt)
-SELECT lower(hex(randomblob(16))), (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com'), v.externalId, 'DEPOSIT', NULL, v.amount, 'SGD', v.amount, 1, v.date,
+SELECT lower(hex(randomblob(16))), (SELECT id FROM "User" WHERE email = 'admin@atlas.local'), v.externalId, 'DEPOSIT', NULL, v.amount, 'SGD', v.amount, 1, v.date,
        'Cash Receipts / Electronic Fund Transfers (backfilled from IBKR Since Inception report)', 'csv-backfill', strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 FROM (
   SELECT 'csv-backfill:deposit:2024-10-29:2000'  AS externalId, 2000  AS amount, '2024-10-29T00:00:00.000Z' AS date
@@ -163,7 +163,7 @@ FROM (
 ) AS v;
 
 INSERT INTO "ContributionRecord" (id, userId, amount, date, note, createdAt)
-SELECT lower(hex(randomblob(16))), (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com'), v.amount, v.date,
+SELECT lower(hex(randomblob(16))), (SELECT id FROM "User" WHERE email = 'admin@atlas.local'), v.amount, v.date,
        '[' || v.externalId || '] DEPOSIT Cash Receipts / Electronic Fund Transfers (backfilled from IBKR Since Inception report)',
        strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 FROM (
@@ -184,12 +184,12 @@ FROM (
 ) AS v
 WHERE NOT EXISTS (
   SELECT 1 FROM "IbkrLedgerEntry" le
-  WHERE le.userId = (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com')
+  WHERE le.userId = (SELECT id FROM "User" WHERE email = 'admin@atlas.local')
     AND le.amount = v.amount AND le.date = v.date AND le.externalId != v.externalId
 )
 AND NOT EXISTS (
   SELECT 1 FROM "ContributionRecord" cr
-  WHERE cr.userId = (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com')
+  WHERE cr.userId = (SELECT id FROM "User" WHERE email = 'admin@atlas.local')
     AND cr.amount = v.amount AND cr.date = v.date
 );
 
@@ -198,10 +198,10 @@ SELECT h.ticker, s.units, s.value AS market_value_sgd, s.costBasis AS cost_basis
        s.unrealizedPnl AS unrealized_pnl_sgd, s.costBasisSource
 FROM "Holding" h
 JOIN "Snapshot" s ON s.id = (SELECT id FROM "Snapshot" WHERE holdingId = h.id ORDER BY date DESC LIMIT 1)
-WHERE h.userId = (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com')
+WHERE h.userId = (SELECT id FROM "User" WHERE email = 'admin@atlas.local')
   AND h.ticker IN ('IBIT', 'MMLP', 'SMH', 'VFEA', 'VWRA');
 
 SELECT COUNT(*) AS deposits_backfilled, SUM(amount) AS total_sgd
 FROM "IbkrLedgerEntry"
-WHERE userId = (SELECT id FROM "User" WHERE email = 'davidhamiltonsg@gmail.com')
+WHERE userId = (SELECT id FROM "User" WHERE email = 'admin@atlas.local')
   AND externalId LIKE 'csv-backfill:deposit:%';

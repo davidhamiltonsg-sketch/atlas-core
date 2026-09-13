@@ -68,7 +68,7 @@ if (!url) throw new Error("DATABASE_URL is not set")
 const adapter = new PrismaLibSql({ url, authToken })
 const db = new PrismaClient({ adapter })
 
-const OWNER_EMAIL = "davidhamiltonsg@gmail.com"
+const OWNER_EMAIL = "admin@atlas.local"
 
 // IBKR's own applied rate on the report's "As Of" date (Open Position Summary,
 // FXRateToBase column — identical across every USD row in that section).
