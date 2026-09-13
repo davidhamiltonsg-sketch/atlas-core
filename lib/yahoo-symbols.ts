@@ -29,6 +29,7 @@ export const YF_TICKER_MAP: Record<string, string> = {
   "SMH.US": "SMH",
   IBIT: "IBIT",
   DBMFE: "DBMFE.PA",
+  A35: "A35.SI",
   VFEM: "VFEM.L",
   MMLP: "MMLP.L",
   "MMLP.US": "MMLP",

@@ -91,7 +91,11 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
     // real position by accident. Price stays required — a row needs one to be valued.
     if (!Number.isFinite(u) || u < 0 || !p || p <= 0) return
     startTransition(async () => {
-      await updateHoldingsManually([{ holdingId: h.id, units: u, price: p }])
+      // Explicit "USD" preserves this row editor's existing behavior exactly (every governed
+      // fund except SBR's A35/DBMFE trades in USD) — updateHoldingsManually's own book-level
+      // default would otherwise assume SGD for an SBR user editing a USD-priced holding here,
+      // since this compact inline control has no room for its own currency selector.
+      await updateHoldingsManually([{ holdingId: h.id, units: u, price: p, currency: "USD" }])
       setSaved(true)
       setEditing(false)
       setTimeout(() => setSaved(false), 2000)

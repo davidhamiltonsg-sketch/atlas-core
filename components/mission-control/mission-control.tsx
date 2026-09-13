@@ -15,7 +15,6 @@ import {
 } from "@/lib/sbr-look-through"
 import { recordGovernanceSweep } from "@/app/mission-control/actions"
 import { LogExecutionButton } from "@/components/next-move/log-execution-button"
-import { DivergenceTrackerCard } from "@/components/mission-control/divergence-tracker-card"
 import { BitcoinCycleExplainerCard } from "@/components/mission-control/bitcoin-cycle-explainer-card"
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -207,7 +206,7 @@ const SBR_AGENTS: AgentDef[] = [
     icon: Coins,
     accent: C.gold,
     script: [
-      { t: 120, level: "info", msg: "Routing this month's contribution across six governed sleeves" },
+      { t: 120, level: "info", msg: "Routing this month's contribution across six open sleeves (A35 is held, not funded)" },
       { t: 700, level: "data", msg: "Buying only whole shares · carrying the rest forward" },
       { t: 1300, level: "data", msg: "Whole-share plan uses VWRA, EQAC, SMH, Bitcoin, DBMFE and IBKR" },
     ],
@@ -222,7 +221,7 @@ const SBR_AGENTS: AgentDef[] = [
     accent: C.blue,
     script: [
       { t: 120, level: "info", msg: "Weighing each fund against its guide-rails" },
-      { t: 720, level: "data", msg: "Targets VWRA 64% · EQAC 10% · SMH 5% · Bitcoin 5% · DBMFE 15% · IBKR 1%" },
+      { t: 720, level: "data", msg: "Targets VWRA 60.8% · EQAC 9.5% · SMH 4.75% · Bitcoin 4.75% · DBMFE 14.25% · IBKR 0.95% · A35 5% (held)" },
       { t: 1320, level: "warn", msg: "Chip-maker fund sitting a little high" },
     ],
     result: { status: "alert", line: { t: 1800, level: "warn", msg: "One fund a bit high — even it out over the next month" } },
@@ -367,6 +366,7 @@ const ATLAS_BUILDING_BLOCKS = [
 const SBR_BUILDING_BLOCKS = [COMMON_BUILDING_BLOCKS[0], COMMON_BUILDING_BLOCKS[1], COMMON_BUILDING_BLOCKS[2],
   { fund: "BTC · Bitcoin sleeve", us: "N/A", tech: "N/A", semis: "N/A", note: "Vehicle / custody source", href: "https://www.ishares.com/us/products/333011/ishares-bitcoin-trust-etf" },
   { fund: "DBMFE · Managed futures", us: "Strategy", tech: "Strategy", semis: "Strategy", note: "iMGP official fund page", href: "https://www.imgp.com/en/imgpfunds/fund/LU2951555403" },
+  { fund: "A35 · ABF Singapore Bond", us: "0%", tech: "0%", semis: "0%", note: "Nikko AM fund page", href: "https://www.nikkoam.com.sg/etf/abf-singapore-bond" },
   // A direct single-stock holding, not a fund — 100% US, GICS Financials (not tech or semis).
   { fund: "IBKR · Single-stock satellite", us: "100%", tech: "0%", semis: "0%", note: "SEC filings", href: "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001381197" },
 ] as const
@@ -609,7 +609,10 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null,
         {/* ── Centre: active mission + execution log ─────────────────────── */}
         <main className="flex min-w-0 flex-col gap-4">
           <BuildingBlockBasis variant={context.variant} mono={mono} lastUpdated={lookThroughUpdatedAt} />
-          {context.variant === "atlas" && <DivergenceTrackerCard mono={mono} />}
+          {/* §5.6's divergence has been resolved by amendment — the tracker card that showed
+              the live countdown/stand-in table was retired along with it. That history belongs
+              in the constitution document's own §5.6 and changelog, not as a standing
+              dashboard card describing an event that already happened. */}
           <BitcoinCycleExplainerCard scope={context.variant === "sbr" ? "silicon-brick-road" : "atlas-core"} mono={mono} />
           {/* Active mission card */}
           <section className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>

@@ -4,7 +4,12 @@ import { sbrRoute, computeSbrNextMove, computeSbrDca, type SbrPosition } from "@
 // IBKR was admitted as SBR's 7th governed holding (target 1%, band 0-2%, hard cap 3%,
 // no floor) — these scenarios were never exercised by the pre-existing fixtures, all
 // of which predate IBKR's admission. A35 was later retired (its 5% target rolled into
-// DBMFE), bringing the book back to 6 funds; these fixtures use DBMFE at its new 15%.
+// DBMFE, taking it to 15%) then reinstated as an 8th, contribution-closed fund in v1.1 —
+// the ×0.95 rebalance that made room for it took DBMFE back down to 14.25%. The IBKR
+// fixtures below predate both changes and still use the pre-A35-reinstatement numbers
+// (DBMFE 15%, VWRA 60-70/75); that's fine, they're synthetic and self-consistent, not
+// read from the live spec — see the "A35 (contributionsClosed)" tests below for coverage
+// against the REAL, current SILICON_BRICK_ROAD numbers.
 // value defaults to actualPct against a fictitious 100,000 total — computeSbrDca derives
 // its own zero-check from summed `.value`, not `.actualPct` (both real call sites,
 // lib/next-move-plan.ts and components/sbr/sbr-dashboard.tsx, always populate both fields
@@ -108,5 +113,36 @@ describe("SBR routing — IBKR (the single-stock satellite)", () => {
     expect(ibkrAlloc.amount).toBe(0)
     const vwraAlloc = dca.allocations.find(a => a.ticker === "VWRA")!
     expect(vwraAlloc.amount).toBe(1_000)
+  })
+})
+
+describe("SBR routing — A35 (contributionsClosed)", () => {
+  it("never selects A35 as a destination even when it is the furthest-underweight holding", () => {
+    // A35 held at 0% against its real 5% target (see lib/portfolio-spec.ts) is a -5pp gap —
+    // more underweight than every other fund here. Runs against the REAL, default
+    // SILICON_BRICK_ROAD constitution (sbrRoute/computeSbrDca take no explicit `c` below), so
+    // this exercises the actual contributionsClosed flag on the actual production spec, not a
+    // synthetic fixture value.
+    const positions = [
+      pos({ ticker: "VWRA", actualPct: 58, targetPct: 60.8, hardCap: 71.25, rangeLow: 57, rangeHigh: 66.5 }),
+      pos({ ticker: "EQAC", actualPct: 12, targetPct: 9.5, hardCap: 14.25, rangeLow: 7.13, rangeHigh: 11.88 }),
+      pos({ ticker: "SMH", actualPct: 5, targetPct: 4.75, hardCap: 9.5, rangeLow: 3.56, rangeHigh: 5.94 }),
+      pos({ ticker: "BTC", actualPct: 5, targetPct: 4.75, floor: 1.9, hardCap: 8, rangeLow: 3.56, rangeHigh: 5.94 }),
+      pos({ ticker: "DBMFE", actualPct: 14, targetPct: 14.25, floor: 7.13, hardCap: 21.38, rangeLow: 10.69, rangeHigh: 17.81 }),
+      pos({ ticker: "A35", actualPct: 0, targetPct: 5, hardCap: null, rangeLow: 3.75, rangeHigh: 6.25 }),
+    ]
+    const branch = sbrRoute(positions, 100_000)
+    expect(branch.tag).not.toBe("hard_cap") // A35 has no hard cap to breach
+    if (branch.tag === "underweight" || branch.tag === "standard") expect(branch.fund.ticker).not.toBe("A35")
+
+    const move = computeSbrNextMove(positions, 100_000)
+    expect(move.ticker).not.toBe("A35")
+    expect(move.ticker).toBe("VWRA") // the next-furthest-underweight fund still open to contributions
+
+    const dca = computeSbrDca(positions, 1_000)
+    const a35Alloc = dca.allocations.find(a => a.ticker === "A35")!
+    expect(a35Alloc.amount).toBe(0)
+    expect(a35Alloc.tag).toBe("zeroed")
+    expect(dca.allocations.some(a => a.amount > 0 && a.ticker !== "A35")).toBe(true)
   })
 })

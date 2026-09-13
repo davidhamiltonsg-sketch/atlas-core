@@ -31,7 +31,7 @@ eq("Atlas approved tickers", ATLAS_SPEC.funds.map(f => f.ticker), ["VWRA", "SMHL
 // not read as legacy; v1.2 RESTORES the sleeve to a 4% target, and the "held but not
 // mandated" problem it was solving is now §5.6's vehicle map instead.
 eq("no sleeve carries a 0% target", ATLAS_SPEC.funds.filter(f => f.target === 0).map(f => f.ticker), [])
-eq("SBR approved tickers", SBR_SPEC.funds.map(f => f.ticker), ["VWRA", "EQAC", "SMH", "BTC", "DBMFE", "IBKR"])
+eq("SBR approved tickers", SBR_SPEC.funds.map(f => f.ticker), ["VWRA", "EQAC", "SMH", "BTC", "DBMFE", "IBKR", "A35"])
 // VFEA is IE00BK5BR733 — a DIFFERENT fund from the VFEM (IE00B3VVMM84) that v11 mandated.
 eq("UCITS identities", ATLAS_SPEC.funds.filter(f => f.isin).map(f => f.isin), ["IE00BK5BQT80", "IE00BMC38736", "IE00BK5BR733", "IE00BKPTXQ89"])
 // One US-listed vehicle remains in the mandated book, and A-ESTATE-1 holds even that to be
@@ -44,15 +44,19 @@ eq("SBR has no fixed value target", [SBR_SPEC.hasFixedTarget, SBR_SPEC.phases.ma
 let d = decidePortfolio(SILICON_BRICK_ROAD, [])
 eq("SBR empty starts with VWRA", [d.state, d.move.ticker, d.contribution.allocations.find(a => a.amount > 0)?.ticker], ["unfunded", "VWRA", "VWRA"])
 
-d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 60), p("EQAC", 12), p("SMH", 5), p("BTC", 5), p("DBMFE", 12)])
+d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 55), p("EQAC", 12), p("SMH", 5), p("BTC", 5), p("DBMFE", 14)])
 eq("SBR routes to furthest-underweight VWRA", [d.state, d.move.ticker], ["invested", "VWRA"])
+
+// A35 (5% target) held at 0% is a -5pp gap — more underweight than every other fund here.
+// contributionsClosed must still route past it to VWRA, the next-furthest-underweight fund.
+d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 58), p("EQAC", 12), p("SMH", 5), p("BTC", 5), p("DBMFE", 14), p("A35", 0)])
+eq("SBR never routes to contributionsClosed A35", [d.state, d.move.ticker], ["invested", "VWRA"])
 
 d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 55), p("EQAC", 23), p("SMH", 7), p("BTC", 5), p("DBMFE", 10)])
 eq("SBR hard cap pauses EQAC and routes core", [d.move.severity, d.move.ticker, d.contribution.allocations.find(a => a.amount > 0)?.ticker], ["critical", "EQAC", "VWRA"])
 
-// VWRA breaches its 75% cap; new money goes to the furthest-underweight eligible holding,
-// which is DBMFE (6% vs its 15% target, since A35's retirement folded its ballast role
-// and 5-point target increase into DBMFE).
+// VWRA breaches its 71.25% cap; new money goes to the furthest-underweight eligible holding,
+// which is DBMFE (6% vs its 14.25% target).
 d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 76), p("EQAC", 10), p("SMH", 4), p("BTC", 4), p("DBMFE", 6)])
 eq("SBR capped core cannot receive contribution", [d.move.severity, d.move.ticker, d.contribution.allocations.find(a => a.amount > 0)?.ticker], ["critical", "VWRA", "DBMFE"])
 

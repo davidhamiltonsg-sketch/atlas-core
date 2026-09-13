@@ -18,22 +18,23 @@ Treat this document as a starting map, not gospel — always cross-check against
 - `lib/sbr-look-through.ts` — company/technology/semiconductor/country watch-hard thresholds
 - `lib/sbr-governance.ts` — evaluateSbrGovernance()
 
-## The SBR Constitution v1.0 — summary (verify version number against lib/constitutions.ts before relying on it)
+## The SBR Constitution v1.1 — summary (verify version number against lib/constitutions.ts before relying on it)
 
 ### Goal
 Flexible-horizon SGD growth. No fixed target value, no required end date (`hasFixedTarget: false`). This is a deliberate difference from Atlas Core's fixed 2045 horizon — do not flag the absence of a target date as a bug.
 
-### Six funds (SBR_SPEC.funds in lib/portfolio-spec.ts)
-- VWRA: 64% target, range 60–70%, hard cap 75%
-- EQAC: 10% target, range 7.5–12.5%, hard cap 15%, **no hard floor** (constitution Article II states floor/cap = 0%/15% — confirmed intentional, not a gap)
-- SMH: 5% target, range 3.75–6.25%, hard cap 10%, no hard floor
-- BTC: 5% target, range 3.75–6.25%, hard floor 2%, hard cap 8% baseline (cycle-aware overlay, see lib/bitcoin-cycle.ts)
-- DBMFE: 15% target, range 11.25–18.75%, hard floor 7.5%, hard cap 22.5% (absorbed A35's retired 5% ballast target on top of its own original 10% — same proportional band multipliers, not a redesign)
-- IBKR (single-stock satellite, SBR-only): 1% target, range 0–2%, **no hard floor**, hard cap 3%
+### Seven funds (SBR_SPEC.funds in lib/portfolio-spec.ts) — one closed to contributions
+- VWRA: 60.8% target, range 57–66.5%, hard cap 71.25%
+- EQAC: 9.5% target, range 7.13–11.88%, hard cap 14.25%, **no hard floor** (constitution Article II states floor/cap = 0%/14.25% — confirmed intentional, not a gap)
+- SMH: 4.75% target, range 3.56–5.94%, hard cap 9.5%, no hard floor
+- BTC: 4.75% target, range 3.56–5.94%, hard floor 1.9%, hard cap 8% baseline (cycle-aware overlay, see lib/bitcoin-cycle.ts — the static spec value is a decorative fallback never read for BTC, so it stays at the unscaled 8 rather than ×0.95)
+- DBMFE: 14.25% target, range 10.69–17.81%, hard floor 7.13%, hard cap 21.38%
+- IBKR (single-stock satellite, SBR-only): 0.95% target, range 0–1.9%, **no hard floor**, hard cap 2.85%
+- A35 (SGD bond anchor): 5% target, range 3.75–6.25%, **no hard cap** (`hardCap: null` — a null cap is correct here, not a gap: no purchase can ever trigger it), **`contributionsClosed: true`**
 
-A35 (SGD bond anchor) was retired from the mandate; its target rolled entirely into DBMFE. If you see A35 referenced anywhere as a live, routable fund, that is a regression.
+A35 was retired (v1.0) then reinstated (v1.1) — the owner never actually sold it. It is a REAL, live fund in Article II, counted fully in NAV/drift/look-through, but `contributionsClosed: true` means it must NEVER be selected as a contribution destination by any routing path. Verify this in **two** places, since there are two engines: `lib/sbr-engine.ts`'s `route()`/`eligibleDestination()` (the one actually wired into the app) and `lib/portfolio-engine-v2.ts`'s `decidePortfolio()` (no live callers today, but exercised by `scripts/check-portfolio-v2.ts`, so it must stay consistent too). Both filter routable/destination candidates by `!f.contributionsClosed` before any hard-cap, floor, combined-ceiling, or underweight selection. If you see A35 (or any `contributionsClosed` fund) selected as a `move.ticker` destination, or excluded from NAV/drift/look-through entirely, that is a regression. The 5 percentage points A35 occupies came from the other six funds via a flat ×0.95 proportional scale-down (shared, not concentrated into one fund) — see the "v1.1" rule card in `lib/constitutions.ts` for the documented rationale.
 
-VWRA, EQAC, SMH, BTC, and DBMFE are **shared current tickers with Atlas Core** — both constitutions independently approve them with their own targets/bands. That is not an isolation leak. IBKR is SBR-only.
+VWRA, EQAC, SMH, BTC, and DBMFE are **shared current tickers with Atlas Core** — both constitutions independently approve them with their own targets/bands. That is not an isolation leak. IBKR and A35 are SBR-only.
 
 ### Combined ceiling (EQAC + SMH)
 Warning 18.75%, hard 25%, resume 18.75% — derived the same way as Atlas's own `combinedTech` rule (each fund's own hard cap summed: EQAC 15% + SMH 10% = 25% hard; soft band tops summed: 12.5% + 6.25% = 18.75%). If you see different numbers in code, that is very likely a regression — this exact drift happened once already (code had drifted to 32.5%/25%/22.5% with no documented source; corrected 2026-07-17).

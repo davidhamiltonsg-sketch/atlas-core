@@ -25,7 +25,7 @@ import { computeLookThrough } from "@/lib/look-through"
 import { refreshedLookThroughData } from "@/lib/look-through-data"
 import { evaluateGovernance, type Align } from "@/lib/governance-status"
 import { withDynamicBitcoinCap } from "@/lib/governance-engine"
-import { computeSbrLookThrough } from "@/lib/sbr-look-through"
+import { computeSbrLookThrough, SBR_SINGLE_COMPANY_WATCH, SBR_SINGLE_COMPANY_LIMIT, SBR_COUNTRY_WATCH, SBR_COUNTRY_LIMIT } from "@/lib/sbr-look-through"
 import { evaluateSbrGovernance } from "@/lib/sbr-governance"
 import type { SbrPosition } from "@/lib/sbr-engine"
 import { recordConstitutionVersionIfNew, detectUnversionedDrift, getConstitutionVersionHistory } from "@/lib/constitution-version"
@@ -34,6 +34,22 @@ import { getCashBalanceSgd } from "@/lib/holdings-sync"
 
 const CONE_DRAWDOWN_DEFAULT = 0.20
 const alignToIndicator: Record<Align, "compliant" | "caution" | "critical"> = { ok: "compliant", watch: "caution", breach: "critical" }
+
+/** The single worst of several differently-capped concentration lines — "worst" meaning
+ *  furthest past its OWN hard cap, then furthest past its own soft cap, never a bare percentage
+ *  compared against a cap that belongs to a different line. See callers for why this matters:
+ *  a 47% technology reading (cap 45/50) is only a watch, not the hard breach it looks like
+ *  against semiconductor's unrelated 30% hard cap. */
+function worstConcentrationLine(lines: Array<{ pct: number; soft: number; hard: number }>): { pct: number; soft: number; hard: number } {
+  const fallback = { pct: 0, soft: 25, hard: 30 }
+  if (lines.length === 0) return fallback
+  return lines.reduce((worst, line) => {
+    const worstOverHard = worst.pct - worst.hard, lineOverHard = line.pct - line.hard
+    if (lineOverHard !== worstOverHard) return lineOverHard > worstOverHard ? line : worst
+    const worstOverSoft = worst.pct - worst.soft, lineOverSoft = line.pct - line.soft
+    return lineOverSoft > worstOverSoft ? line : worst
+  }, lines[0])
+}
 
 // Compliance dashboard is always fresh — real-time governance status
 export const dynamic = "force-dynamic"
@@ -144,10 +160,17 @@ export default async function CompliancePage() {
   // evaluateGovernance/evaluateSbrGovernance call the dashboard and mission-control use.
   let govAlignment: { checks: { id: string; label: string; status: Align; detail: string }[]; breaches: number; watches: number; overall: Align }
   let concentrationPct = 0
+  // The single worst of several DIFFERENTLY-CAPPED concentration lines (single company 7/9,
+  // semiconductor 25/30, technology 45/50, US market 70/75 for Atlas; company 7/9, country
+  // 70/75 for SBR) — collapsing straight to a bare percentage and judging it against one
+  // hardcoded threshold downstream painted a compliant 47% technology reading (cap 45/50,
+  // itself only a watch) as a hard-limit breach, because 47 also clears semiconductor's much
+  // lower 30% hard cap. Carrying the winning line's own soft/hard through fixes that.
+  let concentrationCaps = { soft: 25, hard: 30 }
   // Both computeLookThrough and computeSbrLookThrough already work out how old the underlying
   // fund-composition data is (ageDays/freshness) — previously computed every render and then
   // discarded, so this page never told a viewer how current its own §4 caps were.
-  let ltFreshness: { ageDays: number; freshness: "fresh" | "review" | "stale" } | null = null
+  let ltFreshness: { ageDays: number; freshness: "fresh" | "review" | "stale"; neverRefreshedTickers: string[] } | null = null
   if (sbr) {
     const sbrPositions: SbrPosition[] = c.funds.map(f => {
       const h = holdings.find(x => x.ticker === f.ticker)
@@ -161,8 +184,13 @@ export default async function CompliancePage() {
     })
     const sbrLt = computeSbrLookThrough(sbrPositions, new Date())
     govAlignment = evaluateSbrGovernance(sbrPositions, totalValue, undefined, new Date(), sbrLt)
-    concentrationPct = Math.max(sbrLt.topCompany.pct, sbrLt.topCountry.pct) / 100
-    ltFreshness = { ageDays: sbrLt.ageDays, freshness: sbrLt.freshness }
+    const worstConc = worstConcentrationLine([
+      { pct: sbrLt.topCompany.pct, soft: SBR_SINGLE_COMPANY_WATCH, hard: SBR_SINGLE_COMPANY_LIMIT },
+      { pct: sbrLt.topCountry.pct, soft: SBR_COUNTRY_WATCH, hard: SBR_COUNTRY_LIMIT },
+    ])
+    concentrationPct = worstConc.pct / 100
+    concentrationCaps = { soft: worstConc.soft, hard: worstConc.hard }
+    ltFreshness = { ageDays: sbrLt.ageDays, freshness: sbrLt.freshness, neverRefreshedTickers: [] }
   } else {
     const positions = applyEconomicSleeves(holdings.map(h => {
       const value = h.snapshots[0]?.value ?? 0
@@ -173,7 +201,7 @@ export default async function CompliancePage() {
     }), scope)
     const refreshedLt = await refreshedLookThroughData()
     const lookThrough = computeLookThrough(positions, new Date(), refreshedLt.updatedAt, refreshedLt.weights)
-    ltFreshness = { ageDays: lookThrough.ageDays, freshness: lookThrough.freshness }
+    ltFreshness = { ageDays: lookThrough.ageDays, freshness: lookThrough.freshness, neverRefreshedTickers: lookThrough.neverRefreshedTickers }
     // Supply the US-situs values so Article VII's estate checks materialise here too —
     // this is the page that now renders the check list.
     const usdSgdRateForGov = await getCachedUsdSgdRate()
@@ -186,7 +214,9 @@ export default async function CompliancePage() {
       totalValueUsd: usdSgdRateForGov > 0 ? totalValue / usdSgdRateForGov : undefined,
       externalReserveSgd: user?.externalReserveSgd ?? null,
     })
-    concentrationPct = Math.max(lookThrough.companies[0]?.pct ?? 0, lookThrough.sectors[0]?.pct ?? 0) / 100
+    const worstConc = worstConcentrationLine([...lookThrough.companies, ...lookThrough.sectors])
+    concentrationPct = worstConc.pct / 100
+    concentrationCaps = { soft: worstConc.soft, hard: worstConc.hard }
   }
   const overallAlign = govAlignment.overall
   const govDetail = govAlignment.breaches
@@ -239,13 +269,21 @@ export default async function CompliancePage() {
                 : "border-border bg-muted/40 text-muted-foreground"
             }`}
           >
-            <span className="font-medium">
-              Fund composition data last refreshed {ltFreshness.ageDays} day{ltFreshness.ageDays === 1 ? "" : "s"} ago
-            </span>
-            {ltFreshness.freshness !== "fresh" && (
-              <span>
-                — {ltFreshness.freshness === "stale" ? "wait for this to update before acting on any concentration warning below" : "due for a refresh soon"}
+            {ltFreshness.neverRefreshedTickers.length > 0 ? (
+              <span className="font-medium">
+                Fund composition data has never been refreshed for {ltFreshness.neverRefreshedTickers.join(", ")} — wait for this to update before acting on any concentration warning below
               </span>
+            ) : (
+              <>
+                <span className="font-medium">
+                  Fund composition data last refreshed {ltFreshness.ageDays} day{ltFreshness.ageDays === 1 ? "" : "s"} ago
+                </span>
+                {ltFreshness.freshness !== "fresh" && (
+                  <span>
+                    — {ltFreshness.freshness === "stale" ? "wait for this to update before acting on any concentration warning below" : "due for a refresh soon"}
+                  </span>
+                )}
+              </>
             )}
           </div>
         )}
@@ -311,6 +349,8 @@ export default async function CompliancePage() {
             maxDrawdown: drawdown ?? CONE_DRAWDOWN_DEFAULT,
             volatility: coneVol,
             concentration: concentrationPct,
+            concentrationWatch: concentrationCaps.soft,
+            concentrationHard: concentrationCaps.hard,
           }}
           nextActions={[
             {

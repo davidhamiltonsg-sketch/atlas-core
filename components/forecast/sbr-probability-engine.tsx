@@ -371,9 +371,9 @@ export function SbrProbabilityEngine({
           are blended from your actual current holdings, not target allocation; expected returns per asset come from the
           SBR constitution&apos;s fund registry. Volatility and correlation are separate planning assumptions, not
           constitution requirements.
-          {scenario === 0 && ' Conservative μ: blended ~3.3% p.a. at target weights.'}
-          {scenario === 1 && ' Base μ: blended ~8.6% p.a. at target weights.'}
-          {scenario === 2 && ' Aggressive μ: blended ~13.0% p.a. at target weights.'}
+          {scenario === 0 && ' Conservative μ: blended ~3.2% p.a. at target weights.'}
+          {scenario === 1 && ' Base μ: blended ~8.4% p.a. at target weights.'}
+          {scenario === 2 && ' Aggressive μ: blended ~12.6% p.a. at target weights.'}
           {' '}Flexible 5/10/15-year horizons per SBR constitution. Not a prediction or guarantee.
         </p>
       </div>

@@ -151,6 +151,7 @@ async function getSbrData(userId: string) {
       reconstructedAveragePrice: null,
       reportingFxRate: cb?.currency === "SGD" ? 1 : usdSgdRate,
       costBasisAsOf: cb?.costBasisAsOf,
+      costBasisSource: cb?.costBasisSource,
     })
     return {
       ticker: h.ticker, name: h.name, color: p?.color ?? h.color, units: cb?.units ?? 0, value: cb?.value ?? 0,

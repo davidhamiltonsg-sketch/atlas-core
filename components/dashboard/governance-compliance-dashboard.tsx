@@ -28,6 +28,11 @@ interface GovernanceComplianceDashboardProps {
     maxDrawdown: number
     volatility: number
     concentration: number
+    // The winning line's OWN caps (e.g. technology 45/50, not semiconductor's unrelated
+    // 25/30) — concentration is a max across several differently-capped lines, so a single
+    // hardcoded threshold here would misjudge whichever line didn't happen to match it.
+    concentrationWatch: number
+    concentrationHard: number
   }
   nextActions: Array<{
     priority: 'critical' | 'high' | 'medium' | 'low'
@@ -173,7 +178,7 @@ export function GovernanceComplianceDashboard({
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Concentration Risk</p>
-              <p className={`text-lg font-black tabular-nums ${metricTone(riskMetrics.concentration * 100, 25, 30)}`}>
+              <p className={`text-lg font-black tabular-nums ${metricTone(riskMetrics.concentration * 100, riskMetrics.concentrationWatch, riskMetrics.concentrationHard)}`}>
                 {(riskMetrics.concentration * 100).toFixed(1)}%
               </p>
               <p className="text-[11px] text-muted-foreground mt-1">Largest single company or sector</p>

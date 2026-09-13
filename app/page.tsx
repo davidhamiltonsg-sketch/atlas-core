@@ -44,7 +44,6 @@ import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { BitcoinCycleBadge } from "@/components/bitcoin-cycle-badge"
 import { getBitcoinCyclePhase, getBitcoinSleeveHardCap } from "@/lib/bitcoin-cycle"
 import { sgtToday, sgtDateOnly, dealingWindowStatus } from "@/lib/sgt-date"
-import { StatusChip } from "@/components/ui/status-chip"
 
 // This is a personal, auth-gated dashboard whose server render includes live
 // date maths (dealing-window and contribution countdowns). Pin it to dynamic so
@@ -194,7 +193,7 @@ async function getDashboardData(userId: string) {
     // IBKR's open-position report is authoritative for live cost basis and unrealised P/L.
     // Reconstructing from the full trade table can double-count re-imported or partial history,
     // so the trade ledger is used only when the latest IBKR snapshot omitted these fields.
-    const valuation = openPositionValuation({value,units:latestSnapshot?.units??0,snapshotCostBasis:latestSnapshot?.costBasis,snapshotUnrealizedPnl:latestSnapshot?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate,costBasisAsOf:latestSnapshot?.costBasisAsOf})
+    const valuation = openPositionValuation({value,units:latestSnapshot?.units??0,snapshotCostBasis:latestSnapshot?.costBasis,snapshotUnrealizedPnl:latestSnapshot?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate,costBasisAsOf:latestSnapshot?.costBasisAsOf,costBasisSource:latestSnapshot?.costBasisSource})
     return { ticker: h.ticker, name: h.name, color: CORE_DEFAULTS[h.ticker]?.color ?? h.color, value, actualPct, targetPct: effTarget, driftPct, status, hardCapPct: liveHardCapPct, hardFloorPct: verdict?.hardFloorPct ?? null, toleranceBand: h.toleranceBand, latestPrice, priceChangePct, priceHistory, avgCostUsd:valuation.averagePriceInstrumentCurrency, costBasisSgd:valuation.costBasis??0, unrealisedSgd:valuation.reconciles?valuation.unrealizedPnl:null, unrealisedPct:valuation.reconciles?valuation.unrealizedReturnPct:null, valuationSource:valuation.source, valuationReconciles:valuation.reconciles, valuationStale:valuation.costBasisStale, units: h.snapshots[0]?.units ?? 0 }
   })
 
@@ -291,7 +290,11 @@ async function getDashboardData(userId: string) {
   const daysToContribution = Math.ceil((nextContribution.getTime() - todayMidnight.getTime()) / 86_400_000)
   const nextContributionLabel = nextContribution.toLocaleDateString("en-GB", { day: "numeric", month: "short" })
 
-  const donutData = holdings.filter(h=>CORE_TICKERS.includes(h.ticker)).map((h) => {
+  // economicSleeveTicker, not a literal ticker match: CORE_TICKERS holds sleeve identifiers
+  // (SMHLN, ...), and the semiconductor sleeve's actual instrument row is SMH, not SMHLN — a
+  // raw `CORE_TICKERS.includes(h.ticker)` silently drops it (and drops an aggregated bitcoin
+  // row, ticker "BTC", the same way, since neither string is a key CORE_TICKERS carries).
+  const donutData = holdings.filter(h=>CORE_TICKERS.includes(economicSleeveTicker(h.ticker,"atlas-core"))).map((h) => {
     const value = h.snapshots[0]?.value ?? 0
     const actualPct = totalValue > 0 ? (value / totalValue) * 100 : 0
     return { ticker: h.ticker, name: h.name, actualPct, targetPct: h.targetPct, color: CORE_DEFAULTS[h.ticker]?.color ?? h.color, value }
@@ -517,13 +520,25 @@ export default async function Dashboard() {
       <RefreshPricesButton />
       <PortfolioUpdateButton label="Closing Refresh" defaultMode="ibkr" holdings={d.updateHoldings} />
       <BitcoinCycleBadge phase={d.btcCyclePhase} scope="atlas-core" />
-      {d.dealingWindow.isOpen && (
-        <StatusChip status="good" label={`DEALING WINDOW OPEN · CLOSES ${d.dealingWindow.windowClosesLabel}`} className="px-3 py-1.5 font-bold" />
-      )}
-      {!d.dealingWindow.isOpen && d.dealingWindow.daysUntilOpen !== null && (
-        <span className="inline-flex items-center text-[11px] font-semibold px-3 py-1.5 rounded-full border border-border text-muted-foreground">
-          WINDOW OPENS IN {d.dealingWindow.daysUntilOpen}d
-        </span>
+      {/* Same card type as the cycle badge beside it (.cycle-badge) — this used to be either a
+          solid-fill StatusChip pill or a plain bordered span, two more shapes in a row that
+          already had two different button styles. */}
+      {d.dealingWindow.isOpen ? (
+        <div className="cycle-badge is-bull">
+          <span className="dot" aria-hidden="true" />
+          <div>
+            <p>Dealing window open</p>
+            <p>Closes {d.dealingWindow.windowClosesLabel}.</p>
+          </div>
+        </div>
+      ) : d.dealingWindow.daysUntilOpen !== null && (
+        <div className="cycle-badge is-normal">
+          <span className="dot" aria-hidden="true" />
+          <div>
+            <p>Window opens in {d.dealingWindow.daysUntilOpen}d</p>
+            <p>Closed until then.</p>
+          </div>
+        </div>
       )}
     </div>
 
@@ -621,7 +636,7 @@ export default async function Dashboard() {
 
         {/* ── TARGET POSITION LEDGER — promoted directly under the hero: this + the hero
             above IS "portfolio target holdings and performance visible at first glance." ── */}
-        <section className="deck-ledger" aria-labelledby="atlas-ledger-title"><div className="deck-ledger-head"><div><span>TARGET POSITION LEDGER</span><h2 id="atlas-ledger-title">Current target holdings</h2><p>Closed and migrating instruments remain in Activity, not in this target view.</p></div><Link href="/portfolio">Open history and activity →</Link></div><div className="deck-ledger-scroll"><table><thead><tr><th>Asset</th><th>Allocation</th><th>Position in band</th><th>Units</th><th>Current price</th><th>Market value</th><th>Cost basis</th><th>Unrealised P/L</th></tr></thead><tbody>{d.holdingsRows.filter(row=>CORE_TICKERS.includes(row.ticker)).map(row=>{const basis=row.unrealisedSgd===null?null:row.value-row.unrealisedSgd;return <tr key={row.ticker}><td><b>{row.ticker}</b><small>{row.name}</small></td><td>{row.actualPct.toFixed(1)}%</td><td><BandBar actualPct={row.actualPct} targetPct={row.targetPct} toleranceBand={row.toleranceBand} hardCapPct={row.hardCapPct} hardFloorPct={row.hardFloorPct} status={row.status} /></td><td>{row.aggregate?(row.parts?.length?<SleeveParts parts={row.parts} field="units"/>:"—"):row.units.toLocaleString("en-SG",{maximumFractionDigits:4})}</td><td>{row.aggregate?(row.parts?.length?<SleeveParts parts={row.parts} field="price"/>:"—"):(!(row.units>0&&row.value>0)?"—":formatCurrency(row.value/row.units,"SGD"))}</td><td><b>{formatCurrency(row.value,"SGD")}</b></td><td>{basis===null?<Link href="/portfolio#reconcile" className="underline decoration-dotted underline-offset-2">Reconcile now →</Link>:formatCurrency(basis,"SGD")}</td><td className={row.unrealisedSgd!==null&&row.unrealisedSgd<0?"down":"up"}>{row.unrealisedSgd===null?"—":`${row.unrealisedSgd>=0?"+":"−"}${formatCurrency(Math.abs(row.unrealisedSgd),"SGD")}`}</td></tr>})}</tbody></table></div></section>
+        <section className="deck-ledger" aria-labelledby="atlas-ledger-title"><div className="deck-ledger-head"><div><span>TARGET POSITION LEDGER</span><h2 id="atlas-ledger-title">Current target holdings</h2><p>Closed and migrating instruments remain in Activity, not in this target view.</p></div><Link href="/portfolio">Open history and activity →</Link></div><div className="deck-ledger-scroll"><table><thead><tr><th>Asset</th><th>Allocation</th><th>Position in band</th><th>Units</th><th>Current price</th><th>Market value</th><th>Cost basis</th><th>Unrealised P/L</th></tr></thead><tbody>{d.holdingsRows.filter(row=>CORE_TICKERS.includes(economicSleeveTicker(row.ticker,"atlas-core"))).map(row=>{const basis=row.unrealisedSgd===null?null:row.value-row.unrealisedSgd;return <tr key={row.ticker}><td><b>{row.ticker}</b><small>{row.name}</small></td><td>{row.actualPct.toFixed(1)}%</td><td><BandBar actualPct={row.actualPct} targetPct={row.targetPct} toleranceBand={row.toleranceBand} hardCapPct={row.hardCapPct} hardFloorPct={row.hardFloorPct} status={row.status} /></td><td>{row.aggregate?(row.parts?.length?<SleeveParts parts={row.parts} field="units"/>:"—"):row.units.toLocaleString("en-SG",{maximumFractionDigits:4})}</td><td>{row.aggregate?(row.parts?.length?<SleeveParts parts={row.parts} field="price"/>:"—"):(!(row.units>0&&row.value>0)?"—":formatCurrency(row.value/row.units,"SGD"))}</td><td><b>{formatCurrency(row.value,"SGD")}</b></td><td>{basis===null?<Link href="/portfolio#reconcile" className="underline decoration-dotted underline-offset-2">Reconcile now →</Link>:formatCurrency(basis,"SGD")}</td><td className={row.unrealisedSgd!==null&&row.unrealisedSgd<0?"down":"up"}>{row.unrealisedSgd===null?"—":`${row.unrealisedSgd>=0?"+":"−"}${formatCurrency(Math.abs(row.unrealisedSgd),"SGD")}`}</td></tr>})}</tbody></table></div></section>
 
         {/* ── WHAT'S NEXT — a real action card, not a repeat of the hero's command line.
             Replaces the old "WHERE IT STANDS"/"WHY" bands, which only re-stated the ladder

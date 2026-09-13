@@ -3,7 +3,7 @@ import { FUND_COMPANY_WEIGHTS, FUND_SECTOR_WEIGHTS, FUND_WEIGHTS_AS_OF } from "@
 
 // SBR look-through. These fund-level coefficients are planning estimates and must
 // carry an as-of date; actual portfolio weights always come from the owner account.
-// Governed funds only (VWRA/EQAC/SMH/BTC/DBMFE/IBKR). Baselines come from the same
+// Governed funds only (VWRA/EQAC/SMH/BTC/DBMFE/A35/IBKR). Baselines come from the same
 // fact sheets as lib/look-through.ts, so the as-of date is the same single source
 // (lib/fund-weights.ts) rather than a second hand-set date that can drift from it —
 // two engines sharing one weight table previously carried two different "as of"
@@ -46,6 +46,7 @@ const INDUSTRIES: Record<string, Record<string, number>> = {
   VWRA: { Technology: FUND_SECTOR_WEIGHTS.VWRA.digital, Financials: 16, Industrials: 11, Consumer: 15, Healthcare: 9, Other: 100 - FUND_SECTOR_WEIGHTS.VWRA.digital - 16 - 11 - 15 - 9 },
   BTC: { Crypto: 100 },
   DBMFE: { "Managed futures": 100 },
+  A35: { "Singapore government bonds": 100 },
   // A direct single-stock holding, not a fund — its entire weight is its own industry.
   IBKR: { Financials: 100 },
 }
@@ -55,6 +56,7 @@ const COUNTRIES: Record<string, Record<string, number>> = {
   VWRA: { "United States": 63, Japan: 6, "United Kingdom": 3.5, China: 3, Canada: 3, Other: 21.5 },
   BTC: { Global: 100 },
   DBMFE: { Global: 100 },
+  A35: { Singapore: 100 },
   IBKR: { "United States": 100 },
 }
 // Company weights are the canonical FUND_COMPANY_WEIGHTS (shared with Atlas), which
@@ -65,9 +67,9 @@ const COMPANIES: Record<string, Record<string, number>> = { EQAC: FUND_COMPANY_W
 const ASSETS: Record<string, Record<string, number>> = {
   EQAC: { Equity: 100 }, SMH: { Equity: 100 },
   VWRA: { Equity: 100 }, BTC: { Crypto: 100 }, DBMFE: { "Managed futures": 100 },
-  IBKR: { Equity: 100 },
+  A35: { "SGD government bonds": 100 }, IBKR: { Equity: 100 },
 }
-const SEMICONDUCTORS: Record<string, number> = { EQAC: FUND_SECTOR_WEIGHTS.EQAC.semiconductor, SMH: FUND_SECTOR_WEIGHTS.SMH.semiconductor, VWRA: FUND_SECTOR_WEIGHTS.VWRA.semiconductor, BTC: 0, DBMFE: 0, IBKR: 0 }
+const SEMICONDUCTORS: Record<string, number> = { EQAC: FUND_SECTOR_WEIGHTS.EQAC.semiconductor, SMH: FUND_SECTOR_WEIGHTS.SMH.semiconductor, VWRA: FUND_SECTOR_WEIGHTS.VWRA.semiconductor, BTC: 0, DBMFE: 0, A35: 0, IBKR: 0 }
 
 export interface ExposureLine { name: string; pct: number; contributors?: Array<{ticker:string;portfolioWeightPct:number;underlyingWeightPct:number;contributionPct:number}> }
 export interface SbrLookThrough {
@@ -113,6 +115,10 @@ export function computeSbrLookThrough(positions: Array<{ ticker: string; actualP
   const invested = positions.filter((p) => p.actualPct > 0)
   const companyTable={...COMPANIES},countryTable={...COUNTRIES},industryTable={...INDUSTRIES}
   for(const [ticker,row] of Object.entries(refreshedWeights??{})){
+    // A35's mandate is fixed (iBoxx ABF Singapore Bond Index). The refreshed rows use the
+    // Atlas geo schema, which would relabel Singapore as generic "International developed";
+    // the static Singapore/SGD-bond rows are more truthful, so never override them.
+    if(ticker==="A35")continue
     if(row.companyWeights)companyTable[ticker]=row.companyWeights
     if(row.geoWeights){const g=row.geoWeights;countryTable[ticker]={"United States":g.us??0,"International developed":g.intlDev??0,"Emerging markets":g.emerging??0,"Global / crypto":g.crypto??0}}
     if(row.sectorWeights){const s=row.sectorWeights;industryTable[ticker]={Technology:s.digital??0,Semiconductors:s.semiconductor??0,"Other / overlapping themes":Math.max(0,100-(s.digital??0))}}

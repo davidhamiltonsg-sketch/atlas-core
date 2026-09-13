@@ -17,6 +17,10 @@ export interface ValuationSource {
   // stays non-null indefinitely even if the underlying IBKR sync has silently stopped
   // confirming it, which null-checking alone can't detect.
   costBasisAsOf?: Date | string | null
+  // "ibkr" | "manual" | null — labels which authoritative figure this is, if any. Unset
+  // (older snapshots written before this field existed) still reads as broker-confirmed to
+  // preserve existing behavior for historical data.
+  costBasisSource?: string | null
   now?: Date
 }
 
@@ -25,7 +29,7 @@ export interface OpenPositionValuation {
   unrealizedPnl: number | null
   unrealizedReturnPct: number | null
   averagePriceInstrumentCurrency: number | null
-  source: "ibkr" | "reconstructed" | "unavailable"
+  source: "ibkr" | "manual" | "reconstructed" | "unavailable"
   reconciles: boolean
   costBasisAsOf: Date | null
   costBasisStale: boolean
@@ -50,7 +54,7 @@ export function openPositionValuation(x: ValuationSource): OpenPositionValuation
     costBasis, unrealizedPnl,
     unrealizedReturnPct: costBasis != null && unrealizedPnl != null ? unrealizedPnl / costBasis * 100 : null,
     averagePriceInstrumentCurrency,
-    source: authoritative ? "ibkr" : costBasis != null ? "reconstructed" : "unavailable",
+    source: authoritative ? (x.costBasisSource === "manual" ? "manual" : "ibkr") : costBasis != null ? "reconstructed" : "unavailable",
     reconciles,
     costBasisAsOf,
     costBasisStale,

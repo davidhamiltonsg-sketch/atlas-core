@@ -18,8 +18,15 @@ interface Holding {
 interface ExtractedRow {
   ticker: string
   units: number
-  price: number
+  // Optional: the vision extractor's prompt treats value (an OCR-read account-value column,
+  // in the account's OWN base currency) as authoritative and price as a secondary figure it
+  // sometimes omits.
+  price?: number
   value: number
+  // The currency "value" is denominated in, e.g. "SGD" or "USD" — read from the screenshot,
+  // never assumed. The server converts through this; treating value as already-SGD when the
+  // account's own base currency is USD was the bug that made Atlas show a raw USD figure.
+  currency?: string
 }
 
 interface IBKRPosition {
@@ -114,11 +121,17 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
   const [manualValues, setManualValues] = useState<Record<string, { units: string; price: string }>>(
     Object.fromEntries(holdings.map((h) => [h.id, { units: String(h.latestUnits), price: String(h.latestPrice) }]))
   )
+  // One currency for the whole batch — matching how someone actually fills this in (typing
+  // numbers off a single broker screen at a time). Explicit and owner-set rather than assumed:
+  // an unstated default here (previously always USD) silently mis-converted anything typed for
+  // an SGD-native holding (SBR's A35) or a EUR-native one (SBR's DBMFE).
+  const [manualCurrency, setManualCurrency] = useState<"USD" | "SGD" | "EUR">("USD")
 
   // Screenshot state
   const [screenshotState, setScreenshotState] = useState<"idle" | "processing" | "preview" | "flagged" | "error">("idle")
   const [extractedRows, setExtractedRows] = useState<ExtractedRow[]>([])
   const [flaggedRows, setFlaggedRows] = useState<NeedsConfirmationRow[]>([])
+  const [totalMismatch, setTotalMismatch] = useState<{ currentTotal: number; proposedTotal: number } | null>(null)
   const [extractError, setExtractError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -206,7 +219,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
       return { holdingId: h.id, unitsRaw: v.units, units: parseFloat(v.units), price: parseFloat(v.price) || 0 }
     })
       .filter((u) => u.unitsRaw.trim() !== "" && Number.isFinite(u.units) && u.units >= 0 && u.price > 0)
-      .map(({ holdingId, units, price }) => ({ holdingId, units, price }))
+      .map(({ holdingId, units, price }) => ({ holdingId, units, price, currency: manualCurrency }))
 
     startTransition(async () => {
       await updateHoldingsManually(updates)
@@ -288,17 +301,28 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
 
   function handleConfirmScreenshot() {
     // Safe rows apply immediately; anything the server judges suspicious (unknown ticker,
-    // >5× unit jump, >3× portfolio swing) comes back as needsConfirmation and is shown for
-    // an explicit second confirmation — misread screenshots can no longer mint phantom
-    // positions or silently overwrite governed rows.
+    // >5× unit jump, >3× portfolio swing, or a row it can't read at all) comes back as
+    // needsConfirmation and is shown for an explicit second confirmation — misread
+    // screenshots can no longer mint phantom positions or silently overwrite governed rows.
+    // value is the authoritative field the extractor's own prompt asks for (an OCR-read
+    // account-value column, in the account's own base currency) — price is a secondary
+    // figure the model sometimes omits. A row with a real value and no price is still a real
+    // position, not something to drop silently. currency MUST be forwarded: the server
+    // converts value through it rather than assuming SGD (an account run in USD would
+    // otherwise have its raw USD total stored and displayed as if it were SGD).
+    // Every extracted row with a ticker is sent — filtering out units<=0/value<=0 HERE, before
+    // the server ever saw the row, was the actual bug: a real holding whose units or value
+    // misread as blank/zero would vanish with no error and no needsConfirmation entry. The
+    // server now flags those instead of this client silently dropping them (see actions.ts).
     const rows = extractedRows
-      .filter((r) => r.units > 0 && r.price > 0)
-      .map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value }))
+      .filter((r) => r.ticker && r.ticker.trim())
+      .map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value, currency: r.currency }))
 
     startTransition(async () => {
       const result = await applyExtractedHoldings(rows)
       if (result.needsConfirmation.length > 0) {
         setFlaggedRows(result.needsConfirmation)
+        setTotalMismatch(result.totalMismatch ?? null)
         setScreenshotState("flagged")
         return
       }
@@ -308,12 +332,19 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
   }
 
   function handleConfirmFlagged() {
+    // Rows with no readable units/value write nothing even with confirmed:true — there is no
+    // number to write — so they are excluded here rather than resent behind a "saved" message
+    // that would otherwise silently lie about them being imported.
+    const writable = flaggedRows.filter((r) => !r.unreadable)
     startTransition(async () => {
-      await applyExtractedHoldings(
-        flaggedRows.map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value })),
-        { confirmed: true },
-      )
+      if (writable.length > 0) {
+        await applyExtractedHoldings(
+          writable.map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value, currency: r.currency })),
+          { confirmed: true },
+        )
+      }
       setFlaggedRows([])
+      setTotalMismatch(null)
       setSaved(true)
       setTimeout(() => { setSaved(false); onClose() }, 1200)
     })
@@ -784,10 +815,27 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
           {/* Manual input */}
           {mode === "manual" && (
             <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-medium text-muted-foreground">Prices below are in:</span>
+                <div className="inline-flex rounded-lg border border-border p-0.5">
+                  {(["SGD", "USD", "EUR"] as const).map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setManualCurrency(c)}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        manualCurrency === c ? "bg-violet-600 text-white" : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="grid grid-cols-[minmax(0,1fr)_70px_70px] gap-2 px-1 text-[11px] font-medium text-muted-foreground sm:grid-cols-[1fr_90px_90px] sm:text-[11px]">
                 <span>Holding</span>
                 <span className="text-right">Units</span>
-                <span className="text-right">Price (fund currency)</span>
+                <span className="text-right">Price ({manualCurrency})</span>
               </div>
               {holdings.map((h) => (
                 <div key={h.id} className="grid grid-cols-[minmax(0,1fr)_70px_70px] items-center gap-2 sm:grid-cols-[1fr_90px_90px]">
@@ -874,8 +922,16 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                             {offScope && <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">not in plan</span>}
                           </div>
                           <div className="text-right">
-                            <span className="text-xs font-semibold">S${row.value.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                            <span className="text-[11px] text-muted-foreground ml-2">{row.units} × {row.price} (fund ccy)</span>
+                            {/* row.value is still in ITS OWN currency here — conversion to SGD happens
+                                server-side in applyExtractedHoldings. Labeling a USD (or other)
+                                figure "S$" at this stage is exactly the bug this fixes: an account
+                                whose IBKR base currency isn't SGD had its raw total shown as if it
+                                already were. */}
+                            <span className="text-xs font-semibold">
+                              {row.currency && row.currency.trim().toUpperCase() !== "SGD" ? `${row.currency.trim().toUpperCase()} ` : "S$"}
+                              {row.value.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                            <span className="text-[11px] text-muted-foreground ml-2">{row.units} × {row.price && row.price > 0 ? row.price : row.units > 0 ? (row.value / row.units).toFixed(2) : "—"} (fund ccy)</span>
                           </div>
                         </div>
                       )
@@ -892,19 +948,30 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                       <div>
                         <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">These rows look wrong — nothing was written</p>
                         <p className="text-xs text-amber-700/80 dark:text-amber-400/80 mt-0.5">
-                          Unknown tickers or very large jumps usually mean the screenshot was misread. Only confirm if the numbers match your brokerage exactly.
+                          {totalMismatch
+                            ? `Applying this import would move the portfolio total from S$${totalMismatch.currentTotal.toLocaleString("en-SG")} to S$${totalMismatch.proposedTotal.toLocaleString("en-SG")} — that usually means one row below was misread, not that every row is wrong. Compare each "was → now" figure against your brokerage before confirming.`
+                            : "Unknown tickers or very large jumps usually mean the screenshot was misread. Only confirm if the numbers match your brokerage exactly."}
                         </p>
+                        {flaggedRows.some((r) => r.unreadable) && (
+                          <p className="text-xs text-red-700/90 dark:text-red-400/90 mt-1">
+                            Rows marked in red were recognised but had no readable unit count or value — those will not be written even if you confirm below. Add them with Manual entry instead.
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
                   <div className="space-y-2 mb-1">
                     {flaggedRows.map((row) => (
-                      <div key={row.ticker} className="rounded-lg border border-amber-200 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-500/[0.06] px-3 py-2">
+                      <div key={row.ticker} className={`rounded-lg border px-3 py-2 ${row.unreadable ? "border-red-200 dark:border-red-500/20 bg-red-50/60 dark:bg-red-500/[0.06]" : "border-amber-200 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-500/[0.06]"}`}>
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold">{row.ticker}</span>
-                          <span className="text-[11px] text-muted-foreground tabular-nums">{row.units} × {row.price} (fund ccy)</span>
+                          {row.unreadable ? (
+                            <span className="text-[11px] text-red-600 dark:text-red-400 font-semibold">not included below</span>
+                          ) : (
+                            <span className="text-[11px] text-muted-foreground tabular-nums">{row.units} × {row.price && row.price > 0 ? row.price : row.units > 0 ? (row.value / row.units).toFixed(2) : "—"} (fund ccy)</span>
+                          )}
                         </div>
-                        <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">{row.reason}</p>
+                        <p className={`text-[11px] mt-0.5 ${row.unreadable ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400"}`}>{row.reason}</p>
                       </div>
                     ))}
                   </div>
@@ -962,21 +1029,26 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
               </button>
             )}
 
-            {mode === "screenshot" && screenshotState === "flagged" && (
-              <button
-                onClick={handleConfirmFlagged}
-                disabled={isPending || saved || flaggedRows.length === 0}
-                className="flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
-              >
-                {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AlertCircle className="h-3.5 w-3.5" />}
-                Import flagged row{flaggedRows.length !== 1 ? "s" : ""} anyway
-              </button>
-            )}
+            {mode === "screenshot" && screenshotState === "flagged" && (() => {
+              const writableCount = flaggedRows.filter((r) => !r.unreadable).length
+              return (
+                <button
+                  onClick={handleConfirmFlagged}
+                  disabled={isPending || saved || writableCount === 0}
+                  className="flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
+                >
+                  {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AlertCircle className="h-3.5 w-3.5" />}
+                  {writableCount > 0
+                    ? `Import ${writableCount} flagged row${writableCount !== 1 ? "s" : ""} anyway`
+                    : "Nothing importable — enter manually"}
+                </button>
+              )
+            })()}
 
             {mode === "screenshot" && screenshotState === "preview" && (
               <button
                 onClick={handleConfirmScreenshot}
-                disabled={isPending || saved || extractedRows.filter((r) => r.units > 0 && r.price > 0).length === 0}
+                disabled={isPending || saved || extractedRows.filter((r) => r.ticker && r.ticker.trim()).length === 0}
                 className="flex items-center gap-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
               >
                 {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}

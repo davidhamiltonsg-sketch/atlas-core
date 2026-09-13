@@ -101,13 +101,18 @@ export function decidePortfolio(c: Constitution, positions: GovernedPosition[], 
     const sleeve = economicSleeveTicker(p.ticker, scope)
     if (approved.has(sleeve)) actual.set(sleeve, (actual.get(sleeve) ?? 0) + p.actualPct)
   }
-  const hardBreach = c.funds
+  // Held at its standing target but never a contribution destination (currently SBR's A35
+  // — see lib/sbr-engine.ts's equivalent route(), the actually-wired SBR routing engine;
+  // this file has no live callers today but is exercised by scripts/check-portfolio-v2.ts,
+  // so it needs the same exclusion to stay behaviorally consistent with it).
+  const routable = c.funds.filter((f) => !f.contributionsClosed)
+  const hardBreach = routable
     .filter((f) => f.hardCap !== null && (actual.get(f.ticker) ?? 0) >= f.hardCap)
     .sort((a, b) => ((actual.get(b.ticker) ?? 0) - (b.hardCap ?? 100)) - ((actual.get(a.ticker) ?? 0) - (a.hardCap ?? 100)))[0]
   if (hardBreach) {
     const pct = actual.get(hardBreach.ticker) ?? 0
-    const breached = new Set(c.funds.filter(f => f.hardCap !== null && (actual.get(f.ticker) ?? 0) >= f.hardCap).map(f => f.ticker))
-    const candidates = c.funds.filter(f => !breached.has(f.ticker) && (f.hardCap === null || (actual.get(f.ticker) ?? 0) < f.hardCap))
+    const breached = new Set(routable.filter(f => f.hardCap !== null && (actual.get(f.ticker) ?? 0) >= f.hardCap).map(f => f.ticker))
+    const candidates = routable.filter(f => !breached.has(f.ticker) && (f.hardCap === null || (actual.get(f.ticker) ?? 0) < f.hardCap))
     const core = c.funds[0]
     const destination = candidates.find(f => f.ticker === core.ticker) ??
       candidates.sort((a,b) => ((actual.get(a.ticker) ?? 0)-a.target)-((actual.get(b.ticker) ?? 0)-b.target))[0] ?? null
@@ -119,7 +124,7 @@ export function decidePortfolio(c: Constitution, positions: GovernedPosition[], 
     }
   }
 
-  const hardFloor = c.funds
+  const hardFloor = routable
     .filter((f) => f.floor !== undefined && (actual.get(f.ticker) ?? 0) < f.floor)
     .sort((a, b) => ((actual.get(a.ticker) ?? 0) - (a.floor ?? 0)) - ((actual.get(b.ticker) ?? 0) - (b.floor ?? 0)))[0]
   if (hardFloor) {
@@ -139,7 +144,7 @@ export function decidePortfolio(c: Constitution, positions: GovernedPosition[], 
   const combinedPct = c.combined?.tickers.reduce((sum, ticker) => sum + (actual.get(ticker) ?? 0), 0) ?? 0
   if (c.combined && combinedPct >= c.combined.hard) {
     const excluded = new Set(c.combined.tickers)
-    const destination = c.funds
+    const destination = routable
       .filter(f => !excluded.has(f.ticker) && (f.hardCap === null || (actual.get(f.ticker) ?? 0) < f.hardCap))
       .sort((a,b) => ((actual.get(a.ticker) ?? 0)-a.target)-((actual.get(b.ticker) ?? 0)-b.target))[0] ?? null
     const severity = "critical"
@@ -150,8 +155,8 @@ export function decidePortfolio(c: Constitution, positions: GovernedPosition[], 
     }
   }
 
-  const eligible = c.funds.filter((f) => (actual.get(f.ticker) ?? 0) < f.rangeHigh)
-  const underweight = (eligible.length ? eligible : c.funds).sort((a, b) => ((actual.get(a.ticker) ?? 0) - a.target) - ((actual.get(b.ticker) ?? 0) - b.target))[0]
+  const eligible = routable.filter((f) => (actual.get(f.ticker) ?? 0) < f.rangeHigh)
+  const underweight = (eligible.length ? eligible : routable).sort((a, b) => ((actual.get(a.ticker) ?? 0) - a.target) - ((actual.get(b.ticker) ?? 0) - b.target))[0]
   const pct = actual.get(underweight.ticker) ?? 0
   return {
     state: "invested",

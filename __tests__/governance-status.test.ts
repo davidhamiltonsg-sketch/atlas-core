@@ -7,7 +7,7 @@ const EMPTY_LT: LookThroughResult = {
   companies: [], sectors: [], geographies: [], assets: [],
   unclassifiedPct: 0, managedFuturesPct: 0, cryptoPct: 0,
   ageDays: 0, freshness: "fresh", stale: false, estimated: true,
-  hardSignalsActionable: true, warnings: [],
+  hardSignalsActionable: true, warnings: [], neverRefreshedTickers: [],
 }
 
 // Derived from the spec rather than hand-copied. The hand-copied version silently encoded

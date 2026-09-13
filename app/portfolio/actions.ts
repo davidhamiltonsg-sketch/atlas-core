@@ -9,7 +9,7 @@ import { upsertSnapshotToday, ensureCoreHoldings, ensureSbrPresentation, importI
 import { ibkrCredentialsFor } from "@/lib/ibkr-config"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import Anthropic from "@anthropic-ai/sdk"
-import { SBR_SPEC, ATLAS_SPEC } from "@/lib/portfolio-spec"
+import { SBR_SPEC, ATLAS_SPEC, reportingCurrencyForConstitution } from "@/lib/portfolio-spec"
 import { assertCanMutateOwner } from "@/lib/mutation-auth"
 import { economicSleeveTicker, instrumentIdentity, GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
 import { mandatedSleeveFor } from "@/lib/ratified/divergence"
@@ -27,9 +27,16 @@ const YF_SGD_PRICED = new Set<string>()
 const YF_HOSTS = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]
 
 // Manual update: create new snapshots for one or more holdings.
-// Pass currency: "SGD" for an SGD-priced instrument to skip USD→SGD conversion.
+// `currency` names the currency the typed "price" is actually in — the UI's own field label
+// ("Price (fund currency)") already asks for a native-currency price, and the owner's currency
+// selector confirms which one, so this is trusted the same way the screenshot import's
+// AI-guessed currency now is: converted through convertToSgd, never assumed to already be SGD.
+// Omitted currency (an older client) falls back to the book's own reporting currency —
+// Atlas is USD-native, SBR is SGD-native — rather than unconditionally assuming USD, which
+// silently double-converted any SGD-native entry (SBR's A35) and mis-converted any EUR one
+// (SBR's DBMFE) before this fix.
 export async function updateHoldingsManually(
-  updates: Array<{ holdingId: string; units: number; price: number; currency?: "USD" | "SGD" }>
+  updates: Array<{ holdingId: string; units: number; price: number; currency?: string }>
 ) {
   const session = await getSession()
   if (!session) throw new Error("Unauthenticated")
@@ -37,6 +44,8 @@ export async function updateHoldingsManually(
   assertCanMutateOwner(session, active.owner.id)
 
   const usdSgdRate = await getCachedUsdSgdRate()
+  const eurSgdRate = await getCachedEurSgdRate()
+  const reportingCurrency = reportingCurrencyForConstitution(active.constitutionId)
 
   for (const u of updates) {
     // Verify holding belongs to this user
@@ -45,7 +54,10 @@ export async function updateHoldingsManually(
     })
     if (!holding) continue
 
-    const fxMultiplier = u.currency === "SGD" ? 1 : usdSgdRate
+    const currency = u.currency?.trim().toUpperCase() || reportingCurrency
+    if (!isConvertibleToSgd(currency, eurSgdRate)) {
+      console.warn(`[updateHoldingsManually] ${holding.ticker} priced in unhandled currency "${currency}" — value stored unconverted`)
+    }
     // upsertSnapshotToday, not a raw create: this was the only writer in the app that used
     // db.snapshot.create directly, so two manual edits on the same day left two snapshots for
     // the same holding — breaking the one-row-per-holding-per-day invariant the value-history
@@ -53,7 +65,7 @@ export async function updateHoldingsManually(
     await upsertSnapshotToday(u.holdingId, {
       units: u.units,
       price: u.price,
-      value: u.units * u.price * fxMultiplier,
+      value: convertToSgd(u.units * u.price, currency, usdSgdRate, eurSgdRate),
     })
   }
 
@@ -84,13 +96,42 @@ const isAtlasLegacyTicker = (t: string) => mandatedSleeveFor(t) === null && !GOV
 const UNIT_DELTA_LIMIT = 5   // flag a >5× (or <1/5×) unit change on an existing holding
 const TOTAL_DELTA_LIMIT = 3  // flag an import that moves the portfolio total >3× either way
 
-export interface ExtractedRowInput { ticker: string; units: number; price: number; value?: number }
-export interface NeedsConfirmationRow extends ExtractedRowInput { reason: string }
+// price is OPTIONAL, value is not: the vision extractor's own prompt calls value "the
+// authoritative field" (an OCR-read account-value column, in the account's OWN base
+// currency) and price a secondary, derivable figure — a model that omits price for a row
+// should not lose the row.
+// currency is OPTIONAL too, but only for backward compatibility with older extraction
+// payloads — the current prompt always asks for it. When absent, value is assumed to
+// already be SGD (the pre-existing behavior, correct for an SGD-base account like SBR's).
+// It must NOT be assumed for every account: an account whose IBKR base currency is USD
+// (Atlas's, typically) shows a USD total in that same "value" column, and treating it as
+// SGD without conversion is exactly the bug this field exists to prevent — the app was
+// storing (and displaying) the raw USD figure as if it were SGD.
+export interface ExtractedRowInput { ticker: string; units: number; price?: number; value: number; currency?: string }
+export interface NeedsConfirmationRow extends ExtractedRowInput {
+  reason: string
+  // Only set for rows held by the portfolio-total guard: the holding's current DB value,
+  // so the UI can show "was S$X, now S$Y" per row instead of repeating one long sentence
+  // on every row (that repetition read as a bug — see the totalMismatch banner below).
+  currentValue?: number | null
+  // True when the row has no usable units/value at all — re-sending it with confirmed:true
+  // still writes nothing (there is no number to write), unlike every other flagged reason,
+  // which confirmed:true DOES apply. The UI must not offer "Import anyway" for these rows,
+  // or a resend result silently no-ops behind a "saved" message.
+  unreadable?: boolean
+}
 
 export async function applyExtractedHoldings(
   rows: ExtractedRowInput[],
   opts: { confirmed?: boolean } = {},
-): Promise<{ updated: number; created: number; needsConfirmation: NeedsConfirmationRow[] }> {
+): Promise<{
+  updated: number
+  created: number
+  needsConfirmation: NeedsConfirmationRow[]
+  // Present only when the TOTAL_DELTA_LIMIT guard fired, so the UI can render ONE banner
+  // instead of duplicating the same sentence across every flagged row.
+  totalMismatch?: { currentTotal: number; proposedTotal: number }
+}> {
   const session = await getSession()
   if (!session) throw new Error("Unauthenticated")
   const active = await activePortfolioContext(session)
@@ -101,6 +142,7 @@ export async function applyExtractedHoldings(
   const confirmed = opts.confirmed === true
 
   const usdSgdRate = await getCachedUsdSgdRate()
+  const eurSgdRate = await getCachedEurSgdRate()
   const existing = await db.holding.findMany({
     where: { userId: ownerId },
     include: { snapshots: { orderBy: { date: "desc" }, take: 1 } },
@@ -113,10 +155,59 @@ export async function applyExtractedHoldings(
 
   for (const r of rows) {
     const sym = r.ticker?.trim().toUpperCase()
-    if (!sym || !(r.units > 0) || !(r.price > 0)) continue
-    const extractedSgd = typeof r.value === "number" && Number.isFinite(r.value) && r.value > 0 ? r.value : null
-    const newValue = extractedSgd ?? r.units * r.price * usdSgdRate
+    if (!sym) continue // nothing to act on at all — not even a ticker was extracted
+    // value is the authoritative field (see ExtractedRowInput) — a row with a real value but
+    // no price is still a real position, not a misread row. A ticker WAS read here, so a bad
+    // units/value reading must surface as needsConfirmation,
+    // not vanish via a silent `continue` — that silent drop is exactly what made a real
+    // holding (SMH, on a screenshot where its unit count misread as blank/zero) disappear
+    // from a manual import with no error and no trace in the UI.
+    if (!(r.units > 0)) {
+      if (!confirmed) needsConfirmation.push({ ticker: sym, units: r.units, price: r.price, value: r.value, unreadable: true, reason: `${sym} was recognised but its unit count could not be read from the screenshot — enter it manually instead.` })
+      continue
+    }
+    const extractedValue = typeof r.value === "number" && Number.isFinite(r.value) && r.value > 0 ? r.value : null
+    if (extractedValue === null) {
+      if (!confirmed) needsConfirmation.push({ ticker: sym, units: r.units, price: r.price, value: r.value, unreadable: true, reason: `${sym} was recognised but its value could not be read from the screenshot — enter it manually instead.` })
+      continue
+    }
     const held = byTicker.get(sym)
+    // Convert the extracted value into SGD using ITS OWN currency — never assume the
+    // screenshot's value column is already SGD. Missing `currency` (older payloads, or the
+    // model genuinely found no label) falls back to the BOOK's own reporting currency
+    // (reportingCurrencyForConstitution: Atlas is USD-native, SBR is SGD-native) rather than
+    // hardcoding SGD — Atlas's IBKR positions are shown in USD far more often than not.
+    const reportingCurrency = reportingCurrencyForConstitution(constitutionId)
+    let currency = r.currency?.trim().toUpperCase() || reportingCurrency
+    // Cross-check an explicit-but-unconfirmable "SGD" claim: IBKR's per-position columns are
+    // typically shown in the position's OWN trading currency (same as `price`), not the
+    // account's base currency — unlike the account-level summary total. A screenshot with no
+    // visible currency symbol gives the vision model nothing real to read, and it can default
+    // to "SGD" regardless. If the claimed "conversion" did nothing at all (value ≈ units ×
+    // price — no FX factor was actually applied) and this book's real reporting currency
+    // isn't SGD, the claim is almost certainly wrong: trust the book's own currency instead.
+    // This is exactly the bug that showed Atlas's raw USD total as if it were already SGD.
+    //
+    // The reference price prefers the freshly extracted `price`, but falls back to the
+    // holding's own LAST KNOWN price when the model omitted price entirely (it often does —
+    // see ExtractedRowInput's own doc comment) — otherwise a screenshot with no visible price
+    // column at all would skip this check completely and let a wrong "SGD" claim straight
+    // through, exactly the gap that let this bug resurface after the first fix. A wider
+    // tolerance (15% vs 5%) accounts for real price movement since that last snapshot, where
+    // the live-price check can compare against the SAME extraction's own number exactly.
+    const referencePrice = r.price && r.price > 0 ? r.price : held?.snapshots[0]?.price ?? 0
+    const referenceTolerance = r.price && r.price > 0 ? 0.05 : 0.15
+    if (currency === "SGD" && reportingCurrency !== "SGD" && referencePrice > 0) {
+      const impliedNative = r.units * referencePrice
+      if (impliedNative > 0 && Math.abs(extractedValue - impliedNative) / impliedNative < referenceTolerance) {
+        currency = reportingCurrency
+      }
+    }
+    if (!isConvertibleToSgd(currency, eurSgdRate)) {
+      if (!confirmed) needsConfirmation.push({ ticker: sym, units: r.units, price: r.price, value: r.value, currency: r.currency, unreadable: true, reason: `${sym}'s value was read in ${currency}, a currency this app can't convert to SGD yet — enter it manually instead.` })
+      continue
+    }
+    const newValue = convertToSgd(extractedValue, currency, usdSgdRate, eurSgdRate)
 
     if (!held) {
       // SBR whitelist is a hard boundary — never bypassed, even with confirmed: true.
@@ -140,13 +231,26 @@ export async function applyExtractedHoldings(
 
   // Portfolio-total guard: an import that swings NAV by >3× either way is almost
   // certainly a misread screenshot — hold everything for confirmation.
+  let totalMismatch: { currentTotal: number; proposedTotal: number } | undefined
   if (!confirmed && candidates.length > 0) {
     const currentTotal = existing.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0)
     const candidateTickers = new Set(candidates.map((c) => c.sym))
     const proposedTotal = candidates.reduce((s, c) => s + c.newValue, 0)
       + existing.filter((h) => !candidateTickers.has(h.ticker)).reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0)
     if (currentTotal > 0 && (proposedTotal > currentTotal * TOTAL_DELTA_LIMIT || proposedTotal < currentTotal / TOTAL_DELTA_LIMIT)) {
-      for (const c of candidates) needsConfirmation.push({ ticker: c.sym, units: c.units, price: c.price, value: c.value, reason: `Applying this import would move the portfolio total from ${Math.round(currentTotal).toLocaleString("en-SG")} to ${Math.round(proposedTotal).toLocaleString("en-SG")} SGD — confirm before writing.` })
+      totalMismatch = { currentTotal: Math.round(currentTotal), proposedTotal: Math.round(proposedTotal) }
+      // Per-row reason stays short and row-specific (was/now) — the shared explanation lives
+      // once in totalMismatch, not repeated verbatim on every row (see update-portfolio-modal.tsx).
+      for (const c of candidates) {
+        const oldValue = byTicker.get(c.sym)?.snapshots[0]?.value ?? null
+        needsConfirmation.push({
+          ticker: c.sym, units: c.units, price: c.price, value: c.value,
+          currentValue: oldValue,
+          reason: oldValue !== null
+            ? `Was S$${Math.round(oldValue).toLocaleString("en-SG")}, now S$${Math.round(c.newValue).toLocaleString("en-SG")}.`
+            : `New position at S$${Math.round(c.newValue).toLocaleString("en-SG")}.`,
+        })
+      }
       candidates.length = 0
     }
   }
@@ -177,14 +281,14 @@ export async function applyExtractedHoldings(
     // column directly; prefer it when present and sane (already folded into newValue).
     // Value is authoritative SGD; a misread OCR price (e.g. an SGD-converted column)
     // must not be stored as-is next to it — see lib/unit-price.ts.
-    await upsertSnapshotToday(holding.id, { units: c.units, price: valueConsistentPrice(c.units, c.price, c.newValue, usdSgdRate), value: c.newValue })
+    await upsertSnapshotToday(holding.id, { units: c.units, price: valueConsistentPrice(c.units, c.price ?? 0, c.newValue, usdSgdRate), value: c.newValue })
     updated++
   }
 
   if (updated > 0 || created > 0) {
     for (const p of ["/portfolio", "/", "/reports", "/forecast", "/compliance", "/risk", "/mission-control", "/next"]) revalidatePath(p)
   }
-  return { updated, created, needsConfirmation }
+  return { updated, created, needsConfirmation, totalMismatch }
 }
 
 // ─── Owner data correction (phantom-position recovery) ──────────────────────
@@ -404,8 +508,9 @@ export async function refreshLivePrices(opts: { withIbkr?: boolean; reconcile?: 
 
   await recordSyncAttempt(active.owner.id, "positions", result.success ? "success" : "failure", result.error)
 
-  // SBR refuses to value itself from public quotes, so a gated run surfaces there as a hard
-  // failure. Say why, rather than leaving "requires an authoritative IBKR positions report".
+  // A rate-limit gate downgrades to Yahoo (above), which now succeeds for SBR too — this
+  // only fires on top of an actual failure (e.g. Yahoo itself unreachable), to say why IBKR
+  // wasn't retried instead of leaving whatever generic error Yahoo failed with.
   if (gated && !result.success) {
     const remaining = formatTimeRemaining(await getTimeUntilNextIbkrSync(active.owner.id))
     return { ...result, error: `IBKR sync is rate limited for another ${remaining}. ${result.error ?? ""}`.trim() }
@@ -440,6 +545,11 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
   const symbols = yfSymbols.join(",")
 
   const priceMap: Record<string, number> = {}
+  // Populated only by the per-ticker v8/finance/chart fallback below, whose response carries
+  // an authoritative meta.currency per symbol — the batch v7/finance/quote endpoint's fields
+  // don't request one, so a batch-sourced price stays under the old isSgdPriced-or-USD
+  // assumption (unchanged behavior) rather than being guessed here.
+  const currencyMap: Record<string, string> = {}
   let batchSuccess = false
 
   for (const host of YF_HOSTS) {
@@ -474,8 +584,13 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
           )
           if (r.ok) {
             const d = await r.json()
-            const price = d?.chart?.result?.[0]?.meta?.regularMarketPrice
-            if (price) { priceMap[h.ticker] = price; break }
+            const meta = d?.chart?.result?.[0]?.meta
+            const price = meta?.regularMarketPrice
+            if (price) {
+              priceMap[h.ticker] = price
+              if (meta?.currency) currencyMap[h.ticker] = meta.currency
+              break
+            }
           }
         } catch {}
       }
@@ -517,12 +632,16 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
   }
   const haveIbkr = Object.keys(posMap).length > 0
 
-  // London UCITS lines can be quoted in USD, GBP or GBp. Until quote metadata is
-  // resolved by ISIN/venue/currency, SBR valuation refreshes must use IBKR's base-currency
-  // position value and must never infer SGD value from an unlabelled Yahoo number.
-  if (constitutionId === "silicon-brick-road" && !haveIbkr) {
-    return { success: false, error: ibkrError ? `SBR requires an authoritative IBKR positions report: ${ibkrError}` : "SBR requires an authoritative IBKR positions report; public quote fallback is disabled." }
-  }
+  // SBR previously refused to price itself from Yahoo at all — London-listed UCITS lines
+  // can in principle be quoted in USD, GBP or GBp, and inferring SGD value from an
+  // unlabelled Yahoo number risked a currency mixup (e.g. reading GBp as GBP is a 100x
+  // error). The per-ticker v8/finance/chart fallback above now captures each quote's own
+  // meta.currency, so that risk is resolved per holding rather than blocked wholesale: the
+  // value-computation loop below only trusts a Yahoo price when its currency is both known
+  // and convertible (isConvertibleToSgd), and otherwise leaves that one holding's price
+  // untouched — same fail-safe shape as an unhandled IBKR position currency, just scoped to
+  // the single holding instead of the whole refresh. IBKR Flex, when it succeeds, remains
+  // authoritative for both units and cost basis regardless.
 
   if (Object.keys(priceMap).length === 0 && !haveIbkr) {
     return {
@@ -580,12 +699,27 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
       if (!latest || Math.abs((latest.units ?? 0) - units) > 1e-6) unitsUpdated++
     } else if (yh && latest) {
       // Yahoo price-only — carry units forward (no brokerage data for this holding).
-      // Any explicitly SGD-priced ticker must not be multiplied by the USD→SGD rate.
-      const yfSym = YF_TICKER_MAP[holding.ticker]
-      const isSgdPriced = yfSym ? YF_SGD_PRICED.has(yfSym) : false
-      units = latest.units
-      price = yh
-      value = latest.units * yh * (isSgdPriced ? 1 : usdSgdRate)
+      const currency = currencyMap[holding.ticker]
+      if (currency) {
+        // Currency confirmed by the per-ticker chart fallback's own meta.currency — convert
+        // properly instead of guessing. An unconvertible currency (unhandled by
+        // convertToSgd) leaves this one holding's price untouched rather than risk a mixup.
+        if (!isConvertibleToSgd(currency, eurSgdRate)) {
+          console.warn(`[refreshLivePrices] ${holding.ticker} quoted by Yahoo in unhandled currency "${currency}" — price left unchanged`)
+          continue
+        }
+        units = latest.units
+        price = yh
+        value = convertToSgd(latest.units * yh, currency, usdSgdRate, eurSgdRate)
+      } else {
+        // Currency not confirmed (batch-quote path, whose fields don't request one) — fall
+        // back to the existing SGD-priced-ticker allowlist, unchanged from prior behavior.
+        const yfSym = YF_TICKER_MAP[holding.ticker]
+        const isSgdPriced = yfSym ? YF_SGD_PRICED.has(yfSym) : false
+        units = latest.units
+        price = yh
+        value = latest.units * yh * (isSgdPriced ? 1 : usdSgdRate)
+      }
     } else {
       continue
     }
@@ -660,7 +794,7 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
 // everything in one pass — importIbkrActivityForUser already dedupes by IBKR trade/
 // transaction ID (and by natural key), so re-submitting already-imported rows is a no-op.
 type ReconcileCostBasisResult = {
-  success: boolean; tradesImported?: number; dividendsImported?: number; ledgerImported?: number; contributionsImported?: number; error?: string
+  success: boolean; tradesImported?: number; dividendsImported?: number; ledgerImported?: number; contributionsImported?: number; error?: string; note?: string
 }
 
 export async function reconcileCostBasis(): Promise<ReconcileCostBasisResult> {
@@ -682,16 +816,87 @@ async function reconcileCostBasisImpl(ownerId: string, constitutionId: Parameter
   const result = await fetchFlexActivity(token, activityQuery)
   if (!result.success) return { success: false, error: result.error }
 
-  const { trades: tradesImported, dividends: dividendsImported, ledger: ledgerImported, contributions: contributionsImported, tickers } =
+  const { trades: tradesImported, dividends: dividendsImported, ledger: ledgerImported, contributions: contributionsImported } =
     await importIbkrActivityForUser(ownerId, result.executions, result.dividends, result.ledger)
 
-  if (tickers.length > 0) {
+  // Reconciliation only ever RESOLVES a holding's "needs reconciliation" state by reconstructing
+  // its cost basis from imported BUY trades (see openPositionValuation's reconstructedCostBasis,
+  // sourced from the Trade table) — never from dividends or cash-ledger rows alone. Revalidate
+  // on ANY successful import, not just when a trade landed: gating this behind `tickers.length`
+  // left dividend/cash-only runs never refreshing the page they just changed data for.
+  if (tradesImported > 0 || dividendsImported > 0 || ledgerImported > 0) {
     for (const p of ["/", "/contributions", "/next", "/portfolio", "/compliance", "/reports", "/forecast", "/risk", "/mission-control"]) {
       revalidatePath(p)
     }
   }
 
-  return { success: true, tradesImported, dividendsImported, ledgerImported, contributionsImported }
+  // Nothing at all came back from the Activity feed. If a holding still shows "Reconcile now"
+  // afterward, this is almost always why: IBKR's Activity Flex Query only reports activity
+  // inside whatever date range it's configured with on IBKR's own Report Management page — a
+  // holding bought before that range started will never produce a BUY trade this import can
+  // find, no matter how many times it's re-run. Say so plainly rather than leaving a silent
+  // "0 trades" the owner has to interpret themselves.
+  const note = tradesImported === 0 && dividendsImported === 0 && ledgerImported === 0
+    ? "No activity found in IBKR's Activity Flex report for this period. If a holding still shows \"Reconcile now\", its purchase likely predates the Activity Flex Query's configured date range — widen that range in IBKR's Report Management, or use \"Enter cost basis manually\" below instead."
+    : undefined
+
+  return { success: true, tradesImported, dividendsImported, ledgerImported, contributionsImported, note }
+}
+
+// Manual cost-basis reconciliation — the fallback when reconcileCostBasis (above) can't reach
+// IBKR's Activity Flex feed at all (broker-side outage, misconfigured query, etc.). The owner
+// reads the total cost basis for a holding directly off their own broker statement and enters
+// it here. Recorded as costBasisSource "manual" (not "ibkr") so it's never mistaken for a
+// broker-confirmed figure; the next successful reconcileCostBasis/IBKR sync still overwrites
+// it with the authoritative one, same as upsertSnapshotToday's existing carry-forward rule.
+type ManualCostBasisEntry = { holdingId: string; costBasisSgd: number }
+type ManualReconcileResult = { success?: true; applied?: number; error?: string }
+
+export async function reconcileCostBasisManually(entries: ManualCostBasisEntry[]): Promise<ManualReconcileResult> {
+  const session = await getSession()
+  if (!session) return { error: "Unauthenticated." }
+  const active = await activePortfolioContext(session)
+  try { assertCanMutateOwner(session, active.owner.id) } catch (error) {
+    return { error: error instanceof Error ? error.message : "Read-only access." }
+  }
+  if (!Array.isArray(entries) || entries.length === 0) return { error: "Nothing to reconcile." }
+  if (entries.length > 100) return { error: "Too many entries in one batch." }
+
+  let applied = 0
+  for (const e of entries) {
+    if (!Number.isFinite(e.costBasisSgd) || e.costBasisSgd < 0) continue
+    const holding = await db.holding.findFirst({
+      where: { id: e.holdingId, userId: active.owner.id },
+      include: { snapshots: { orderBy: { date: "desc" }, take: 1 } },
+    })
+    if (!holding) continue
+    const latest = holding.snapshots[0]
+    if (!latest || latest.units <= 0) continue // nothing open to attach a cost basis to
+
+    const unrealizedPnl = latest.value - e.costBasisSgd
+    await upsertSnapshotToday(holding.id, {
+      units: latest.units,
+      price: latest.price,
+      value: latest.value,
+      costBasis: e.costBasisSgd,
+      unrealizedPnl,
+      costBasisSource: "manual",
+      costBasisAsOf: new Date(),
+    })
+    await db.governanceLog.create({
+      data: {
+        userId: active.owner.id,
+        event: "EXCEPTION_LOGGED",
+        details: `Manual cost-basis reconciliation: ${holding.ticker} cost basis set to S$${Math.round(e.costBasisSgd).toLocaleString("en-SG")} from the owner's own broker statement (IBKR activity feed unreachable). Unrealised P&L now S$${Math.round(unrealizedPnl).toLocaleString("en-SG")}.`,
+      },
+    })
+    applied++
+  }
+
+  if (applied > 0) {
+    for (const p of ["/portfolio", "/", "/reports", "/forecast", "/compliance", "/risk", "/mission-control"]) revalidatePath(p)
+  }
+  return { success: true, applied }
 }
 
 type ExtractResult =
@@ -746,11 +951,14 @@ For each holding visible, return a JSON array with objects containing:
 - ticker: the stock/ETF ticker symbol (string)
 - units: number of shares/units held (number)
 - price: current price per unit in the fund's own TRADING currency (USD/EUR/GBp), never a converted figure (number)
-- value: total market value in SGD — the account BASE-currency column. This is the authoritative field; read it directly from the screenshot, do not compute it (number)
+- value: the position's total value AS SHOWN in the screenshot — read it directly, do not compute it. IMPORTANT: a brokerage app's positions TABLE usually shows every column (market value, cost basis, P&L) in the position's own TRADING currency, the SAME currency as "price" — it does NOT auto-convert to the account's base currency there, even though the account SUMMARY screen elsewhere does. Only treat "value" as base-currency-converted if you can see actual evidence of that on THIS screenshot (a currency column/header/toggle showing a different currency than price's, or per-unit figures that don't match "price" at all) (number)
+- currency: the 3-letter code of the currency "value" is actually denominated in (string). Base this on what you can SEE, not on an assumption:
+  - If "value" is just units × price in the same currency as "price" (the ordinary case for a positions table with no visible conversion), set currency to THAT trading currency (e.g. "USD"), never "SGD" by default.
+  - Only set currency to something other than price's trading currency when the screenshot shows explicit evidence of conversion (a labeled base-currency column, a currency toggle, or an account-summary total in a different, labeled currency).
+  - If you truly cannot tell, say so by matching currency to price's trading currency rather than guessing "SGD" — guessing SGD when the true currency is something else silently corrupts every downstream number, not just this one.
 
-If the screenshot only shows SGD-converted per-unit prices (no trading-currency column), still return the SGD market value in "value" and put the SGD per-unit figure in "price" — the app reconciles price against value and treats value as truth.
 Only include ETF/stock holdings, not cash. Return ONLY a valid JSON array, no explanation.
-Example: [{"ticker":"VWRA","units":428,"price":142.52,"value":61038.56}]`,
+Example (a USD-denominated position, value not converted to any base currency): [{"ticker":"VWRA","units":428,"price":142.52,"value":61038.56,"currency":"USD"}]`,
             },
           ],
         },

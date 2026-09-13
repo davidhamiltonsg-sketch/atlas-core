@@ -87,7 +87,12 @@ export interface SbrFundSpec {
   rangeLow: number        // comfortable range lower bound (%)
   rangeHigh: number       // comfortable range upper bound (%)
   hardCap: number | null  // hard cap (%)
-  floor?: number          // safety floor (A35) (%)
+  floor?: number          // safety floor (BTC, DBMFE) (%)
+  /** Held at its standing target weight but never a contribution destination — see
+   *  lib/sbr-engine.ts's route(), which excludes any such fund from every
+   *  destination-selection path while still weighing it in NAV, drift and hard-cap
+   *  monitoring like any other holding. Currently only A35. */
+  contributionsClosed?: boolean
   expectedReturn?: ReturnAssumption
   isin?: string
   cusip?: string
@@ -317,29 +322,44 @@ export const SBR_SPEC = {
   hasFixedTarget: false,
   planningHorizonMonths: 120,
   forecastBenchmarksAsOf: "Jun 2026",
+  // A35 (ABF Singapore Bond Index Fund) was retired from the mandate on the theory that its
+  // 5% ballast role could fold entirely into DBMFE. It is reinstated: the owner still holds
+  // it (never actually sold) and wants it counted, but frozen — contribution routing must
+  // never buy more of it (contributionsClosed: true; see lib/sbr-engine.ts's route(), which
+  // excludes any such fund from every destination-selection path while still weighing it in
+  // NAV, drift and hard-cap monitoring like any other holding). Restoring its historical 5%
+  // target displaces exactly 5 percentage points from the OTHER six funds — shared
+  // proportionally (×0.95) rather than concentrated into one fund as the retirement did,
+  // per the owner's explicit instruction. Band/floor/hard cap scale by the same 0.95
+  // factor, preserving each fund's relative tightness rather than its absolute one.
   funds: [
-    { ticker: "VWRA", target: 64, rangeLow: 60, rangeHigh: 70, hardCap: 75, isin: "IE00BK5BQT80", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.085, aggressive: 0.12 } },
-    { ticker: "EQAC", target: 10, rangeLow: 7.5, rangeHigh: 12.5, hardCap: 15, isin: "IE00BFZXGZ54", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.105, aggressive: 0.15 } },
-    { ticker: "SMH", target: 5, rangeLow: 3.75, rangeHigh: 6.25, hardCap: 10, isin: "IE00BMC38736", exchange: "LSE", expectedReturn: { conservative: 0.04, base: 0.115, aggressive: 0.18 } },
+    { ticker: "VWRA", target: 60.8, rangeLow: 57, rangeHigh: 66.5, hardCap: 71.25, isin: "IE00BK5BQT80", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.085, aggressive: 0.12 } },
+    { ticker: "EQAC", target: 9.5, rangeLow: 7.13, rangeHigh: 11.88, hardCap: 14.25, isin: "IE00BFZXGZ54", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.105, aggressive: 0.15 } },
+    { ticker: "SMH", target: 4.75, rangeLow: 3.56, rangeHigh: 5.94, hardCap: 9.5, isin: "IE00BMC38736", exchange: "LSE", expectedReturn: { conservative: 0.04, base: 0.115, aggressive: 0.18 } },
     // hardCap here is the "normal"-phase baseline only — Article II's halving-cycle overlay
     // (lib/bitcoin-cycle.ts) live-overrides it to 10 (post-halving bull) or 6 (bear) at every
     // governance and routing call site; never read this field directly for BTC.
-    { ticker: "BTC", target: 5, rangeLow: 3.75, rangeHigh: 6.25, floor: 2, hardCap: 8, cusip: "46438F101", exchange: "NASDAQ", expectedReturn: { conservative: -0.10, base: 0.12, aggressive: 0.25 } },
-    // A35 (ABF Singapore Bond Index Fund) was retired from the mandate — its 5% ballast
-    // role folds into DBMFE, the book's other low-correlation diversifier, rather than
-    // splitting across the growth sleeves. Target/band/floor/hardCap scale by the SAME
-    // multipliers DBMFE already used at its old 10% target (0.75x/1.25x/0.5x/1.5x), so
-    // this is a resize of an existing fund's role, not a redesign of its risk shape.
-    { ticker: "DBMFE", target: 15, rangeLow: 11.25, rangeHigh: 18.75, floor: 7.5, hardCap: 22.5, isin: "LU2951555403", exchange: "EURONEXT PARIS", expectedReturn: { conservative: 0.00, base: 0.06, aggressive: 0.10 } },
+    // hardCap stays the unscaled policy baseline (8) rather than ×0.95 — per the comment
+    // above, it's never read directly for BTC anyway, and 7.6 next to the cycle overlay's
+    // own fixed 10/8/6 table would read as a typo rather than the decorative fallback it is.
+    { ticker: "BTC", target: 4.75, rangeLow: 3.56, rangeHigh: 5.94, floor: 1.9, hardCap: 8, cusip: "46438F101", exchange: "NASDAQ", expectedReturn: { conservative: -0.10, base: 0.12, aggressive: 0.25 } },
+    { ticker: "DBMFE", target: 14.25, rangeLow: 10.69, rangeHigh: 17.81, floor: 7.13, hardCap: 21.38, isin: "LU2951555403", exchange: "EURONEXT PARIS", expectedReturn: { conservative: 0.00, base: 0.06, aggressive: 0.10 } },
     // Admitted as a bounded single-stock satellite once the account was found actually holding
     // it (a small IBKR Flex-confirmed position, not a deliberate allocation): the broker's own
     // listed stock, distinct from "IBKR" the broker itself referenced elsewhere in this file.
     // Kept deliberately small and tightly capped, mirroring how a lone conviction stock is
     // bounded rather than left to compound unchecked — contribution routing may top it up
     // toward its target, but never past the hard cap.
-    { ticker: "IBKR", target: 1, rangeLow: 0, rangeHigh: 2, hardCap: 3, cusip: "45841N107", exchange: "NASDAQ", expectedReturn: { conservative: -0.15, base: 0.07, aggressive: 0.20 } },
+    { ticker: "IBKR", target: 0.95, rangeLow: 0, rangeHigh: 1.9, hardCap: 2.85, cusip: "45841N107", exchange: "NASDAQ", expectedReturn: { conservative: -0.15, base: 0.07, aggressive: 0.20 } },
+    // Held, not contributed to. Its target is the STANDING weight the owner already holds —
+    // not a level new cash is ever routed toward — so a hard cap would be meaningless (no
+    // purchase can ever trigger it) and is omitted rather than set to an arbitrary number.
+    { ticker: "A35", target: 5, rangeLow: 3.75, rangeHigh: 6.25, hardCap: null, contributionsClosed: true, isin: "SG1S08926457", exchange: "SGX", expectedReturn: { conservative: 0.02, base: 0.03, aggressive: 0.04 } },
   ] as SbrFundSpec[],
-  combined: { tickers: ["EQAC", "SMH"], warning: 18.75, hard: 25, resume: 18.75 },
+  // Derived the same way as Atlas's own combinedTech rule: each fund's own hard cap summed
+  // (EQAC 14.25 + SMH 9.5 = 23.75 hard) and soft-band tops summed (11.88 + 5.94 = 17.82) —
+  // re-derived from the ×0.95 rebalance above, not left at the pre-A35 25/18.75 pair.
+  combined: { tickers: ["EQAC", "SMH"], warning: 17.82, hard: 23.75, resume: 17.82 },
   totalEquityMaxPct: 90,
   drawdownTriggerPct: 30,
   skipAtHighPct: 0,

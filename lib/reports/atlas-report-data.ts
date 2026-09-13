@@ -1,4 +1,5 @@
 import { db } from "@/lib/db"
+import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { applyEconomicSleeves, withDynamicBtcCap, type PositionInput } from "@/lib/next-best-move"
 import { computeLadder, type LadderInstruction } from "@/lib/ladder"
 import { computeLookThrough, worstLookThroughBreach, worstLookThroughApproach, type LookThroughResult } from "@/lib/look-through"
@@ -55,10 +56,19 @@ export interface AtlasReportData {
  * summary rather than a real-time trading surface.
  */
 export async function getAtlasReportData(userId: string, period: ReportPeriod): Promise<AtlasReportData> {
-  const holdings = await db.holding.findMany({
+  const rawHoldings = await db.holding.findMany({
     where: { userId },
     include: { snapshots: { orderBy: { date: "desc" } } },
   })
+
+  // Dead rows — no units, no value, and no governed target — are dropped here, mirroring
+  // app/page.tsx's getDashboardData / components/sbr/sbr-dashboard.tsx's getSbrData. This
+  // page never had that filter, so a fully-closed run-off line (SMH.US zeroed once the §5.6
+  // migration completed, VFEM/V/SMGB/GBTC/DBMF/DBMG/FWRA left over from earlier provisioning)
+  // sat in the Look-through report's ledger forever at S$0 · 0.00% · 0%. A genuinely-held
+  // out-of-plan position (real value) is untouched — only a truly dead row disappears.
+  const holdings = foldDuplicateHoldings(rawHoldings)
+    .filter((h) => (h.snapshots[0]?.value ?? 0) > 0 || (h.snapshots[0]?.units ?? 0) > 0 || h.targetPct > 0)
 
   const totalValue = holdings.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0)
   const hasBalance = totalValue > 0
