@@ -171,6 +171,7 @@ export async function applyExtractedHoldings(
       if (!confirmed) needsConfirmation.push({ ticker: sym, units: r.units, price: r.price, value: r.value, unreadable: true, reason: `${sym} was recognised but its value could not be read from the screenshot — enter it manually instead.` })
       continue
     }
+    const held = byTicker.get(sym)
     // Convert the extracted value into SGD using ITS OWN currency — never assume the
     // screenshot's value column is already SGD. Missing `currency` (older payloads, or the
     // model genuinely found no label) falls back to the BOOK's own reporting currency
@@ -186,9 +187,19 @@ export async function applyExtractedHoldings(
     // price — no FX factor was actually applied) and this book's real reporting currency
     // isn't SGD, the claim is almost certainly wrong: trust the book's own currency instead.
     // This is exactly the bug that showed Atlas's raw USD total as if it were already SGD.
-    if (currency === "SGD" && reportingCurrency !== "SGD" && r.price && r.price > 0) {
-      const impliedNative = r.units * r.price
-      if (impliedNative > 0 && Math.abs(extractedValue - impliedNative) / impliedNative < 0.05) {
+    //
+    // The reference price prefers the freshly extracted `price`, but falls back to the
+    // holding's own LAST KNOWN price when the model omitted price entirely (it often does —
+    // see ExtractedRowInput's own doc comment) — otherwise a screenshot with no visible price
+    // column at all would skip this check completely and let a wrong "SGD" claim straight
+    // through, exactly the gap that let this bug resurface after the first fix. A wider
+    // tolerance (15% vs 5%) accounts for real price movement since that last snapshot, where
+    // the live-price check can compare against the SAME extraction's own number exactly.
+    const referencePrice = r.price && r.price > 0 ? r.price : held?.snapshots[0]?.price ?? 0
+    const referenceTolerance = r.price && r.price > 0 ? 0.05 : 0.15
+    if (currency === "SGD" && reportingCurrency !== "SGD" && referencePrice > 0) {
+      const impliedNative = r.units * referencePrice
+      if (impliedNative > 0 && Math.abs(extractedValue - impliedNative) / impliedNative < referenceTolerance) {
         currency = reportingCurrency
       }
     }
@@ -197,7 +208,6 @@ export async function applyExtractedHoldings(
       continue
     }
     const newValue = convertToSgd(extractedValue, currency, usdSgdRate, eurSgdRate)
-    const held = byTicker.get(sym)
 
     if (!held) {
       // SBR whitelist is a hard boundary — never bypassed, even with confirmed: true.
