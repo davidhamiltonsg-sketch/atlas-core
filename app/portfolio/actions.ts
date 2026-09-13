@@ -772,7 +772,7 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
 // everything in one pass — importIbkrActivityForUser already dedupes by IBKR trade/
 // transaction ID (and by natural key), so re-submitting already-imported rows is a no-op.
 type ReconcileCostBasisResult = {
-  success: boolean; tradesImported?: number; dividendsImported?: number; ledgerImported?: number; contributionsImported?: number; error?: string
+  success: boolean; tradesImported?: number; dividendsImported?: number; ledgerImported?: number; contributionsImported?: number; error?: string; note?: string
 }
 
 export async function reconcileCostBasis(): Promise<ReconcileCostBasisResult> {
@@ -794,16 +794,31 @@ async function reconcileCostBasisImpl(ownerId: string, constitutionId: Parameter
   const result = await fetchFlexActivity(token, activityQuery)
   if (!result.success) return { success: false, error: result.error }
 
-  const { trades: tradesImported, dividends: dividendsImported, ledger: ledgerImported, contributions: contributionsImported, tickers } =
+  const { trades: tradesImported, dividends: dividendsImported, ledger: ledgerImported, contributions: contributionsImported } =
     await importIbkrActivityForUser(ownerId, result.executions, result.dividends, result.ledger)
 
-  if (tickers.length > 0) {
+  // Reconciliation only ever RESOLVES a holding's "needs reconciliation" state by reconstructing
+  // its cost basis from imported BUY trades (see openPositionValuation's reconstructedCostBasis,
+  // sourced from the Trade table) — never from dividends or cash-ledger rows alone. Revalidate
+  // on ANY successful import, not just when a trade landed: gating this behind `tickers.length`
+  // left dividend/cash-only runs never refreshing the page they just changed data for.
+  if (tradesImported > 0 || dividendsImported > 0 || ledgerImported > 0) {
     for (const p of ["/", "/contributions", "/next", "/portfolio", "/compliance", "/reports", "/forecast", "/risk", "/mission-control"]) {
       revalidatePath(p)
     }
   }
 
-  return { success: true, tradesImported, dividendsImported, ledgerImported, contributionsImported }
+  // Nothing at all came back from the Activity feed. If a holding still shows "Reconcile now"
+  // afterward, this is almost always why: IBKR's Activity Flex Query only reports activity
+  // inside whatever date range it's configured with on IBKR's own Report Management page — a
+  // holding bought before that range started will never produce a BUY trade this import can
+  // find, no matter how many times it's re-run. Say so plainly rather than leaving a silent
+  // "0 trades" the owner has to interpret themselves.
+  const note = tradesImported === 0 && dividendsImported === 0 && ledgerImported === 0
+    ? "No activity found in IBKR's Activity Flex report for this period. If a holding still shows \"Reconcile now\", its purchase likely predates the Activity Flex Query's configured date range — widen that range in IBKR's Report Management, or use \"Enter cost basis manually\" below instead."
+    : undefined
+
+  return { success: true, tradesImported, dividendsImported, ledgerImported, contributionsImported, note }
 }
 
 // Manual cost-basis reconciliation — the fallback when reconcileCostBasis (above) can't reach
