@@ -27,6 +27,15 @@ name: IBKR sync backstop
 #
 # workflow_dispatch also makes this a genuine "sync now" button — Actions tab → this workflow
 # → Run workflow.
+#
+# Requires VERCEL_AUTOMATION_BYPASS_SECRET in addition to CRON_SECRET: this project has Vercel
+# Authentication (SSO deployment protection) enabled for "all_except_custom_domains", and
+# atlas-core-beta.vercel.app is a Vercel-assigned domain, not a custom one — confirmed via
+# Vercel's own runtime logs that an external call here gets 401'd by Vercel's edge middleware
+# (source: serverless-middleware) before ever reaching authorizeCron/CRON_SECRET at all.
+# Generate the bypass secret in Vercel: Project Settings → Deployment Protection → Protection
+# Bypass for Automation, then add it as a repo secret of the same name. See
+# https://vercel.com/docs/deployment-protection/automated-agent-access.
 
 on:
   schedule:
@@ -47,7 +56,8 @@ jobs:
           # Vercel's own platform timeout still comes back as a response to check below, rather
           # than this step hanging indefinitely on a connection that will never resolve.
           status=$(curl -sS --max-time 200 -o response.json -w "%{http_code}" -X GET "$url" \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}")
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}")
           echo "HTTP $status"
           cat response.json
           if [ "$status" -ge 400 ]; then
