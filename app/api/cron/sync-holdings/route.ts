@@ -6,24 +6,23 @@ import { recordSyncAttempt } from "@/lib/sync-status"
 import { authorizeCron } from "@/lib/cron-auth"
 import { db } from "@/lib/db"
 
-// 60s IS the ceiling here, not a choice — this project is on Vercel's Hobby plan, which caps
-// every function's maxDuration at 60 regardless of what a route declares (deploy-time
-// validated; a higher value here would risk failing the build, not extend the budget).
+// 60 was previously believed to be a hard platform ceiling ("this project is on Vercel's
+// Hobby plan") — that assumption was never actually checked against the account and was
+// wrong: this team is on Vercel Pro, which supports a far higher maxDuration. Confirmed via
+// Vercel's own runtime logs that this was the real, live failure: the 2026-09-14 10:00 UTC
+// cron run reached this route, genuinely started syncing (logged real output from
+// lib/holdings-sync.ts), and was killed by "Vercel Runtime Timeout Error: Task timed out
+// after 60 seconds" — a platform-level 504, not an IBKR error.
 //
-// The 60s that keeps getting eaten has a concrete cause, not just "Flex is slow": IBKR's own
+// The 60s that kept getting eaten has a concrete cause, not just "Flex is slow": IBKR's own
 // recommended retry cadence for a RETRYABLE error (lib/ibkr-flex.ts) is up to 3 SendRequest
 // attempts (waits of 5s, 12s) then up to 3 GetStatement polls (waits of 5s, 7s, 7s) — roughly
 // 40-45s worst case for ONE report. This route fetches positions THEN activity sequentially,
 // each once per configured book (Atlas, SBR), so a run under transient IBKR failures can
-// legitimately need 90s+ even with nothing broken — comfortably over a ceiling that cannot
-// move. Cutting that back down would mean either running positions and activity concurrently
-// (touches error handling and the shared rate-limit window this file already documents
-// carefully — a real change, not a tweak) or giving the cron a shorter, fail-fast retry
-// budget than the interactive path (which should keep patiently retrying for a human who is
-// waiting). Left alone for now, same reasoning as the rest of this file: cause and symptom
-// can't be told apart while Flex itself is still erroring, and this is worth revisiting once
-// it isn't.
-export const maxDuration = 60
+// legitimately need 90s+ with only Atlas configured, and up to ~180s once SBR's own IBKR
+// integration is set up too. 180 gives real headroom for that worst case while staying well
+// inside Pro's own ceiling.
+export const maxDuration = 180
 export const dynamic = "force-dynamic"
 
 // Scheduled portfolio snapshot (Vercel Cron → vercel.json). Pulls live positions from IBKR

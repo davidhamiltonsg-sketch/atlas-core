@@ -22,8 +22,7 @@ interface CachedActivity {
 
 // See app/api/sync-ibkr/route.ts's own comment: lib/ibkr-flex.ts's retry budget for one report
 // can legitimately run ~40-45s, longer than the 30s this used to allow — a transient IBKR
-// hiccup could get killed mid-retry by Vercel's platform timeout instead of recovering. 60 is
-// Vercel Hobby's hard ceiling, not an arbitrary choice.
+// hiccup could get killed mid-retry by Vercel's platform timeout instead of recovering.
 export const maxDuration = 60
 
 // POST — fetch activity from IBKR and return preview (no writes)

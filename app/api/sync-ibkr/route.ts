@@ -19,8 +19,9 @@ import type { FlexPosition, FlexCashBalance } from "@/lib/ibkr-flex"
 // here was shorter than that: a genuinely-transient IBKR hiccup the retry logic is designed to
 // absorb could instead get this whole function killed mid-retry by Vercel's platform timeout,
 // which surfaces to the user as a bare "Network error" rather than the actual IBKR message.
-// 60 is Vercel Hobby's hard ceiling (see app/api/cron/sync-holdings/route.ts's own comment) —
-// as much room as this plan allows, not an arbitrary round number.
+// 60 comfortably covers that ~45s worst case for the single Flex round-trip this route makes
+// (unlike app/api/cron/sync-holdings/route.ts, which fetches multiple books/reports
+// sequentially and needs more).
 export const maxDuration = 60
 
 export async function POST() {

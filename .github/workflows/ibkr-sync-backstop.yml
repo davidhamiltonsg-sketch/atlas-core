@@ -1,30 +1,41 @@
 name: IBKR sync backstop
 
 # Reliable alternative to relying solely on Vercel's own Cron Jobs for keeping Atlas's
-# portfolio data fresh. Two problems this exists to route around, found investigating why
-# "Closing Refresh" and the scheduled sync felt unreliable:
+# portfolio data fresh. Found investigating why "Closing Refresh" and the scheduled sync felt
+# unreliable:
 #
-#   1. This project is on Vercel's Hobby plan, which historically caps a project to one cron
-#      invocation per day regardless of how many schedules vercel.json declares — the second
-#      daily run (0 15 * * *, added specifically to retry after the morning slot lands inside
-#      IBKR's own "busiest" reporting window) may simply never have been firing.
-#   2. Vercel's own cron history is invisible from here — a misconfigured or expired
-#      CRON_SECRET fails with only a console.error, no owner-facing signal at all. A
-#      completely independent trigger, on a completely independent platform, means one
-#      misconfiguration can't silently take down both.
+# The real, confirmed cause (via Vercel's own runtime logs): the 2026-09-14 10:00 UTC cron run
+# DID fire and DID reach app/api/cron/sync-holdings/route.ts — it genuinely started syncing,
+# then was killed by Vercel's platform timeout at the route's old 60s maxDuration, a plain 504.
+# This route fetches positions THEN activity sequentially, once per configured book, so a run
+# hitting any IBKR slowness can legitimately need 90s+ with only Atlas configured — comfortably
+# over the old ceiling. (An earlier theory — that this Vercel account's plan caps a project to
+# one cron invocation per day — turned out to be wrong once actually checked: this team is on
+# Vercel Pro. maxDuration is now 180 in that route, which should fix this directly.)
 #
-# This calls the exact same authenticated endpoint Vercel's own cron hits
-# (app/api/cron/sync-holdings/route.ts) — no separate code path, no separate trust boundary.
-# It's safe to run more often than the "twice a day" this replaces: lib/holdings-sync.ts's
-# syncIbkrSnapshotsAllUsers/syncIbkrActivityAllUsers both check the same per-user 6h(success)/
-# 30min(failure) window every interactive Flex path already respects, so a tick that lands
-# before a user's window is up just no-ops for them rather than duplicating a sync or burning
-# the book's shared IBKR token quota.
+# This backstop stays anyway, now as defense-in-depth rather than the primary fix: Vercel's own
+# cron history is invisible from here, and a misconfigured or expired CRON_SECRET fails with
+# only a console.error, no owner-facing signal at all. A completely independent trigger, on a
+# completely independent platform, means one misconfiguration can't silently take down both.
+#
+# This calls the exact same authenticated endpoint Vercel's own cron hits — no separate code
+# path, no separate trust boundary. It's safe to run more often than the "twice a day" this
+# backs up: lib/holdings-sync.ts's syncIbkrSnapshotsAllUsers/syncIbkrActivityAllUsers both check
+# the same per-user 6h(success)/30min(failure) window every interactive Flex path already
+# respects, so a tick that lands before a user's window is up just no-ops for them rather than
+# duplicating a sync or burning the book's shared IBKR token quota.
 #
 # workflow_dispatch also makes this a genuine "sync now" button — Actions tab → this workflow
-# → Run workflow — that isn't subject to the in-app buttons' own timeout/rate-limit surfacing
-# quirks, since it hits the cron route (a 60s budget, matching lib/ibkr-flex.ts's own worst-case
-# retry time) rather than the interactive routes.
+# → Run workflow.
+#
+# Requires VERCEL_AUTOMATION_BYPASS_SECRET in addition to CRON_SECRET: this project has Vercel
+# Authentication (SSO deployment protection) enabled for "all_except_custom_domains", and
+# atlas-core-beta.vercel.app is a Vercel-assigned domain, not a custom one — confirmed via
+# Vercel's own runtime logs that an external call here gets 401'd by Vercel's edge middleware
+# (source: serverless-middleware) before ever reaching authorizeCron/CRON_SECRET at all.
+# Generate the bypass secret in Vercel: Project Settings → Deployment Protection → Protection
+# Bypass for Automation, then add it as a repo secret of the same name. See
+# https://vercel.com/docs/deployment-protection/automated-agent-access.
 
 on:
   schedule:
@@ -41,8 +52,12 @@ jobs:
       - name: Trigger portfolio sync
         run: |
           url="${{ vars.PRODUCTION_URL || 'https://atlas-core-beta.vercel.app' }}/api/cron/sync-holdings"
-          status=$(curl -sS -o response.json -w "%{http_code}" -X GET "$url" \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}")
+          # --max-time comfortably exceeds the route's own 180s maxDuration, so a real 504 from
+          # Vercel's own platform timeout still comes back as a response to check below, rather
+          # than this step hanging indefinitely on a connection that will never resolve.
+          status=$(curl -sS --max-time 200 -o response.json -w "%{http_code}" -X GET "$url" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}")
           echo "HTTP $status"
           cat response.json
           if [ "$status" -ge 400 ]; then

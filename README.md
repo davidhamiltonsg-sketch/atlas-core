@@ -30,10 +30,14 @@ npm run dev
 - `/api/cron/sync-holdings` — `0 10 * * *` and `0 15 * * *` (IBKR sync, twice daily). Moved off
   the original single `0 22 * * *` slot (10pm UTC = 6pm New York) because that sits squarely
   inside the window IBKR's Flex report engine is documented as busiest — every run failed
-  there for weeks before anyone noticed. `.github/workflows/ibkr-sync-backstop.yml` also hits
-  this same endpoint every 4 hours as an independent backstop, since this project's Vercel
-  Hobby plan has historically capped a project to one cron invocation per day regardless of
-  how many schedules are declared here.
+  there for weeks before anyone noticed. Confirmed via Vercel's own runtime logs that the route
+  was ALSO genuinely timing out at its old 60s `maxDuration` on a real, in-progress sync — not
+  a plan-tier cron-frequency limit as first suspected — since fetching multiple books/report
+  types sequentially can legitimately take longer than that; raised to 180 in
+  `app/api/cron/sync-holdings/route.ts`. `.github/workflows/ibkr-sync-backstop.yml` also hits
+  this same endpoint every 4 hours (plus a manual "Run workflow" button) as an independent
+  backstop, since Vercel's own cron history is invisible from here and a misconfigured
+  `CRON_SECRET` fails with only a server-side log line, no owner-facing signal.
 - `/api/cron/daily` — `45 10 * * *` (governance digest)
 - `/api/cron/monthly` — `0 0 14 * *` (dealing-window reminder)
 - `/api/cron/annual` — `0 0 1 1 *` (annual audit reminder)
