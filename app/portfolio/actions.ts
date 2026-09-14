@@ -346,6 +346,7 @@ export async function correctPositions(
       value: c.units > 0 ? value : 0,
       costBasis: null,
       unrealizedPnl: null,
+      costBasisFxRate: null,
     })
     // A zeroed row outside the governed universe closes (drops out of display); governed
     // rows stay ACTIVE as the target architecture even at zero.
@@ -403,16 +404,20 @@ export async function mergeDuplicateHoldings(): Promise<{ success?: true; merged
       const costBasis = contributing.length > 0 && contributing.every((snap) => snap.costBasis != null)
         ? contributing.reduce((sum, snap) => sum + (snap.costBasis ?? 0), 0)
         : null
+      // A single rate can't honestly represent a sum of cost bases each possibly captured at
+      // a different one — even when every contributing row happens to share the same rate,
+      // this stays null rather than assuming that (see lib/valuation.ts's fxEffectSgd).
       await upsertSnapshotToday(g.keep.id, {
         units: g.totalUnits,
         price: valueConsistentPrice(g.totalUnits, g.keep.snapshots[0]?.price ?? 0, g.totalValueSgd, usdSgdRate),
         value: g.totalValueSgd,
         costBasis,
         unrealizedPnl: null,
+        costBasisFxRate: null,
       })
     }
     for (const r of g.close) {
-      await upsertSnapshotToday(r.id, { units: 0, price: 0, value: 0, costBasis: 0, unrealizedPnl: 0 })
+      await upsertSnapshotToday(r.id, { units: 0, price: 0, value: 0, costBasis: 0, unrealizedPnl: 0, costBasisFxRate: null })
       await db.holding.update({ where: { id: r.id }, data: { instrumentStatus: "CLOSED" } })
       closed++
     }
@@ -453,7 +458,7 @@ export async function removeErroneousPosition(holdingId: string): Promise<{ succ
     return { error: "Only non-governed rows can be corrected. Governed positions change through contributions and documented trades." }
   }
 
-  await upsertSnapshotToday(holding.id, { units: 0, price: 0, value: 0, costBasis: 0, unrealizedPnl: 0 })
+  await upsertSnapshotToday(holding.id, { units: 0, price: 0, value: 0, costBasis: 0, unrealizedPnl: 0, costBasisFxRate: null })
   await db.holding.update({ where: { id: holding.id }, data: { instrumentStatus: "CLOSED" } })
   await db.governanceLog.create({
     data: {
@@ -874,6 +879,12 @@ export async function reconcileCostBasisManually(entries: ManualCostBasisEntry[]
     if (!latest || latest.units <= 0) continue // nothing open to attach a cost basis to
 
     const unrealizedPnl = latest.value - e.costBasisSgd
+    // The owner types this straight off their own broker statement in SGD — there's no
+    // known conversion rate behind the figure to record (they may have read it off the
+    // statement's base-currency line, or converted it themselves at a rate we don't see).
+    // Explicit null, not an omission: an omission here would carry forward whatever rate
+    // happened to attach to the PRIOR cost basis and silently pair it with this new,
+    // unrelated figure — worse than admitting the rate is unknown.
     await upsertSnapshotToday(holding.id, {
       units: latest.units,
       price: latest.price,
@@ -882,6 +893,7 @@ export async function reconcileCostBasisManually(entries: ManualCostBasisEntry[]
       unrealizedPnl,
       costBasisSource: "manual",
       costBasisAsOf: new Date(),
+      costBasisFxRate: null,
     })
     await db.governanceLog.create({
       data: {

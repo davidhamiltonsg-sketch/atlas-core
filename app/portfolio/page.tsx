@@ -134,10 +134,11 @@ async function getPortfolioData(userId: string, governedTickers: string[], scope
       const sparklineValues = h.snapshots.map(s => s.value)
 
       const cb = avgCostMap[h.ticker]
-      const valuation=openPositionValuation({value,units:latest?.units??0,snapshotCostBasis:latest?.costBasis,snapshotUnrealizedPnl:latest?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate,costBasisAsOf:latest?.costBasisAsOf,costBasisSource:latest?.costBasisSource})
+      const valuation=openPositionValuation({value,units:latest?.units??0,snapshotCostBasis:latest?.costBasis,snapshotUnrealizedPnl:latest?.unrealizedPnl,reconstructedCostBasis:cb?.sgd,reconstructedAveragePrice:cb&&cb.units>0?cb.usd/cb.units:null,reportingFxRate:usdSgdRate,costBasisAsOf:latest?.costBasisAsOf,costBasisSource:latest?.costBasisSource,costBasisFxRate:latest?.costBasisFxRate})
       const avgCostUsd=valuation.averagePriceInstrumentCurrency, unrealisedSgd=valuation.reconciles?valuation.unrealizedPnl:null, unrealisedPct=valuation.reconciles?valuation.unrealizedReturnPct:null
+      const fxEffectSgd=valuation.reconciles?valuation.fxEffectSgd:null, priceReturnSgd=valuation.reconciles?valuation.priceReturnSgd:null
 
-      return { ...h, targetPct: tgt, hardCapPct: liveHardCapPct, latestSnapshot: latest ?? null, value, actualPct, drift, withinBand, overCap, isHard, isSoft, sparklineValues, avgCostUsd, unrealisedSgd, unrealisedPct, sleeveKey, isLegacy, provisional, contributionEligible, judged }
+      return { ...h, targetPct: tgt, hardCapPct: liveHardCapPct, latestSnapshot: latest ?? null, value, actualPct, drift, withinBand, overCap, isHard, isSoft, sparklineValues, avgCostUsd, unrealisedSgd, unrealisedPct, fxEffectSgd, priceReturnSgd, sleeveKey, isLegacy, provisional, contributionEligible, judged }
     })
     // Dead rows — no units, no value, and no (effective) governed target: SGOV, IWQU,
     // IMID, a run-off line that fully closed, or a zeroed erroneous row. Removed from
@@ -607,6 +608,7 @@ export default async function Portfolio() {
                 avgCostUsd: h.avgCostUsd,
                 unrealisedSgd: h.unrealisedSgd,
                 unrealisedPct: h.unrealisedPct,
+                fxEffectSgd: h.fxEffectSgd,
                 legacy: h.isLegacy,
                 provisional: h.provisional,
                 contributionEligible: h.contributionEligible,
@@ -632,6 +634,7 @@ export default async function Portfolio() {
               avgCostUsd: h.avgCostUsd,
               unrealisedSgd: h.unrealisedSgd,
               unrealisedPct: h.unrealisedPct,
+              fxEffectSgd: h.fxEffectSgd,
               legacy: h.isLegacy,
               provisional: h.provisional,
               contributionEligible: h.contributionEligible,

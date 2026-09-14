@@ -170,6 +170,14 @@ model Snapshot {
   // render time, which stays unprovenanced (recomputed fresh every read).
   costBasisSource String?  // "ibkr" | "manual" | null
   costBasisAsOf DateTime?
+  // The SGD rate (see lib/fx-cache.ts's sgdRateFor) in effect when costBasis was captured — 1
+  // for an already-SGD holding, otherwise usdSgdRate/eurSgdRate at that moment. costBasis is
+  // fixed in the position's native currency but re-translated to SGD here at write time, so
+  // without recording the rate, a later FX move reads as investment gain/loss it isn't (see
+  // lib/valuation.ts's fxEffectSgd/priceReturnSgd, which needs this to split the two apart).
+  // Null for snapshots written before this field existed, or wherever a single rate can't
+  // honestly represent the figure (e.g. costBasis merged across snapshots at different rates).
+  costBasisFxRate Float?
   createdAt     DateTime @default(now())
 }
 
