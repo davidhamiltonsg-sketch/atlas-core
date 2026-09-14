@@ -39,7 +39,16 @@ export async function GET() {
       IBKR_FLEX_TOKEN:              !!process.env.IBKR_FLEX_TOKEN,
       IBKR_FLEX_QUERY_ID:           !!process.env.IBKR_FLEX_QUERY_ID,
       IBKR_FLEX_QUERY_ID_ACTIVITY:  !!process.env.IBKR_FLEX_QUERY_ID_ACTIVITY,
+      IBKR_FLEX_ACCOUNT_ID:         !!process.env.IBKR_FLEX_ACCOUNT_ID,
       IBKR_FLEX_EMAIL_RECIPIENT:    !!process.env.IBKR_FLEX_EMAIL_RECIPIENT,
+      // SBR's own IBKR integration is a separate, independently-configured set of
+      // credentials (lib/ibkr-config.ts's ibkrCredentialsFor has no fallback between books,
+      // deliberately) — omitting these left SBR misconfiguration invisible to this endpoint
+      // even though it's the diagnostic someone would reach for first.
+      IBKR_SBR_FLEX_TOKEN:              !!process.env.IBKR_SBR_FLEX_TOKEN,
+      IBKR_SBR_FLEX_QUERY_ID:           !!process.env.IBKR_SBR_FLEX_QUERY_ID,
+      IBKR_SBR_FLEX_QUERY_ID_ACTIVITY:  !!process.env.IBKR_SBR_FLEX_QUERY_ID_ACTIVITY,
+      IBKR_SBR_FLEX_ACCOUNT_ID:         !!process.env.IBKR_SBR_FLEX_ACCOUNT_ID,
     },
   })
 }

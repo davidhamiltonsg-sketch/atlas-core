@@ -14,8 +14,14 @@ import { getCachedUsdSgdRate, getCachedEurSgdRate, convertToSgd, isConvertibleTo
 import { cacheFlexPreview, takeFlexPreview } from "@/lib/ibkr-flex-preview-cache"
 import type { FlexPosition, FlexCashBalance } from "@/lib/ibkr-flex"
 
-// Allow up to 30s for the FLEX polling loop
-export const maxDuration = 30
+// lib/ibkr-flex.ts's own retry budget for ONE report is up to 3 SendRequest attempts (waits
+// 5s/12s) then up to 3 GetStatement polls (waits 5s/7s/7s) — roughly 40-45s worst case. 30s
+// here was shorter than that: a genuinely-transient IBKR hiccup the retry logic is designed to
+// absorb could instead get this whole function killed mid-retry by Vercel's platform timeout,
+// which surfaces to the user as a bare "Network error" rather than the actual IBKR message.
+// 60 is Vercel Hobby's hard ceiling (see app/api/cron/sync-holdings/route.ts's own comment) —
+// as much room as this plan allows, not an arbitrary round number.
+export const maxDuration = 60
 
 export async function POST() {
   const session = await getSession()

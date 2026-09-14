@@ -1,0 +1,51 @@
+name: IBKR sync backstop
+
+# Reliable alternative to relying solely on Vercel's own Cron Jobs for keeping Atlas's
+# portfolio data fresh. Two problems this exists to route around, found investigating why
+# "Closing Refresh" and the scheduled sync felt unreliable:
+#
+#   1. This project is on Vercel's Hobby plan, which historically caps a project to one cron
+#      invocation per day regardless of how many schedules vercel.json declares — the second
+#      daily run (0 15 * * *, added specifically to retry after the morning slot lands inside
+#      IBKR's own "busiest" reporting window) may simply never have been firing.
+#   2. Vercel's own cron history is invisible from here — a misconfigured or expired
+#      CRON_SECRET fails with only a console.error, no owner-facing signal at all. A
+#      completely independent trigger, on a completely independent platform, means one
+#      misconfiguration can't silently take down both.
+#
+# This calls the exact same authenticated endpoint Vercel's own cron hits
+# (app/api/cron/sync-holdings/route.ts) — no separate code path, no separate trust boundary.
+# It's safe to run more often than the "twice a day" this replaces: lib/holdings-sync.ts's
+# syncIbkrSnapshotsAllUsers/syncIbkrActivityAllUsers both check the same per-user 6h(success)/
+# 30min(failure) window every interactive Flex path already respects, so a tick that lands
+# before a user's window is up just no-ops for them rather than duplicating a sync or burning
+# the book's shared IBKR token quota.
+#
+# workflow_dispatch also makes this a genuine "sync now" button — Actions tab → this workflow
+# → Run workflow — that isn't subject to the in-app buttons' own timeout/rate-limit surfacing
+# quirks, since it hits the cron route (a 60s budget, matching lib/ibkr-flex.ts's own worst-case
+# retry time) rather than the interactive routes.
+
+on:
+  schedule:
+    # Every 4 hours. Deliberately more conservative than "as often as the gate allows" — the
+    # per-user gate makes extra ticks safe, but there's no reason to hit IBKR more than needed
+    # just because the platform allows it.
+    - cron: "0 */4 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger portfolio sync
+        run: |
+          url="${{ vars.PRODUCTION_URL || 'https://atlas-core-beta.vercel.app' }}/api/cron/sync-holdings"
+          status=$(curl -sS -o response.json -w "%{http_code}" -X GET "$url" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}")
+          echo "HTTP $status"
+          cat response.json
+          if [ "$status" -ge 400 ]; then
+            echo "::error::Sync endpoint returned HTTP $status"
+            exit 1
+          fi

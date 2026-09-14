@@ -818,6 +818,17 @@ async function reconcileCostBasisImpl(ownerId: string, constitutionId: Parameter
     return { success: false, error: "The IBKR activity feed is not configured for this portfolio. Set the Flex token and a dedicated Activity Flex query (Trades + Cash Transactions + Dividends), then retry." }
   }
 
+  // Reconcile shares the same per-book IBKR token/quota as every other Flex path (Closing
+  // Refresh, auto-refresh) — see lib/ibkr-rate-limiter.ts. This was the one Flex path PR #80's
+  // "seven code paths reach the Flex API, only one was gated" fix missed: left ungated,
+  // repeated Reconcile clicks can exhaust the token before Closing Refresh gets a turn at all,
+  // and the resulting IBKR-side lockout (error 1018) has no way to explain itself to the owner.
+  const canSync = await canSyncWithIbkr(ownerId)
+  if (!canSync) {
+    const remaining = formatTimeRemaining(await getTimeUntilNextIbkrSync(ownerId))
+    return { success: false, error: `IBKR sync rate limited: Please wait ${remaining} before syncing again` }
+  }
+
   const result = await fetchFlexActivity(token, activityQuery)
   if (!result.success) return { success: false, error: result.error }
 

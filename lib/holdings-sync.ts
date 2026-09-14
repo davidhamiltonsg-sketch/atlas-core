@@ -9,6 +9,7 @@ import { recordDcaBankMovement } from "@/lib/dca-bank-service"
 import { portfolioOwner } from "@/lib/active-portfolio"
 import { ibkrCredentialsFor } from "@/lib/ibkr-config"
 import { getCachedUsdSgdRate, getCachedEurSgdRate, convertToSgd, isConvertibleToSgd, sgdRateFor } from "@/lib/fx-cache"
+import { canSyncWithIbkr } from "@/lib/ibkr-rate-limiter"
 import {
   parseFlexDate, naturalKey, executionNaturalKey,
   selectExecutionsToImport, selectStaleDuplicateTrades, type ExistingTradeRow,
@@ -505,12 +506,21 @@ export async function syncIbkrSnapshotsAllUsers(): Promise<IbkrSyncResult> {
   const reports = new Map<string, Awaited<ReturnType<typeof fetchFlexPositions>>>()
   let snapshots = 0
   let usersSynced = 0
+  let configured = 0
   const errors: string[] = []
   for (const u of users) {
     const isSbr = constitutionIdForEmail(u.email) === "silicon-brick-road"
     const token = isSbr ? process.env.IBKR_SBR_FLEX_TOKEN : process.env.IBKR_FLEX_TOKEN
     const queryId = isSbr ? process.env.IBKR_SBR_FLEX_QUERY_ID : process.env.IBKR_FLEX_QUERY_ID
     if (!token || !queryId) continue
+    configured++
+    // The same per-user 6h(success)/30min(failure) window every interactive Flex path already
+    // respects (lib/ibkr-rate-limiter.ts) — applied here too so this function is safe to call
+    // as often as a caller likes (a frequent backstop trigger, a retried cron invocation)
+    // without duplicating a sync that already ran or burning the book's shared IBKR token
+    // quota. A skip here is neither a success nor a failure worth recording; see `configured`
+    // below, which distinguishes it from "not configured" and "genuinely errored."
+    if (!(await canSyncWithIbkr(u.id))) continue
     const reportKey = `${isSbr ? "sbr" : "atlas"}:${queryId}`
     let result = reports.get(reportKey)
     if (!result) {
@@ -524,7 +534,10 @@ export async function syncIbkrSnapshotsAllUsers(): Promise<IbkrSyncResult> {
     snapshots += (await applyFlexPositionsForUser(u.id, result.positions, result.cashBalances)).snapshots
     usersSynced++
   }
-  if (usersSynced === 0) return { ok: false, reason: errors.join("; ") || "IBKR not configured", users: 0, snapshots: 0 }
+  if (configured === 0) return { ok: false, reason: "IBKR not configured", users: 0, snapshots: 0 }
+  // Every configured book errored — a real failure, distinct from "nothing was due yet" (which
+  // reaches here with usersSynced === 0 AND errors.length === 0, and reports ok:true below).
+  if (errors.length > 0 && usersSynced === 0) return { ok: false, reason: errors.join("; "), users: 0, snapshots: 0 }
   return { ok: true, reason: errors.length ? errors.join("; ") : undefined, users: usersSynced, snapshots }
 }
 
@@ -851,6 +864,7 @@ export async function syncIbkrActivityAllUsers(): Promise<IbkrActivitySyncResult
   let ledger = 0
   let contributions = 0
   let touched = 0
+  let configured = 0
   const errors: string[] = []
   for (const u of users) {
     const isSbr = constitutionIdForEmail(u.email) === "silicon-brick-road"
@@ -862,6 +876,13 @@ export async function syncIbkrActivityAllUsers(): Promise<IbkrActivitySyncResult
       errors.push(`${isSbr ? "SBR" : "Atlas"}: activity feed not configured (${isSbr ? "IBKR_SBR_FLEX_TOKEN + IBKR_SBR_FLEX_QUERY_ID_ACTIVITY" : "IBKR_FLEX_TOKEN + IBKR_FLEX_QUERY_ID_ACTIVITY"})`)
       continue
     }
+    configured++
+    // Same per-user gate as positions (and as both interactive Flex routes already apply) —
+    // read-only, so checking it here doesn't touch the "only a positions sync may open the 6h
+    // window" rule below; it just keeps a frequently-called cron from re-hitting the book's
+    // shared IBKR token on every tick. A skip here is neither success nor failure; see
+    // `configured` below.
+    if (!(await canSyncWithIbkr(u.id))) continue
     const reportKey = `${isSbr ? "sbr" : "atlas"}:${activityId}`
     let result = reports.get(reportKey)
     if (!result) {
@@ -879,6 +900,7 @@ export async function syncIbkrActivityAllUsers(): Promise<IbkrActivitySyncResult
     contributions += r.contributions
     touched++
   }
-  if (touched === 0) return { ok: false, reason: errors.join("; ") || "IBKR activity not configured", users: 0, trades: 0, dividends: 0, ledger: 0, contributions: 0 }
+  if (configured === 0) return { ok: false, reason: "IBKR activity not configured", users: 0, trades: 0, dividends: 0, ledger: 0, contributions: 0 }
+  if (errors.length > 0 && touched === 0) return { ok: false, reason: errors.join("; "), users: 0, trades: 0, dividends: 0, ledger: 0, contributions: 0 }
   return { ok: true, reason: errors.length ? errors.join("; ") : undefined, users: touched, trades, dividends, ledger, contributions }
 }
