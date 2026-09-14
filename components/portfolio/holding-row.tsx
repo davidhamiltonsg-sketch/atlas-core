@@ -25,6 +25,11 @@ export interface HoldingRowData {
   avgCostUsd?: number | null
   unrealisedSgd?: number | null
   unrealisedPct?: number | null
+  /** How much of unrealisedSgd is just USD/SGD (or EUR/SGD) moving since cost basis was
+   *  captured, vs. the position's own price — see lib/valuation.ts. Null/undefined means the
+   *  split isn't known (e.g. an older snapshot, or a manually-entered cost basis with no
+   *  recorded rate), not that there's no FX effect. */
+  fxEffectSgd?: number | null
   /** Valued holding outside the governed universe — no target, no drift advice. */
   legacy?: boolean
   /**
@@ -158,6 +163,14 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
             <span className={`text-[11px] font-semibold tabular-nums ${h.unrealisedSgd >= 0 ? "text-success" : "text-danger"}`}>
               {h.unrealisedSgd >= 0 ? "+" : ""}S${Math.abs(h.unrealisedSgd).toLocaleString("en-SG", { maximumFractionDigits: 0 })}
               {h.unrealisedPct !== null && h.unrealisedPct !== undefined && ` (${h.unrealisedPct >= 0 ? "+" : ""}${h.unrealisedPct.toFixed(1)}%)`}
+            </span>
+          )}
+          {h.fxEffectSgd !== null && h.fxEffectSgd !== undefined && Math.abs(h.fxEffectSgd) >= 1 && (
+            <span
+              className="text-[10px] text-muted-foreground/70 tabular-nums"
+              title="How much of the unrealised P/L above is just SGD exchange-rate movement since cost basis was set, versus the fund's own price"
+            >
+              incl. {h.fxEffectSgd >= 0 ? "+" : "−"}S${Math.abs(h.fxEffectSgd).toLocaleString("en-SG", { maximumFractionDigits: 0 })} FX
             </span>
           )}
           {(() => {

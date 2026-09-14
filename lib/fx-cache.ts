@@ -142,6 +142,21 @@ export function convertToSgd(value: number, currency: string | null | undefined,
   return value
 }
 
+/**
+ * The rate convertToSgd() would actually use for this currency, or null when it can't convert
+ * (same cases as isConvertibleToSgd). Lets a caller RECORD which rate produced an SGD figure —
+ * e.g. Snapshot.costBasisFxRate — instead of only keeping the converted result, so a later
+ * reader can tell FX movement since that conversion apart from a real price change (see
+ * lib/valuation.ts's fxEffectSgd/priceReturnSgd).
+ */
+export function sgdRateFor(currency: string | null | undefined, usdSgdRate: number, eurSgdRate?: number): number | null {
+  const c = currency?.trim().toUpperCase()
+  if (c === "SGD") return 1
+  if (c === "USD") return usdSgdRate
+  if (c === "EUR" && eurSgdRate != null) return eurSgdRate
+  return null
+}
+
 /** True when convertToSgd() can actually convert this currency (used to decide whether to log
  *  an "unhandled currency" warning at the call site). Pass eurSgdRate when the caller has one,
  *  so a EUR position with a real rate available doesn't log a false "unhandled" warning. */

@@ -8,7 +8,7 @@ import { mandatedSleeveFor } from "@/lib/ratified/divergence"
 import { recordDcaBankMovement } from "@/lib/dca-bank-service"
 import { portfolioOwner } from "@/lib/active-portfolio"
 import { ibkrCredentialsFor } from "@/lib/ibkr-config"
-import { getCachedUsdSgdRate, getCachedEurSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
+import { getCachedUsdSgdRate, getCachedEurSgdRate, convertToSgd, isConvertibleToSgd, sgdRateFor } from "@/lib/fx-cache"
 import {
   parseFlexDate, naturalKey, executionNaturalKey,
   selectExecutionsToImport, selectStaleDuplicateTrades, type ExistingTradeRow,
@@ -192,6 +192,9 @@ export async function upsertSnapshotToday(
     // positions sync). Omitted (not explicit null) by every other caller, so it carries
     // forward below exactly like costBasis/unrealizedPnl themselves.
     costBasisSource?: string | null; costBasisAsOf?: Date | null
+    // The SGD rate in effect when costBasis was captured (see lib/fx-cache.ts's sgdRateFor) —
+    // must move in lockstep with costBasis itself, so it carries forward under the same rule.
+    costBasisFxRate?: number | null
   },
 ): Promise<void> {
   const startOfDay = new Date()
@@ -213,8 +216,8 @@ export async function upsertSnapshotToday(
     // to null and the UI permanently read "Needs reconciliation" until the next full
     // IBKR sync. An explicitly-passed value (including null, e.g. zeroing a closed
     // position) is never overridden.
-    const carryForward: { costBasis?: number | null; unrealizedPnl?: number | null; costBasisSource?: string | null; costBasisAsOf?: Date | null } = {}
-    const carriesAny = !("costBasis" in data) || !("unrealizedPnl" in data) || !("costBasisSource" in data) || !("costBasisAsOf" in data)
+    const carryForward: { costBasis?: number | null; unrealizedPnl?: number | null; costBasisSource?: string | null; costBasisAsOf?: Date | null; costBasisFxRate?: number | null } = {}
+    const carriesAny = !("costBasis" in data) || !("unrealizedPnl" in data) || !("costBasisSource" in data) || !("costBasisAsOf" in data) || !("costBasisFxRate" in data)
     if (carriesAny) {
       const prior = await db.snapshot.findFirst({ where: { holdingId }, orderBy: { date: "desc" } })
       if (prior) {
@@ -222,6 +225,7 @@ export async function upsertSnapshotToday(
         if (!("unrealizedPnl" in data)) carryForward.unrealizedPnl = prior.unrealizedPnl
         if (!("costBasisSource" in data)) carryForward.costBasisSource = prior.costBasisSource
         if (!("costBasisAsOf" in data)) carryForward.costBasisAsOf = prior.costBasisAsOf
+        if (!("costBasisFxRate" in data)) carryForward.costBasisFxRate = prior.costBasisFxRate
       }
     }
     await db.snapshot.create({
@@ -434,7 +438,7 @@ export async function applyFlexPositionsForUser(userId: string, positions: FlexP
       // IBKR's Flex report doesn't always carry cost basis for every position (see
       // lib/valuation.ts) — only mark this as an authoritative, freshly-confirmed source
       // when it actually supplied one, not on every sync regardless of what came back.
-      ...(pos.costBasis != null ? { costBasisSource: "ibkr", costBasisAsOf: new Date() } : {}),
+      ...(pos.costBasis != null ? { costBasisSource: "ibkr", costBasisAsOf: new Date(), costBasisFxRate: sgdRateFor(pos.currency, usdSgdRate, eurSgdRate) } : {}),
     })
     snapshots++
   }
@@ -443,7 +447,7 @@ export async function applyFlexPositionsForUser(userId: string, positions: FlexP
   // and the display filter instead of sitting in the book at its last-known units forever.
   for (const h of holdings) {
     if (!matchedHoldingIds.has(h.id) && (h.snapshots[0]?.units ?? 0) > 0) {
-      await upsertSnapshotToday(h.id, { units: 0, price: 0, value: 0, costBasis: 0, unrealizedPnl: 0, costBasisSource: "ibkr", costBasisAsOf: new Date() })
+      await upsertSnapshotToday(h.id, { units: 0, price: 0, value: 0, costBasis: 0, unrealizedPnl: 0, costBasisSource: "ibkr", costBasisAsOf: new Date(), costBasisFxRate: null })
       await db.holding.update({ where: { id: h.id }, data: { instrumentStatus: "CLOSED" } })
       snapshots++
       closed++

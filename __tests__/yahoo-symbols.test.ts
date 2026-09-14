@@ -67,6 +67,17 @@ describe("the venue-qualified lines stay distinct", () => {
     expect(yahooSymbolFor("MMLP")).toBe("MMLP.L")
     expect(yahooSymbolFor("MMLP.US")).toBe("MMLP")
   })
+
+  it("quotes VFEA on the LSE, not the bare symbol Yahoo 404s on", () => {
+    // Confirmed live against Yahoo's own v8/finance/chart: bare "VFEA" returns "No data found,
+    // symbol may be delisted" — the exact fall-through this map exists to avoid. VFEA.L returns
+    // 89.06 USD, matching IBKR's own quote for the held line exactly. VFEG.L is a real symbol
+    // too, but it's the GBP-denominated dual-currency line of the same fund family (65.77 GBP)
+    // — a different quote, not a typo for this one.
+    expect(yahooSymbolFor("VFEA")).toBe("VFEA.L")
+    expect(yahooSymbolFor("VFEA")).not.toBe("VFEA")
+    expect(yahooSymbolFor("VFEA")).not.toBe("VFEG.L")
+  })
 })
 
 describe("every provisioned holding can be quoted", () => {

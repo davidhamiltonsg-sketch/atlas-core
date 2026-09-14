@@ -31,6 +31,13 @@ export const YF_TICKER_MAP: Record<string, string> = {
   DBMFE: "DBMFE.PA",
   A35: "A35.SI",
   VFEM: "VFEM.L",
+  // Bare "VFEA" 404s on Yahoo ("symbol may be delisted") — confirmed live against
+  // v8/finance/chart. VFEA.L returns 89.06 USD, matching IBKR's own quote for this LSE line
+  // exactly. VFEG.L exists too but is a DIFFERENT, GBP-denominated dual-currency line of the
+  // same fund family (65.77 GBP) — pricing this USD-quoted holding with it would misvalue it
+  // by the GBP/USD cross rate. Without this entry, refreshLivePrices' Yahoo call silently
+  // failed for VFEA on every run; only the twice-daily IBKR sync ever priced it.
+  VFEA: "VFEA.L",
   MMLP: "MMLP.L",
   "MMLP.US": "MMLP",
   V: "V",
