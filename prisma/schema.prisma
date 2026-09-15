@@ -58,7 +58,7 @@ model DcaBankEntry {
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   constitutionId String
   currency       String
-  type           String   // CONTRIBUTION | PURCHASE | COMMISSION | FX | ADJUSTMENT
+  type           String   // CONTRIBUTION | PURCHASE | SALE | COMMISSION | FX | ADJUSTMENT
   amount         Float    // positive credit, negative debit
   balanceAfter   Float
   externalId     String?

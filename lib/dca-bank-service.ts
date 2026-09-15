@@ -4,7 +4,7 @@ export async function recordDcaBankMovement(input: {
   userId: string
   constitutionId: "atlas-core" | "silicon-brick-road"
   currency: string
-  type: "CONTRIBUTION" | "PURCHASE" | "COMMISSION" | "FX" | "ADJUSTMENT"
+  type: "CONTRIBUTION" | "PURCHASE" | "SALE" | "COMMISSION" | "FX" | "ADJUSTMENT"
   amount: number
   externalId: string
   description?: string

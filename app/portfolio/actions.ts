@@ -121,6 +121,30 @@ export interface NeedsConfirmationRow extends ExtractedRowInput {
   unreadable?: boolean
 }
 
+/** Combine same-ticker rows from one extraction batch into one, summing units/value so a
+ * duplicate read never silently overwrites the position it duplicated (see the call site's
+ * comment for why this exists). Rows in different currencies can't be summed without an FX
+ * conversion this helper has no rate for, so it keeps the larger-value row instead of guessing. */
+function foldDuplicateExtractedRows(rows: ExtractedRowInput[]): ExtractedRowInput[] {
+  const byTicker = new Map<string, ExtractedRowInput>()
+  for (const r of rows) {
+    const sym = r.ticker?.trim().toUpperCase()
+    if (!sym) continue
+    const prior = byTicker.get(sym)
+    if (!prior) { byTicker.set(sym, { ...r, ticker: sym }); continue }
+    const priorCurrency = prior.currency?.trim().toUpperCase()
+    const thisCurrency = r.currency?.trim().toUpperCase()
+    if (priorCurrency && thisCurrency && priorCurrency !== thisCurrency) {
+      if (r.value > prior.value) byTicker.set(sym, { ...r, ticker: sym })
+      continue
+    }
+    const units = prior.units + r.units
+    const value = prior.value + r.value
+    byTicker.set(sym, { ticker: sym, units, value, price: units > 0 ? value / units : undefined, currency: prior.currency ?? r.currency })
+  }
+  return [...byTicker.values()]
+}
+
 export async function applyExtractedHoldings(
   rows: ExtractedRowInput[],
   opts: { confirmed?: boolean } = {},
@@ -153,7 +177,20 @@ export async function applyExtractedHoldings(
   const needsConfirmation: NeedsConfirmationRow[] = []
   const candidates: Array<ExtractedRowInput & { sym: string; newValue: number }> = []
 
-  for (const r of rows) {
+  // A vision extraction can return the same ticker twice in ONE batch — an overlapping or
+  // re-scrolled screenshot region reading one real position as two rows. Each row used to be
+  // processed independently: the 5x delta guard compared every row against the SAME pre-batch
+  // snapshot (so two individually-plausible duplicates both passed), and the write loop called
+  // upsertSnapshotToday once per row with no ticker-level dedup — its partial update meant the
+  // second row silently overwrote the first with no warning and no trace (the September VFEA
+  // incident: 166 -> 589 units, no confirmation prompt, no governance log entry). Folding
+  // same-ticker rows into one BEFORE any guard runs means exactly one candidate reaches the
+  // write path per ticker, and the guards see the batch's real combined change instead of a
+  // stale per-row slice. Applied unconditionally (not just on the first, unconfirmed pass) since
+  // a confirmed:true resend of flagged duplicate rows would otherwise hit the same bug.
+  const foldedRows = foldDuplicateExtractedRows(rows)
+
+  for (const r of foldedRows) {
     const sym = r.ticker?.trim().toUpperCase()
     if (!sym) continue // nothing to act on at all — not even a ticker was extracted
     // value is the authoritative field (see ExtractedRowInput) — a row with a real value but
