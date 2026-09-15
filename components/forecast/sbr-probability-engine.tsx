@@ -373,7 +373,7 @@ export function SbrProbabilityEngine({
           constitution requirements.
           {scenario === 0 && ' Conservative μ: blended ~3.2% p.a. at target weights.'}
           {scenario === 1 && ' Base μ: blended ~8.4% p.a. at target weights.'}
-          {scenario === 2 && ' Aggressive μ: blended ~12.6% p.a. at target weights.'}
+          {scenario === 2 && ' Aggressive μ: blended ~12.7% p.a. at target weights.'}
           {' '}Flexible 5/10/15-year horizons per SBR constitution. Not a prediction or guarantee.
         </p>
       </div>

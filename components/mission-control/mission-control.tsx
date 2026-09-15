@@ -206,9 +206,9 @@ const SBR_AGENTS: AgentDef[] = [
     icon: Coins,
     accent: C.gold,
     script: [
-      { t: 120, level: "info", msg: "Routing this month's contribution across six open sleeves (A35 is held, not funded)" },
+      { t: 120, level: "info", msg: "Routing this month's contribution across five open sleeves (A35 and IBKR are held, not funded)" },
       { t: 700, level: "data", msg: "Buying only whole shares · carrying the rest forward" },
-      { t: 1300, level: "data", msg: "Whole-share plan uses VWRA, EQAC, SMH, Bitcoin, DBMFE and IBKR" },
+      { t: 1300, level: "data", msg: "Whole-share plan uses VWRA, EQAC, SMH, Bitcoin and DBMFE" },
     ],
     result: { status: "done", line: { t: 1800, level: "ok", msg: "Buy list ready — a little carries to next month" } },
   },
@@ -221,7 +221,7 @@ const SBR_AGENTS: AgentDef[] = [
     accent: C.blue,
     script: [
       { t: 120, level: "info", msg: "Weighing each fund against its guide-rails" },
-      { t: 720, level: "data", msg: "Targets VWRA 60.8% · EQAC 9.5% · SMH 4.75% · Bitcoin 4.75% · DBMFE 14.25% · IBKR 0.95% · A35 5% (held)" },
+      { t: 720, level: "data", msg: "Targets VWRA 61.89% · EQAC 9.67% · SMH 4.83% · Bitcoin 4.83% · DBMFE 14.25% · IBKR 0.95% (held) · A35 3.58% (held, capped)" },
       { t: 1320, level: "warn", msg: "Chip-maker fund sitting a little high" },
     ],
     result: { status: "alert", line: { t: 1800, level: "warn", msg: "One fund a bit high — even it out over the next month" } },

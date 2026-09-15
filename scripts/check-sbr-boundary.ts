@@ -7,8 +7,9 @@
  *   1. Import boundary — SBR experience files must not import Atlas-only business
  *      logic (health engine, decision ladder, governance digest), and the Atlas
  *      engine must not import SBR-specific modules.
- *   2. IBKR (a single-stock satellite) is the one ticker that exists ONLY in
- *      SBR — it must never appear in Atlas-only engine files.
+ *   2. IBKR (a single-stock satellite) and A35 (a held, contributions-closed
+ *      bond fund) are the two tickers that exist ONLY in SBR — neither must
+ *      ever appear in Atlas-only engine files.
  *   3. Ownership routing — dutszm@gmail.com must map to silicon-brick-road, the
  *      Atlas owner and unknown emails to atlas-core (lib/constitutions.ts).
  *   4. SbrDashboard must only be rendered behind a silicon-brick-road gate.
@@ -59,16 +60,16 @@ const RULES: Array<{ name: string; files: RegExp; forbidden: RegExp[] }> = [
     ],
   },
   {
-    // Both portfolios share VWRA/EQAC/SMH/BTC/DBMFE; IBKR (Interactive Brokers Group
-    // stock, admitted after the account was found actually holding it) is the one
-    // ticker that remains SBR-only — not to be confused with "IBKR" the broker, which
-    // legitimately appears throughout these files as "IBKR Singapore" and similar (this
-    // rule matches only the bare, standalone ticker string). It must never leak into
-    // Atlas-only engine paths. A35 was retired from SBR's own mandate, so it no longer
-    // needs an isolation guard here either.
-    name: "Atlas Core engine must not reference the SBR-only ticker IBKR",
+    // Both portfolios share VWRA/EQAC/SMH/BTC/DBMFE; IBKR (Interactive Brokers Group stock,
+    // admitted after the account was found actually holding it) and A35 (ABF Singapore Bond
+    // Index Fund, reinstated in v1.1 — held, closed to new contributions, never actually
+    // retired from SBR) are the two tickers that remain SBR-only. Not to be confused with
+    // "IBKR" the broker, which legitimately appears throughout these files as "IBKR
+    // Singapore" and similar (this rule matches only the bare, standalone ticker string).
+    // Neither must ever leak into Atlas-only engine paths.
+    name: "Atlas Core engine must not reference the SBR-only tickers IBKR or A35",
     files: /\/(lib\/(constants|next-best-move|health|ladder|cycle|core-holdings)\.tsx?)/,
-    forbidden: [/["']IBKR["']/],
+    forbidden: [/["']IBKR["']/, /["']A35["']/],
   },
 ]
 
