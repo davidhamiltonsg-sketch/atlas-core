@@ -20,17 +20,23 @@ export interface IbkrCredentials {
 // (Trades + Cash Transactions + Dividends). Falling back to the positions query
 // used to "succeed" while importing zero trades, zero contributions and zero
 // dividends — the ledgers froze while holdings kept moving.
+//
+// SBR is deliberately kept UNCONFIGURED here regardless of whether
+// IBKR_SBR_FLEX_* env vars are set — per the owner's explicit direction, SBR
+// updates through manual snapshot entry only (the screenshot-import and
+// manual-entry paths in app/portfolio/actions.ts), never automated IBKR sync.
+// Every caller of this function — the cron/backstop bulk sync, the interactive
+// "Closing Refresh"/Reconcile routes, and the Flex email-delivery webhook —
+// already treats a missing token/query as "not configured for this portfolio"
+// and fails loudly rather than silently, so returning nothing here is enough
+// to keep SBR entirely on the manual path without touching any of them
+// individually. If SBR's own IBKR integration is set up properly in the
+// future, this is the one place to change.
 export function ibkrCredentialsFor(constitutionId: ConstitutionId): IbkrCredentials {
-  const sbr = constitutionId === "silicon-brick-road"
-  return sbr
-    ? {
-        token:          process.env.IBKR_SBR_FLEX_TOKEN,
-        positionsQuery: process.env.IBKR_SBR_FLEX_QUERY_ID,
-        activityQuery:  process.env.IBKR_SBR_FLEX_QUERY_ID_ACTIVITY,
-      }
-    : {
-        token:          process.env.IBKR_FLEX_TOKEN,
-        positionsQuery: process.env.IBKR_FLEX_QUERY_ID,
-        activityQuery:  process.env.IBKR_FLEX_QUERY_ID_ACTIVITY,
-      }
+  if (constitutionId === "silicon-brick-road") return {}
+  return {
+    token:          process.env.IBKR_FLEX_TOKEN,
+    positionsQuery: process.env.IBKR_FLEX_QUERY_ID,
+    activityQuery:  process.env.IBKR_FLEX_QUERY_ID_ACTIVITY,
+  }
 }

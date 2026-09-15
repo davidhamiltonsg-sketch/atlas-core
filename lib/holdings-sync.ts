@@ -510,8 +510,10 @@ export async function syncIbkrSnapshotsAllUsers(): Promise<IbkrSyncResult> {
   const errors: string[] = []
   for (const u of users) {
     const isSbr = constitutionIdForEmail(u.email) === "silicon-brick-road"
-    const token = isSbr ? process.env.IBKR_SBR_FLEX_TOKEN : process.env.IBKR_FLEX_TOKEN
-    const queryId = isSbr ? process.env.IBKR_SBR_FLEX_QUERY_ID : process.env.IBKR_FLEX_QUERY_ID
+    // Route through the single source of truth (lib/ibkr-config.ts) rather than reading
+    // env vars directly — this used to duplicate that resolution, which is how SBR could
+    // drift out of sync with the "manual snapshot only" rule enforced there.
+    const { token, positionsQuery: queryId } = ibkrCredentialsFor(isSbr ? "silicon-brick-road" : "atlas-core")
     if (!token || !queryId) continue
     configured++
     // The same per-user 6h(success)/30min(failure) window every interactive Flex path already
