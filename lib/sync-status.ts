@@ -7,7 +7,7 @@ import { db } from "@/lib/db"
 // as an ephemeral toast the owner had to be looking at the moment it fired, or in Vercel's
 // own runtime logs, which the owner has no access to.
 
-export type SyncSource = "positions" | "activity" | "reconcile" | "cron"
+export type SyncSource = "positions" | "activity" | "reconcile" | "cron" | "email"
 
 export interface SyncStatusView {
   source: SyncSource
@@ -56,6 +56,7 @@ const SOURCE_LABELS: Record<SyncSource, string> = {
   activity: "Closing Refresh",
   reconcile: "Reconcile",
   cron: "Scheduled sync",
+  email: "Email sync",
 }
 
 /** "Closing Refresh succeeded 14 min ago" / "Reconcile failed 2h ago: IBKR busy, try again shortly" */
