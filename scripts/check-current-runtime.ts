@@ -12,7 +12,7 @@ const expect=(ok:boolean,msg:string)=>{if(!ok)failures.push(msg)}
 // pinning both sides by hand only guarantees they were edited together, not that the HTML
 // on disk was rebuilt.
 expect(ATLAS_CORE.version==="1.3","Atlas runtime version is not 1.3")
-expect(SILICON_BRICK_ROAD.version==="1.1","SBR runtime version is not 1.1")
+expect(SILICON_BRICK_ROAD.version==="1.2","SBR runtime version is not 1.2")
 expect(ATLAS_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:66|SMHLN:8|VFEA:14|MMLP:4|IBIT:8","Atlas canonical weights drifted")
 expect(SBR_SPEC.funds.map(f=>`${f.ticker}:${f.target}`).join("|")==="VWRA:60.8|EQAC:9.5|SMH:4.75|BTC:4.75|DBMFE:14.25|IBKR:0.95|A35:5","SBR canonical weights drifted")
 // Download filenames are derived from the runtime version, matching generate-constitutions.ts.

@@ -206,9 +206,9 @@ const SBR_AGENTS: AgentDef[] = [
     icon: Coins,
     accent: C.gold,
     script: [
-      { t: 120, level: "info", msg: "Routing this month's contribution across six open sleeves (A35 is held, not funded)" },
+      { t: 120, level: "info", msg: "Routing this month's contribution across five open sleeves (A35 and IBKR are held, not funded)" },
       { t: 700, level: "data", msg: "Buying only whole shares · carrying the rest forward" },
-      { t: 1300, level: "data", msg: "Whole-share plan uses VWRA, EQAC, SMH, Bitcoin, DBMFE and IBKR" },
+      { t: 1300, level: "data", msg: "Whole-share plan uses VWRA, EQAC, SMH, Bitcoin and DBMFE" },
     ],
     result: { status: "done", line: { t: 1800, level: "ok", msg: "Buy list ready — a little carries to next month" } },
   },

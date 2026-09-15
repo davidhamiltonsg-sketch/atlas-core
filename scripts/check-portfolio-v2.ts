@@ -52,6 +52,12 @@ eq("SBR routes to furthest-underweight VWRA", [d.state, d.move.ticker], ["invest
 d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 58), p("EQAC", 12), p("SMH", 5), p("BTC", 5), p("DBMFE", 14), p("A35", 0)])
 eq("SBR never routes to contributionsClosed A35", [d.state, d.move.ticker], ["invested", "VWRA"])
 
+// IBKR (0.95% target, closed to new contributions since v1.2) held at 0% is a -0.95pp gap —
+// the most underweight fund here since every other fund sits at or above its own target.
+// contributionsClosed must still route past it to DBMFE, the next-furthest-underweight fund.
+d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 61), p("EQAC", 10), p("SMH", 5), p("BTC", 5), p("DBMFE", 14.25), p("IBKR", 0)])
+eq("SBR never routes to contributionsClosed IBKR", [d.state, d.move.ticker], ["invested", "DBMFE"])
+
 d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 55), p("EQAC", 23), p("SMH", 7), p("BTC", 5), p("DBMFE", 10)])
 eq("SBR hard cap pauses EQAC and routes core", [d.move.severity, d.move.ticker, d.contribution.allocations.find(a => a.amount > 0)?.ticker], ["critical", "EQAC", "VWRA"])
 

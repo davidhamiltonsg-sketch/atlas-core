@@ -1,6 +1,5 @@
 import type { DcaPlan, DcaAllocation, NextMove } from "@/lib/next-best-move"
 import { SILICON_BRICK_ROAD, type Constitution } from "@/lib/constitutions"
-import { SBR_PHASE_CAPS, type SbrPhaseKey } from "@/lib/portfolio-spec"
 import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 
 export interface SbrPosition {
@@ -22,10 +21,6 @@ export type SbrBranch =
   | { tag: "combined_watch"; combined: number }
   | { tag: "underweight"; fund: SbrPosition }
   | { tag: "standard"; fund: SbrPosition }
-
-export function getPhaseCaps(phaseKey: string) {
-  return SBR_PHASE_CAPS[(phaseKey in SBR_PHASE_CAPS ? phaseKey : "GROWTH") as SbrPhaseKey]
-}
 
 // Article II Bitcoin sleeve halving-cycle overlay — every one of the four public entry points
 // below (sbrRoute, computeSbrNextMove, computeSbrDca, computeSbrHealth) patches ONCE at its
@@ -71,8 +66,11 @@ function route(positions: SbrPosition[], totalValue: number, c: Constitution, op
   // Atlas's combinedTech rule): pause satellites only above the hard ceiling; a prior
   // pause holds until combined falls back below the soft band; crossing the soft band
   // on the way up is an early warning only and never blocks routing. Values live in
-  // SBR_SPEC.combined (lib/portfolio-spec.ts), not hardcoded here.
-  const hard = c.combined?.hard ?? 25, warning = c.combined?.warning ?? 18.75, resume = c.combined?.resume ?? 18.75
+  // SBR_SPEC.combined (lib/portfolio-spec.ts) — SILICON_BRICK_ROAD always sets it, so these
+  // fallbacks only exist for a hypothetical caller passing a Constitution without one, and
+  // must track the current live numbers (23.75/17.82) rather than the pre-A35-rescale ones
+  // (25/18.75) a past drift incident already showed a silent stale fallback can cause.
+  const hard = c.combined?.hard ?? 23.75, warning = c.combined?.warning ?? 17.82, resume = c.combined?.resume ?? 17.82
   if (combined >= hard || (opts.previouslyPaused && combined >= resume)) return { tag: "combined_hard", combined }
   if (combined >= warning) return { tag: "combined_watch", combined }
   const under = byGap.find(p => p.actualPct < p.rangeLow && p.actualPct < p.rangeHigh)

@@ -417,7 +417,9 @@ export default async function CompliancePage() {
           <section className="governance-allocation">
             <header>
               <p>APPROVED ARCHITECTURE</p>
-              <h2>Six sleeves — including one deliberate, hard-bounded single-stock exception. Explicit bands. No hidden seventh idea.</h2>
+              <h2>{sbr
+                ? `${resolvedFunds.length} funds — ${resolvedFunds.filter(f => f.contributionsClosed).length} held and closed to new contributions, the rest open. Explicit bands. No hidden holding.`
+                : "Six sleeves — including one deliberate, hard-bounded single-stock exception. Explicit bands. No hidden seventh idea."}</h2>
               <span>The target is the destination; the soft band routes contributions; the hard boundary forces review.</span>
             </header>
             <div>{resolvedFunds.map(f => <article key={f.ticker}><div><b>{f.ticker}</b><span>{f.role}</span></div><strong>{f.target}%</strong><div className="band-track"><i style={{ left: `${Math.max(0, f.rangeLow)}%`, width: `${Math.max(1, f.rangeHigh - f.rangeLow)}%` }} /><em style={{ left: `${f.target}%` }} /></div><small>Soft {f.rangeLow}–{f.rangeHigh}% · hard {f.floor ?? 0}–{f.hardCap ?? "—"}%</small></article>)}</div>

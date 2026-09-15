@@ -344,13 +344,17 @@ export const SBR_SPEC = {
     // own fixed 10/8/6 table would read as a typo rather than the decorative fallback it is.
     { ticker: "BTC", target: 4.75, rangeLow: 3.56, rangeHigh: 5.94, floor: 1.9, hardCap: 8, cusip: "46438F101", exchange: "NASDAQ", expectedReturn: { conservative: -0.10, base: 0.12, aggressive: 0.25 } },
     { ticker: "DBMFE", target: 14.25, rangeLow: 10.69, rangeHigh: 17.81, floor: 7.13, hardCap: 21.38, isin: "LU2951555403", exchange: "EURONEXT PARIS", expectedReturn: { conservative: 0.00, base: 0.06, aggressive: 0.10 } },
-    // Admitted as a bounded single-stock satellite once the account was found actually holding
-    // it (a small IBKR Flex-confirmed position, not a deliberate allocation): the broker's own
-    // listed stock, distinct from "IBKR" the broker itself referenced elsewhere in this file.
-    // Kept deliberately small and tightly capped, mirroring how a lone conviction stock is
-    // bounded rather than left to compound unchecked — contribution routing may top it up
-    // toward its target, but never past the hard cap.
-    { ticker: "IBKR", target: 0.95, rangeLow: 0, rangeHigh: 1.9, hardCap: 2.85, cusip: "45841N107", exchange: "NASDAQ", expectedReturn: { conservative: -0.15, base: 0.07, aggressive: 0.20 } },
+    // Admitted once the account was found actually holding it (a small IBKR Flex-confirmed
+    // position, not a deliberate allocation): the broker's own listed stock, distinct from
+    // "IBKR" the broker itself referenced elsewhere in this file. A one-off issuance the
+    // owner holds rather than an ongoing accumulation target — contributionsClosed: true,
+    // the same treatment as A35 below: routing never buys more of it, ever, while it still
+    // counts fully in NAV and drift like any other holding. hardCap is null for the same
+    // reason A35's is: a cap exists to stop a PURCHASE, and nothing here can ever purchase
+    // this fund again, so a numeric cap would be a number that can never fire. No percentage
+    // was displaced by this closure — the target stays exactly where it was, held rather
+    // than funded.
+    { ticker: "IBKR", target: 0.95, rangeLow: 0, rangeHigh: 1.9, hardCap: null, contributionsClosed: true, cusip: "45841N107", exchange: "NASDAQ", expectedReturn: { conservative: -0.15, base: 0.07, aggressive: 0.20 } },
     // Held, not contributed to. Its target is the STANDING weight the owner already holds —
     // not a level new cash is ever routed toward — so a hard cap would be meaningless (no
     // purchase can ever trigger it) and is omitted rather than set to an arbitrary number.
@@ -365,12 +369,6 @@ export const SBR_SPEC = {
   skipAtHighPct: 0,
   phases: [{ key: "GROWTH", min: 0, max: null }],
 } as const
-
-// Single flexible-growth rule set retained behind the phase-shaped compatibility type.
-export const SBR_PHASE_CAPS = {
-  GROWTH: { smhHard: 10, combinedHard: 25, combinedWarning: 18.75, combinedResume: 18.75 },
-} as const
-export type SbrPhaseKey = keyof typeof SBR_PHASE_CAPS
 
 // Both portfolios buy whole exchange-traded units. Cash that cannot fund the next
 // whole unit after FX and commission remains in the portfolio-specific DCA bank.

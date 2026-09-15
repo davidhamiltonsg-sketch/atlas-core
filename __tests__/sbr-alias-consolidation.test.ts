@@ -3,7 +3,7 @@ import { evaluateSbrGovernance } from "@/lib/sbr-governance"
 import { computeSbrLookThrough } from "@/lib/sbr-look-through"
 import type { SbrPosition } from "@/lib/sbr-engine"
 
-// SBR's combined EQAC+SMH hard cap is 25% (lib/portfolio-spec.ts SBR_SPEC.combined.hard).
+// SBR's combined EQAC+SMH hard cap is 23.75% (lib/portfolio-spec.ts SBR_SPEC.combined.hard).
 // If IBKR reports the same economic position under EQAC's alternate exchange line (EQQQ),
 // a hard-cap check that keys purely off literal ticker "EQAC" would miss it entirely and
 // read the sleeve as compliant while the real combined exposure is over cap.
