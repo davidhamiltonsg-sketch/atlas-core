@@ -5,6 +5,8 @@ import { parseFlexXml, parseFlexActivity, parseFlexCashBalances } from "@/lib/ib
 import { applyFlexPositionsForUser, importIbkrActivityForUser } from "@/lib/holdings-sync"
 import { constitutionForFlexAccountId, extractFlexAccountId, flexEmailShape, looksLikeFlexAttachment } from "@/lib/ibkr-flex-email"
 import { portfolioOwner } from "@/lib/active-portfolio"
+import { recordSyncAttempt } from "@/lib/sync-status"
+import { recordIbkrSync } from "@/lib/ibkr-rate-limiter"
 
 export const maxDuration = 60
 export const dynamic = "force-dynamic"
@@ -118,12 +120,18 @@ export async function POST(req: Request) {
         const { snapshots } = await applyFlexPositionsForUser(owner.id, positions, parseFlexCashBalances(text))
         results.push({ file: name, accountId, portfolio: constitutionId, snapshots })
         touchedAny = true
+        await recordSyncAttempt(owner.id, "email", "success")
+        // Same rule as the cron path (app/api/cron/sync-holdings): the rate-limit window is
+        // a POSITIONS window, and only a positions sync may open it — an activity-only email
+        // below must not.
+        await recordIbkrSync(owner.id)
       }
       if (shape.hasActivity) {
         const { executions, dividends, ledger } = parseFlexActivity(text)
         const r = await importIbkrActivityForUser(owner.id, executions, dividends, ledger)
         results.push({ file: name, accountId, portfolio: constitutionId, trades: r.trades, dividends: r.dividends, contributions: r.contributions })
         touchedAny = true
+        if (!shape.hasPositions) await recordSyncAttempt(owner.id, "email", "success")
       }
       if (!shape.hasPositions && !shape.hasActivity) {
         errors.push(`${name}: no recognisable OpenPosition/Trade/CashTransaction rows`)
@@ -131,6 +139,7 @@ export async function POST(req: Request) {
     } catch (e) {
       // A DB error here is worth a Resend retry — don't swallow it into the 200 response.
       console.error(`[ibkr-flex-email] failed to persist ${name}:`, e)
+      await recordSyncAttempt(owner.id, "email", "failure", e instanceof Error ? e.message : "persist failed")
       return NextResponse.json({ error: e instanceof Error ? e.message : "persist failed" }, { status: 500 })
     }
   }
