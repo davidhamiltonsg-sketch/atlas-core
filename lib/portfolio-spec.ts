@@ -374,13 +374,16 @@ export const SBR_SPEC = {
     // v1.3: target REBASED from its stale 5% to 3.58% — a live reconciliation of what the
     // account actually holds (440 units, Sep 2026), not a step toward zero. A35 is not being
     // sold; it is held, contributionsClosed, indefinitely, the same "held, not funded"
-    // treatment as IBKR above. rangeHigh and hardCap are also pinned to 3.58 (rather than
-    // given the usual headroom above target) so it functions as a real cap: routing already
-    // can't buy more of it, but pinning the ceiling here means price appreciation past its
-    // current value still surfaces as a review-worthy hard-cap signal instead of being
-    // silently absorbed into an unused band. Re-verify this figure at the next reconciliation
-    // — SBR is manual-snapshot-only, so it moves only when a real snapshot is entered.
-    { ticker: "A35", target: 3.58, rangeLow: 0, rangeHigh: 3.58, hardCap: 3.58, contributionsClosed: true, isin: "SG1S08926457", exchange: "SGX", expectedReturn: { conservative: 0.02, base: 0.03, aggressive: 0.04 } },
+    // treatment as IBKR above. rangeHigh is pinned to target (so sitting at 3.58% reads as
+    // on-target, not a watch) and hardCap gets only a slim 0.02pp of headroom above that
+    // (3.60, not 3.58) — evaluateFundLimits' hard-cap check is inclusive (>=), so a hard cap
+    // exactly equal to target would misread today's own reconciliation as an immediate
+    // breach. The slim headroom keeps this functioning as a real cap — routing already can't
+    // buy more of it, and price appreciation past ~3.60% still surfaces as a review-worthy
+    // signal — without falsely flagging the day-one starting point itself. Re-verify this
+    // figure at the next reconciliation — SBR is manual-snapshot-only, so it moves only when
+    // a real snapshot is entered.
+    { ticker: "A35", target: 3.58, rangeLow: 0, rangeHigh: 3.58, hardCap: 3.60, contributionsClosed: true, isin: "SG1S08926457", exchange: "SGX", expectedReturn: { conservative: 0.02, base: 0.03, aggressive: 0.04 } },
   ] as SbrFundSpec[],
   // Derived the same way as Atlas's own combinedTech rule: each fund's own hard cap summed
   // (EQAC 14.50 + SMH 9.67 = 24.17 hard) and soft-band tops summed (12.09 + 6.05 = 18.14) —

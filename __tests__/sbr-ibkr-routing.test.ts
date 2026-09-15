@@ -73,7 +73,7 @@ describe("SBR routing — A35 (contributionsClosed since v1.1, rebased and cappe
       pos({ ticker: "SMH", actualPct: 5, targetPct: 4.83, hardCap: 9.67, rangeLow: 3.62, rangeHigh: 6.05 }),
       pos({ ticker: "BTC", actualPct: 5, targetPct: 4.83, floor: 1.93, hardCap: 8, rangeLow: 3.62, rangeHigh: 6.05 }),
       pos({ ticker: "DBMFE", actualPct: 14, targetPct: 14.25, floor: 7.13, hardCap: 21.38, rangeLow: 10.69, rangeHigh: 17.81 }),
-      pos({ ticker: "A35", actualPct: 0, targetPct: 3.58, hardCap: 3.58, rangeLow: 0, rangeHigh: 3.58 }),
+      pos({ ticker: "A35", actualPct: 0, targetPct: 3.58, hardCap: 3.60, rangeLow: 0, rangeHigh: 3.58 }),
     ]
     const branch = sbrRoute(positions, 100_000)
     expect(branch.tag).not.toBe("hard_cap") // A35 held at 0% has no hard cap to breach
