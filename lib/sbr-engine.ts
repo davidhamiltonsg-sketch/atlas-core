@@ -33,10 +33,11 @@ export function withLiveBitcoinCap(positions: SbrPosition[]): SbrPosition[] {
   return positions.map((p) => (isBitcoinSleeveTicker(p.ticker) ? { ...p, hardCap: getBitcoinSleeveHardCap("silicon-brick-road") } : p))
 }
 
-/** Tickers marked contributionsClosed in the constitution (currently A35) — held at their
- *  standing target and weighed normally in NAV/drift, but never a contribution destination.
- *  Centralized here rather than threaded through every SbrPosition-building call site: the
- *  constitution `c` is already load-bearing for every other rule this engine reads. */
+/** Tickers marked contributionsClosed in the constitution (currently A35 and IBKR) — held
+ *  at their standing target and weighed normally in NAV/drift, but never a contribution
+ *  destination. Centralized here rather than threaded through every SbrPosition-building
+ *  call site: the constitution `c` is already load-bearing for every other rule this
+ *  engine reads. */
 function closedTickers(c: Constitution): Set<string> {
   return new Set(c.funds.filter(f => f.contributionsClosed).map(f => f.ticker))
 }
@@ -47,8 +48,8 @@ function route(positions: SbrPosition[], totalValue: number, c: Constitution, op
   // Routable = everything except contribution-closed funds. A closed fund's own hard cap
   // never fires (there is nothing to pause — no purchase can ever trigger it) and it is
   // never the underweight/standard destination, but it still counts fully in `totalValue`
-  // and the combined-ceiling check below (unaffected here since A35 isn't in any combined
-  // set today).
+  // and the combined-ceiling check below (unaffected here since neither A35 nor IBKR is in
+  // any combined set today).
   const routable = positions.filter(p => !closed.has(p.ticker))
   // Inclusive (>=/<=) — a fund sitting exactly at its hard cap/floor is already AT the limit
   // Decision-ladder Step 1 names ("above a hard cap or below a required floor" is the
@@ -151,7 +152,7 @@ export function computeWholeShareBuy(plan:DcaPlan,prices:Record<string,number>,a
   const closed=closedTickers(c)
   const instructions:ShareBuyInstruction[]=[]; let totalDeployed=0,totalCarried=0; let commissionRemaining=Math.max(0,commissionSgd)
   for(const a of plan.allocations){
-    // A contribution-closed ticker (A35) never converts cash into shares here, even a stale
+    // A contribution-closed ticker (A35, IBKR) never converts cash into shares here, even a stale
     // accrual balance left over from before it was closed — its own leftover carries forward
     // untouched rather than being spent on more of a fund routing is never allowed to buy.
     if(closed.has(a.ticker)){ const carry=accrual[a.ticker]??0; instructions.push({ticker:a.ticker,sharesToBuy:0,lotSize:1,costSgd:0,carryForward:carry,priceSgd:prices[a.ticker]??0}); totalCarried+=carry; continue }

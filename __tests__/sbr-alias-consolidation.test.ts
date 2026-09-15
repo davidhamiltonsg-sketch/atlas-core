@@ -19,7 +19,7 @@ describe("SBR alias consolidation — governance", () => {
   it("rolls an EQQQ line into the EQAC sleeve for the combined-satellite hard cap", () => {
     const positions = [
       pos({ ticker: "EQQQ", actualPct: 12 }), // alias for EQAC — reported under its alternate exchange line
-      pos({ ticker: "EQAC", actualPct: 15 }), // combined 27% > 25% hard cap
+      pos({ ticker: "EQAC", actualPct: 15 }), // combined 27% > 23.75% hard cap
       pos({ ticker: "VWRA", actualPct: 73 }),
     ]
     const result = evaluateSbrGovernance(positions, 100_000)

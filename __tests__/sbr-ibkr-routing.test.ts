@@ -31,15 +31,16 @@ function pos(overrides: Partial<SbrPosition> & { ticker: string }): SbrPosition 
 
 describe("SBR routing — IBKR (contributionsClosed since v1.2)", () => {
   it("never selects IBKR as a destination even when it is the furthest-underweight holding", () => {
-    // IBKR held at 0% against its real 0.95% target (see lib/portfolio-spec.ts) is the
-    // most-underweight gap of any fund here — every other fund sits at or above its own
-    // target. Runs against the REAL, default SILICON_BRICK_ROAD constitution.
+    // IBKR held at 0% against its real 0.95% target (see lib/portfolio-spec.ts) is a
+    // -0.95pp gap — the most underweight fund here, since every other fund sits AT OR
+    // ABOVE its own target (VWRA/EQAC/SMH/BTC all overweight, DBMFE exactly on target).
+    // Runs against the REAL, default SILICON_BRICK_ROAD constitution.
     const positions = [
-      pos({ ticker: "VWRA", actualPct: 58, targetPct: 60.8, hardCap: 71.25, rangeLow: 57, rangeHigh: 66.5 }),
-      pos({ ticker: "EQAC", actualPct: 12, targetPct: 9.5, hardCap: 14.25, rangeLow: 7.13, rangeHigh: 11.88 }),
+      pos({ ticker: "VWRA", actualPct: 61, targetPct: 60.8, hardCap: 71.25, rangeLow: 57, rangeHigh: 66.5 }),
+      pos({ ticker: "EQAC", actualPct: 10, targetPct: 9.5, hardCap: 14.25, rangeLow: 7.13, rangeHigh: 11.88 }),
       pos({ ticker: "SMH", actualPct: 5, targetPct: 4.75, hardCap: 9.5, rangeLow: 3.56, rangeHigh: 5.94 }),
       pos({ ticker: "BTC", actualPct: 5, targetPct: 4.75, floor: 1.9, hardCap: 8, rangeLow: 3.56, rangeHigh: 5.94 }),
-      pos({ ticker: "DBMFE", actualPct: 14, targetPct: 14.25, floor: 7.13, hardCap: 21.38, rangeLow: 10.69, rangeHigh: 17.81 }),
+      pos({ ticker: "DBMFE", actualPct: 14.25, targetPct: 14.25, floor: 7.13, hardCap: 21.38, rangeLow: 10.69, rangeHigh: 17.81 }),
       pos({ ticker: "IBKR", actualPct: 0, targetPct: 0.95, hardCap: null, rangeLow: 0, rangeHigh: 1.9 }),
     ]
     const branch = sbrRoute(positions, 100_000)
@@ -48,7 +49,7 @@ describe("SBR routing — IBKR (contributionsClosed since v1.2)", () => {
 
     const move = computeSbrNextMove(positions, 100_000)
     expect(move.ticker).not.toBe("IBKR")
-    expect(move.ticker).toBe("VWRA") // the next-furthest-underweight fund still open to contributions
+    expect(move.ticker).toBe("DBMFE") // the next-furthest-underweight fund still open to contributions
 
     const dca = computeSbrDca(positions, 1_000)
     const ibkrAlloc = dca.allocations.find(a => a.ticker === "IBKR")!
