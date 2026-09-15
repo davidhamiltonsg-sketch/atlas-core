@@ -689,11 +689,21 @@ export async function importIbkrActivityForUser(
         date: tradeDate, note: `[ibkr:${e.tradeID}]`,
       },
     })
-    // Only purchases consume the contribution carry-forward bank. Sale proceeds remain
-    // brokerage cash until a separately reported cash movement authoritatively credits it.
-    if (e.buySell === "BUY") bankMovements.push({
-      userId, constitutionId, currency: "SGD", type: "PURCHASE",
-      amount: -(amountSgd + (e.commission ?? 0) * e.fxRate), externalId: `ibkr-trade:${e.tradeID}`,
+    // A purchase debits the carry-forward bank and a sale credits it back — this must be
+    // symmetric. It used to debit BUY only ("sale proceeds remain brokerage cash until a
+    // separately reported cash movement authoritatively credits it"), which sounded safe but
+    // wasn't: a rebalance (sell X to fund buy Y, same sync batch, no new external cash either
+    // side) still has its BUY leg debit the bank with nothing crediting it back, so an active
+    // rebalance drains whatever REAL leftover contribution cash the bank was carrying for the
+    // next DCA purchase. This is exactly what froze Atlas's closing balance at S$0 from mid-
+    // July 2026 onward — the September VWRA/VWO/QQQM-to-VFEA/IBIT/MMLP/SMH rebalance kept
+    // debiting a bank that had no matching sale credits, even though the trades themselves
+    // were fully funded by the sales. A commission is a real cost on both legs.
+    const bankAmount = amountSgd + (e.commission ?? 0) * e.fxRate
+    if (e.buySell === "BUY" || e.buySell === "SELL") bankMovements.push({
+      userId, constitutionId, currency: "SGD", type: e.buySell === "BUY" ? "PURCHASE" : "SALE",
+      amount: e.buySell === "BUY" ? -bankAmount : amountSgd - (e.commission ?? 0) * e.fxRate,
+      externalId: `ibkr-trade:${e.tradeID}`,
       description: `${e.buySell} ${e.quantity} ${identity.displayTicker}`, date: tradeDate,
     })
     // A "contribution" is new cash put to work, not any security purchase — buying with
@@ -772,11 +782,17 @@ export async function importIbkrActivityForUser(
   }
 
   // Replay the immutable sub-ledger in economic order, independent of which Flex section
-  // happened to be parsed first. Same-day cash credits precede purchases.
+  // happened to be parsed first. Same-day credits (a deposit, or a sale funding the very
+  // purchase it pairs with in a rebalance) precede debits — otherwise a same-day rebalance
+  // processed purchase-first would have its debit clamp against a bank that hasn't seen the
+  // matching sale credit yet (recordDcaBankMovement never lets the bank go negative), then
+  // the later sale credit lands with nothing to offset, inflating the bank instead of netting
+  // the rebalance to ~zero.
+  const isCredit = (t: string) => t === "CONTRIBUTION" || t === "SALE"
   bankMovements.sort((a,b) => {
     const time=(a.date?.getTime()??0)-(b.date?.getTime()??0)
     if(time!==0)return time
-    return a.type==="CONTRIBUTION"&&b.type!=="CONTRIBUTION"?-1:b.type==="CONTRIBUTION"&&a.type!=="CONTRIBUTION"?1:0
+    return isCredit(a.type)&&!isCredit(b.type)?-1:isCredit(b.type)&&!isCredit(a.type)?1:0
   })
   for(const movement of bankMovements) await recordDcaBankMovement(movement)
 
