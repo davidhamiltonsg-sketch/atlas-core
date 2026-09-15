@@ -36,10 +36,10 @@ describe("SBR routing — IBKR (contributionsClosed since v1.2)", () => {
     // ABOVE its own target (VWRA/EQAC/SMH/BTC all overweight, DBMFE exactly on target).
     // Runs against the REAL, default SILICON_BRICK_ROAD constitution.
     const positions = [
-      pos({ ticker: "VWRA", actualPct: 65, targetPct: 64.6, hardCap: 75.71, rangeLow: 60.57, rangeHigh: 70.67 }),
-      pos({ ticker: "EQAC", actualPct: 10.5, targetPct: 10.1, hardCap: 15.14, rangeLow: 7.58, rangeHigh: 12.62 }),
-      pos({ ticker: "SMH", actualPct: 5.1, targetPct: 5.05, hardCap: 10.1, rangeLow: 3.78, rangeHigh: 6.31 }),
-      pos({ ticker: "BTC", actualPct: 5.1, targetPct: 5.05, floor: 2.02, hardCap: 8, rangeLow: 3.78, rangeHigh: 6.31 }),
+      pos({ ticker: "VWRA", actualPct: 62, targetPct: 61.89, hardCap: 72.52, rangeLow: 58.01, rangeHigh: 67.68 }),
+      pos({ ticker: "EQAC", actualPct: 10, targetPct: 9.67, hardCap: 14.50, rangeLow: 7.26, rangeHigh: 12.09 }),
+      pos({ ticker: "SMH", actualPct: 5, targetPct: 4.83, hardCap: 9.67, rangeLow: 3.62, rangeHigh: 6.05 }),
+      pos({ ticker: "BTC", actualPct: 5, targetPct: 4.83, floor: 1.93, hardCap: 8, rangeLow: 3.62, rangeHigh: 6.05 }),
       pos({ ticker: "DBMFE", actualPct: 14, targetPct: 14.25, floor: 7.13, hardCap: 21.38, rangeLow: 10.69, rangeHigh: 17.81 }),
       pos({ ticker: "IBKR", actualPct: 0, targetPct: 0.95, hardCap: null, rangeLow: 0, rangeHigh: 1.9 }),
     ]
@@ -59,32 +59,29 @@ describe("SBR routing — IBKR (contributionsClosed since v1.2)", () => {
   })
 })
 
-describe("SBR routing — A35 (exited, contributionsClosed, target 0% since v1.3)", () => {
-  it("never selects A35 as a destination even when it holds a residual, overweight position", () => {
-    // A35's target is now 0% (v1.3 exit — the fund holder does not want a bond ballast), so
-    // it can no longer be constructed as "underweight" (its gap can never go below 0). The
-    // meaningful scenario now: a RESIDUAL A35 holding (units still held pending an actual sale
-    // — this app places no SBR trades) sits overweight against its own 0% target, yet must
-    // still never be a routing destination, while a genuinely underweight open fund (VWRA
-    // here) receives the contribution normally. Runs against the REAL, default
-    // SILICON_BRICK_ROAD constitution (sbrRoute/computeSbrDca take no explicit `c` below), so
-    // this exercises the actual contributionsClosed flag on the actual production spec, not a
-    // synthetic fixture value.
+describe("SBR routing — A35 (contributionsClosed since v1.1, rebased and capped at 3.58% in v1.3)", () => {
+  it("never selects A35 as a destination even when it is the furthest-underweight holding", () => {
+    // A35 held at 0% against its real 3.58% target (see lib/portfolio-spec.ts — v1.3 rebased
+    // and capped it at its actual current weight, not zeroed; it's held, not exited) is a
+    // -3.58pp gap — the most underweight fund here, since every other fund sits at or above
+    // its own target. Runs against the REAL, default SILICON_BRICK_ROAD constitution
+    // (sbrRoute/computeSbrDca take no explicit `c` below), so this exercises the actual
+    // contributionsClosed flag on the actual production spec, not a synthetic fixture value.
     const positions = [
-      pos({ ticker: "VWRA", actualPct: 58, targetPct: 64.6, hardCap: 75.71, rangeLow: 60.57, rangeHigh: 70.67 }),
-      pos({ ticker: "EQAC", actualPct: 12, targetPct: 10.1, hardCap: 15.14, rangeLow: 7.58, rangeHigh: 12.62 }),
-      pos({ ticker: "SMH", actualPct: 5, targetPct: 5.05, hardCap: 10.1, rangeLow: 3.78, rangeHigh: 6.31 }),
-      pos({ ticker: "BTC", actualPct: 5, targetPct: 5.05, floor: 2.02, hardCap: 8, rangeLow: 3.78, rangeHigh: 6.31 }),
+      pos({ ticker: "VWRA", actualPct: 62, targetPct: 61.89, hardCap: 72.52, rangeLow: 58.01, rangeHigh: 67.68 }),
+      pos({ ticker: "EQAC", actualPct: 10, targetPct: 9.67, hardCap: 14.50, rangeLow: 7.26, rangeHigh: 12.09 }),
+      pos({ ticker: "SMH", actualPct: 5, targetPct: 4.83, hardCap: 9.67, rangeLow: 3.62, rangeHigh: 6.05 }),
+      pos({ ticker: "BTC", actualPct: 5, targetPct: 4.83, floor: 1.93, hardCap: 8, rangeLow: 3.62, rangeHigh: 6.05 }),
       pos({ ticker: "DBMFE", actualPct: 14, targetPct: 14.25, floor: 7.13, hardCap: 21.38, rangeLow: 10.69, rangeHigh: 17.81 }),
-      pos({ ticker: "A35", actualPct: 3, targetPct: 0, hardCap: null, rangeLow: 0, rangeHigh: 0 }),
+      pos({ ticker: "A35", actualPct: 0, targetPct: 3.58, hardCap: 3.58, rangeLow: 0, rangeHigh: 3.58 }),
     ]
     const branch = sbrRoute(positions, 100_000)
-    expect(branch.tag).not.toBe("hard_cap") // A35 has no hard cap to breach
+    expect(branch.tag).not.toBe("hard_cap") // A35 held at 0% has no hard cap to breach
     if (branch.tag === "underweight" || branch.tag === "standard") expect(branch.fund.ticker).not.toBe("A35")
 
     const move = computeSbrNextMove(positions, 100_000)
     expect(move.ticker).not.toBe("A35")
-    expect(move.ticker).toBe("VWRA") // the next-furthest-underweight fund still open to contributions
+    expect(move.ticker).toBe("DBMFE") // the next-furthest-underweight fund still open to contributions
 
     const dca = computeSbrDca(positions, 1_000)
     const a35Alloc = dca.allocations.find(a => a.ticker === "A35")!

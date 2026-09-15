@@ -221,7 +221,7 @@ const SBR_AGENTS: AgentDef[] = [
     accent: C.blue,
     script: [
       { t: 120, level: "info", msg: "Weighing each fund against its guide-rails" },
-      { t: 720, level: "data", msg: "Targets VWRA 64.6% · EQAC 10.1% · SMH 5.05% · Bitcoin 5.05% · DBMFE 14.25% · IBKR 0.95% (held) · A35 0% (exited)" },
+      { t: 720, level: "data", msg: "Targets VWRA 61.89% · EQAC 9.67% · SMH 4.83% · Bitcoin 4.83% · DBMFE 14.25% · IBKR 0.95% (held) · A35 3.58% (held, capped)" },
       { t: 1320, level: "warn", msg: "Chip-maker fund sitting a little high" },
     ],
     result: { status: "alert", line: { t: 1800, level: "warn", msg: "One fund a bit high — even it out over the next month" } },

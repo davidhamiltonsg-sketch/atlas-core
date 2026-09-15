@@ -323,22 +323,31 @@ export const SBR_SPEC = {
   planningHorizonMonths: 120,
   forecastBenchmarksAsOf: "Jun 2026",
   // v1.1 reinstated A35 (ABF Singapore Bond Index Fund) at its historical 5% target, held but
-  // contributionsClosed. v1.3 exits that decision on the fund holder's explicit instruction:
-  // no bond ballast. A35 drops to a 0% target — held pending sale, still contributionsClosed,
-  // still governed (NAV/drift/look-through) so it doesn't silently vanish from monitoring
-  // before it's actually sold, exactly as Atlas keeps a divested sleeve at a 0% target rather
-  // than deleting it. Its departing 5% goes ONLY to the growth stack (VWRA/EQAC/SMH/BTC),
-  // scaled up proportionally by the same ×1.0627 factor — DBMFE and IBKR are deliberately
-  // held flat: DBMFE is itself a ballast/diversifier (its whole reason for existing is the
-  // same uncorrelated-downside role A35 played, just via managed futures instead of bonds),
-  // and growing it would work against the "no ballast" instruction rather than serve it.
-  // IBKR is unaffected because it was already contributionsClosed in v1.2 for an unrelated
+  // contributionsClosed. v1.3 corrects that target on the fund holder's explicit instruction
+  // (no bond ballast wanted): rather than topping A35 back up toward a stale 5% it was never
+  // actually funded to reach after contributions stopped, its target is REBASED to what it
+  // actually holds today (a live-reconciled 3.58% as of Sep 2026 — 440 units at its Sep 2026
+  // SGX price against total SBR value) and CAPPED there. A35 is not being sold — it stays a
+  // governed position indefinitely, still contributionsClosed, now with its hard cap AND
+  // soft-band ceiling set to that same figure so any further drift upward (price
+  // appreciation, since nothing can buy more of it) triggers a real review rather than being
+  // silently absorbed. This is the same "held, not funded" treatment IBKR already has, not an
+  // exit. The gap this correction actually frees up — 5% minus 3.58%, i.e. 1.42 points, NOT
+  // the full 5% a straight-to-zero exit would have released — goes ONLY to the growth stack
+  // (VWRA/EQAC/SMH/BTC), scaled up proportionally by the same ×1.0178 factor. DBMFE and IBKR
+  // are deliberately held flat: DBMFE is itself a ballast/diversifier (its whole reason for
+  // existing is the same uncorrelated-downside role A35 played, just via managed futures
+  // instead of bonds), and growing it would work against the "no more ballast" instruction
+  // rather than serve it; IBKR was already contributionsClosed in v1.2 for an unrelated
   // reason (a one-off issuance, not a target level). Band/floor/hard cap on the four growth
-  // funds scale by the same factor, preserving each fund's relative tightness.
+  // funds scale by the same factor, preserving each fund's relative tightness. This whole
+  // sequence — v1.1's reinstatement, v1.2's IBKR closure, this correction — is one continuous
+  // redesign carried out over a few days, not a series of independent structural redesigns
+  // each separately invoking the once-per-year rule; see the "Redesign moratorium" rule card.
   funds: [
-    { ticker: "VWRA", target: 64.6, rangeLow: 60.57, rangeHigh: 70.67, hardCap: 75.71, isin: "IE00BK5BQT80", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.085, aggressive: 0.12 } },
-    { ticker: "EQAC", target: 10.1, rangeLow: 7.58, rangeHigh: 12.62, hardCap: 15.14, isin: "IE00BFZXGZ54", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.105, aggressive: 0.15 } },
-    { ticker: "SMH", target: 5.05, rangeLow: 3.78, rangeHigh: 6.31, hardCap: 10.1, isin: "IE00BMC38736", exchange: "LSE", expectedReturn: { conservative: 0.04, base: 0.115, aggressive: 0.18 } },
+    { ticker: "VWRA", target: 61.89, rangeLow: 58.01, rangeHigh: 67.68, hardCap: 72.52, isin: "IE00BK5BQT80", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.085, aggressive: 0.12 } },
+    { ticker: "EQAC", target: 9.67, rangeLow: 7.26, rangeHigh: 12.09, hardCap: 14.50, isin: "IE00BFZXGZ54", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.105, aggressive: 0.15 } },
+    { ticker: "SMH", target: 4.83, rangeLow: 3.62, rangeHigh: 6.05, hardCap: 9.67, isin: "IE00BMC38736", exchange: "LSE", expectedReturn: { conservative: 0.04, base: 0.115, aggressive: 0.18 } },
     // hardCap here is the "normal"-phase baseline only — Article II's halving-cycle overlay
     // (lib/bitcoin-cycle.ts) live-overrides it to 10 (post-halving bull) or 6 (bear) at every
     // governance and routing call site; never read this field directly for BTC.
@@ -346,35 +355,37 @@ export const SBR_SPEC = {
     // above, it's never read directly for BTC anyway, and a scaled number next to the cycle
     // overlay's own fixed 10/8/6 table would read as a typo rather than the decorative
     // fallback it is.
-    { ticker: "BTC", target: 5.05, rangeLow: 3.78, rangeHigh: 6.31, floor: 2.02, hardCap: 8, cusip: "46438F101", exchange: "NASDAQ", expectedReturn: { conservative: -0.10, base: 0.12, aggressive: 0.25 } },
-    // Held flat through both the v1.1 A35 reinstatement and the v1.3 A35 exit — deliberately
-    // never scaled either time (see the file-level comment above for why v1.3 didn't touch
-    // it), so its own target/band/hard cap are still its original, un-rescaled numbers.
+    { ticker: "BTC", target: 4.83, rangeLow: 3.62, rangeHigh: 6.05, floor: 1.93, hardCap: 8, cusip: "46438F101", exchange: "NASDAQ", expectedReturn: { conservative: -0.10, base: 0.12, aggressive: 0.25 } },
+    // Held flat through the v1.1 A35 reinstatement, v1.2's IBKR closure and this A35 rebase —
+    // deliberately never scaled at any step (see the file-level comment above for why), so
+    // its own target/band/hard cap are still its original, un-rescaled numbers.
     { ticker: "DBMFE", target: 14.25, rangeLow: 10.69, rangeHigh: 17.81, floor: 7.13, hardCap: 21.38, isin: "LU2951555403", exchange: "EURONEXT PARIS", expectedReturn: { conservative: 0.00, base: 0.06, aggressive: 0.10 } },
     // Admitted once the account was found actually holding it (a small IBKR Flex-confirmed
     // position, not a deliberate allocation): the broker's own listed stock, distinct from
     // "IBKR" the broker itself referenced elsewhere in this file. A one-off issuance the
     // owner holds rather than an ongoing accumulation target — contributionsClosed: true,
-    // the same treatment as A35 below: routing never buys more of it, ever, while it still
-    // counts fully in NAV and drift like any other holding. hardCap is null for the same
-    // reason A35's is: a cap exists to stop a PURCHASE, and nothing here can ever purchase
-    // this fund again, so a numeric cap would be a number that can never fire. No percentage
-    // was displaced by this closure — the target stays exactly where it was, held rather
-    // than funded.
+    // the same treatment A35 now has below: routing never buys more of it, ever, while it
+    // still counts fully in NAV and drift like any other holding. hardCap is null since
+    // nothing can ever purchase this fund again to trigger one (unlike A35 below, its actual
+    // held weight sits well inside its target already, so a price-drift review trigger isn't
+    // needed here the way it is for A35). No percentage was displaced by this closure — the
+    // target stays exactly where it was, held rather than funded.
     { ticker: "IBKR", target: 0.95, rangeLow: 0, rangeHigh: 1.9, hardCap: null, contributionsClosed: true, cusip: "45841N107", exchange: "NASDAQ", expectedReturn: { conservative: -0.15, base: 0.07, aggressive: 0.20 } },
-    // v1.3: target dropped to 0 — the fund holder does not want a bond ballast. Held pending
-    // an actual sale at the broker (this app is manual-snapshot-only for SBR and places no
-    // trades), contributionsClosed remains true, and it stays governed at a 0% target rather
-    // than being deleted — the same "residual holding stays visible, not deleted" pattern
-    // Atlas uses for a divested sleeve. Any units still held now correctly read as
-    // "overweight against 0%," which is the right signal until it's actually sold. hardCap
-    // stays null: still meaningless with no purchase that could ever trigger it.
-    { ticker: "A35", target: 0, rangeLow: 0, rangeHigh: 0, hardCap: null, contributionsClosed: true, isin: "SG1S08926457", exchange: "SGX", expectedReturn: { conservative: 0.02, base: 0.03, aggressive: 0.04 } },
+    // v1.3: target REBASED from its stale 5% to 3.58% — a live reconciliation of what the
+    // account actually holds (440 units, Sep 2026), not a step toward zero. A35 is not being
+    // sold; it is held, contributionsClosed, indefinitely, the same "held, not funded"
+    // treatment as IBKR above. rangeHigh and hardCap are also pinned to 3.58 (rather than
+    // given the usual headroom above target) so it functions as a real cap: routing already
+    // can't buy more of it, but pinning the ceiling here means price appreciation past its
+    // current value still surfaces as a review-worthy hard-cap signal instead of being
+    // silently absorbed into an unused band. Re-verify this figure at the next reconciliation
+    // — SBR is manual-snapshot-only, so it moves only when a real snapshot is entered.
+    { ticker: "A35", target: 3.58, rangeLow: 0, rangeHigh: 3.58, hardCap: 3.58, contributionsClosed: true, isin: "SG1S08926457", exchange: "SGX", expectedReturn: { conservative: 0.02, base: 0.03, aggressive: 0.04 } },
   ] as SbrFundSpec[],
   // Derived the same way as Atlas's own combinedTech rule: each fund's own hard cap summed
-  // (EQAC 15.14 + SMH 10.1 = 25.24 hard) and soft-band tops summed (12.62 + 6.31 = 18.93) —
-  // re-derived from the v1.3 growth-stack rescale above, not left at the pre-exit v1.2 pair.
-  combined: { tickers: ["EQAC", "SMH"], warning: 18.93, hard: 25.24, resume: 18.93 },
+  // (EQAC 14.50 + SMH 9.67 = 24.17 hard) and soft-band tops summed (12.09 + 6.05 = 18.14) —
+  // re-derived from this rebase's growth-stack rescale above, not left at the v1.2 pair.
+  combined: { tickers: ["EQAC", "SMH"], warning: 18.14, hard: 24.17, resume: 18.14 },
   totalEquityMaxPct: 90,
   drawdownTriggerPct: 30,
   skipAtHighPct: 0,

@@ -102,8 +102,8 @@ export function decidePortfolio(c: Constitution, positions: GovernedPosition[], 
     if (approved.has(sleeve)) actual.set(sleeve, (actual.get(sleeve) ?? 0) + p.actualPct)
   }
   // Held at its standing target but never a contribution destination (currently SBR's A35
-  // — see lib/sbr-engine.ts's equivalent route(), the actually-wired SBR routing engine;
-  // this file has no live callers today but is exercised by scripts/check-portfolio-v2.ts,
+  // and IBKR — see lib/sbr-engine.ts's equivalent route(), the actually-wired SBR routing
+  // engine; this file has no live callers today but is exercised by scripts/check-portfolio-v2.ts,
   // so it needs the same exclusion to stay behaviorally consistent with it).
   const routable = c.funds.filter((f) => !f.contributionsClosed)
   const hardBreach = routable
