@@ -23,7 +23,7 @@ function p(ticker: string, pct: number): GovernedPosition {
 console.log("Portfolio v2 — constitutional routing checks\n")
 
 eq("Atlas target weights sum to 100", Math.round(ATLAS_SPEC.funds.reduce((s, f) => s + f.target, 0) * 1e6) / 1e6, 100)
-eq("SBR target weights sum to 100", SBR_SPEC.funds.reduce((s, f) => s + f.target, 0), 100)
+eq("SBR target weights sum to 100", Math.round(SBR_SPEC.funds.reduce((s, f) => s + f.target, 0) * 1e6) / 1e6, 100)
 // v11.1: DBMF admitted; MMLP retained at a 0% target rather than deleted, so a residual
 // holding stays governed instead of being classified as an unroutable legacy item.
 eq("Atlas approved tickers", ATLAS_SPEC.funds.map(f => f.ticker), ["VWRA", "SMHLN", "VFEA", "MMLP", "IBIT"])
@@ -47,15 +47,19 @@ eq("SBR empty starts with VWRA", [d.state, d.move.ticker, d.contribution.allocat
 d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 55), p("EQAC", 12), p("SMH", 5), p("BTC", 5), p("DBMFE", 14)])
 eq("SBR routes to furthest-underweight VWRA", [d.state, d.move.ticker], ["invested", "VWRA"])
 
-// A35 (5% target) held at 0% is a -5pp gap — more underweight than every other fund here.
-// contributionsClosed must still route past it to VWRA, the next-furthest-underweight fund.
-d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 58), p("EQAC", 12), p("SMH", 5), p("BTC", 5), p("DBMFE", 14), p("A35", 0)])
-eq("SBR never routes to contributionsClosed A35", [d.state, d.move.ticker], ["invested", "VWRA"])
+// v1.3 exited A35 to a 0% target, so it can no longer be constructed as "underweight" (its
+// gap can never go below 0). The meaningful scenario now: a RESIDUAL A35 holding (units still
+// held pending an actual sale — this app places no SBR trades) sits overweight against its
+// own 0% target, yet must still never be a routing destination or otherwise interfere, while
+// a genuinely underweight open fund (DBMFE here) receives the contribution normally.
+d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 66), p("EQAC", 11), p("SMH", 5), p("BTC", 5), p("DBMFE", 10), p("A35", 3)])
+eq("SBR never routes to contributionsClosed A35 (a residual, exited position)", [d.state, d.move.ticker], ["invested", "DBMFE"])
 
 // IBKR (0.95% target, closed to new contributions since v1.2) held at 0% is a -0.95pp gap —
-// the most underweight fund here since every other fund sits at or above its own target.
-// contributionsClosed must still route past it to DBMFE, the next-furthest-underweight fund.
-d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 61), p("EQAC", 10), p("SMH", 5), p("BTC", 5), p("DBMFE", 14.25), p("IBKR", 0)])
+// on its own the most underweight fund here, since every other fund sits at or above its own
+// target except DBMFE, which is slightly underweight but by less. contributionsClosed must
+// still route past IBKR to DBMFE, the next-furthest-underweight open fund.
+d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 65), p("EQAC", 10.5), p("SMH", 5.1), p("BTC", 5.1), p("DBMFE", 14), p("IBKR", 0)])
 eq("SBR never routes to contributionsClosed IBKR", [d.state, d.move.ticker], ["invested", "DBMFE"])
 
 d = decidePortfolio(SILICON_BRICK_ROAD, [p("VWRA", 55), p("EQAC", 23), p("SMH", 7), p("BTC", 5), p("DBMFE", 10)])

@@ -3,7 +3,7 @@ import { evaluateSbrGovernance } from "@/lib/sbr-governance"
 import { computeSbrLookThrough } from "@/lib/sbr-look-through"
 import type { SbrPosition } from "@/lib/sbr-engine"
 
-// SBR's combined EQAC+SMH hard cap is 23.75% (lib/portfolio-spec.ts SBR_SPEC.combined.hard).
+// SBR's combined EQAC+SMH hard cap is 25.24% (lib/portfolio-spec.ts SBR_SPEC.combined.hard).
 // If IBKR reports the same economic position under EQAC's alternate exchange line (EQQQ),
 // a hard-cap check that keys purely off literal ticker "EQAC" would miss it entirely and
 // read the sleeve as compliant while the real combined exposure is over cap.
@@ -19,7 +19,7 @@ describe("SBR alias consolidation — governance", () => {
   it("rolls an EQQQ line into the EQAC sleeve for the combined-satellite hard cap", () => {
     const positions = [
       pos({ ticker: "EQQQ", actualPct: 12 }), // alias for EQAC — reported under its alternate exchange line
-      pos({ ticker: "EQAC", actualPct: 15 }), // combined 27% > 23.75% hard cap
+      pos({ ticker: "EQAC", actualPct: 15 }), // combined 27% > 25.24% hard cap
       pos({ ticker: "VWRA", actualPct: 73 }),
     ]
     const result = evaluateSbrGovernance(positions, 100_000)

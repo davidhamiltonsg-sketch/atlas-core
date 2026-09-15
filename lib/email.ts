@@ -337,7 +337,7 @@ export async function sendAnnualAuditEmail(
     <li>Review the governed 8% bitcoin sleeve and its approved vehicle identity — §5.4 mandates IBIT and only IBIT.</li>
     <li>Confirm broker (IBKR Singapore) and custodian risk is acceptable.</li>` : `
     <li>Confirm SBR still has no fixed spending date or mandatory target value.</li>
-    <li>Review VWRA 60.8%, EQAC 9.5%, SMH 4.75%, Bitcoin 4.75%, DBMFE 14.25%, IBKR 0.95% and A35 5% (held, no further contributions) against Dami's circumstances.</li>
+    <li>Review VWRA 64.6%, EQAC 10.1%, SMH 5.05%, Bitcoin 5.05%, DBMFE 14.25%, IBKR 0.95% (held) and A35 0% (exited, held pending sale) against Dami's circumstances.</li>
     <li>If a real SGD use has emerged, document its amount, date and flexibility before changing risk.</li>
     <li>Review hidden-exposure factsheets — are provider holdings files current?</li>`
 

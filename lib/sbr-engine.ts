@@ -69,9 +69,9 @@ function route(positions: SbrPosition[], totalValue: number, c: Constitution, op
   // on the way up is an early warning only and never blocks routing. Values live in
   // SBR_SPEC.combined (lib/portfolio-spec.ts) — SILICON_BRICK_ROAD always sets it, so these
   // fallbacks only exist for a hypothetical caller passing a Constitution without one, and
-  // must track the current live numbers (23.75/17.82) rather than the pre-A35-rescale ones
-  // (25/18.75) a past drift incident already showed a silent stale fallback can cause.
-  const hard = c.combined?.hard ?? 23.75, warning = c.combined?.warning ?? 17.82, resume = c.combined?.resume ?? 17.82
+  // must track the current live numbers (25.24/18.93) rather than a stale pre-rescale set —
+  // a past drift incident already showed a silent stale fallback can cause exactly that.
+  const hard = c.combined?.hard ?? 25.24, warning = c.combined?.warning ?? 18.93, resume = c.combined?.resume ?? 18.93
   if (combined >= hard || (opts.previouslyPaused && combined >= resume)) return { tag: "combined_hard", combined }
   if (combined >= warning) return { tag: "combined_watch", combined }
   const under = byGap.find(p => p.actualPct < p.rangeLow && p.actualPct < p.rangeHigh)

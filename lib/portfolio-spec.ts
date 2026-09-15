@@ -322,27 +322,34 @@ export const SBR_SPEC = {
   hasFixedTarget: false,
   planningHorizonMonths: 120,
   forecastBenchmarksAsOf: "Jun 2026",
-  // A35 (ABF Singapore Bond Index Fund) was retired from the mandate on the theory that its
-  // 5% ballast role could fold entirely into DBMFE. It is reinstated: the owner still holds
-  // it (never actually sold) and wants it counted, but frozen — contribution routing must
-  // never buy more of it (contributionsClosed: true; see lib/sbr-engine.ts's route(), which
-  // excludes any such fund from every destination-selection path while still weighing it in
-  // NAV, drift and hard-cap monitoring like any other holding). Restoring its historical 5%
-  // target displaces exactly 5 percentage points from the OTHER six funds — shared
-  // proportionally (×0.95) rather than concentrated into one fund as the retirement did,
-  // per the owner's explicit instruction. Band/floor/hard cap scale by the same 0.95
-  // factor, preserving each fund's relative tightness rather than its absolute one.
+  // v1.1 reinstated A35 (ABF Singapore Bond Index Fund) at its historical 5% target, held but
+  // contributionsClosed. v1.3 exits that decision on the fund holder's explicit instruction:
+  // no bond ballast. A35 drops to a 0% target — held pending sale, still contributionsClosed,
+  // still governed (NAV/drift/look-through) so it doesn't silently vanish from monitoring
+  // before it's actually sold, exactly as Atlas keeps a divested sleeve at a 0% target rather
+  // than deleting it. Its departing 5% goes ONLY to the growth stack (VWRA/EQAC/SMH/BTC),
+  // scaled up proportionally by the same ×1.0627 factor — DBMFE and IBKR are deliberately
+  // held flat: DBMFE is itself a ballast/diversifier (its whole reason for existing is the
+  // same uncorrelated-downside role A35 played, just via managed futures instead of bonds),
+  // and growing it would work against the "no ballast" instruction rather than serve it.
+  // IBKR is unaffected because it was already contributionsClosed in v1.2 for an unrelated
+  // reason (a one-off issuance, not a target level). Band/floor/hard cap on the four growth
+  // funds scale by the same factor, preserving each fund's relative tightness.
   funds: [
-    { ticker: "VWRA", target: 60.8, rangeLow: 57, rangeHigh: 66.5, hardCap: 71.25, isin: "IE00BK5BQT80", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.085, aggressive: 0.12 } },
-    { ticker: "EQAC", target: 9.5, rangeLow: 7.13, rangeHigh: 11.88, hardCap: 14.25, isin: "IE00BFZXGZ54", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.105, aggressive: 0.15 } },
-    { ticker: "SMH", target: 4.75, rangeLow: 3.56, rangeHigh: 5.94, hardCap: 9.5, isin: "IE00BMC38736", exchange: "LSE", expectedReturn: { conservative: 0.04, base: 0.115, aggressive: 0.18 } },
+    { ticker: "VWRA", target: 64.6, rangeLow: 60.57, rangeHigh: 70.67, hardCap: 75.71, isin: "IE00BK5BQT80", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.085, aggressive: 0.12 } },
+    { ticker: "EQAC", target: 10.1, rangeLow: 7.58, rangeHigh: 12.62, hardCap: 15.14, isin: "IE00BFZXGZ54", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.105, aggressive: 0.15 } },
+    { ticker: "SMH", target: 5.05, rangeLow: 3.78, rangeHigh: 6.31, hardCap: 10.1, isin: "IE00BMC38736", exchange: "LSE", expectedReturn: { conservative: 0.04, base: 0.115, aggressive: 0.18 } },
     // hardCap here is the "normal"-phase baseline only — Article II's halving-cycle overlay
     // (lib/bitcoin-cycle.ts) live-overrides it to 10 (post-halving bull) or 6 (bear) at every
     // governance and routing call site; never read this field directly for BTC.
-    // hardCap stays the unscaled policy baseline (8) rather than ×0.95 — per the comment
-    // above, it's never read directly for BTC anyway, and 7.6 next to the cycle overlay's
-    // own fixed 10/8/6 table would read as a typo rather than the decorative fallback it is.
-    { ticker: "BTC", target: 4.75, rangeLow: 3.56, rangeHigh: 5.94, floor: 1.9, hardCap: 8, cusip: "46438F101", exchange: "NASDAQ", expectedReturn: { conservative: -0.10, base: 0.12, aggressive: 0.25 } },
+    // hardCap stays the unscaled policy baseline (8) rather than scaled — per the comment
+    // above, it's never read directly for BTC anyway, and a scaled number next to the cycle
+    // overlay's own fixed 10/8/6 table would read as a typo rather than the decorative
+    // fallback it is.
+    { ticker: "BTC", target: 5.05, rangeLow: 3.78, rangeHigh: 6.31, floor: 2.02, hardCap: 8, cusip: "46438F101", exchange: "NASDAQ", expectedReturn: { conservative: -0.10, base: 0.12, aggressive: 0.25 } },
+    // Held flat through both the v1.1 A35 reinstatement and the v1.3 A35 exit — deliberately
+    // never scaled either time (see the file-level comment above for why v1.3 didn't touch
+    // it), so its own target/band/hard cap are still its original, un-rescaled numbers.
     { ticker: "DBMFE", target: 14.25, rangeLow: 10.69, rangeHigh: 17.81, floor: 7.13, hardCap: 21.38, isin: "LU2951555403", exchange: "EURONEXT PARIS", expectedReturn: { conservative: 0.00, base: 0.06, aggressive: 0.10 } },
     // Admitted once the account was found actually holding it (a small IBKR Flex-confirmed
     // position, not a deliberate allocation): the broker's own listed stock, distinct from
@@ -355,15 +362,19 @@ export const SBR_SPEC = {
     // was displaced by this closure — the target stays exactly where it was, held rather
     // than funded.
     { ticker: "IBKR", target: 0.95, rangeLow: 0, rangeHigh: 1.9, hardCap: null, contributionsClosed: true, cusip: "45841N107", exchange: "NASDAQ", expectedReturn: { conservative: -0.15, base: 0.07, aggressive: 0.20 } },
-    // Held, not contributed to. Its target is the STANDING weight the owner already holds —
-    // not a level new cash is ever routed toward — so a hard cap would be meaningless (no
-    // purchase can ever trigger it) and is omitted rather than set to an arbitrary number.
-    { ticker: "A35", target: 5, rangeLow: 3.75, rangeHigh: 6.25, hardCap: null, contributionsClosed: true, isin: "SG1S08926457", exchange: "SGX", expectedReturn: { conservative: 0.02, base: 0.03, aggressive: 0.04 } },
+    // v1.3: target dropped to 0 — the fund holder does not want a bond ballast. Held pending
+    // an actual sale at the broker (this app is manual-snapshot-only for SBR and places no
+    // trades), contributionsClosed remains true, and it stays governed at a 0% target rather
+    // than being deleted — the same "residual holding stays visible, not deleted" pattern
+    // Atlas uses for a divested sleeve. Any units still held now correctly read as
+    // "overweight against 0%," which is the right signal until it's actually sold. hardCap
+    // stays null: still meaningless with no purchase that could ever trigger it.
+    { ticker: "A35", target: 0, rangeLow: 0, rangeHigh: 0, hardCap: null, contributionsClosed: true, isin: "SG1S08926457", exchange: "SGX", expectedReturn: { conservative: 0.02, base: 0.03, aggressive: 0.04 } },
   ] as SbrFundSpec[],
   // Derived the same way as Atlas's own combinedTech rule: each fund's own hard cap summed
-  // (EQAC 14.25 + SMH 9.5 = 23.75 hard) and soft-band tops summed (11.88 + 5.94 = 17.82) —
-  // re-derived from the ×0.95 rebalance above, not left at the pre-A35 25/18.75 pair.
-  combined: { tickers: ["EQAC", "SMH"], warning: 17.82, hard: 23.75, resume: 17.82 },
+  // (EQAC 15.14 + SMH 10.1 = 25.24 hard) and soft-band tops summed (12.62 + 6.31 = 18.93) —
+  // re-derived from the v1.3 growth-stack rescale above, not left at the pre-exit v1.2 pair.
+  combined: { tickers: ["EQAC", "SMH"], warning: 18.93, hard: 25.24, resume: 18.93 },
   totalEquityMaxPct: 90,
   drawdownTriggerPct: 30,
   skipAtHighPct: 0,
