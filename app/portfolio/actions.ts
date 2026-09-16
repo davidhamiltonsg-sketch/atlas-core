@@ -95,6 +95,13 @@ const ATLAS_KNOWN_LEGACY = ["VT", "QQQM"] as const
 const isAtlasLegacyTicker = (t: string) => mandatedSleeveFor(t) === null && !GOVERNED_LINE_ALIASES[t.trim().toUpperCase()]
 const UNIT_DELTA_LIMIT = 5   // flag a >5× (or <1/5×) unit change on an existing holding
 const TOTAL_DELTA_LIMIT = 3  // flag an import that moves the portfolio total >3× either way
+// flag a single row whose own value disagrees with its own units × price by more than this —
+// units and price can be OCR'd correctly from one table column while the value column (a
+// different column, on the same row) is misread, and the portfolio-total guard alone only
+// catches that when it's large enough to swing the WHOLE import >3×. A DBMFE/EQAC-sized
+// position can misread its value by 100-2000× and still slip under that aggregate threshold
+// if the rest of the book is large — this catches it at the row itself instead.
+const VALUE_CONSISTENCY_LIMIT = 3
 
 // price is OPTIONAL, value is not: the vision extractor's own prompt calls value "the
 // authoritative field" (an OCR-read account-value column, in the account's OWN base
@@ -245,6 +252,23 @@ export async function applyExtractedHoldings(
       continue
     }
     const newValue = convertToSgd(extractedValue, currency, usdSgdRate, eurSgdRate)
+
+    // A row's own units × its own freshly-read price should roughly match its own freshly-read
+    // value — all three came off the same table row. When they don't, one column was misread;
+    // trust neither blindly and ask instead, rather than silently write the "value" figure (or
+    // rely solely on the portfolio-total guard, which a single bad row can slip under — see
+    // VALUE_CONSISTENCY_LIMIT above).
+    if (!confirmed && r.price && r.price > 0) {
+      const impliedValue = convertToSgd(r.units * r.price, currency, usdSgdRate, eurSgdRate)
+      if (impliedValue > 0 && (newValue > impliedValue * VALUE_CONSISTENCY_LIMIT || newValue < impliedValue / VALUE_CONSISTENCY_LIMIT)) {
+        needsConfirmation.push({
+          ticker: sym, units: r.units, price: r.price, value: r.value, currency: r.currency,
+          currentValue: held?.snapshots[0]?.value ?? null,
+          reason: `${sym}'s value (S$${Math.round(newValue).toLocaleString("en-SG")}) doesn't match its own units × price (S$${Math.round(impliedValue).toLocaleString("en-SG")} implied) — one of the two was likely misread. Verify against your brokerage or enter manually.`,
+        })
+        continue
+      }
+    }
 
     if (!held) {
       // SBR whitelist is a hard boundary — never bypassed, even with confirmed: true.
