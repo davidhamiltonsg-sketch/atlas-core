@@ -43,14 +43,21 @@ export function ExternalLiquidityToggle({ verified, canEdit }: ExternalLiquidity
           could reach within days — should live somewhere else, like a savings account. Confirm that here
           so your plan&apos;s health score can reflect it.
         </p>
-        <span className={`flex items-start gap-3 rounded-lg border border-border p-3 ${canEdit ? "cursor-pointer hover:bg-accent/40" : "opacity-70"} transition-colors`}>
+        <label className={`flex items-start gap-3 rounded-lg border border-border p-3 ${canEdit ? "cursor-pointer hover:bg-accent/40" : "opacity-70"} transition-colors`}>
           <input
             type="checkbox"
             checked={checked}
             disabled={!canEdit || pending}
             onChange={(e) => handleChange(e.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-primary"
+            className="sr-only"
           />
+          {/* Native checkboxes can render at wildly inflated sizes in some mobile browsers
+              (OS accessibility text-size scaling applies to native form controls but not to a
+              plain span), so the visible box is drawn here from React state instead of relying
+              on the input's own appearance — the input stays for keyboard/click semantics only. */}
+          <span className={`mt-0.5 h-4 w-4 shrink-0 rounded border flex items-center justify-center transition-colors ${checked ? "bg-primary border-primary" : "border-border"}`}>
+            {checked && <Check className="h-3 w-3 text-primary-foreground" strokeWidth={3} />}
+          </span>
           <span className="text-xs">
             <span className="font-semibold">I confirm my emergency fund outside this portfolio is funded.</span>
             <span className="block text-muted-foreground mt-0.5">
@@ -58,7 +65,7 @@ export function ExternalLiquidityToggle({ verified, canEdit }: ExternalLiquidity
             </span>
           </span>
           {pending && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground shrink-0 mt-0.5" />}
-        </span>
+        </label>
         {msg && (
           <div className={`flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs ${
             msg.type === "success"
