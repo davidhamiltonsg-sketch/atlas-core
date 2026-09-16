@@ -163,7 +163,7 @@ export default async function ContributionsPage() {
               <div>
                 <p className="text-xs font-semibold">Contributions are tracked from what you enter</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  This portfolio updates from a screenshot you upload or values you type in — there's no automatic
+                  This portfolio updates from a screenshot you upload or values you type in — there&apos;s no automatic
                   broker connection. Add each deposit and dividend below as it happens.
                 </p>
               </div>
@@ -176,7 +176,7 @@ export default async function ContributionsPage() {
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Holdings values still update, but contributions and dividends only fill automatically from an
                   IBKR <span className="font-semibold">Activity</span> Flex query (Trades + Cash Transactions + Dividends).
-                  Set IBKR_FLEX_TOKEN and IBKR_FLEX_QUERY_ID_ACTIVITY (from the owner's own IBKR account), then run Import Activity from IBKR.
+                  Set IBKR_FLEX_TOKEN and IBKR_FLEX_QUERY_ID_ACTIVITY (from the owner&apos;s own IBKR account), then run Import Activity from IBKR.
                   {" "}Until then, use the manual entry below.
                 </p>
               </div>
