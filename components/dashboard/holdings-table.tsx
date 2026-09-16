@@ -193,7 +193,7 @@ export function HoldingsTable({ positions, totalValue, priceStale = false, contr
         </table>
       </div>
       <div className="px-5 py-2.5 border-t border-border bg-muted/20 flex items-center justify-between text-[11px] text-muted-foreground">
-        <span>{positions.length} {plainEnglish ? "fund" : "holding"}{positions.length !== 1 ? "s" : ""} · IBKR snapshot valuation · {L.footer}</span>
+        <span>{positions.length} {plainEnglish ? "fund" : "holding"}{positions.length !== 1 ? "s" : ""} · {plainEnglish ? "based on your latest update" : "IBKR snapshot valuation"} · {L.footer}</span>
         <a href="/portfolio" className="font-semibold text-primary hover:underline">{plainEnglish ? "Manage funds →" : "Manage holdings →"}</a>
       </div>
     </Card>

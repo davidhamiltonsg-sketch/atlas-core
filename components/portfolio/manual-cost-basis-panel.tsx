@@ -13,10 +13,12 @@ export interface ManualCostBasisRow {
 
 const fmtS = (v: number) => `S$${Math.round(v).toLocaleString("en-SG")}`
 
-/** Fallback for reconcileCostBasis (ReconcileButton) when the IBKR activity feed itself is
- *  unreachable — the owner reads the total cost basis for a holding off their own broker
- *  statement and enters it here. Recorded as owner-entered (costBasisSource "manual"), never
- *  mistaken for a broker-confirmed figure; the next successful IBKR reconcile overwrites it. */
+/** Atlas: fallback for reconcileCostBasis (ReconcileButton) when the IBKR activity feed itself
+ *  is unreachable. SBR: its ONLY path to a confirmed cost basis, since it has no IBKR activity
+ *  feed at all. Either way the owner reads the total cost basis for a holding off their own
+ *  broker statement and enters it here — recorded as owner-entered (costBasisSource "manual"),
+ *  never mistaken for a broker-confirmed figure; on Atlas, the next successful IBKR reconcile
+ *  overwrites it. */
 export function ManualCostBasisPanel({ rows, plainEnglish = false }: { rows: ManualCostBasisRow[]; plainEnglish?: boolean }) {
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [msg, setMsg] = useState<{ type: "success" | "error"; text: string } | null>(null)
@@ -25,7 +27,7 @@ export function ManualCostBasisPanel({ rows, plainEnglish = false }: { rows: Man
   const L = plainEnglish
     ? {
         title: "Enter cost basis by hand",
-        intro: "If the one-tap reconcile above can’t reach your broker, type in each holding’s total cost (in SGD) from your own broker statement. Nothing here is treated as broker-confirmed — the next successful reconcile replaces it with the real figure.",
+        intro: "Type in each holding’s total cost (in SGD) from your own broker statement. This is recorded as owner-entered, not broker-confirmed.",
         apply: "Save",
       }
     : {

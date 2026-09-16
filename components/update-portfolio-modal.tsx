@@ -88,14 +88,18 @@ interface UpdatePortfolioModalProps {
   holdings: Holding[]
   onClose: () => void
   defaultMode?: "choose" | "manual" | "screenshot" | "ibkr"
+  /** SBR has no IBKR account wired to this app at all — it updates from manual entry or an
+   *  uploaded screenshot only (see lib/ibkr-config.ts's ibkrCredentialsFor). Hides the IBKR
+   *  choose-tile and refuses to enter "ibkr" mode even if defaultMode is somehow set to it. */
+  disableIbkr?: boolean
 }
 
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose" }: UpdatePortfolioModalProps) {
+export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose", disableIbkr = false }: UpdatePortfolioModalProps) {
   const closeRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
-  const [mode, setMode] = useState<"choose" | "manual" | "screenshot" | "ibkr">(defaultMode)
+  const [mode, setMode] = useState<"choose" | "manual" | "screenshot" | "ibkr">(disableIbkr && defaultMode === "ibkr" ? "choose" : defaultMode)
 
   // Mobile keyboard fix: the on-screen keyboard shrinks the VISUAL viewport, but the CSS
   // `dvh` unit the dialog's max-height falls back to doesn't reliably track that shrink on
@@ -164,8 +168,8 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
   // re-fires from the choose-screen path (which already sets ibkrState past "idle" in the
   // same synchronous click handler before this effect re-evaluates).
   useEffect(() => {
-    if (mode === "ibkr" && ibkrState === "idle") handleIBKRSync()
-  }, [mode, ibkrState])
+    if (!disableIbkr && mode === "ibkr" && ibkrState === "idle") handleIBKRSync()
+  }, [disableIbkr, mode, ibkrState])
 
   useEffect(() => {
     closeRef.current?.focus()
@@ -479,7 +483,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
         <div className="flex items-center justify-between p-5 border-b border-border">
           <div>
             <h2 id="update-portfolio-title" className="text-sm font-semibold">Update Portfolio Values</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Closing refresh from IBKR, or enter manually</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{disableIbkr ? "Upload a screenshot, or enter manually" : "Closing refresh from IBKR, or enter manually"}</p>
           </div>
           <button ref={closeRef} onClick={onClose} aria-label="Close portfolio update" className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent transition-colors">
             <X className="h-4 w-4" />
@@ -491,20 +495,23 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
 
           {/* Mode choose */}
           {mode === "choose" && (
-            <div className="grid grid-cols-3 gap-3">
-              {/* IBKR Sync */}
-              <button
-                onClick={() => { setMode("ibkr"); handleIBKRSync() }}
-                className="flex flex-col items-center gap-3 rounded-xl border border-violet-500/30 bg-violet-500/[0.06] p-4 hover:bg-violet-500/10 transition-colors text-left group"
-              >
-                <div className="h-10 w-10 rounded-xl bg-violet-100 dark:bg-violet-500/15 flex items-center justify-center group-hover:bg-violet-200 dark:group-hover:bg-violet-500/25 transition-colors">
-                  <RefreshCw className="h-5 w-5 text-violet-600 dark:text-violet-400" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold">Closing Refresh</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Positions, cost basis, trades, dividends &amp; cash from IBKR</p>
-                </div>
-              </button>
+            <div className={`grid ${disableIbkr ? "grid-cols-2" : "grid-cols-3"} gap-3`}>
+              {/* IBKR Sync — never offered for SBR, which has no IBKR account wired to this
+                  app (see disableIbkr / lib/ibkr-config.ts) */}
+              {!disableIbkr && (
+                <button
+                  onClick={() => { setMode("ibkr"); handleIBKRSync() }}
+                  className="flex flex-col items-center gap-3 rounded-xl border border-violet-500/30 bg-violet-500/[0.06] p-4 hover:bg-violet-500/10 transition-colors text-left group"
+                >
+                  <div className="h-10 w-10 rounded-xl bg-violet-100 dark:bg-violet-500/15 flex items-center justify-center group-hover:bg-violet-200 dark:group-hover:bg-violet-500/25 transition-colors">
+                    <RefreshCw className="h-5 w-5 text-violet-600 dark:text-violet-400" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold">Closing Refresh</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Positions, cost basis, trades, dividends &amp; cash from IBKR</p>
+                  </div>
+                </button>
+              )}
 
               {/* Manual */}
               <button
