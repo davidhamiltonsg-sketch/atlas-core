@@ -168,7 +168,12 @@ export default async function Portfolio() {
   const canCorrect = session.role === "admin" || session.userId === active.owner.id
   const { holdings, totalValue, hasBalance, sleeveActual, duplicates, identityWarnings } = await getPortfolioData(active.owner.id, constitutionFunds.map((f) => f.ticker), active.constitutionId)
   const syncStatus = await getSyncStatus(active.owner.id)
-  const syncStatusLabel = syncStatus ? formatSyncStatus(syncStatus) : null
+  // The cron route (app/api/cron/sync-holdings/route.ts) writes ONE combined ok/reason from
+  // Atlas's own IBKR sync onto every owner's SyncStatus row, SBR's included — SBR's own sync
+  // is always a no-op there (lib/holdings-sync.ts), so a genuine Atlas IBKR failure would
+  // otherwise surface as a misleading "sync failed" banner on Dami's SBR page. Never show it
+  // for SBR, which has no IBKR sync of its own to report on.
+  const syncStatusLabel = !isSbr && syncStatus ? formatSyncStatus(syncStatus) : null
 
   // Outside-Atlas employer award pipeline — never part of NAV/targets/drift, but it
   // should still be visible somewhere holdings live rather than only on the dashboard.
@@ -287,7 +292,7 @@ export default async function Portfolio() {
     <Shell title="Position Ledger" subtitle={`${isSbr ? "Silicon Brick Road" : "Atlas Core"} · ownership, basis and governed bands`} userName={session.name} isAdmin={session.role === "admin"} constitutionId={active.constitutionId}>
     <div className="portfolio-deck">
     <section className="portfolio-deck-hero">
-      <div><p>LIVE POSITION LEDGER</p><h1>{hasBalance ? "What you own, without the noise." : "Your governed portfolio is ready."}</h1><span>{hasBalance ? "Target holdings lead. Historic and migrating instruments remain in the audit trail without crowding today’s portfolio." : "The target architecture is in place. Your first confirmed IBKR snapshot will activate performance, basis and drift controls."}</span></div>
+      <div><p>LIVE POSITION LEDGER</p><h1>{hasBalance ? "What you own, without the noise." : "Your governed portfolio is ready."}</h1><span>{hasBalance ? "Target holdings lead. Historic and migrating instruments remain in the audit trail without crowding today’s portfolio." : `The target architecture is in place. Your first confirmed ${isSbr ? "portfolio update" : "IBKR snapshot"} will activate performance, basis and drift controls.`}</span></div>
       <dl><div><dt>Portfolio value</dt><dd>{formatCurrency(totalValue,"SGD")}</dd></div><div><dt>Target sleeves</dt><dd>{targetSleeveCount}</dd></div><div><dt>Governance</dt><dd className={hardBreaches ? "down" : "up"}>{hardBreaches ? `${hardBreaches} review` : "Clear"}</dd></div></dl>
     </section>
 
@@ -388,7 +393,7 @@ export default async function Portfolio() {
         {/* KPI row */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {(hasBalance ? [
-            { label: "Total Value", value: formatCurrency(totalValue, "SGD"), sub: "SGD · IBKR", accent: "" },
+            { label: "Total Value", value: formatCurrency(totalValue, "SGD"), sub: isSbr ? "SGD" : "SGD · IBKR", accent: "" },
             { label: "Holdings", value: String(holdings.length), sub: "Active positions", accent: "" },
             { label: "Within Tolerance", value: `${withinCount}/${displaySlots.length}`, sub: "Sleeves in band", accent: withinCount === displaySlots.length ? "text-green-500" : "text-amber-500" },
             { label: "Hard Breaches", value: String(hardBreaches), sub: hardBreaches === 0 ? "None — all clear" : "Immediate review", accent: hardBreaches > 0 ? "text-red-500" : "text-green-500" },
