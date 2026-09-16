@@ -213,9 +213,9 @@ async function getSbrData(userId: string) {
     dealingWindow, windowOpen, nextWindowOpens,
     emeActive, emeMinuteFiled, drawdownPct,
     accrualMap, cashBankBalance: cashBank?.balance ?? 0, monthlyContribution, growthSinceStart,
-    // For the Update Values modal — lets the owner sync from her own IBKR account
-    // (the sync routes pick the SBR Flex credentials from the active portfolio) or
-    // seed the portfolio the first time: the confirm step creates missing holdings.
+    // For the Update Values modal — lets the owner type values in or upload a screenshot
+    // (SBR has no IBKR account wired to this app, see lib/ibkr-config.ts) or seed the
+    // portfolio the first time: the confirm step creates missing holdings.
     updateHoldings: holdingsSorted.map((h) => ({
       id: h.id, ticker: h.ticker, name: h.name,
       latestUnits: h.snapshots[0]?.units ?? 0, latestPrice: h.snapshots[0]?.price ?? 0,
@@ -260,14 +260,14 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
             <div className="atlas-freshness" aria-label={d.snapshotAgeDays > 3 ? "Portfolio data needs refreshing" : "Portfolio data is current"}>
               <span className={d.snapshotAgeDays > 3 ? "warn" : "ok"} />
               {d.latestSnapshotDate === null
-                ? "Awaiting first sync"
-                : `IBKR snapshot · ${d.snapshotAgeDays === 0 ? "today" : `${d.snapshotAgeDays}d old`} · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
+                ? "Awaiting first update"
+                : `Last update · ${d.snapshotAgeDays === 0 ? "today" : `${d.snapshotAgeDays}d old`} · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
             </div>
             <BitcoinCycleBadge phase={d.btcCyclePhase} scope="silicon-brick-road" />
-            {/* Update path for SBR — sync from the SBR IBKR account, type values in, or
-                upload a screenshot/PDF. First sync SEEDS the portfolio: the confirm step
-                creates any holding that doesn't exist yet. */}
-            <PortfolioUpdateButton label="Closing Refresh" defaultMode="ibkr" holdings={d.updateHoldings} />
+            {/* SBR has no IBKR account wired to this app — update path is a screenshot upload
+                or typing values in by hand (disableIbkr hides the IBKR option entirely). First
+                update SEEDS the portfolio: the confirm step creates any holding that doesn't exist yet. */}
+            <PortfolioUpdateButton label="Update Values" defaultMode="screenshot" disableIbkr holdings={d.updateHoldings} />
           </div>
         </div>
 
@@ -276,15 +276,15 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
             <p className="atlas-kicker">TOTAL PORTFOLIO VALUE</p>
             <strong className="atlas-total"><AnimatedNumber value={d.totalValue} currency="SGD" /></strong>
             <div className="atlas-value-stats">
-              <div><span>Cost basis</span><b>{totalCostBasis!==null?formatCurrency(totalCostBasis,"SGD"):<Link href="/portfolio#reconcile" className="underline decoration-dotted underline-offset-2">Reconcile now →</Link>}</b></div>
+              <div><span>Cost basis</span><b>{totalCostBasis!==null?formatCurrency(totalCostBasis,"SGD"):<Link href="/portfolio#cost-basis" className="underline decoration-dotted underline-offset-2">Enter cost basis →</Link>}</b></div>
               <div><span>Unrealised P&amp;L</span><b className={totalUnrealised!==null&&totalUnrealised<0?"down":"up"}>{totalUnrealised===null?"—":`${totalUnrealised>=0?"+":"−"}${formatCurrency(Math.abs(totalUnrealised),"SGD")}`}</b></div>
-              <div><span>Unrealised return</span><b className={totalReturnPct!==null&&totalReturnPct<0?"down":"up"}>{totalReturnPct===null?<Link href="/portfolio#reconcile" className="underline decoration-dotted underline-offset-2">Reconcile now →</Link>:`${totalReturnPct>=0?"+":""}${totalReturnPct.toFixed(1)}%`}</b></div>
+              <div><span>Unrealised return</span><b className={totalReturnPct!==null&&totalReturnPct<0?"down":"up"}>{totalReturnPct===null?<Link href="/portfolio#cost-basis" className="underline decoration-dotted underline-offset-2">Enter cost basis →</Link>:`${totalReturnPct>=0?"+":""}${totalReturnPct.toFixed(1)}%`}</b></div>
             </div>
           </div>
 
           <div className="atlas-chart-bay">
             <div className="atlas-panel-title"><div><span>PERFORMANCE</span><b>Portfolio value history</b></div>{d.valueChange!==null&&<strong className={d.valueChange>=0?"up":"down"}>{d.valueChange>=0?"+":"−"}{formatCurrency(Math.abs(d.valueChange),"SGD")}</strong>}</div>
-            {d.historyPoints.length>=2?<PortfolioHistoryChart data={d.historyPoints}/>:<div className="atlas-empty-chart"><Activity aria-hidden="true"/><span>Performance history will appear after two complete IBKR snapshots.</span></div>}
+            {d.historyPoints.length>=2?<PortfolioHistoryChart data={d.historyPoints}/>:<div className="atlas-empty-chart"><Activity aria-hidden="true"/><span>Performance history will appear after two portfolio updates.</span></div>}
           </div>
 
           <Link href="/portfolio" className="atlas-orbit-bay" aria-label="Open SBR holdings and activity">

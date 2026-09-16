@@ -151,22 +151,37 @@ export default async function ContributionsPage() {
         {/* Rebalancing strategy guide */}
         <RebalancingGuide portfolio={isSbr ? "silicon-brick-road" : "atlas-core"} />
 
-        {/* Activity feed not connected — the reason this page would otherwise stay empty */}
+        {/* Activity feed not connected — the reason this page would otherwise stay empty.
+            SBR permanently has no IBKR activity feed wired to this app (see
+            lib/ibkr-config.ts's ibkrCredentialsFor) — manual entry is its normal, only path,
+            not a missing setup step, so its copy explains that plainly instead of pointing
+            at Flex env vars Dami can't set and never will need to. */}
         {!activityConfigured && (
-          <div className="rounded-xl border border-warning/40 bg-warning/10 p-5 flex gap-3">
-            <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
-            <div>
-              <p className="text-xs font-semibold">No broker activity feed is connected for this portfolio</p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Holdings values still update, but contributions and dividends only fill automatically from an
-                IBKR <span className="font-semibold">Activity</span> Flex query (Trades + Cash Transactions + Dividends).
-                {isSbr
-                  ? " Set IBKR_SBR_FLEX_TOKEN and IBKR_SBR_FLEX_QUERY_ID_ACTIVITY, then run Import Activity from IBKR."
-                  : " Set IBKR_FLEX_TOKEN and IBKR_FLEX_QUERY_ID_ACTIVITY (from the owner's own IBKR account), then run Import Activity from IBKR."}
-                {" "}Until then, use the manual entry below.
-              </p>
+          isSbr ? (
+            <div className="rounded-xl border border-border bg-card p-5 flex gap-3">
+              <Info className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs font-semibold">Contributions are tracked from what you enter</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  This portfolio updates from a screenshot you upload or values you type in — there's no automatic
+                  broker connection. Add each deposit and dividend below as it happens.
+                </p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="rounded-xl border border-warning/40 bg-warning/10 p-5 flex gap-3">
+              <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs font-semibold">No broker activity feed is connected for this portfolio</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Holdings values still update, but contributions and dividends only fill automatically from an
+                  IBKR <span className="font-semibold">Activity</span> Flex query (Trades + Cash Transactions + Dividends).
+                  Set IBKR_FLEX_TOKEN and IBKR_FLEX_QUERY_ID_ACTIVITY (from the owner's own IBKR account), then run Import Activity from IBKR.
+                  {" "}Until then, use the manual entry below.
+                </p>
+              </div>
+            </div>
+          )
         )}
 
         {/* Summary tiles */}
@@ -224,7 +239,7 @@ export default async function ContributionsPage() {
               <p className="text-xs font-semibold">No contributions recorded yet</p>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {isSbr
-                  ? "Once the app receives a deposit or a purchase from the broker, each month's money in will appear here automatically."
+                  ? "Add a deposit using the manual entry below and each month's money in will appear here."
                   : "Deposits and purchases imported from IBKR appear here automatically after the next activity sync."}
               </p>
             </div>

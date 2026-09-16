@@ -419,29 +419,33 @@ export default async function Portfolio() {
             </div>
             <p className="text-xs text-muted-foreground">Keep your holdings current — choose how you&apos;d like to enter new prices</p>
           </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-px bg-border">
-            <div className="px-5 py-4 flex items-start gap-3 bg-card">
-              <div className="shrink-0 h-8 w-8 rounded-lg bg-violet-500/10 flex items-center justify-center mt-0.5">
-                <span className="text-sm">🔄</span>
+          <div className={`grid sm:grid-cols-2 ${isSbr ? "" : "lg:grid-cols-3"} gap-px bg-border`}>
+            {/* IBKR closing refresh — Atlas only. SBR has no IBKR account wired to this app;
+                it updates from manual entry or an uploaded screenshot (see lib/ibkr-config.ts). */}
+            {!isSbr && (
+              <div className="px-5 py-4 flex items-start gap-3 bg-card">
+                <div className="shrink-0 h-8 w-8 rounded-lg bg-violet-500/10 flex items-center justify-center mt-0.5">
+                  <span className="text-sm">🔄</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold mb-1">Closing refresh</p>
+                  <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
+                    Pulls positions, cost basis, units, dividends, tax, buys, sells, deposits and conversions from IBKR in one pass.
+                  </p>
+                  <PortfolioUpdateButton
+                    defaultMode="ibkr"
+                    label="Closing Refresh"
+                    holdings={holdings.map((h) => ({
+                      id: h.id,
+                      ticker: h.ticker,
+                      name: h.name,
+                      latestUnits: h.latestSnapshot?.units ?? 0,
+                      latestPrice: h.latestSnapshot?.price ?? 0,
+                    }))}
+                  />
+                </div>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold mb-1">Closing refresh</p>
-                <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
-                  Pulls positions, cost basis, units, dividends, tax, buys, sells, deposits and conversions from IBKR in one pass.
-                </p>
-                <PortfolioUpdateButton
-                  defaultMode="ibkr"
-                  label="Closing Refresh"
-                  holdings={holdings.map((h) => ({
-                    id: h.id,
-                    ticker: h.ticker,
-                    name: h.name,
-                    latestUnits: h.latestSnapshot?.units ?? 0,
-                    latestPrice: h.latestSnapshot?.price ?? 0,
-                  }))}
-                />
-              </div>
-            </div>
+            )}
             <div className="px-5 py-4 flex items-start gap-3 bg-card">
               <div className="shrink-0 h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center mt-0.5">
                 <span className="text-sm font-black text-primary">✎</span>
@@ -454,6 +458,7 @@ export default async function Portfolio() {
                 <PortfolioUpdateButton
                   defaultMode="manual"
                   label="Open Manual Entry"
+                  disableIbkr={isSbr}
                   holdings={holdings.map((h) => ({
                     id: h.id,
                     ticker: h.ticker,
@@ -471,11 +476,12 @@ export default async function Portfolio() {
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold mb-1">Upload a screenshot</p>
                 <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
-                  Take a screenshot of your IBKR portfolio and upload it — Atlas reads the numbers automatically using AI and fills in all your holdings.
+                  Take a screenshot of your IBKR portfolio and upload it — {isSbr ? "the app" : "Atlas"} reads the numbers automatically using AI and fills in all your holdings.
                 </p>
                 <PortfolioUpdateButton
                   defaultMode="screenshot"
                   label="Upload Screenshot"
+                  disableIbkr={isSbr}
                   holdings={holdings.map((h) => ({
                     id: h.id,
                     ticker: h.ticker,
@@ -487,9 +493,9 @@ export default async function Portfolio() {
               </div>
             </div>
 
-            {/* Live prices panel — spans the full row on its own beneath the three even
-                columns above, matching the reconciliation panel's full-width treatment. */}
-            <div className="sm:col-span-2 lg:col-span-3 px-5 py-4 flex items-start gap-3 bg-card">
+            {/* Live prices panel — spans the full row on its own beneath the columns above,
+                matching the reconciliation panel's full-width treatment. */}
+            <div className={`sm:col-span-2 ${isSbr ? "" : "lg:col-span-3"} px-5 py-4 flex items-start gap-3 bg-card`}>
               <div className="shrink-0 h-8 w-8 rounded-lg bg-green-500/10 flex items-center justify-center mt-0.5">
                 <span className="text-sm">📡</span>
               </div>
@@ -506,42 +512,48 @@ export default async function Portfolio() {
               </div>
             </div>
 
-            {/* Reconciliation panel — spans the full row rather than sitting alone next to
-                empty grid cells (5 cards in a 4-column grid), and states plainly how many
-                holdings are actually affected rather than a generic "if you see..." caveat. */}
-            <div id="reconcile" className="sm:col-span-2 lg:col-span-3 px-5 py-4 flex items-start gap-4 bg-card scroll-mt-24">
-              <div className="shrink-0 h-8 w-8 rounded-lg bg-amber-500/10 flex items-center justify-center mt-0.5">
-                <span className="text-sm">🧮</span>
-              </div>
-              <div className="flex-1 min-w-0 flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold mb-1">Reconcile cost basis</p>
-                  <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
-                    Re-checks every trade, dividend and cash entry against your broker in one pass, and confirms cost basis and unrealised return for any holding still showing &ldquo;Reconcile now&rdquo;.
-                  </p>
+            {/* Reconciliation panel — Atlas only, since it works by re-checking IBKR's own
+                activity feed (see reconcileCostBasisImpl), which SBR has none of. SBR's
+                equivalent fallback is the manual cost-basis panel below (id="cost-basis"). */}
+            {!isSbr && (
+              <div id="reconcile" className="sm:col-span-2 lg:col-span-3 px-5 py-4 flex items-start gap-4 bg-card scroll-mt-24">
+                <div className="shrink-0 h-8 w-8 rounded-lg bg-amber-500/10 flex items-center justify-center mt-0.5">
+                  <span className="text-sm">🧮</span>
                 </div>
-                <div className="flex items-center gap-4 shrink-0">
-                  {needsReconcileCount > 0 ? (
-                    <span className="text-xs font-medium text-amber-600 dark:text-amber-400 whitespace-nowrap">
-                      {needsReconcileCount} holding{needsReconcileCount === 1 ? "" : "s"} awaiting reconciliation
-                    </span>
-                  ) : hasBalance ? (
-                    <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">All holdings reconciled</span>
-                  ) : null}
-                  <ReconcileButton />
+                <div className="flex-1 min-w-0 flex flex-wrap items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold mb-1">Reconcile cost basis</p>
+                    <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
+                      Re-checks every trade, dividend and cash entry against your broker in one pass, and confirms cost basis and unrealised return for any holding still showing &ldquo;Reconcile now&rdquo;.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-4 shrink-0">
+                    {needsReconcileCount > 0 ? (
+                      <span className="text-xs font-medium text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                        {needsReconcileCount} holding{needsReconcileCount === 1 ? "" : "s"} awaiting reconciliation
+                      </span>
+                    ) : hasBalance ? (
+                      <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">All holdings reconciled</span>
+                    ) : null}
+                    <ReconcileButton />
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Fallback for when the one-click reconcile above can't reach IBKR at all — owner
-            enters cost basis straight from their own broker statement instead. Rendered
-            unconditionally (like ReconcileButton) rather than gated on needsReconcileRows —
-            gating on the very count a successful submission zeroes out would unmount this
-            panel, and its own success message, the instant the fallback actually works. */}
+        {/* SBR's cost-basis fallback: since it has no IBKR reconcile above, this is its ONLY
+            path to a confirmed cost basis, not a fallback to one — carries id="cost-basis" so
+            the dashboard's "Enter cost basis" links land here instead of a dead #reconcile
+            anchor. Atlas keeps the original id="reconcile" fallback wording and behaviour.
+            Rendered unconditionally (not gated on needsReconcileRows) — gating on the very
+            count a successful submission zeroes out would unmount this panel, and its own
+            success message, the instant the fallback actually works. */}
         {canCorrect && (
-          <ManualCostBasisPanel rows={needsReconcileRows} plainEnglish={isSbr} />
+          <div id={isSbr ? "cost-basis" : undefined} className={isSbr ? "scroll-mt-24" : undefined}>
+            <ManualCostBasisPanel rows={needsReconcileRows} plainEnglish={isSbr} />
+          </div>
         )}
 
         {/* Owner data correction — recovery from erroneous/phantom data. Snapshots carry

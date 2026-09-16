@@ -16,9 +16,11 @@ interface PortfolioUpdateButtonProps {
   holdings: Holding[]
   defaultMode?: "choose" | "manual" | "screenshot" | "ibkr"
   label?: string
+  /** SBR has no IBKR account wired to this app — pass true to hide the IBKR option entirely. */
+  disableIbkr?: boolean
 }
 
-export function PortfolioUpdateButton({ holdings, defaultMode = "choose", label = "Update Values" }: PortfolioUpdateButtonProps) {
+export function PortfolioUpdateButton({ holdings, defaultMode = "choose", label = "Update Values", disableIbkr = false }: PortfolioUpdateButtonProps) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -29,7 +31,7 @@ export function PortfolioUpdateButton({ holdings, defaultMode = "choose", label 
       </button>
 
       {open && (
-        <UpdatePortfolioModal holdings={holdings} onClose={() => setOpen(false)} defaultMode={defaultMode} />
+        <UpdatePortfolioModal holdings={holdings} onClose={() => setOpen(false)} defaultMode={defaultMode} disableIbkr={disableIbkr} />
       )}
     </>
   )
