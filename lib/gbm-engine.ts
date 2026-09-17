@@ -18,6 +18,12 @@ export interface MCResult {
   ddP: number[]
   ddThr: number[]
   msP: number[][]
+  /** Distribution of each path's own realised CAGR ((finalValue/startValue)^(1/years) - 1),
+   *  not a closed-form point estimate — see sharpeRatio/sortinoRatio below for why. */
+  cagrStats: { mean: number; stdev: number; downsideStdev: number }
+  /** 95th-percentile and expected-shortfall (mean of the worst 5%) max drawdown across all
+   *  simulated paths — a continuous complement to ddP's fixed 20/30/40/50% thresholds. */
+  drawdownRisk: { var95: number; cvar95: number }
 }
 
 export interface Milestone {
@@ -214,6 +220,79 @@ function buildCorrelationMatrix(tickers: string[]): number[][] {
   return nearestValidCorrelation(raw)
 }
 
+export interface RiskContribution {
+  ticker: string
+  weight: number
+  /** This holding's share of total PORTFOLIO VARIANCE, in percent — not its weight. A small,
+   *  volatile, equity-correlated position can contribute far more risk than its weight alone
+   *  suggests (see the file-level comment on computeRiskBreakdown). Sums to ~100 across all
+   *  holdings; a genuine hedge (negative covariance with the rest of the book) can be negative. */
+  pctOfVariance: number
+}
+
+export interface RiskBreakdown {
+  /** sqrt(wᵀ Σ w) — the portfolio's actual annualised volatility once correlation is priced in. */
+  portfolioVol: number
+  /** Σ wᵢσᵢ — what volatility would be if every holding moved independently (correlation 0
+   *  wouldn't cancel out, correlation 1 would just add). Always ≥ portfolioVol. */
+  naiveVol: number
+  /** naiveVol / portfolioVol. 1.0 = no diversification benefit (everything perfectly
+   *  correlated); higher is better. */
+  diversificationRatio: number
+  /** 1 / HHI of the risk-contribution shares — "how many genuinely independent bets is this
+   *  book" rather than "how many holdings". A 7-fund portfolio that's really one leveraged bet
+   *  on global equities reads close to 1, not 7. */
+  effectiveBets: number
+  contributions: RiskContribution[]
+}
+
+/**
+ * Analytic (non-simulated) risk decomposition from the SAME covariance inputs runMC's GBM
+ * paths use (ASSET_VOLATILITY + the repaired correlation matrix) — cheap enough to compute on
+ * every render since it's pure linear algebra, no Monte Carlo required.
+ *
+ * The headline number ("weight") answers "how much of the book is this fund"; this answers
+ * "how much of the RISK is this fund" — the two routinely disagree. A volatile, equity-
+ * correlated sleeve (semiconductors, bitcoin) can carry 2-3x its own weight in variance
+ * contribution, while a genuine diversifier (managed futures, short bonds) can carry a small
+ * fraction of its weight — exactly the asymmetry a plain allocation pie chart hides.
+ */
+export function computeRiskBreakdown(assets: AssetConfig[]): RiskBreakdown {
+  const tickers = assets.map(a => a.ticker)
+  const w = assets.map(a => a.weight)
+  const sigma = tickers.map(t => ASSET_VOLATILITY[t] ?? 0.20)
+  const C = buildCorrelationMatrix(tickers)
+  const n = tickers.length
+
+  // Portfolio variance = wᵀ Σ w where Σ_ij = C_ij·σ_i·σ_j; marginal[i] = (Σ w)_i so that
+  // w_i · marginal[i] is asset i's own contribution to that variance (Euler's theorem for a
+  // quadratic form — contributions sum EXACTLY to the total, not just approximately).
+  let variance = 0
+  const marginal = new Array(n).fill(0)
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const cov = C[i][j] * sigma[i] * sigma[j]
+      variance += w[i] * w[j] * cov
+      marginal[i] += w[j] * cov
+    }
+  }
+  const portfolioVol = Math.sqrt(Math.max(variance, 0))
+  const naiveVol = tickers.reduce((s, t, i) => s + w[i] * sigma[i], 0)
+  const diversificationRatio = portfolioVol > 0 ? naiveVol / portfolioVol : 1
+
+  const contributions: RiskContribution[] = tickers.map((t, i) => ({
+    ticker: t,
+    weight: w[i] * 100,
+    pctOfVariance: variance > 0 ? (w[i] * marginal[i] / variance) * 100 : 0,
+  }))
+  // HHI of the (non-negative) contribution shares — a hedge's negative share would otherwise
+  // inflate "independent bets" past the asset count without representing a real extra bet.
+  const hhi = contributions.reduce((s, c) => s + Math.max(c.pctOfVariance, 0) ** 2, 0) / 10_000
+  const effectiveBets = hhi > 0 ? 1 / hhi : tickers.length
+
+  return { portfolioVol, naiveVol, diversificationRatio, effectiveBets, contributions }
+}
+
 /**
  * Per-asset weights for the Monte Carlo simulation, blended from the portfolio's ACTUAL
  * current holdings rather than the constitution's target weights — the same principle
@@ -294,6 +373,15 @@ export function runMC(
   assets: AssetConfig[], nPaths: number, scenarioIdx: number, startValue: number,
   years: number, monthlyDca: number, annualBonus: number, contributionGrowth: number,
   milestoneValues: number[], milestoneYears: number[],
+  // Minimum acceptable return for the downside-deviation half of cagrStats — defaults to 0%
+  // (capital preservation) but callers should pass the Settings risk-free rate instead (the
+  // textbook Sortino convention, and the same hurdle Sharpe already measures excess return
+  // against). Matters more than it looks: over a 10-15yr DCA horizon at base/aggressive
+  // growth assumptions, it is common for LITERALLY ZERO simulated paths to end with a
+  // negative annualised CAGR, which makes a 0%-MAR downside deviation exactly zero and
+  // Sortino silently undefined for the very scenarios people look at most. Anchoring to the
+  // risk-free rate instead gives every path a real hurdle to underperform.
+  minAcceptableReturn = 0,
 ): MCResult {
   _seed = 0x5a17c9e3; _hs = false
   const tickers = assets.map(a => a.ticker)
@@ -308,18 +396,39 @@ export function runMC(
 
   const yearVals: Float64Array[] = Array.from({ length: years + 1 }, () => new Float64Array(nPaths))
   const maxDD = new Float64Array(nPaths)
+  const cagr = new Float64Array(nPaths)
   const hy = new Uint16Array(nPaths * milestoneValues.length).fill(999)
 
   for (let p = 0; p < nPaths; p++) {
     const pos = w.map(wi => wi * startValue)
     let pval = startValue, peak = startValue, mdd = 0
     yearVals[0][p] = startValue
+    // Time-weighted return index — tracks pure investment performance, blind to monthly DCA
+    // and the annual bonus. (finalValue/startValue)^(1/years)-1 would NOT do this: over a
+    // 10-15yr horizon, ~$1,000/mo can add far more to the ending balance than a starting sum
+    // of a similar order does through growth alone, so that ratio is dominated by the SAVINGS
+    // rate, not investment performance — every path ends up looking almost uniformly
+    // "high-return" regardless of how the underlying assets actually did, collapsing downside
+    // deviation to ~0 and making Sortino meaningless. TWR compounds each month's
+    // weight-blended price-return factor alone (contributions land in `pos` for the real
+    // simulation, but never enter this index), the same isolation app/risk/page.tsx's
+    // real-history return calc already applies for the same reason.
+    let twr = 1
 
     for (let yr = 0; yr < years; yr++) {
       const annualDca = monthlyDca * Math.pow(1 + contributionGrowth, yr)
       const bonus = annualBonus * Math.pow(1 + contributionGrowth, yr)
       for (let mo = 0; mo < 12; mo++) {
         const z = corrZ(L, nA)
+        // Blend this month's per-asset return factors by each asset's CURRENT (pre-
+        // contribution) share of the book — the portfolio-level analogue of a single price
+        // return, computed before `pos`/`pval` below advance to next month.
+        let monthlyFactor = 1
+        if (pval > 0) {
+          monthlyFactor = 0
+          for (let i = 0; i < nA; i++) monthlyFactor += (pos[i] / pval) * Math.exp(dr[i] + dif[i] * z[i])
+        }
+        twr *= monthlyFactor
         for (let i = 0; i < nA; i++) {
           pos[i] = pos[i] * Math.exp(dr[i] + dif[i] * z[i]) + w[i] * annualDca
         }
@@ -337,6 +446,8 @@ export function runMC(
       }
     }
     maxDD[p] = mdd
+    // Per-path realised (time-weighted) CAGR — feeds sharpeRatio/sortinoRatio below.
+    cagr[p] = years > 0 ? Math.pow(Math.max(twr, 0), 1 / years) - 1 : 0
   }
 
   const fan = Array.from({ length: years + 1 }, (_, yr) => {
@@ -349,7 +460,52 @@ export function runMC(
     let c = 0; for (let p = 0; p < nPaths; p++) if (hy[p * milestoneValues.length + mi] <= ty) c++; return c / nPaths
   }))
 
-  return { fan, ddP, ddThr: DD_THRESHOLDS, msP }
+  // Sharpe/Sortino inputs, straight off this simulation's own CAGR distribution rather than a
+  // closed-form point estimate — see sharpeRatio/sortinoRatio for why that matters for a
+  // correlated, DCA-fed multi-asset book. Downside deviation is measured against
+  // minAcceptableReturn and — per Sortino's own definition — divides by the FULL path count,
+  // not just the count of paths that missed it, so a mostly-winning distribution with one fat
+  // loss tail isn't treated as low-risk just because underperformance is rare.
+  const cagrMean = cagr.reduce((s, v) => s + v, 0) / nPaths
+  const cagrVariance = Array.from(cagr).reduce((s, v) => s + (v - cagrMean) ** 2, 0) / nPaths
+  const cagrStdev = Math.sqrt(cagrVariance)
+  const downsideVariance = Array.from(cagr).reduce((s, v) => s + Math.min(v - minAcceptableReturn, 0) ** 2, 0) / nPaths
+  const downsideStdev = Math.sqrt(downsideVariance)
+
+  // VaR/CVaR of max drawdown — a continuous complement to ddP's fixed thresholds: "in the
+  // worst 5% of paths, drawdown reaches at least X% (VaR), averaging Y% (CVaR/expected
+  // shortfall) among those worst paths."
+  const sortedDD = Array.from(maxDD).sort((a, b) => a - b)
+  const p95Idx = Math.min(nPaths - 1, Math.floor(0.95 * nPaths))
+  const ddVar95 = sortedDD[p95Idx]
+  const ddTail = sortedDD.slice(p95Idx)
+  const ddCvar95 = ddTail.length > 0 ? ddTail.reduce((s, v) => s + v, 0) / ddTail.length : ddVar95
+
+  return {
+    fan, ddP, ddThr: DD_THRESHOLDS, msP,
+    cagrStats: { mean: cagrMean, stdev: cagrStdev, downsideStdev },
+    drawdownRisk: { var95: ddVar95, cvar95: ddCvar95 },
+  }
+}
+
+// ── Risk-adjusted ratios ──────────────────────────────────────────────────────
+//
+// Both take the Monte Carlo's own per-path CAGR distribution (MCResult.cagrStats) rather than
+// computing a closed-form Sharpe/Sortino off the target weights' point-estimate μ/σ. That
+// closed-form shortcut is exactly right for a single lump sum with no further cashflows, but
+// this book takes monthly DCA into a CORRELATED multi-asset mix — the realised spread of
+// outcomes already reflects that compounding structure, so reading it straight off the
+// simulation is more correct than re-deriving an approximation of the same thing.
+export function sharpeRatio(cagrStats: { mean: number; stdev: number }, riskFreeRate: number): number | null {
+  return cagrStats.stdev > 0 ? (cagrStats.mean - riskFreeRate) / cagrStats.stdev : null
+}
+
+/** Like sharpeRatio, but only penalises downside deviation (below runMC's own
+ *  minAcceptableReturn, typically the risk-free rate) — a portfolio with large but one-sided
+ *  upside swings (a bitcoin-heavy book, say) reads better here than on Sharpe alone, which
+ *  penalises upside and downside volatility identically. */
+export function sortinoRatio(cagrStats: { mean: number; downsideStdev: number }, riskFreeRate: number): number | null {
+  return cagrStats.downsideStdev > 0 ? (cagrStats.mean - riskFreeRate) / cagrStats.downsideStdev : null
 }
 
 // ── Formatting ──────────────────────────────────────────────────────────────────

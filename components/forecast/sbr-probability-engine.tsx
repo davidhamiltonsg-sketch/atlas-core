@@ -3,7 +3,10 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { SBR_SPEC } from '@/lib/portfolio-spec'
 import { economicSleeveTicker } from '@/lib/instrument-identity'
-import { runMC, drawFanCanvas, formatFanValue, heatCell, assetConfigFromAllocation, type MCResult } from '@/lib/gbm-engine'
+import {
+  runMC, drawFanCanvas, formatFanValue, heatCell, assetConfigFromAllocation,
+  computeRiskBreakdown, sharpeRatio, sortinoRatio, type MCResult,
+} from '@/lib/gbm-engine'
 
 const CYAN = '#06b6d4'
 
@@ -30,6 +33,7 @@ export function SbrProbabilityEngine({
   annualBonus,
   contributionGrowthRate,
   currentAllocation,
+  riskFreeRate,
 }: {
   startValue: number
   monthlyDca: number
@@ -37,11 +41,16 @@ export function SbrProbabilityEngine({
   contributionGrowthRate: number
   /** Ticker -> % of NAV (0-100) from actual current holdings, not target weights. */
   currentAllocation: Record<string, number>
+  /** Settings' risk-free-rate assumption — feeds Sharpe/Sortino below. */
+  riskFreeRate: number
 }) {
   const assets = useMemo(
     () => assetConfigFromAllocation(SBR_SPEC.funds, currentAllocation, t => economicSleeveTicker(t, "silicon-brick-road")),
     [currentAllocation],
   )
+  // Pure covariance-matrix math, not a simulation output — cheap enough to recompute whenever
+  // the actual allocation changes, same cadence as `assets` itself.
+  const risk = useMemo(() => computeRiskBreakdown(assets), [assets])
   const [dca, setDca] = useState(monthlyDca)
   const [bonus, setBonus] = useState(annualBonus)
   const [sv, setSv] = useState(Math.max(0, Math.round(startValue)))
@@ -60,14 +69,14 @@ export function SbrProbabilityEngine({
     setIsRunning(true)
     setTimeout(() => {
       try {
-        const r = runMC(assets, _np, _si, _sv, _horizon, _dca, _bonus, contributionGrowthRate, MS, MSY)
+        const r = runMC(assets, _np, _si, _sv, _horizon, _dca, _bonus, contributionGrowthRate, MS, MSY, riskFreeRate)
         setResult(r)
         setHasRun(true)
       } finally {
         setIsRunning(false)
       }
     }, 20)
-  }, [assets, contributionGrowthRate])
+  }, [assets, contributionGrowthRate, riskFreeRate])
 
   const scheduleRun = useCallback((
     _dca: number, _bonus: number, _sv: number, _si: number, _np: number, _horizon: number
@@ -116,6 +125,9 @@ export function SbrProbabilityEngine({
     { label: 'Base Case', color: 'text-cyan-400' },
     { label: 'Aggressive', color: 'text-green-400' },
   ]
+
+  const sharpe = result ? sharpeRatio(result.cagrStats, riskFreeRate) : null
+  const sortino = result ? sortinoRatio(result.cagrStats, riskFreeRate) : null
 
   return (
     <div className="rounded-xl border border-border bg-card overflow-hidden">
@@ -271,6 +283,68 @@ export function SbrProbabilityEngine({
               </div>
             )
           })}
+        </div>
+      )}
+
+      {/* Risk-adjusted metrics — Sharpe/Sortino from this simulation's own realised-CAGR
+          distribution (not a closed-form point estimate), plus the covariance-matrix risk
+          breakdown (diversification ratio, effective independent bets, risk contribution by
+          holding) computed straight from the asset weights — no simulation needed for those. */}
+      {result && (
+        <div className="border-b border-border">
+          <div className="p-5 pb-3">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1">
+              Risk-Adjusted Metrics
+            </p>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Sharpe/Sortino read off this simulation&apos;s {nPaths.toLocaleString()} realised-CAGR paths, not a single formula — they capture the correlated compounding this specific mix produces, including your monthly contributions.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-x divide-border border-t border-border">
+            {[
+              { label: 'Sharpe', value: sharpe === null ? '—' : sharpe.toFixed(2), color: 'text-cyan-400' },
+              { label: 'Sortino', value: sortino === null ? '—' : sortino.toFixed(2), color: 'text-cyan-400' },
+              { label: 'Diversification', value: `${risk.diversificationRatio.toFixed(2)}×`, color: 'text-green-400' },
+              { label: 'Independent Bets', value: risk.effectiveBets.toFixed(1), color: 'text-green-400' },
+              { label: 'Drawdown VaR 95', value: `${(result.drawdownRisk.var95 * 100).toFixed(0)}%`, color: 'text-amber-400' },
+              { label: 'Drawdown CVaR 95', value: `${(result.drawdownRisk.cvar95 * 100).toFixed(0)}%`, color: 'text-red-400' },
+            ].map(({ label, value, color }) => (
+              <div key={label} className="px-3 py-2.5">
+                <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
+                <p className={`text-sm font-black tabular-nums mt-0.5 ${color}`}>{value}</p>
+              </div>
+            ))}
+          </div>
+          <div className="px-5 py-4">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
+              Risk Contribution by Fund
+            </p>
+            <p className="text-[11px] text-muted-foreground mb-3 leading-relaxed">
+              Share of the book vs. share of its actual RISK — a small, volatile position can carry far more of the second than the first.
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className="text-left pb-1.5 text-[11px] uppercase tracking-wide text-muted-foreground font-medium">Fund</th>
+                    <th className="text-right pb-1.5 text-[11px] uppercase tracking-wide text-muted-foreground font-medium">Weight</th>
+                    <th className="text-right pb-1.5 text-[11px] uppercase tracking-wide text-muted-foreground font-medium">Risk Share</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {[...risk.contributions].sort((a, b) => b.pctOfVariance - a.pctOfVariance).map(c => (
+                    <tr key={c.ticker}>
+                      <td className="py-1.5 font-bold text-foreground">{c.ticker}</td>
+                      <td className="py-1.5 text-right tabular-nums text-muted-foreground">{c.weight.toFixed(1)}%</td>
+                      <td className={`py-1.5 text-right tabular-nums font-semibold ${c.pctOfVariance > c.weight * 1.2 ? 'text-amber-400' : 'text-foreground'}`}>
+                        {c.pctOfVariance.toFixed(1)}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
 
