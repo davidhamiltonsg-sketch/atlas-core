@@ -112,7 +112,7 @@ const SBR_FUND_TICKERS = SBR.funds.map(f => f.ticker)
 async function getSbrForecastData(userId: string) {
   const [holdings, owner, brokerCashSgd] = await Promise.all([
     db.holding.findMany({ where: { userId, ticker: { in: SBR_FUND_TICKERS } }, include: { snapshots: { orderBy: { date: "desc" }, take: 1 } } }),
-    db.user.findUnique({ where: { id: userId }, select: { monthlyContribution: true, annualLumpSum: true, contributionGrowthRate: true } }),
+    db.user.findUnique({ where: { id: userId }, select: { monthlyContribution: true, annualLumpSum: true, contributionGrowthRate: true, riskFreeRate: true } }),
     getCashBalanceSgd(userId, "silicon-brick-road"),
   ])
   // Settled brokerage cash (SGD, from IBKR Flex) is part of NAV — see getCashBalanceSgd.
@@ -145,7 +145,8 @@ async function getSbrForecastData(userId: string) {
     base: futureValue(years, growthRates.base),
     aggressive: futureValue(years, growthRates.aggressive),
   }))
-  return { totalValue, allocMap, growthRates, monthly, annual, growth, horizons }
+  const riskFreeRate = owner?.riskFreeRate ?? 0.04
+  return { totalValue, allocMap, growthRates, monthly, annual, growth, horizons, riskFreeRate }
 }
 
 async function SbrForecast({ userId, userName, isAdmin }: { userId: string; userName: string; isAdmin: boolean }) {
@@ -231,6 +232,7 @@ async function SbrForecast({ userId, userName, isAdmin }: { userId: string; user
         annualBonus={d.annual}
         contributionGrowthRate={d.growth}
         currentAllocation={d.allocMap}
+        riskFreeRate={d.riskFreeRate}
       />
       </div>
     </Shell>
@@ -670,6 +672,7 @@ export default async function Forecast() {
         annualBonus={ANNUAL_LUMP_SUM}
         contributionGrowthRate={CONTRIBUTION_GROWTH_RATE}
         currentAllocation={allocMap}
+        riskFreeRate={RISK_FREE_RATE}
       />
       </div>
     </Shell>

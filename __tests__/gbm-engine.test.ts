@@ -1,7 +1,19 @@
 import { describe, it, expect } from "vitest"
-import { assetConfigFromAllocation, runMC, type AssetConfig } from "@/lib/gbm-engine"
+import { assetConfigFromAllocation, runMC, computeRiskBreakdown, sharpeRatio, sortinoRatio, type AssetConfig } from "@/lib/gbm-engine"
 import { ATLAS_SPEC, SBR_SPEC } from "@/lib/portfolio-spec"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
+
+// The default SBR asset mix used across several suites below (mirrors the "never produces
+// NaN" fixture above, with A35 added back so weights sum to 1).
+const SBR_DEFAULT_MIX: AssetConfig[] = [
+  { ticker: "VWRA", weight: 0.6189, mu: [0.05, 0.085, 0.12] },
+  { ticker: "EQAC", weight: 0.0967, mu: [0.05, 0.105, 0.15] },
+  { ticker: "SMH", weight: 0.0483, mu: [0.04, 0.115, 0.18] },
+  { ticker: "BTC", weight: 0.0483, mu: [-0.10, 0.12, 0.25] },
+  { ticker: "DBMFE", weight: 0.1425, mu: [0, 0.06, 0.10] },
+  { ticker: "IBKR", weight: 0.0095, mu: [-0.15, 0.07, 0.20] },
+  { ticker: "A35", weight: 0.0358, mu: [0.02, 0.03, 0.04] },
+]
 
 const atlasResolve = (t: string) => economicSleeveTicker(t, "atlas-core")
 const sbrResolve = (t: string) => economicSleeveTicker(t, "silicon-brick-road")
@@ -105,5 +117,90 @@ describe("runMC — correlation matrix repair", () => {
     const r = runMC(assets, 500, 1, 20_000, 19, 3_000, 20_000, 0.05, [1e6, 2e6, 3e6], [5, 10, 15, 19])
     expect(r.fan.flat().some(Number.isNaN)).toBe(false)
     expect(r.ddP.some(Number.isNaN)).toBe(false)
+  })
+})
+
+describe("computeRiskBreakdown", () => {
+  it("a single-asset book has no diversification benefit and carries 100% of its own risk", () => {
+    const r = computeRiskBreakdown([{ ticker: "VWRA", weight: 1, mu: [0.05, 0.085, 0.12] }])
+    expect(r.diversificationRatio).toBeCloseTo(1, 5)
+    expect(r.effectiveBets).toBeCloseTo(1, 5)
+    expect(r.contributions[0].pctOfVariance).toBeCloseTo(100, 5)
+  })
+
+  it("SBR's default mix: contributions sum to ~100%, and diversification is real but modest", () => {
+    const r = computeRiskBreakdown(SBR_DEFAULT_MIX)
+    const total = r.contributions.reduce((s, c) => s + c.pctOfVariance, 0)
+    expect(total).toBeCloseTo(100, 3)
+    // Matches the manual cross-check done against the app's own assumptions: ~1.3x, not 1.0
+    // (some real diversification) and not much higher (VWRA's 62% weight still dominates).
+    expect(r.diversificationRatio).toBeGreaterThan(1.2)
+    expect(r.diversificationRatio).toBeLessThan(1.5)
+  })
+
+  it("a small, volatile, equity-correlated sleeve can carry more risk than its own weight", () => {
+    // SMH is ~4.8% of the book by weight but — being both highly volatile and highly
+    // correlated with the rest of the growth stack — should carry a noticeably larger share
+    // of total variance. This asymmetry is the entire point of the metric; a regression here
+    // would mean risk contribution silently collapsed back to tracking weight.
+    const r = computeRiskBreakdown(SBR_DEFAULT_MIX)
+    const smh = r.contributions.find(c => c.ticker === "SMH")!
+    expect(smh.pctOfVariance).toBeGreaterThan(smh.weight * 1.5)
+    // DBMFE is the book's diversifier (near-zero correlation to everything else) — it should
+    // carry much LESS risk than its weight, the mirror-image case.
+    const dbmfe = r.contributions.find(c => c.ticker === "DBMFE")!
+    expect(dbmfe.pctOfVariance).toBeLessThan(dbmfe.weight * 0.2)
+  })
+})
+
+describe("sharpeRatio / sortinoRatio", () => {
+  it("return null rather than Infinity/NaN when there is no spread to divide by", () => {
+    expect(sharpeRatio({ mean: 0.08, stdev: 0 }, 0.04)).toBeNull()
+    expect(sortinoRatio({ mean: 0.08, downsideStdev: 0 }, 0.04)).toBeNull()
+  })
+
+  it("sortino exceeds sharpe when downside deviation is smaller than total deviation", () => {
+    // The normal case for a positively-skewed growth portfolio: most of the spread is
+    // upside, so penalising only the downside half produces a more favourable ratio.
+    const stats = { mean: 0.08, stdev: 0.10, downsideStdev: 0.04 }
+    expect(sortinoRatio(stats, 0.04)!).toBeGreaterThan(sharpeRatio(stats, 0.04)!)
+  })
+})
+
+describe("runMC — risk-adjusted outputs (cagrStats, drawdownRisk)", () => {
+  it("time-weighted CAGR is NOT inflated by DCA contributions stacked on a modest starting sum", () => {
+    // Regression guard for a real bug caught while building this: an early version computed
+    // CAGR as (finalValue/startValue)^(1/years)-1, which conflates investment return with the
+    // ~$180K contributed over 15 years on top of a $100K start — every path came out looking
+    // like a ~13% "CAGR" regardless of how the underlying assets performed, and downside
+    // deviation collapsed to ~0 (contributions smooth over bad years), making Sortino
+    // meaningless. The fix tracks a time-weighted return blind to contributions; the base-case
+    // mean should land near the deterministic Itô-corrected estimate (~7.3-7.4%), not ~13%.
+    const r = runMC(SBR_DEFAULT_MIX, 3000, 1, 100_000, 15, 1000, 0, 0, [], [], 0.04)
+    expect(r.cagrStats.mean).toBeGreaterThan(0.04)
+    expect(r.cagrStats.mean).toBeLessThan(0.11)
+    expect(r.cagrStats.stdev).toBeGreaterThan(0)
+    expect(r.cagrStats.downsideStdev).toBeGreaterThan(0)
+  })
+
+  it("raising minAcceptableReturn toward the risk-free rate increases downside deviation", () => {
+    // Same seeded paths either way (runMC reseeds deterministically on every call), so any
+    // difference is attributable ONLY to the MAR shift, not simulation noise.
+    const assets: AssetConfig[] = [{ ticker: "VWRA", weight: 1, mu: [0.05, 0.085, 0.12] }]
+    const zeroMar = runMC(assets, 2000, 1, 100_000, 15, 500, 0, 0, [], [], 0)
+    const rfMar = runMC(assets, 2000, 1, 100_000, 15, 500, 0, 0, [], [], 0.04)
+    expect(rfMar.cagrStats.downsideStdev).toBeGreaterThan(zeroMar.cagrStats.downsideStdev)
+    // The MAR shift changes downside deviation only — mean/stdev of the same underlying paths
+    // must be untouched.
+    expect(rfMar.cagrStats.mean).toBeCloseTo(zeroMar.cagrStats.mean, 10)
+    expect(rfMar.cagrStats.stdev).toBeCloseTo(zeroMar.cagrStats.stdev, 10)
+  })
+
+  it("drawdown VaR95/CVaR95 are finite, non-negative, and CVaR is never below VaR", () => {
+    const r = runMC(SBR_DEFAULT_MIX, 2000, 0, 100_000, 15, 1000, 0, 0, [], [], 0.04)
+    expect(r.drawdownRisk.var95).toBeGreaterThanOrEqual(0)
+    expect(r.drawdownRisk.cvar95).toBeGreaterThanOrEqual(r.drawdownRisk.var95)
+    expect(Number.isFinite(r.drawdownRisk.var95)).toBe(true)
+    expect(Number.isFinite(r.drawdownRisk.cvar95)).toBe(true)
   })
 })
