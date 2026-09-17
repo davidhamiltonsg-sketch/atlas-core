@@ -297,7 +297,7 @@ export function SbrProbabilityEngine({
               Risk-Adjusted Metrics
             </p>
             <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Sharpe/Sortino read off this simulation&apos;s {nPaths.toLocaleString()} realised-CAGR paths, not a single formula — they capture the correlated, DCA-fed compounding this specific mix produces.
+              Sharpe/Sortino read off this simulation&apos;s {nPaths.toLocaleString()} realised-CAGR paths, not a single formula — they capture the correlated compounding this specific mix produces, including your monthly contributions.
             </p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-x divide-border border-t border-border">
