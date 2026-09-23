@@ -3,10 +3,10 @@
 // into the EtfLookThrough table, which computeLookThrough / computeSbrLookThrough
 // prefer over the static fact-sheet baselines in lib/look-through.ts.
 //
-// Called from two places:
-//   • app/reports/actions.ts  — the manual "Refresh look-through" button
-//   • app/api/cron/daily      — automatic daily refresh, so §4 concentration
-//     estimates track the funds' real rebalances instead of hand-typed tables
+// Called from app/api/cron/daily — automatic daily refresh, so §4 concentration
+// estimates track the funds' real rebalances instead of hand-typed tables. There
+// is no manual "refresh" trigger: the cron keeps every book's composition data
+// current without any user action.
 //
 // Only GOVERNED funds are refreshed (Atlas v1.2: VWRA/SMH/VFEA/MMLP/IBIT, plus
 // EQAC/DBMFE which SBR still governs; SBR adds

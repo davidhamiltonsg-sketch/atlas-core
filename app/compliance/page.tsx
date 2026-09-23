@@ -31,6 +31,7 @@ import type { SbrPosition } from "@/lib/sbr-engine"
 import { recordConstitutionVersionIfNew, detectUnversionedDrift, getConstitutionVersionHistory } from "@/lib/constitution-version"
 import { divergenceState, DIVERGENCES } from "@/lib/ratified/divergence"
 import { getCashBalanceSgd } from "@/lib/holdings-sync"
+import { totalNav } from "@/lib/portfolio-value"
 
 const CONE_DRAWDOWN_DEFAULT = 0.20
 const alignToIndicator: Record<Align, "compliant" | "caution" | "critical"> = { ok: "compliant", watch: "caution", breach: "critical" }
@@ -96,7 +97,7 @@ export default async function CompliancePage() {
     getCashBalanceSgd(active.owner.id, scope),
   ])
   // Settled brokerage cash (SGD, from IBKR Flex) is part of NAV — see getCashBalanceSgd.
-  const totalValue = holdings.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0) + brokerCashSgd
+  const totalValue = totalNav(holdings.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0), brokerCashSgd)
   const allocMap: Record<string, number> = {}
   if (totalValue > 0) for (const h of holdings) {
     const v = h.snapshots[0]?.value ?? 0

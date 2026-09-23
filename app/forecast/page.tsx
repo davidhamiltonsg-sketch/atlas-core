@@ -8,6 +8,7 @@ import { redirect } from "next/navigation"
 import { ForecastChartPanel, type ExtendedForecastPoint, type MilestoneMarker } from "@/components/charts/forecast-chart-panel"
 import { buildPortfolioTimeline, annualisedVolatility } from "@/lib/portfolio-metrics"
 import { getCashBalanceSgd } from "@/lib/holdings-sync"
+import { totalNav } from "@/lib/portfolio-value"
 import { constitutionIdForEmail, SILICON_BRICK_ROAD as SBR } from "@/lib/constitutions"
 import { ASSET_EXPECTED_RETURNS, FORECAST_BENCHMARKS_AS_OF, blendedGrowthRates, projectPortfolio, toReal, coneProjection, effectiveMonthlyRate, yearsToHorizon } from "@/lib/forecast"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
@@ -49,7 +50,7 @@ async function getForecastData(userId: string) {
   ])
   // Current value = sum of each holding's latest snapshot (matches the rest of the app), plus
   // settled brokerage cash (SGD, from IBKR Flex) — see getCashBalanceSgd.
-  const currentValue = holdings.reduce((sum, h) => sum + (h.snapshots[h.snapshots.length - 1]?.value ?? 0), 0) + brokerCashSgd
+  const currentValue = totalNav(holdings.reduce((sum, h) => sum + (h.snapshots[h.snapshots.length - 1]?.value ?? 0), 0), brokerCashSgd)
   // Most recent snapshot date for data freshness indicator
   const mostRecentSnapshot = holdings
     .flatMap(h => h.snapshots)
@@ -116,7 +117,7 @@ async function getSbrForecastData(userId: string) {
     getCashBalanceSgd(userId, "silicon-brick-road"),
   ])
   // Settled brokerage cash (SGD, from IBKR Flex) is part of NAV — see getCashBalanceSgd.
-  const totalValue = holdings.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0) + brokerCashSgd
+  const totalValue = totalNav(holdings.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0), brokerCashSgd)
   const allocMap: Record<string, number> = {}
   for (const h of holdings) {
     const value = h.snapshots[0]?.value ?? 0

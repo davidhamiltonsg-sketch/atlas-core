@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { getSession } from "@/lib/session"
 import { constitutionForEmail } from "@/lib/constitutions"
 import { getCashBalanceSgd } from "@/lib/holdings-sync"
+import { totalNav } from "@/lib/portfolio-value"
 import { db } from "@/lib/db"
 import { MissionControl, type PortfolioContext, type AgentFinding } from "@/components/mission-control/mission-control"
 import { computePortfolioHealth } from "@/lib/health"
@@ -18,7 +19,7 @@ import { economicSleeveTicker } from "@/lib/instrument-identity"
 import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 import { buildPortfolioTimeline, annualisedVolatility } from "@/lib/portfolio-metrics"
 import { getCombinedTechCeiling } from "@/lib/cycle"
-import { judgeAtlasSleeves, sleeveMandateTicker } from "@/lib/constants"
+import { judgeAtlasSleeves } from "@/lib/constants"
 import { getLiveMarketPositions } from "@/lib/finnhub"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { redirect } from "next/navigation"
@@ -105,10 +106,10 @@ async function loadPortfolioContext(active?: { constitutionId: "atlas-core" | "s
     // prevTotal identically since no cash HISTORY is stored, only the current balance; treating
     // it as flat day-over-day keeps the day-change % denominator consistent rather than
     // distorting it by adding cash to one side only.
-    const total = rows.reduce((s, r) => s + r.value, 0) + brokerCashSgd
+    const total = totalNav(rows.reduce((s, r) => s + r.value, 0), brokerCashSgd)
     if (total <= 0) return empty
 
-    const prevTotal = rows.reduce((s, r) => s + r.prevValue, 0) + brokerCashSgd
+    const prevTotal = totalNav(rows.reduce((s, r) => s + r.prevValue, 0), brokerCashSgd)
     const dayChangePct = prevTotal > 0 ? ((total - prevTotal) / prevTotal) * 100 : null
 
     const withPct = rows.map(r => ({ ...r, pct: (r.value / total) * 100 }))
@@ -880,27 +881,6 @@ export default async function MissionControlPage() {
       : await loadAgentFindings(active.owner.id)
   }
 
-  // computeLookThrough itself never requires freshness for IBIT (lib/look-through.ts:159) —
-  // it has no fund composition to go stale, only a cycle-resolved cap — so a sleeve list that
-  // includes it here can never be satisfied: no etfLookThrough row is ever written for "IBIT"
-  // (look-through-refresh.ts's SOURCES key everything by instrument, and IBIT's instrument is
-  // BTC, itself also exempt), and `lookThroughUpdatedAt` fell back to null forever. Mapping the
-  // rest through sleeveMandateTicker resolves SMHLN to the instrument the table is actually
-  // keyed by (SMH) — every other sleeve is already its own instrument.
-  const requiredTickers = ATLAS_SPEC.funds
-    .map(f => sleeveMandateTicker(f.ticker))
-    .filter(t => t !== "IBIT" && t !== "BTC")
-  const requiredLookThrough = await db.etfLookThrough.findMany({
-        where: { ticker: { in: requiredTickers } },
-        select: { ticker: true, updatedAt: true },
-      })
-  // The portfolio is only as fresh as its oldest required building block.
-  // Missing funds deliberately show as "never refreshed" rather than borrowing
-  // a newer timestamp from another fund.
-  const lookThroughUpdatedAt = requiredLookThrough.length === requiredTickers.length
-    ? new Date(Math.min(...requiredLookThrough.map(row => row.updatedAt.getTime())))
-    : null
-
   const initialSweeps = await loadRecentSweeps(active.owner.id)
 
   // This month's plan, reused from the same computation the /next screen uses — so Mission
@@ -919,7 +899,7 @@ export default async function MissionControlPage() {
   if(!findings) return <Shell title="Mission Control" subtitle={context.label} userName={session.name} isAdmin={session.role==="admin"} constitutionId={constitutionId}><div className="deck-ledger p-6"><h1>Mission Control could not reconcile live data</h1><p>No sample figures are shown. Refresh the IBKR data or check the production logs, then try again.</p></div></Shell>
   return (
     <Shell title="Mission Control" subtitle={`${context.label} · live governance`} userName={session.name} isAdmin={session.role==="admin"} constitutionId={constitutionId}>
-      <MissionControl key={context.variant} context={context} findings={findings} lookThroughUpdatedAt={lookThroughUpdatedAt} initialSweeps={initialSweeps} nextAction={nextAction} />
+      <MissionControl key={context.variant} context={context} findings={findings} initialSweeps={initialSweeps} nextAction={nextAction} />
     </Shell>
   )
 }

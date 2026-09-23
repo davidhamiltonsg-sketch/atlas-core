@@ -1,4 +1,6 @@
 import { db } from "@/lib/db"
+import { getCashBalanceSgd } from "@/lib/holdings-sync"
+import { totalNav } from "@/lib/portfolio-value"
 import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { applyEconomicSleeves, withDynamicBtcCap, type PositionInput } from "@/lib/next-best-move"
 import { computeLadder, type LadderInstruction } from "@/lib/ladder"
@@ -56,10 +58,13 @@ export interface AtlasReportData {
  * summary rather than a real-time trading surface.
  */
 export async function getAtlasReportData(userId: string, period: ReportPeriod): Promise<AtlasReportData> {
-  const rawHoldings = await db.holding.findMany({
-    where: { userId },
-    include: { snapshots: { orderBy: { date: "desc" } } },
-  })
+  const [rawHoldings, brokerCashSgd] = await Promise.all([
+    db.holding.findMany({
+      where: { userId },
+      include: { snapshots: { orderBy: { date: "desc" } } },
+    }),
+    getCashBalanceSgd(userId, "atlas-core"),
+  ])
 
   // Dead rows — no units, no value, and no governed target — are dropped here, mirroring
   // app/page.tsx's getDashboardData / components/sbr/sbr-dashboard.tsx's getSbrData. This
@@ -70,7 +75,11 @@ export async function getAtlasReportData(userId: string, period: ReportPeriod): 
   const holdings = foldDuplicateHoldings(rawHoldings)
     .filter((h) => (h.snapshots[0]?.value ?? 0) > 0 || (h.snapshots[0]?.units ?? 0) > 0 || h.targetPct > 0)
 
-  const totalValue = holdings.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0)
+  // Settled brokerage cash is part of NAV everywhere else in the app (the cockpit, the
+  // Position Ledger, the forecast pages) — this report was the one surface still summing
+  // holdings alone, so its headline total silently disagreed with the cockpit's. totalNav is
+  // the single shared formula now — see lib/portfolio-value.ts for why.
+  const totalValue = totalNav(holdings.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0), brokerCashSgd)
   const hasBalance = totalValue > 0
 
   const rawPositions: PositionInput[] = holdings.map((h) => {
@@ -139,11 +148,17 @@ export async function getAtlasReportData(userId: string, period: ReportPeriod): 
   const valueChangePct = periodAgoValue !== null && periodAgoValue > 0 ? (valueChangeAbs! / periodAgoValue) * 100 : null
 
   // Drawdown from the all-time-high snapshot total, for the ladder's crash-protocol step.
+  // Both sides of this comparison must share the same (cash-EXCLUDED) basis as
+  // buildPortfolioTimeline itself — matching app/page.tsx's own drawdown calc exactly. Using
+  // the now-cash-inclusive totalValue as "current" against a cash-excluded peak would silently
+  // mask a real holdings drawdown whenever settled cash is large enough to push totalValue back
+  // above the holdings-only peak, disagreeing with the cockpit's own crash-protocol signal.
   const totalsByDate = buildPortfolioTimeline(holdings).map(point=>point.value)
   let portfolioDrawdownPct: number | undefined
   if (totalsByDate.length >= 2) {
     const peak = Math.max(...totalsByDate)
-    if (peak > 0 && totalValue < peak) portfolioDrawdownPct = ((totalValue - peak) / peak) * 100
+    const currentHoldingsValue = totalsByDate[totalsByDate.length - 1]
+    if (peak > 0 && currentHoldingsValue < peak) portfolioDrawdownPct = ((currentHoldingsValue - peak) / peak) * 100
   }
 
   const refreshedLt = await refreshedLookThroughData()

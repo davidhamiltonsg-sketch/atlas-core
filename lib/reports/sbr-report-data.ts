@@ -11,6 +11,8 @@ import type { GovAlignment } from "@/lib/governance-status"
 import { PERIOD_MONTHS, PERIOD_LABEL, formatPeriodLabel, formatGeneratedOn, type ReportPeriod } from "@/lib/reports/pdf-theme"
 import { getYtdIncomeAndCosts, type YtdIncomeAndCosts } from "@/lib/reports/ytd-income"
 import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
+import { getCashBalanceSgd } from "@/lib/holdings-sync"
+import { totalNav } from "@/lib/portfolio-value"
 
 const SBR_FUND_TICKERS = SBR.funds.map((f) => f.ticker)
 
@@ -59,17 +61,22 @@ export interface SbrReportData {
  * timing nuance. Acceptable for a periodic summary rather than a real-time surface.
  */
 export async function getSbrReportData(userId: string, period: ReportPeriod): Promise<SbrReportData> {
-  const [holdings,lookThroughSources,liquidityVerified,ytd] = await Promise.all([
+  const [holdings,lookThroughSources,liquidityVerified,ytd,brokerCashSgd] = await Promise.all([
     db.holding.findMany({ where: { userId }, include: { snapshots: { orderBy: { date: "desc" } } } }),
     db.etfLookThrough.findMany({ where: { ticker: { in: SBR_FUND_TICKERS } }, select: { ticker: true, updatedAt: true } }),
     getExternalLiquidityVerified(userId),
     getYtdIncomeAndCosts(userId),
+    getCashBalanceSgd(userId, "silicon-brick-road"),
   ])
 
   const fundOrder = SBR.funds.map((f) => f.ticker)
   const orderOf=(ticker:string)=>{const i=fundOrder.indexOf(ticker);return i<0?Number.MAX_SAFE_INTEGER:i}
   const holdingsSorted = [...holdings].sort((a, b) => orderOf(a.ticker) - orderOf(b.ticker))
-  const totalValue = holdingsSorted.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0)
+  // Settled brokerage cash is part of NAV everywhere else in the app (the SBR dashboard, the
+  // Position Ledger, the forecast page) — this report was the one surface still summing
+  // holdings alone, so its headline total silently disagreed with the dashboard's. totalNav
+  // is the single shared formula now — see lib/portfolio-value.ts for why.
+  const totalValue = totalNav(holdingsSorted.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0), brokerCashSgd)
   const hasBalance = totalValue > 0
 
   const positions: SbrPosition[] = holdingsSorted.filter(h=>SBR_FUND_TICKERS.includes(h.ticker)).map((h) => {
@@ -121,12 +128,18 @@ export async function getSbrReportData(userId: string, period: ReportPeriod): Pr
   const valueChangeAbs = periodAgoValue !== null ? totalValue - periodAgoValue : null
   const valueChangePct = periodAgoValue !== null && periodAgoValue > 0 ? (valueChangeAbs! / periodAgoValue) * 100 : null
 
-  // Drawdown from the portfolio's own peak, for the same drawdown-deploy step the dashboard uses.
+  // Drawdown from the portfolio's own peak, for the same drawdown-deploy step the dashboard
+  // uses. Both sides must share the same (cash-EXCLUDED) basis as buildPortfolioTimeline
+  // itself, matching components/sbr/sbr-dashboard.tsx's own drawdown calc exactly — comparing
+  // the now-cash-inclusive totalValue against a cash-excluded peak would silently mask a real
+  // holdings drawdown whenever settled cash is large enough to push totalValue back above the
+  // holdings-only peak.
   const timeline = buildPortfolioTimeline(holdingsSorted)
   let drawdownPct: number | undefined
   if (timeline.length >= 2) {
     const peak = Math.max(...timeline.map((t) => t.value))
-    if (peak > 0 && totalValue < peak) drawdownPct = ((totalValue - peak) / peak) * 100
+    const currentHoldingsValue = timeline[timeline.length - 1].value
+    if (peak > 0 && currentHoldingsValue < peak) drawdownPct = ((currentHoldingsValue - peak) / peak) * 100
   }
 
   const latest = holdingsSorted.reduce<Date | null>((latestDate, h) => {
