@@ -17,6 +17,7 @@ import { computeMarketAwareDca, applyEconomicSleeves, BITCOIN_SLEEVE_TARGET_PCT,
 import { economicSleeveTicker } from "@/lib/instrument-identity"
 import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { getCashBalanceSgd } from "@/lib/holdings-sync"
+import { totalNav } from "@/lib/portfolio-value"
 import { computeSinceInceptionReturn } from "@/lib/since-inception-return"
 import { getCachedHkdSgdRate, getCachedAudSgdRate, convertRetirementToSgd } from "@/lib/retirement-fx"
 import { computeLadder } from "@/lib/ladder"
@@ -126,7 +127,7 @@ async function getDashboardData(userId: string) {
   // Settled brokerage cash (SGD, from IBKR Flex's CashReport — see getCashBalanceSgd) is part
   // of NAV: every sleeve weight and drift band below is computed against totalValue, and
   // excluding real cash from it understates NAV and overstates every invested sleeve's %.
-  const totalValue = holdings.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0) + brokerCashSgd
+  const totalValue = totalNav(holdings.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0), brokerCashSgd)
 
   // Money-weighted (XIRR) since-inception return — what actually happened, separate from the
   // forward-looking growth-rate assumption below. See lib/since-inception-return.ts.

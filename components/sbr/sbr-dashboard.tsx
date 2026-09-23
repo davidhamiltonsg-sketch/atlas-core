@@ -29,6 +29,7 @@ import { computeNextMovePlan } from "@/lib/next-move-plan"
 import { NextMovePreviewCard } from "@/components/next-move/next-move-preview-card"
 import { LogExecutionButton } from "@/components/next-move/log-execution-button"
 import { getCashBalanceSgd } from "@/lib/holdings-sync"
+import { totalNav } from "@/lib/portfolio-value"
 import { computeSinceInceptionReturn } from "@/lib/since-inception-return"
 
 const SBR_FUND_TICKERS = SBR.funds.map(f => f.ticker)
@@ -79,7 +80,7 @@ async function getSbrData(userId: string) {
   const fundOrder = SBR.funds.map((f) => f.ticker)
   const orderOf=(ticker:string)=>{const i=fundOrder.indexOf(ticker);return i<0?Number.MAX_SAFE_INTEGER:i}
   const holdingsSorted = [...holdings].sort((a, b) => orderOf(a.ticker) - orderOf(b.ticker))
-  const totalValue = holdings.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0) + brokerCashSgd
+  const totalValue = totalNav(holdings.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0), brokerCashSgd)
   // Growth since Dami's first contribution, cash-flow-adjusted (XIRR) — what actually
   // happened, not a forward-looking growth assumption. See lib/since-inception-return.ts.
   const growthSinceStart = computeSinceInceptionReturn(contributionRecords, totalValue, new Date())

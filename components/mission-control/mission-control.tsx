@@ -3,7 +3,6 @@
 import { ATLAS_CORE } from "@/lib/constitutions"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { RefreshLookThroughButton } from "@/components/reports/refresh-look-through-button"
 import {
   ShieldCheck, GitCompare, TrendingUp, Landmark, BarChart3, Coins,
   Activity, Radar, Gauge, ArrowLeft, Play, Square, Zap, CircleDot, AlertTriangle,
@@ -371,7 +370,7 @@ const SBR_BUILDING_BLOCKS = [COMMON_BUILDING_BLOCKS[0], COMMON_BUILDING_BLOCKS[1
   { fund: "IBKR · Single-stock satellite", us: "100%", tech: "0%", semis: "0%", note: "SEC filings", href: "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001381197" },
 ] as const
 
-function BuildingBlockBasis({ variant, mono, lastUpdated }: { variant: "atlas" | "sbr"; mono: string; lastUpdated: Date | null }) {
+function BuildingBlockBasis({ variant, mono }: { variant: "atlas" | "sbr"; mono: string }) {
   const buildingBlocks = variant === "atlas" ? ATLAS_BUILDING_BLOCKS : SBR_BUILDING_BLOCKS
   const us = variant === "atlas" ? LOOKTHROUGH_SECTOR_CAPS.us : { soft: SBR_COUNTRY_WATCH, hard: SBR_COUNTRY_LIMIT }
   const tech = variant === "atlas" ? LOOKTHROUGH_SECTOR_CAPS.digital : { soft: SBR_TECHNOLOGY_WATCH, hard: SBR_TECHNOLOGY_LIMIT }
@@ -381,7 +380,7 @@ function BuildingBlockBasis({ variant, mono, lastUpdated }: { variant: "atlas" |
   const staleDays = variant === "atlas" ? LOOKTHROUGH_STALE_DAYS : SBR_STALE_DAYS
   const rules = [["US country", `${us.soft}%`, `${us.hard}%`], ["Info technology", `${tech.soft}%`, `${tech.hard}%`], ["Semiconductors", `${semis.soft}%`, `${semis.hard}%`], ["Single company", `${company.soft}%`, `${company.hard}%`]]
   return <section className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
-    <div className="flex flex-wrap items-start justify-between gap-3 mb-3"><div><SectionLabel mono={mono}>LOOK-THROUGH BASIS</SectionLabel><h2 className="text-sm font-semibold mt-1" style={{ color: C.text }}>Fund building blocks used</h2></div><RefreshLookThroughButton lastUpdated={lastUpdated} compact /></div>
+    <div className="flex flex-wrap items-start justify-between gap-3 mb-3"><div><SectionLabel mono={mono}>LOOK-THROUGH BASIS</SectionLabel><h2 className="text-sm font-semibold mt-1" style={{ color: C.text }}>Fund building blocks used</h2></div><span className="text-[11px]" style={{ color: C.dim }}>Fund composition refreshes automatically every day</span></div>
     <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-[11px]"><thead><tr style={{ color: C.dim, borderBottom: `1px solid ${C.line}` }}><th className="py-2">Fund</th><th>US %</th><th>Info-tech %</th><th>Semis %</th><th>Source / note</th></tr></thead><tbody>{buildingBlocks.map(r=><tr key={r.fund} style={{ borderBottom: `1px solid ${C.line}` }}><td className="py-2 font-semibold">{r.fund}</td><td>{r.us}</td><td>{r.tech}</td><td>{r.semis}</td><td><a href={r.href} target="_blank" rel="noreferrer" className="underline underline-offset-2" style={{ color: C.blue }}>{r.note} ↗</a></td></tr>)}</tbody></table></div>
     <p className="mt-3 text-[11px] leading-relaxed" style={{ color: C.dim }}>The figures in this reference table are benchmark context. Live exposure is calculated from the refreshed database coefficients and reconciled fund-by-fund in Look-through. Stale or missing source data blocks concentration-led trades. {variant === "atlas" ? "MMLP is energy infrastructure, not technology, and never emergency cash; Bitcoin is reported separately." : "DBMFE is not cash or a capital guarantee; Bitcoin is reported separately."}</p>
     <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{rules.map(([lens,watch,review])=><div key={lens} className="rounded-lg border p-2" style={{ borderColor:C.line, background:C.navy }}><p className="text-[11px]" style={{color:C.dim}}>{lens}</p><p className={`${mono} mt-1 text-[11px]`}>WATCH {watch} · REVIEW {review}</p></div>)}</div>
@@ -389,10 +388,9 @@ function BuildingBlockBasis({ variant, mono, lastUpdated }: { variant: "atlas" |
   </section>
 }
 
-export function MissionControl({ context, findings, lookThroughUpdatedAt = null, initialSweeps = [], nextAction = null }: {
+export function MissionControl({ context, findings, initialSweeps = [], nextAction = null }: {
   context: PortfolioContext
   findings?: Record<string, AgentFinding> | null
-  lookThroughUpdatedAt?: Date | null
   /** Sweep history persisted to GovernanceLog on a prior visit, so a reload doesn't lose it. */
   initialSweeps?: SweepRun[]
   nextAction?: NextAction | null
@@ -608,7 +606,7 @@ export function MissionControl({ context, findings, lookThroughUpdatedAt = null,
 
         {/* ── Centre: active mission + execution log ─────────────────────── */}
         <main className="flex min-w-0 flex-col gap-4">
-          <BuildingBlockBasis variant={context.variant} mono={mono} lastUpdated={lookThroughUpdatedAt} />
+          <BuildingBlockBasis variant={context.variant} mono={mono} />
           {/* §5.6's divergence has been resolved by amendment — the tracker card that showed
               the live countdown/stand-in table was retired along with it. That history belongs
               in the constitution document's own §5.6 and changelog, not as a standing

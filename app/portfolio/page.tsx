@@ -27,6 +27,7 @@ import { openPositionValuation } from "@/lib/valuation"
 import { getConstitution } from "@/lib/constitutions"
 import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { getCashBalanceSgd } from "@/lib/holdings-sync"
+import { totalNav } from "@/lib/portfolio-value"
 
 // Live refresh can poll IBKR Flex (~25s) to sync share counts — allow headroom.
 export const maxDuration = 60
@@ -65,7 +66,7 @@ async function getPortfolioData(userId: string, governedTickers: string[], scope
   }
 
   // Settled brokerage cash (SGD, from IBKR Flex) is part of NAV — see getCashBalanceSgd.
-  const totalValue = holdings.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0) + brokerCashSgd
+  const totalValue = totalNav(holdings.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0), brokerCashSgd)
   const hasBalance = totalValue > 0
 
   // Economic-sleeve effective targets (identity over ticker): BTC runs off while IBIT

@@ -15,6 +15,7 @@ import { computeLookThrough } from "@/lib/look-through"
 import { computeSbrLookThrough } from "@/lib/sbr-look-through"
 import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
 import { getCashBalanceSgd } from "@/lib/holdings-sync"
+import { totalNav } from "@/lib/portfolio-value"
 
 const SBR_TARGET_HHI=SBR_SPEC.funds.reduce((sum,f)=>sum+(f.target/100)**2,0)
 const SBR_HHI_THRESHOLDS={onTarget:SBR_TARGET_HHI+0.04,drifting:SBR_TARGET_HHI+0.08}
@@ -220,7 +221,7 @@ async function getRiskData(userId: string,isSbr=false) {
   // Settled brokerage cash (SGD, from IBKR Flex) counts toward NAV for concentration/look-through
   // %, though not toward the return-volatility/VaR pipeline above — cash has no price series
   // and no return to be volatile, so it has nothing to contribute there.
-  const totalValue = holdingStats.reduce((s, h) => s + h.latestValue, 0) + brokerCashSgd
+  const totalValue = totalNav(holdingStats.reduce((s, h) => s + h.latestValue, 0), brokerCashSgd)
   const sleeveValues = new Map<string, number>()
   for (const h of holdingStats) {
     const k = economicSleeveTicker(h.ticker, isSbr ? "silicon-brick-road" : "atlas-core")
