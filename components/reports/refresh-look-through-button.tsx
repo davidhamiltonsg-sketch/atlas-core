@@ -16,7 +16,12 @@ export function RefreshLookThroughButton({ lastUpdated, compact = false }: { las
       if (res.error) {
         setResult({ ok: false, msg: res.error })
       } else {
-        if (!res.errors?.length) setRefreshedAt(new Date())
+        // A partial failure (one source down at Yahoo) used to leave this stuck at "Never
+        // refreshed" forever, even when every OTHER source — the ones actually feeding this
+        // book's freshness check — came back fine. Any successful ticker means the refresh
+        // genuinely ran just now; the per-ticker errors below still say exactly what's still
+        // outstanding.
+        if (res.updated?.length) setRefreshedAt(new Date())
         const warnings = res.errors?.length ? ` (${res.errors.join("; ")})` : ""
         setResult({ ok: true, msg: `Updated ${res.updated?.join(", ")}${warnings}` })
       }

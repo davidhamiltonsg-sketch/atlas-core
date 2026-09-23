@@ -1,4 +1,5 @@
 import { db } from "@/lib/db"
+import { getCashBalanceSgd } from "@/lib/holdings-sync"
 import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { applyEconomicSleeves, withDynamicBtcCap, type PositionInput } from "@/lib/next-best-move"
 import { computeLadder, type LadderInstruction } from "@/lib/ladder"
@@ -56,10 +57,13 @@ export interface AtlasReportData {
  * summary rather than a real-time trading surface.
  */
 export async function getAtlasReportData(userId: string, period: ReportPeriod): Promise<AtlasReportData> {
-  const rawHoldings = await db.holding.findMany({
-    where: { userId },
-    include: { snapshots: { orderBy: { date: "desc" } } },
-  })
+  const [rawHoldings, brokerCashSgd] = await Promise.all([
+    db.holding.findMany({
+      where: { userId },
+      include: { snapshots: { orderBy: { date: "desc" } } },
+    }),
+    getCashBalanceSgd(userId, "atlas-core"),
+  ])
 
   // Dead rows — no units, no value, and no governed target — are dropped here, mirroring
   // app/page.tsx's getDashboardData / components/sbr/sbr-dashboard.tsx's getSbrData. This
@@ -70,7 +74,11 @@ export async function getAtlasReportData(userId: string, period: ReportPeriod): 
   const holdings = foldDuplicateHoldings(rawHoldings)
     .filter((h) => (h.snapshots[0]?.value ?? 0) > 0 || (h.snapshots[0]?.units ?? 0) > 0 || h.targetPct > 0)
 
-  const totalValue = holdings.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0)
+  // Settled brokerage cash (SGD, from IBKR Flex) is part of NAV everywhere else in the app
+  // (app/page.tsx's cockpit, app/portfolio/page.tsx, the forecast pages) — this report was
+  // the one surface still summing holdings alone, so its headline total silently disagreed
+  // with the cockpit's by exactly the owner's settled cash balance.
+  const totalValue = holdings.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0) + brokerCashSgd
   const hasBalance = totalValue > 0
 
   const rawPositions: PositionInput[] = holdings.map((h) => {

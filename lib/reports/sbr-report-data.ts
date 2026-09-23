@@ -11,6 +11,7 @@ import type { GovAlignment } from "@/lib/governance-status"
 import { PERIOD_MONTHS, PERIOD_LABEL, formatPeriodLabel, formatGeneratedOn, type ReportPeriod } from "@/lib/reports/pdf-theme"
 import { getYtdIncomeAndCosts, type YtdIncomeAndCosts } from "@/lib/reports/ytd-income"
 import { getBitcoinSleeveHardCap, isBitcoinSleeveTicker } from "@/lib/bitcoin-cycle"
+import { getCashBalanceSgd } from "@/lib/holdings-sync"
 
 const SBR_FUND_TICKERS = SBR.funds.map((f) => f.ticker)
 
@@ -59,17 +60,21 @@ export interface SbrReportData {
  * timing nuance. Acceptable for a periodic summary rather than a real-time surface.
  */
 export async function getSbrReportData(userId: string, period: ReportPeriod): Promise<SbrReportData> {
-  const [holdings,lookThroughSources,liquidityVerified,ytd] = await Promise.all([
+  const [holdings,lookThroughSources,liquidityVerified,ytd,brokerCashSgd] = await Promise.all([
     db.holding.findMany({ where: { userId }, include: { snapshots: { orderBy: { date: "desc" } } } }),
     db.etfLookThrough.findMany({ where: { ticker: { in: SBR_FUND_TICKERS } }, select: { ticker: true, updatedAt: true } }),
     getExternalLiquidityVerified(userId),
     getYtdIncomeAndCosts(userId),
+    getCashBalanceSgd(userId, "silicon-brick-road"),
   ])
 
   const fundOrder = SBR.funds.map((f) => f.ticker)
   const orderOf=(ticker:string)=>{const i=fundOrder.indexOf(ticker);return i<0?Number.MAX_SAFE_INTEGER:i}
   const holdingsSorted = [...holdings].sort((a, b) => orderOf(a.ticker) - orderOf(b.ticker))
-  const totalValue = holdingsSorted.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0)
+  // Settled brokerage cash is part of NAV everywhere else in the app (the SBR dashboard, the
+  // Position Ledger, the forecast page) — this report was the one surface still summing
+  // holdings alone, so its headline total silently disagreed with the dashboard's.
+  const totalValue = holdingsSorted.reduce((sum, h) => sum + (h.snapshots[0]?.value ?? 0), 0) + brokerCashSgd
   const hasBalance = totalValue > 0
 
   const positions: SbrPosition[] = holdingsSorted.filter(h=>SBR_FUND_TICKERS.includes(h.ticker)).map((h) => {
