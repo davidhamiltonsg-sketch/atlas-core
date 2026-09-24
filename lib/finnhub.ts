@@ -30,6 +30,13 @@ export function finnhubConfigured(): boolean {
   return Boolean(apiKey())
 }
 
+// getLiveMarketPositions is awaited directly inside page rendering (the Cockpit,
+// Mission Control) with no fallback path if it hangs — a fetch with no signal can wait
+// forever on a connection Finnhub accepts but never answers, which blocks the whole page
+// until Vercel's platform-level function ceiling (300s) kills it. Bound every call so a
+// stuck Finnhub request degrades to the stale fallback in seconds, not five minutes.
+const FETCH_TIMEOUT_MS = 8000
+
 /** Cached GET against Finnhub. Returns parsed JSON or null on any failure. */
 async function fhGet<T>(path: string, revalidate: number): Promise<T | null> {
   const key = apiKey()
@@ -39,6 +46,7 @@ async function fhGet<T>(path: string, revalidate: number): Promise<T | null> {
     const res = await fetch(`${BASE}${path}${sep}token=${key}`, {
       next: { revalidate },
       headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
     if (!res.ok) return null
     return (await res.json()) as T

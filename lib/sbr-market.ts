@@ -8,6 +8,12 @@ import type { EngineMarket } from "@/lib/next-best-move"
 
 const YF_HOSTS = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]
 
+// This is awaited directly inside the SBR dashboard's render with no fallback path if it
+// hangs — a fetch with no signal can wait forever on a connection Yahoo accepts but never
+// answers, and looping over both hosts would double that hang. Bound each host's attempt so
+// a stuck request falls through to the next host (or price 0, treated as stale) in seconds.
+const FETCH_TIMEOUT_MS = 8000
+
 export interface SbrMarketResult {
   positions: Record<string, { price: number; hi52: number }>
   stale: boolean
@@ -19,7 +25,7 @@ async function fetchYahooPrice(symbol: string): Promise<number> {
     try {
       const res = await fetch(
         `https://${host}/v8/finance/chart/${symbol}?interval=1d&range=1d`,
-        { headers: { "User-Agent": "Mozilla/5.0 (compatible; AtlasPortfolio/1.0)" }, next: { revalidate: 1800 } }
+        { headers: { "User-Agent": "Mozilla/5.0 (compatible; AtlasPortfolio/1.0)" }, next: { revalidate: 1800 }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
       )
       if (res.ok) {
         const d = await res.json()
@@ -36,7 +42,7 @@ async function fetchYahoo52wHigh(symbol: string): Promise<number> {
     try {
       const res = await fetch(
         `https://${host}/v8/finance/chart/${symbol}?interval=1wk&range=1y`,
-        { headers: { "User-Agent": "Mozilla/5.0 (compatible; AtlasPortfolio/1.0)" }, next: { revalidate: 3600 } }
+        { headers: { "User-Agent": "Mozilla/5.0 (compatible; AtlasPortfolio/1.0)" }, next: { revalidate: 3600 }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
       )
       if (res.ok) {
         const d = await res.json()

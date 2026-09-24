@@ -28,12 +28,18 @@ const FALLBACK_RATE = 1.35
 // falls back to this for the rare case both Yahoo hosts are down.
 const FALLBACK_EUR_RATE = 1.45
 
+// This is awaited directly inside every page's render with no fallback path if it hangs —
+// a fetch with no signal can wait forever on a connection Yahoo accepts but never answers,
+// and looping over both hosts would double that hang. Bound each host's attempt so a stuck
+// request falls through to the next host (or the fallback rate) in seconds, not five minutes.
+const FETCH_TIMEOUT_MS = 8000
+
 async function fetchYahooRate(pair: string, fallback: number): Promise<number> {
   for (const host of YF_HOSTS) {
     try {
       const res = await fetch(
         `https://${host}/v8/finance/chart/${pair}?interval=1d&range=1d`,
-        { headers: { "User-Agent": "Mozilla/5.0" }, cache: "no-store" }
+        { headers: { "User-Agent": "Mozilla/5.0" }, cache: "no-store", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
       )
       if (res.ok) {
         const d = await res.json()
