@@ -27,12 +27,18 @@ const CACHE_DURATION_MS = 5 * 60 * 1000
 const cache = new Map<string, CachedRate>()
 const pending = new Map<string, Promise<number>>()
 
+// This is awaited directly inside the Cockpit's page render with no fallback path if it
+// hangs — a fetch with no signal can wait forever on a connection Yahoo accepts but never
+// answers, and looping over both hosts would double that hang. Bound each host's attempt so
+// a stuck request falls through to the next host (or the fallback rate) in seconds.
+const FETCH_TIMEOUT_MS = 8000
+
 async function fetchYahooRate(ticker: string, fallback: number): Promise<number> {
   for (const host of YF_HOSTS) {
     try {
       const res = await fetch(
         `https://${host}/v8/finance/chart/${ticker}?interval=1d&range=1d`,
-        { headers: { "User-Agent": "Mozilla/5.0" }, cache: "no-store" }
+        { headers: { "User-Agent": "Mozilla/5.0" }, cache: "no-store", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
       )
       if (res.ok) {
         const d = await res.json()
