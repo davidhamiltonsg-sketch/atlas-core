@@ -17,6 +17,7 @@ import { PortfolioHistoryChart } from "@/components/charts/portfolio-history-cha
 import { AllocationDonut } from "@/components/charts/allocation-donut"
 import { AnimatedNumber } from "@/components/animated-number"
 import { getCachedUsdSgdRate, getCachedUsdSgdRateInfo } from "@/lib/fx-cache"
+import { getFxReferenceRate } from "@/lib/fx-history"
 import { getDealingWindow, isInDealingWindow } from "@/lib/constitution"
 import { CommitteeMinuteForm } from "@/components/sbr/committee-minute-form"
 import { openPositionValuation } from "@/lib/valuation"
@@ -38,9 +39,14 @@ function dimStatus(score: number): SealDimension["status"] {
   return score >= 90 ? "excellent" : score >= 75 ? "good" : score >= 55 ? "caution" : "critical"
 }
 
-// Annual SGD/USD reference rate used to detect currency drift (Art. VI FX policy).
-// Refresh this value annually from MAS or your brokerage's reference data.
-const FX_REFERENCE_USDSGD = 1.35
+// FX deviation band (Art. VI FX policy): the live rate is compared with a
+// reference rate — the median live USD/SGD rate over the last 12 months of
+// recorded history (lib/fx-history.ts getFxReferenceRate), NOT a hardcoded
+// number. The old hardcoded 1.35 was already stale the day it was written
+// and could never move, so the band made the same stale-rate mistake the
+// dashboard's STALE badge was added to fix. When there is no live history
+// yet (fresh install / table not created), the band is disabled rather than
+// falling back to a hardcoded number.
 const FX_BAND_PCT = 5 // ±5% from reference triggers a note
 
 async function getSbrData(userId: string) {
@@ -183,9 +189,12 @@ async function getSbrData(userId: string) {
   // this portfolio — the portfolio itself must never score as emergency liquidity.
   const health = computeSbrHealth(positions, totalValue, snapshotAgeDays, SBR, await getExternalLiquidityVerified(userId))
 
-  // FX strip — live rate vs annual reference
-  const fxDeviation = ((usdSgdRate - FX_REFERENCE_USDSGD) / FX_REFERENCE_USDSGD) * 100
-  const fxOutOfBand = Math.abs(fxDeviation) > FX_BAND_PCT
+  // FX strip — live rate vs the 12-month median live rate (lib/fx-history).
+  // Null reference (no live history yet) disables the band: no note, no
+  // invented number. fxDeviation is null in that case, never a guess.
+  const fxReferenceRate = await getFxReferenceRate()
+  const fxDeviation = fxReferenceRate !== null ? ((usdSgdRate - fxReferenceRate) / fxReferenceRate) * 100 : null
+  const fxOutOfBand = fxDeviation !== null && Math.abs(fxDeviation) > FX_BAND_PCT
 
   // Dealing window — tells Dami when she needs to act and when she's done
   const now = new Date()
@@ -267,6 +276,7 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
               <span className="block text-[11px] opacity-80">
                 USD/SGD {d.fxInfo.rate.toFixed(4)} · {d.fxInfo.stale ? "STALE fallback" : `live (${d.fxInfo.source})`}
                 {d.fxInfo.asOf ? ` · ${new Date(d.fxInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}
+                {d.fxOutOfBand && d.fxDeviation !== null ? ` · ${d.fxDeviation >= 0 ? "+" : ""}${d.fxDeviation.toFixed(1)}% vs 12-month median — outside the ±5% band` : ""}
               </span>
             </div>
             <BitcoinCycleBadge phase={d.btcCyclePhase} scope="silicon-brick-road" />
