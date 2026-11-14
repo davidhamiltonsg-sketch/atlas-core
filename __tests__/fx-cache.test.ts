@@ -138,7 +138,12 @@ describe("fx-cache", () => {
 
       const state = getCacheState()
       expect(state).not.toBeNull()
-      expect(state?.rate).toBe(1.35)
+      // CachedRate wraps the full FxRateInfo since PR #118 (provenance):
+      // the rate lives at state.info.rate, not state.rate.
+      expect(state?.info.rate).toBe(1.35)
+      expect(state?.info.source).toBe("yahoo-live")
+      expect(state?.info.stale).toBe(false)
+      expect(state?.info.fallback).toBe(false)
       expect(typeof state?.timestamp).toBe("number")
     })
   })

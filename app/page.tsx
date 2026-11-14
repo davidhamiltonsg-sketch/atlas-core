@@ -22,6 +22,7 @@ import { computeSinceInceptionReturn } from "@/lib/since-inception-return"
 import { getCachedHkdSgdRate, getCachedAudSgdRate, convertRetirementToSgd } from "@/lib/retirement-fx"
 import { computeLadder } from "@/lib/ladder"
 import { getLiveMarketPositions } from "@/lib/finnhub"
+import { withDeadline, DASHBOARD_RENDER_BUDGET_MS } from "@/lib/render-budget"
 import { computeLookThrough, worstLookThroughBreach, worstLookThroughApproach, largestContributor } from "@/lib/look-through"
 import { refreshedLookThroughData } from "@/lib/look-through-data"
 import { evaluateGovernance } from "@/lib/governance-status"
@@ -41,7 +42,7 @@ import { NextMovePreviewCard } from "@/components/next-move/next-move-preview-ca
 import { LogExecutionButton } from "@/components/next-move/log-execution-button"
 import { BandBar } from "@/components/dashboard/band-bar"
 import { redirect } from "next/navigation"
-import { getCachedUsdSgdRate } from "@/lib/fx-cache"
+import { getCachedUsdSgdRate, getCachedUsdSgdRateInfo, type FxRateInfo } from "@/lib/fx-cache"
 import { BitcoinCycleBadge } from "@/components/bitcoin-cycle-badge"
 import { getBitcoinCyclePhase, getBitcoinSleeveHardCap } from "@/lib/bitcoin-cycle"
 import { sgtToday, sgtDateOnly, dealingWindowStatus } from "@/lib/sgt-date"
@@ -69,13 +70,14 @@ type ActionStatus = "healthy" | "soft" | "hard"
 
 async function getDashboardData(userId: string) {
   await ensureRuntimeSchema()
-  const [user, rawHoldings, usdSgdRate, trades, cashBank, brokerCashSgd, contributionRecords, retirementAccounts, hkdSgdRate, audSgdRate] = await Promise.all([
+  const [user, rawHoldings, usdSgdRate, fxInfo, trades, cashBank, brokerCashSgd, contributionRecords, retirementAccounts, hkdSgdRate, audSgdRate] = await Promise.all([
     db.user.findUnique({ where: { id: userId } }),
     db.holding.findMany({
       where: { userId },
       include: { snapshots: { orderBy: { date: "desc" }, take: 8 } },
     }),
     getCachedUsdSgdRate(),
+    getCachedUsdSgdRateInfo(),
     db.trade.findMany({ where: { userId }, orderBy: { date: "asc" } }),
     db.dcaCashBank.findUnique({ where: { userId_constitutionId_currency: { userId, constitutionId: "atlas-core", currency: "SGD" } } }),
     getCashBalanceSgd(userId, "atlas-core"),
@@ -336,8 +338,18 @@ async function getDashboardData(userId: string) {
   // Determine current Bitcoin cycle phase for UI display
   const btcCyclePhase = getBitcoinCyclePhase(new Date())
 
+  // Render budget (lib/render-budget.ts): cached NAV (DB snapshots, fetched
+  // above) renders first; only the live-price overlay is deadline-bound.
+  // Each Finnhub fetch is already bounded at 8s, but a slow Finnhub + a slow
+  // Yahoo together could still hold first paint — so the whole live-price
+  // step shares one 20s budget and degrades to a stale-marked snapshot
+  // instead of holding the page. Live prices are refreshed client-side
+  // afterwards via RefreshPricesButton; nothing here blocks on them.
   const [marketSnapshot, recentExecutions] = await Promise.all([
-    getLiveMarketPositions(),
+    withDeadline(getLiveMarketPositions(), DASHBOARD_RENDER_BUDGET_MS, {
+      positions: {}, asOf: new Date().toISOString(), stale: true, liveTickers: [],
+      note: "Live market fetch exceeded the render budget — showing last verified figures.",
+    }),
     getRecentExecutions(userId, 1),
   ])
 
@@ -447,7 +459,7 @@ async function getDashboardData(userId: string) {
     activeRules, totalRules, snapshotAgeDays, health, hardBreaches, softBreaches,
     donutData, daysSinceUpdate, latestSnapshotDate: latestSnapshotDate?.toISOString() ?? null,
     base2045, baseRate: rates.base, yearsTo2045, daysToContribution, nextContributionLabel, historyPoints,
-    valueChange, monthlyContribution, annualLumpSum, usdSgdRate, onTrackPct,
+    valueChange, monthlyContribution, annualLumpSum, usdSgdRate, fxInfo, onTrackPct,
     marketStale: marketSnapshot.stale,
     govAlignment, outOfScopeTickers, updateHoldings,
     ladder, dealingWindow,
@@ -490,7 +502,7 @@ function SleeveParts({ parts, field }: { parts: Array<{ ticker: string; units: n
 
 export default async function Dashboard() {
   const session = await getSession()
-  if (!session) redirect("/login?portfolio=atlas-core")
+  if (!session) redirect("/login")
 
   const active = await activePortfolioContext(session)
   if (active.constitutionId === "silicon-brick-road") {
@@ -563,6 +575,20 @@ export default async function Dashboard() {
       </a>
     )}
 
+    {/* FX rate provenance — a hardcoded fallback rate is never presented as live.
+        When Yahoo + the secondary source are both down, NAV in SGD is indicative. */}
+    {d.fxInfo.stale && (
+      <div className="mb-5 flex items-center gap-3 rounded-xl border border-warning/30 bg-warning/[0.07] px-5 py-3" role="alert">
+        <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+        <p className="text-xs flex-1 text-warning">
+          <span className="font-bold">USD/SGD rate is stale — using fallback {d.fxInfo.rate.toFixed(2)}</span>
+          {d.fxInfo.fallbackSince && ` since ${new Date(d.fxInfo.fallbackSince).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
+          {d.fxInfo.fallbackAgeHours !== null && d.fxInfo.fallbackAgeHours >= 24 ? " (over 24 hours — check the live sources)." : "."}
+          {" "}Portfolio values in SGD are indicative until a live rate returns.
+        </p>
+      </div>
+    )}
+
     {/* Out-of-scope holding alert — warning tokens */}
     {d.hasBalance && d.outOfScopeTickers.length > 0 && (
       <a href="/portfolio" className="mb-5 flex items-center gap-4 rounded-xl border border-warning/40 bg-warning/10 px-5 py-3.5 hover:bg-warning/[0.14] transition-colors group">
@@ -594,6 +620,10 @@ export default async function Dashboard() {
             : `IBKR snapshot · ${d.daysSinceUpdate === 0 ? "today" : `${d.daysSinceUpdate}d old`}${
                 d.latestSnapshotDate ? ` · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""
               }`}
+              <span className="block text-[11px] opacity-80">
+                USD/SGD {d.fxInfo.rate.toFixed(4)} · {d.fxInfo.stale ? "STALE fallback" : `live (${d.fxInfo.source})`}
+                {d.fxInfo.asOf ? ` · ${new Date(d.fxInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}
+              </span>
         </div>
       </div>
 

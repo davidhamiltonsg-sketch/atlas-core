@@ -13,6 +13,8 @@
     "seed:sbr": "npx tsx prisma/seed-sbr.ts",
     "test": "vitest run",
     "check:integrity": "npx tsx scripts/check-integrity.ts",
+    "check:login-first": "npx tsx scripts/check-login-first.ts",
+    "check:auth-enforcement": "npx tsx scripts/check-auth-enforcement.ts",
     "check:spec": "npx tsx scripts/check-spec.ts",
     "check:routing": "npx tsx scripts/check-routing.ts",
     "check:money": "npx tsx scripts/check-money.ts",
@@ -24,7 +26,7 @@
     "check:lookthrough": "npx tsx scripts/check-lookthrough-reconciliation.ts",
     "check:sbr-boundary": "npx tsx scripts/check-sbr-boundary.ts",
     "check:nav-consistency": "npx tsx scripts/check-nav-consistency.ts",
-    "check": "npm run check:integrity && npm run generate:constitutions && npm run check:spec && npm run check:routing && npm run check:money && npm run check:ingest && npm run check:portfolio-v2 && npm run check:valuation && npm run check:forecast-governance && npm run check:lookthrough && npm run check:sbr-boundary && npm run check:nav-consistency && npm run check:current-runtime && npx tsc --noEmit"
+    "check": "npm run check:integrity && npm run generate:constitutions && npm run check:spec && npm run check:routing && npm run check:money && npm run check:ingest && npm run check:portfolio-v2 && npm run check:valuation && npm run check:forecast-governance && npm run check:lookthrough && npm run check:sbr-boundary && npm run check:nav-consistency && npm run check:login-first && npm run check:auth-enforcement && npm run check:current-runtime && npx tsc --noEmit"
   },
   "prisma": {
     "seed": "npx tsx prisma/seed.ts"

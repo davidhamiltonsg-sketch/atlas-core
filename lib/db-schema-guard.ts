@@ -36,7 +36,35 @@ const GUARDED_COLUMNS: GuardedColumn[] = [
 
 let applied: Promise<void> | null = null
 
+// FxRateEvent (lib/fx-history.ts): created here with CREATE TABLE IF NOT
+// EXISTS so a Turso database where prisma/migrations/*_fx_rate_event has
+// not yet been applied by hand still gets the table on first use — and, more
+// importantly, so a missing table can never take a page down. The migration
+// file remains the versioned record; this is the safety net, not a
+// replacement for running it deliberately.
+const FX_RATE_EVENT_DDL = `CREATE TABLE IF NOT EXISTS "FxRateEvent" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "pair" TEXT NOT NULL,
+  "rate" REAL NOT NULL,
+  "source" TEXT NOT NULL,
+  "stale" BOOLEAN NOT NULL DEFAULT false,
+  "fallback" BOOLEAN NOT NULL DEFAULT false,
+  "fallbackSince" DATETIME,
+  "asOf" DATETIME,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+)`
+
 async function apply(): Promise<void> {
+  try {
+    await db.$executeRawUnsafe(FX_RATE_EVENT_DDL)
+    await db.$executeRawUnsafe(
+      `CREATE INDEX IF NOT EXISTS "FxRateEvent_pair_createdAt_idx" ON "FxRateEvent" ("pair", "createdAt")`
+    )
+  } catch (error) {
+    // Never take a page down for the guard itself; fx-history readers are
+    // never-throw and degrade to "no history" when the table is absent.
+    console.warn("[schema-guard] FxRateEvent table check failed", error)
+  }
   let allSettled = true
   for (const { table, column, definition, migration } of GUARDED_COLUMNS) {
     try {

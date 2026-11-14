@@ -5,6 +5,7 @@ import { buildSbrDigest } from "@/lib/sbr-digest"
 import { constitutionIdForEmail } from "@/lib/constitutions"
 import { authorizeCron } from "@/lib/cron-auth"
 import { refreshEtfLookThrough } from "@/lib/look-through-refresh"
+import { buildFreshnessAlerts } from "@/lib/freshness-alerts"
 import {
   sendGovernanceDigestEmail,
   sendSbrDigestEmail,
@@ -75,6 +76,23 @@ export async function GET(req: Request) {
         continue
       }
 
+      // Freshness observability (#7): FX fallback use and SBR snapshot age
+      // reach David in the digest he already gets, not only in console.warn
+      // and an on-page banner. Appending here also makes the digest
+      // actionable, so it is actually emailed when something is stale.
+      // Weekly cadence (#4): the SBR snapshot item is added on Mondays only
+      // (the weekly cron covers the other days' nudge), while an FX breach
+      // is added every day it persists.
+      {
+        const freshness = await buildFreshnessAlerts(u.id, "silicon-brick-road")
+        const isMonday = new Date().getDay() === 1
+        const toAdd = freshness.filter((i) => i.title.startsWith("FX fallback") || (isMonday && i.title === "SBR values are stale"))
+        if (toAdd.length > 0) {
+          digest.items.push(...toAdd)
+          digest.actionable = true
+        }
+      }
+
       let emailed = false
       let reason: string | undefined
       if (digest.actionable && emailConfigured()) {
@@ -121,6 +139,17 @@ export async function GET(req: Request) {
       if (!digest) {
         results.push({ userId: u.id, portfolio: "atlas", actionable: false, emailed: false, items: 0, reason: "no digest" })
         continue
+      }
+
+      // Freshness observability (#7): a durable FX fallback is an Atlas
+      // problem too — append it to the digest so it is emailed, not only
+      // logged and bannered.
+      {
+        const freshness = await buildFreshnessAlerts(u.id, "atlas-core")
+        if (freshness.length > 0) {
+          digest.items.push(...freshness)
+          digest.actionable = true
+        }
       }
 
       let emailed = false
