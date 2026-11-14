@@ -55,6 +55,30 @@ async function fhGet<T>(path: string, revalidate: number): Promise<T | null> {
   }
 }
 
+// ─── FX rates (Finnhub forex) ────────────────────────────────────────────────
+// Finnhub's /forex/rates endpoint (base currency → all quotes) is the one
+// proper, keyed FX provider this app already pays for / already has a key
+// for — unlike Yahoo's chart endpoint, which is an unofficial scrape of a
+// consumer site. It sits second in lib/fx-cache.ts's source order (after
+// Yahoo's live chart price, before the free er-api.com fallback) because:
+// - the endpoint returns no per-quote timestamp, so "as-of" is the fetch
+//   time, not a real quote time (Yahoo's regularMarketTime is a real one);
+// - on the free Finnhub tier the forex endpoint may be unavailable, in
+//   which case this returns null and the chain falls through cleanly.
+// It is a live source, not a fallback: a rate returned here is a market
+// rate fetched just now, and it is recorded as such in the FX history.
+interface FinnhubForexResp { base?: string; quote?: Record<string, number> }
+
+export async function getFinnhubFxRate(from: string, to: string): Promise<{ rate: number; asOf: string } | null> {
+  const base = from.trim().toUpperCase()
+  const target = to.trim().toUpperCase()
+  if (!/^[A-Z]{3}$/.test(base) || !/^[A-Z]{3}$/.test(target)) return null
+  const data = await fhGet<FinnhubForexResp>(`/forex/rates?base=${base}`, TTL_QUOTE)
+  const rate = data?.quote?.[target]
+  if (!rate || rate <= 0) return null
+  return { rate, asOf: new Date().toISOString() }
+}
+
 // ─── Market positions (price + 52-week levels) ───────────────────────────────
 
 interface FinnhubQuote { c?: number }
