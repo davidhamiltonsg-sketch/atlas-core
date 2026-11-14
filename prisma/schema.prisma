@@ -376,6 +376,31 @@ model SyncStatus {
   updatedAt     DateTime  @updatedAt
 }
 
+// ── FX Rate History ─────────────────────────────────────────────────────────
+// One row per fresh FX fetch, per pair — append-only. Serves two purposes:
+// (1) durable fallback alerting: when the current fallback period started,
+//     surviving serverless instance recycling (lib/fx-history.ts); (2) rate
+//     history: the median live rate over 12 months is the SBR FX deviation
+//     band's reference, replacing the hardcoded 1.35. Rows older than 90 days
+//     are pruned on record. Created by prisma/migrations/*_fx_rate_event and,
+//     for a Turso database where that migration has not yet been applied by
+//     hand, by the runtime schema guard (CREATE TABLE IF NOT EXISTS). All
+//     readers/writers in lib/fx-history.ts are never-throw: a missing table
+//     degrades to "no history", never to a failed dashboard render.
+model FxRateEvent {
+  id            String   @id @default(cuid())
+  pair          String   // "USD/SGD" | "EUR/SGD"
+  rate          Float
+  source        String   // "yahoo-live" | "finnhub-live" | "er-api-live" | "cache" | "hardcoded-fallback"
+  stale         Boolean  @default(false)
+  fallback      Boolean  @default(false)
+  fallbackSince DateTime?
+  asOf          DateTime?
+  createdAt     DateTime @default(now())
+
+  @@index([pair, createdAt])
+}
+
 // ── Constitution Versioning ────────────────────────────────────────────────────
 // The constitution's version number lives only as a string literal in lib/constitutions.ts
 // (config-as-data, not DB-editable) — there was no queryable record of when a version first
