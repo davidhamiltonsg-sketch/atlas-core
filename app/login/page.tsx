@@ -2,36 +2,31 @@
 
 import { Suspense, useState, useTransition } from "react"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
 import { loginAction } from "./actions"
-import { AtlasCoreMark, SbrMark } from "@/components/brand/brand-mark"
+import { AtlasCoreMark } from "@/components/brand/brand-mark"
 import { Lock } from "lucide-react"
-import { CONSTITUTIONS, type ConstitutionId } from "@/lib/constitutions"
 
-const PORTFOLIO_MARK = { "atlas-core": AtlasCoreMark, "silicon-brick-road": SbrMark } as const
-
-const PORTFOLIO_META: Record<ConstitutionId, { theme: string; name: string; version: string; placeholder: string; footer: string }> = {
-  "atlas-core": {
-    theme: "atlas-core",
-    name: "Atlas Core",
-    version: `v${CONSTITUTIONS["atlas-core"].version} · AC · Sign in to continue`,
-    placeholder: "admin@atlas.local",
-    footer: "Atlas Core is a private investment dashboard. Access is restricted.",
-  },
-  "silicon-brick-road": {
-    theme: "sbr",
-    name: "Silicon Brick Road",
-    version: `v${CONSTITUTIONS["silicon-brick-road"].version} · Flexible growth · Sign in to continue`,
-    placeholder: "you@example.com",
-    footer: "Silicon Brick Road is a private savings dashboard. Access is restricted.",
-  },
-}
+// Login-first routing: the sign-in page is deliberately portfolio-neutral.
+// Which portfolio opens (Atlas Core or Silicon Brick Road) is decided AFTER
+// authentication, from the signed-in identity (lib/constitutions.ts
+// constitutionIdForEmail + lib/active-portfolio.ts homePortfolioId). Showing a
+// portfolio name, mark or email placeholder here would leak, pre-login, which
+// portfolio a visitor is expected to reach. The portfolio mark is therefore
+// only shown once the user is known (see lib/session.ts setPortfolioHint).
+const LOGIN_META = {
+  theme: "atlas-core",
+  name: "Atlas Universe",
+  version: "Sign in to continue",
+  placeholder: "you@example.com",
+  footer: "A private investment dashboard. Access is restricted.",
+} as const
 
 function LoginForm() {
-  const searchParams = useSearchParams()
-  const portfolio: ConstitutionId = searchParams.get("portfolio") === "silicon-brick-road" ? "silicon-brick-road" : "atlas-core"
-  const meta = PORTFOLIO_META[portfolio]
-  const Mark = PORTFOLIO_MARK[portfolio]
+  // Note: the ?portfolio= query parameter is intentionally ignored here. It
+  // used to select the login page's branding pre-authentication; that leaked
+  // the target portfolio. The authenticated identity decides the portfolio.
+  const meta = LOGIN_META
+  const Mark = AtlasCoreMark
 
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()

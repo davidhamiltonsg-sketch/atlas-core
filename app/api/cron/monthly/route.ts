@@ -65,7 +65,21 @@ export async function GET(req: Request) {
           .filter((p): p is SbrPosition => p !== null)
 
         const nextMove = computeSbrNextMove(positions, totalValue)
-        const r = await sendMonthlyReminderEmail(u.email, u.name, "silicon-brick-road", nextMove)
+        // SBR snapshot-age nudge (manual-snapshot-only book): if the latest
+        // snapshot is >=7 days old, say so in the monthly email — the move
+        // itself is unchanged, only the warning is added, so the governed
+        // recommendation is never rewritten by the reminder.
+        const latestSnapshot = holdings.reduce<Date | null>((d, h) => {
+          const s = h.snapshots[0]?.date
+          return s && (h.snapshots[0]?.value ?? 0) > 0 && (!d || s > d) ? s : d
+        }, null)
+        const snapshotAgeDays = latestSnapshot
+          ? Math.floor((Date.now() - new Date(latestSnapshot).getTime()) / 86_400_000)
+          : 999
+        const nudgedMove = snapshotAgeDays >= 7
+          ? { ...nextMove, why: `${nextMove.why} Your portfolio values are ${snapshotAgeDays} days old — update them (screenshot or typed values) before acting, so this move is based on current figures.` }
+          : nextMove
+        const r = await sendMonthlyReminderEmail(u.email, u.name, "silicon-brick-road", nudgedMove)
         results.push({ userId: u.id, emailed: !r.skipped, reason: r.skipped ? r.reason : undefined })
 
       } else {

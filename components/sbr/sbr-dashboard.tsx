@@ -16,7 +16,7 @@ import { GovernanceSeal, type SealDimension } from "@/components/cockpit/governa
 import { PortfolioHistoryChart } from "@/components/charts/portfolio-history-chart"
 import { AllocationDonut } from "@/components/charts/allocation-donut"
 import { AnimatedNumber } from "@/components/animated-number"
-import { getCachedUsdSgdRate } from "@/lib/fx-cache"
+import { getCachedUsdSgdRate, getCachedUsdSgdRateInfo } from "@/lib/fx-cache"
 import { getDealingWindow, isInDealingWindow } from "@/lib/constitution"
 import { CommitteeMinuteForm } from "@/components/sbr/committee-minute-form"
 import { openPositionValuation } from "@/lib/valuation"
@@ -48,13 +48,14 @@ async function getSbrData(userId: string) {
   // at zero units with its constitutional target) so the first IBKR sync matches by
   // ticker instead of minting a zero-target holding. Idempotent, SBR-gated inside.
   await ensureSbrPresentation(userId)
-  const [rawHoldings, market, recentExec, usdSgdRate, cashBank, recentMinute, owner, brokerCashSgd, contributionRecords] = await Promise.all([
+  const [rawHoldings, market, recentExec, usdSgdRate, fxInfo, cashBank, recentMinute, owner, brokerCashSgd, contributionRecords] = await Promise.all([
     // Dami's owner ledger is SBR. Load every open instrument so an out-of-plan brokerage
     // holding remains visible and stays inside NAV/concentration denominators.
     db.holding.findMany({ where: { userId }, include: { snapshots: { orderBy: { date: "desc" }, take: 8 } } }),
     getSbrMarketData(),
     getRecentExecutions(userId, 1),
     getCachedUsdSgdRate(),
+    getCachedUsdSgdRateInfo(),
     db.dcaCashBank.findUnique({ where: { userId_constitutionId_currency: { userId, constitutionId: "silicon-brick-road", currency: "SGD" } } }),
     db.behaviourLog.findFirst({
       where: { userId, type: "committee-minute", date: { gte: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000) } },
@@ -176,7 +177,7 @@ async function getSbrData(userId: string) {
     return { ticker: h.ticker, name: h.name, actualPct, targetPct: h.targetPct, color: fundColor, value }
   })
 
-  const latest = holdings.reduce<Date | null>((d, h) => { const s = h.snapshots[0]?.date; return s && (h.snapshots[0]?.value??0)>0 && (!d || s < d) ? s : d }, null)
+  const latest = holdings.reduce<Date | null>((d, h) => { const s = h.snapshots[0]?.date; return s && (h.snapshots[0]?.value??0)>0 && (!d || s > d) ? s : d }, null)
   const snapshotAgeDays = latest ? Math.floor((Date.now() - new Date(latest).getTime()) / 86_400_000) : 999
   // Liquidity pillar: the owner's Settings confirmation that an emergency fund exists OUTSIDE
   // this portfolio — the portfolio itself must never score as emergency liquidity.
@@ -210,7 +211,7 @@ async function getSbrData(userId: string) {
     marketStale: market.stale, marketAsOf: market.asOf, lastDone: recentExec[0] ?? null,
     snapshotAgeDays, latestSnapshotDate: latest,
     historyPoints, donutData, growthRates,
-    usdSgdRate, fxDeviation, fxOutOfBand,
+    usdSgdRate, fxInfo, fxDeviation, fxOutOfBand,
     dealingWindow, windowOpen, nextWindowOpens,
     emeActive, emeMinuteFiled, drawdownPct,
     accrualMap, cashBankBalance: cashBank?.balance ?? 0, monthlyContribution, growthSinceStart,
@@ -263,6 +264,10 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
               {d.latestSnapshotDate === null
                 ? "Awaiting first update"
                 : `Last update · ${d.snapshotAgeDays === 0 ? "today" : `${d.snapshotAgeDays}d old`} · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
+              <span className="block text-[11px] opacity-80">
+                USD/SGD {d.fxInfo.rate.toFixed(4)} · {d.fxInfo.stale ? "STALE fallback" : `live (${d.fxInfo.source})`}
+                {d.fxInfo.asOf ? ` · ${new Date(d.fxInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}
+              </span>
             </div>
             <BitcoinCycleBadge phase={d.btcCyclePhase} scope="silicon-brick-road" />
             {/* SBR has no IBKR account wired to this app — update path is a screenshot upload
@@ -301,6 +306,28 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
           <div><span>Growth since you started</span><b>{d.growthSinceStart == null ? "—" : `${d.growthSinceStart >= 0 ? "+" : ""}${(d.growthSinceStart * 100).toFixed(1)}%/yr`}</b></div>
         </div>
       </section>
+
+      {/* SBR snapshot-age warning — SBR is manual-snapshot-only (no IBKR sync),
+          so a stale book has no sync to heal it. >=7 days is a hard warning. */}
+      {hasBalance && d.snapshotAgeDays >= 7 && (
+        <div className="mb-5 rounded-xl border border-warning/40 bg-warning/[0.06] px-5 py-4" role="alert">
+          <p className="text-sm font-bold text-warning">
+            Portfolio values are {d.snapshotAgeDays} days old — update them to see a current position
+          </p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Silicon Brick Road has no automatic sync; values only change when you update them
+            {d.latestSnapshotDate ? ` (last update ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}).` : "."}
+            {" "}Use “Update Values” above — a screenshot or typed values — and the next-move and health figures will refresh.
+          </p>
+        </div>
+      )}
+      {hasBalance && d.snapshotAgeDays >= 3 && d.snapshotAgeDays < 7 && (
+        <div className="mb-5 rounded-xl border border-border bg-card/75 px-5 py-3">
+          <p className="text-xs text-muted-foreground">
+            Last update was {d.snapshotAgeDays} days ago. Values are still usable, but update them before the dealing window if you plan to act.
+          </p>
+        </div>
+      )}
 
       {/* Exceptional Market Event — EME detected (portfolio down ≥30% from peak) */}
       {hasBalance && d.emeActive && (
