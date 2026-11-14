@@ -22,6 +22,7 @@ import { computeSinceInceptionReturn } from "@/lib/since-inception-return"
 import { getCachedHkdSgdRate, getCachedAudSgdRate, convertRetirementToSgd } from "@/lib/retirement-fx"
 import { computeLadder } from "@/lib/ladder"
 import { getLiveMarketPositions } from "@/lib/finnhub"
+import { withDeadline, DASHBOARD_RENDER_BUDGET_MS } from "@/lib/render-budget"
 import { computeLookThrough, worstLookThroughBreach, worstLookThroughApproach, largestContributor } from "@/lib/look-through"
 import { refreshedLookThroughData } from "@/lib/look-through-data"
 import { evaluateGovernance } from "@/lib/governance-status"
@@ -337,8 +338,18 @@ async function getDashboardData(userId: string) {
   // Determine current Bitcoin cycle phase for UI display
   const btcCyclePhase = getBitcoinCyclePhase(new Date())
 
+  // Render budget (lib/render-budget.ts): cached NAV (DB snapshots, fetched
+  // above) renders first; only the live-price overlay is deadline-bound.
+  // Each Finnhub fetch is already bounded at 8s, but a slow Finnhub + a slow
+  // Yahoo together could still hold first paint — so the whole live-price
+  // step shares one 20s budget and degrades to a stale-marked snapshot
+  // instead of holding the page. Live prices are refreshed client-side
+  // afterwards via RefreshPricesButton; nothing here blocks on them.
   const [marketSnapshot, recentExecutions] = await Promise.all([
-    getLiveMarketPositions(),
+    withDeadline(getLiveMarketPositions(), DASHBOARD_RENDER_BUDGET_MS, {
+      positions: {}, asOf: new Date().toISOString(), stale: true, liveTickers: [],
+      note: "Live market fetch exceeded the render budget — showing last verified figures.",
+    }),
     getRecentExecutions(userId, 1),
   ])
 
