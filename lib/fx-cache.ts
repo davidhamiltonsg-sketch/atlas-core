@@ -356,7 +356,8 @@ export function clearFxCache(): void {
 
 /**
  * Get the current cache state (for testing/debugging).
- * @returns Current cached USD/SGD rate or null if not cached
+ * @returns The cached entry ({ info, timestamp }) or null if not cached.
+ *   The rate itself is at the returned value's `info.rate`.
  */
 export function getCacheState(): CachedRate | null {
   return cachedRate
