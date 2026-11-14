@@ -63,5 +63,40 @@ const monthly = read("app/api/cron/monthly/route.ts")
 ok("monthly cron nudges SBR when snapshots are >=7 days old",
   monthly.includes("snapshotAgeDays >= 7"))
 
+// ── Follow-up enhancements (PR #118, second batch) ─────────────────────────
+const mw = read("proxy.ts")
+ok("proxy enforces auth per route (see check-auth-enforcement.ts)",
+  mw.includes("jwtVerify") && mw.includes("atlas_session"))
+
+const fxHistory = read("lib/fx-history.ts")
+ok("FX history persists every fresh fetch (durable fallback alerting)",
+  fxHistory.includes("FxRateEvent") && fxHistory.includes("getDurableFallbackSince"))
+ok("SBR FX reference is the median live rate, not a hardcoded number",
+  fxHistory.includes("getFxReferenceRate") && fxHistory.includes("median"))
+ok("FX fallback alert is durable (>24h from the record, not module state)",
+  fxHistory.includes("checkFxFallbackAlert") && fxHistory.includes("FALLBACK_ALERT_AFTER_MS"))
+
+ok("FX tries Finnhub forex before er-api.com",
+  fx.includes("finnhub-live") && fx.includes("fetchFinnhubRate"))
+ok("Yahoo quote time is used as the FX as-of timestamp",
+  fx.includes("regularMarketTime"))
+
+const sbrFx = read("components/sbr/sbr-dashboard.tsx")
+ok("SBR dashboard no longer has a hardcoded 1.35 FX reference",
+  !sbr.includes("FX_REFERENCE_USDSGD = 1.35"))
+ok("SBR FX deviation uses the history-based reference rate",
+  sbr.includes("getFxReferenceRate"))
+
+const pageBudget = read("app/page.tsx")
+ok("dashboard live-price step is deadline-bound (render budget)",
+  pageBudget.includes("withDeadline") && pageBudget.includes("DASHBOARD_RENDER_BUDGET_MS"))
+
+ok("weekly SBR freshness cron exists",
+  read("app/api/cron/weekly/route.ts").includes("buildFreshnessAlerts"))
+ok("daily cron appends freshness alerts to the digest",
+  read("app/api/cron/daily/route.ts").includes("buildFreshnessAlerts"))
+ok("secrets rotation cadence is documented",
+  read("docs/secrets-rotation.md").includes("Rotation cadence"))
+
 console.log(`\n${passes} passed, ${failures} failed`)
 if (failures > 0) process.exit(1)
