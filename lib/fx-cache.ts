@@ -4,10 +4,14 @@
  * This is THE one place the app fetches the USD→SGD rate.
  *
  * Live first, fallback visible — never silent:
- * - Primary live source: Yahoo Finance (query1 → query2), as before.
- * - Secondary live source: open.er-api.com (free, no key) — tried only when
- *   both Yahoo hosts fail, so a Yahoo outage alone does not flip the app onto
- *   a hardcoded rate.
+ * - Primary live source: Yahoo Finance (query1 → query2), as before. Its
+ *   `regularMarketTime` is a real quote time and is used as `asOf`.
+ * - Second live source: Finnhub forex (/forex/rates, the keyed provider the
+ *   app already uses for prices) — tried only when Yahoo fails. Its endpoint
+ *   returns no per-quote timestamp, so `asOf` there is the fetch time.
+ * - Third live source: open.er-api.com (free, no key) — tried only when
+ *   Yahoo and Finnhub both fail, so a Yahoo outage alone does not flip the
+ *   app onto a hardcoded rate.
  * - Last resort only: a hardcoded fallback rate (USD/SGD 1.35, EUR/SGD 1.45).
  *   A fallback rate is ALWAYS marked stale, carries the time it was first
  *   used, and is surfaced on the dashboard — NAV computed from it is
@@ -25,11 +29,14 @@
  *
  * Fallback-age alerting: the first time a fallback is used in this server
  * instance its timestamp is recorded (`fallbackSince`). Every fallback use is
- * logged, and use lasting >24h is logged as a warning. Note the limit: in a
- * serverless deployment module state resets when the instance is recycled, so
- * the >24h warning is a best-effort signal, not a durable alert — the durable
- * signal is the STALE badge on the dashboard, which is visible on every render
- * while a fallback is in use.
+ * logged, and use lasting >24h is logged as a warning. The durable version
+ * lives in lib/fx-history.ts: every fresh fetch is recorded in the
+ * FxRateEvent table, and getDurableFallbackSince() answers from that record
+ * instead of this instance's memory, so the >24h alert survives serverless
+ * instance recycling. The in-memory timestamp below is kept as the
+ * best-effort signal for the first fallback use, before any history exists.
+ * Every fresh fetch is recorded (fire-and-forget, never throws) — that
+ * history is also what the SBR FX reference rate is computed from.
  *
  * Do NOT call clearFxCache() at the end of a page render — that forces a fresh
  * network fetch on every subsequent page load and defeats the cross-page
@@ -52,9 +59,11 @@ const FALLBACK_EUR_RATE = 1.45
 // request falls through to the next host (or the fallback rate) in seconds, not five minutes.
 const FETCH_TIMEOUT_MS = 8000
 
+import { getDurableFallbackSince, recordFxRate } from "@/lib/fx-history"
+
 /** Where a rate came from. `live` = a market quote fetched just now; `cache` = a live
  *  quote fetched within the 5-minute cache window; `fallback` = the hardcoded rate. */
-export type FxRateSource = "yahoo-live" | "er-api-live" | "cache" | "hardcoded-fallback"
+export type FxRateSource = "yahoo-live" | "finnhub-live" | "er-api-live" | "cache" | "hardcoded-fallback"
 
 export interface FxRateInfo {
   rate: number
@@ -75,7 +84,8 @@ export interface FxRateInfo {
 
 const FALLBACK_ALERT_AFTER_MS = 24 * 60 * 60 * 1000
 
-async function fetchYahooRate(pair: string): Promise<number | null> {
+/** Yahoo chart price + its real quote time (regularMarketTime, seconds). */
+async function fetchYahooRate(pair: string): Promise<{ rate: number; asOf: string } | null> {
   for (const host of YF_HOSTS) {
     try {
       const res = await fetch(
@@ -84,12 +94,29 @@ async function fetchYahooRate(pair: string): Promise<number | null> {
       )
       if (res.ok) {
         const d = await res.json()
-        const rate = d?.chart?.result?.[0]?.meta?.regularMarketPrice
-        if (rate && rate > 0) return rate
+        const meta = d?.chart?.result?.[0]?.meta
+        const rate = meta?.regularMarketPrice
+        if (rate && rate > 0) {
+          const quoteTime = typeof meta?.regularMarketTime === "number" && meta.regularMarketTime > 0
+            ? new Date(meta.regularMarketTime * 1000).toISOString()
+            : new Date().toISOString()
+          return { rate, asOf: quoteTime }
+        }
       }
     } catch {}
   }
   return null
+}
+
+/** Finnhub forex — the keyed provider the app already uses. Null when the
+ *  key is missing, the plan excludes forex, or the fetch fails. */
+async function fetchFinnhubRate(from: string, to: string): Promise<{ rate: number; asOf: string } | null> {
+  try {
+    const { getFinnhubFxRate } = await import("@/lib/finnhub")
+    return await getFinnhubFxRate(from, to)
+  } catch {
+    return null
+  }
 }
 
 /** Secondary live source, no key required. Only called when Yahoo fails for a pair. */
@@ -152,7 +179,11 @@ function logFallback(pair: string, info: FxRateInfo): void {
 async function fetchLiveRateInfo(pair: string, from: string, to: string, fallback: number): Promise<FxRateInfo> {
   const yahoo = await fetchYahooRate(pair)
   if (yahoo !== null) {
-    return { rate: yahoo, asOf: new Date().toISOString(), source: "yahoo-live", stale: false, fallback: false, fallbackSince: null, fallbackAgeHours: null }
+    return { rate: yahoo.rate, asOf: yahoo.asOf, source: "yahoo-live", stale: false, fallback: false, fallbackSince: null, fallbackAgeHours: null }
+  }
+  const finnhub = await fetchFinnhubRate(from, to)
+  if (finnhub !== null) {
+    return { rate: finnhub.rate, asOf: finnhub.asOf, source: "finnhub-live", stale: false, fallback: false, fallbackSince: null, fallbackAgeHours: null }
   }
   const erApi = await fetchErApiRate(from, to)
   if (erApi !== null) {
@@ -164,24 +195,34 @@ async function fetchLiveRateInfo(pair: string, from: string, to: string, fallbac
 async function getUsdSgdRateInfoUncached(): Promise<FxRateInfo> {
   const info = await fetchLiveRateInfo("USDSGD=X", "USD", "SGD", FALLBACK_RATE)
   if (info.fallback) {
+    // Prefer the durable record: the fallback may have started in an
+    // earlier serverless instance than this one.
+    const durable = await getDurableFallbackSince("USD/SGD").catch(() => null)
+    if (durable) usdFallbackSince = durable.getTime()
     if (usdFallbackSince === null) usdFallbackSince = Date.now()
     const withSince = fallbackInfo(FALLBACK_RATE, usdFallbackSince)
     logFallback("USD/SGD", withSince)
+    void recordFxRate("USD/SGD", withSince)
     return withSince
   }
   usdFallbackSince = null
+  void recordFxRate("USD/SGD", info)
   return info
 }
 
 async function getEurSgdRateInfoUncached(): Promise<FxRateInfo> {
   const info = await fetchLiveRateInfo("EURSGD=X", "EUR", "SGD", FALLBACK_EUR_RATE)
   if (info.fallback) {
+    const durable = await getDurableFallbackSince("EUR/SGD").catch(() => null)
+    if (durable) eurFallbackSince = durable.getTime()
     if (eurFallbackSince === null) eurFallbackSince = Date.now()
     const withSince = fallbackInfo(FALLBACK_EUR_RATE, eurFallbackSince)
     logFallback("EUR/SGD", withSince)
+    void recordFxRate("EUR/SGD", withSince)
     return withSince
   }
   eurFallbackSince = null
+  void recordFxRate("EUR/SGD", info)
   return info
 }
 
