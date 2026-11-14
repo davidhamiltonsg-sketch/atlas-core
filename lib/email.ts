@@ -252,6 +252,58 @@ export async function sendMonthlyReminderEmail(
   return { skipped: false as const }
 }
 
+// ─── Freshness Alert — weekly cron ────────────────────────────────────────
+/**
+ * Weekly freshness alert (SBR snapshot age, durable FX fallback). Sent by
+ * app/api/cron/weekly/route.ts only when something is stale — never on a
+ * schedule alone. Same Resend channel as every other email in this file;
+ * no new notification service. `items` are DigestItem-shaped
+ * { severity, title, detail } rows from lib/freshness-alerts.ts.
+ */
+export async function sendFreshnessAlertEmail(
+  toEmail: string,
+  toName: string,
+  portfolio: "atlas-core" | "silicon-brick-road",
+  items: Array<{ severity: string; title: string; detail: string }>,
+  snapshotAgeDays: number | null,
+) {
+  if (!emailConfigured()) return { skipped: true as const, reason: "RESEND_API_KEY not set" }
+
+  const isAtlas = portfolio === "atlas-core"
+  const portfolioName = isAtlas ? "Atlas Core" : "Silicon Brick Road"
+  const primaryColor = isAtlas ? "#7c3aed" : "#0284c7"
+  const rows = items.map((i) => `
+      <tr><td style="padding:12px 0;border-bottom:1px solid #eee;">
+        <div style="font-size:14px;font-weight:600;color:#1a1a2e;">${i.title}</div>
+        <div style="font-size:13px;color:#6b6b8a;line-height:1.5;margin-top:2px;">${i.detail}</div>
+      </td></tr>`).join("")
+
+  const { error } = await getResend().emails.send({
+    from: FROM,
+    to: toEmail,
+    subject: `${portfolioName} — data freshness alert${snapshotAgeDays !== null && snapshotAgeDays >= 7 ? ` (${snapshotAgeDays} days stale)` : ""}`,
+    html: `
+<!DOCTYPE html><html><head><meta charset="utf-8"></head>
+<body style="margin:0;padding:0;background-color:#f4f4f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="padding:40px 20px;"><tr><td align="center">
+    <table width="100%" style="max-width:520px;background:#ffffff;border-radius:16px;border:1px solid #e2e2ee;overflow:hidden;">
+      <tr><td style="padding:28px 32px;">
+        <p style="margin:0 0 16px;font-size:14px;color:#6b6b8a;line-height:1.6;">Hi ${toName}, this is a weekly freshness check — something in ${portfolioName} needs attention:</p>
+        <table width="100%" cellpadding="0" cellspacing="0">${rows}</table>
+        <table cellpadding="0" cellspacing="0" style="margin-top:24px;"><tr>
+          <td style="background:${primaryColor};border-radius:10px;">
+            <a href="${APP_URL}" style="display:inline-block;padding:12px 28px;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;">Open ${portfolioName}</a>
+          </td></tr></table>
+      </td></tr>
+    </table>
+  </td></tr></table>
+</body></html>`.trim(),
+  })
+
+  if (error) throw new Error(error.message)
+  return { skipped: false as const }
+}
+
 // ─── Crash Protocol — Atlas Core ─────────────────────────────────────────
 /**
  * Urgent notification when the portfolio crosses the −25% crash-discipline threshold.
