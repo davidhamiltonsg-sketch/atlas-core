@@ -15,10 +15,11 @@ export const dynamic = "force-dynamic"
 // emails the SBR owner only when the book is >=7 days old, plus a durable
 // FX-fallback alert (over 24h on a hardcoded rate) to either owner.
 //
-// Schedule it in Vercel Cron (or the existing Railway cron configuration)
-// as a weekly GET, e.g. Mondays 09:00 SGT — there is no vercel.json in this
-// repo, so the schedule lives in the platform, not in code. Auth: Bearer
-// CRON_SECRET header, same as the other cron routes.
+// Scheduled in vercel.json (same as the other cron routes):
+// { "path": "/api/cron/weekly", "schedule": "0 1 * * 1" }
+// — Mondays 01:00 UTC = 09:00 SGT. Auth: Bearer CRON_SECRET header,
+// same as the other cron routes. The cron only runs once this branch
+// is merged and deployed; until then the route exists but is unscheduled.
 export async function GET(req: Request) {
   const authError = authorizeCron(req)
   if (authError) return authError
