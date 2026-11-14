@@ -1,81 +1,86 @@
-import { NextRequest, NextResponse } from "next/server"
+/**
+ * Atlas Core — per-route auth enforcement (proxy).
+ *
+ * Next.js 16 renamed middleware.ts to proxy.ts; this file uses the
+ * current proxy.ts convention (Node.js runtime, exported `proxy`
+ * function). The old middleware.ts name still runs but is deprecated.
+ *
+ * Before this file existed auth was per-page: every page had to remember to
+ * call getSession(), so any new route that forgot was public by default.
+ * The middleware is the second line of defence — it runs before any page or
+ * API route renders and redirects unauthenticated visitors to /login. It does
+ * NOT replace the per-page getSession() checks: those stay, so a page is
+ * still safe if middleware is ever bypassed or misconfigured. Defence in
+ * depth, not a single gate.
+ *
+ * Public paths (no session required):
+ * - /login, /forgot-password, /reset-password — the auth flow itself.
+ * - /api/health — liveness probe; it already returns only { ok } to
+ *   anonymous callers and full diagnostics to authenticated ones.
+ * - /api/webhooks/ibkr-flex-email — verified by its own webhook secret, not
+ *   by a user session (a webhook has no user to log in as).
+ * - /api/cron/* — verified by the CRON_SECRET bearer header in each route
+ *   (authorizeCron); a cron caller has no user session either.
+ * - Static assets: /_next/*, /favicon.ico, /icon.svg.
+ *
+ * Everything else — every page and every other /api route, including
+ * /api/admin/*, /api/reports/*, /api/smart-money/* and /api/sync-ibkr/* —
+ * requires a valid atlas_session JWT.
+ *
+ * Auth properties, identical to lib/session.ts: jose HS256 JWT in the
+ * httpOnly `atlas_session` cookie, 7-day expiry. Fail-closed: if
+ * SESSION_SECRET is unset, no one gets in (except the public paths above).
+ * In development the local-dev fallback in lib/session.ts does not apply
+ * here — middleware has no dev secret, so a missing SESSION_SECRET in dev
+ * also redirects to /login; set SESSION_SECRET in .env.local to work locally.
+ */
+import { NextResponse, type NextRequest } from "next/server"
 import { jwtVerify } from "jose"
 
-function getSecret(): Uint8Array {
-  const rawSecret = process.env.SESSION_SECRET ?? (process.env.NODE_ENV === "production" ? "" : "atlas-core-local-development-only")
-  if (!rawSecret) {
-    // Validate when authentication is used, not while Next.js examines the module graph.
-    // Production requests still fail closed; builds do not require runtime secrets.
-    throw new Error("[atlas-core] SESSION_SECRET env var is not set.")
-  }
-  return new TextEncoder().encode(rawSecret)
+const COOKIE = "atlas_session"
+
+const PUBLIC_PREFIXES = [
+  "/login",
+  "/forgot-password",
+  "/reset-password",
+  "/api/health",
+  "/api/webhooks/ibkr-flex-email",
+  "/api/cron/",
+]
+
+function isPublicPath(pathname: string): boolean {
+  if (pathname === "/") return false
+  return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p))
 }
 
-const PUBLIC_PATHS = ["/forgot-password", "/reset-password"]
+async function hasValidSession(req: NextRequest): Promise<boolean> {
+  const secret = process.env.SESSION_SECRET
+  if (!secret) return false
+  const token = req.cookies.get(COOKIE)?.value
+  if (!token) return false
+  try {
+    await jwtVerify(token, new TextEncoder().encode(secret))
+    return true
+  } catch {
+    return false
+  }
+}
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
-
-  // "/login" must be reached via the chooser at "/" — bounce any direct hit
-  // lacking a valid ?portfolio= (bookmarks, PWA shortcuts, stale links) back
-  // to the chooser instead of silently defaulting to Atlas Core.
-  if (pathname === "/login") {
-    const portfolio = req.nextUrl.searchParams.get("portfolio")
-    if (portfolio !== "atlas-core" && portfolio !== "silicon-brick-road") {
-      return NextResponse.redirect(new URL("/", req.url))
-    }
-    return NextResponse.next()
+  if (isPublicPath(pathname)) return NextResponse.next()
+  if (await hasValidSession(req)) return NextResponse.next()
+  // API routes get a 401 JSON, not a redirect to an HTML login page — a
+  // redirect would look like a successful (200) JSON fetch to the caller.
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "unauthenticated" }, { status: 401 })
   }
-
-  // Allow other public paths
-  if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) {
-    return NextResponse.next()
-  }
-
-  // Allow Next.js internals and static assets
-  if (
-    pathname.startsWith("/_next") ||
-    pathname.startsWith("/api/") ||
-    pathname.includes(".")
-  ) {
-    return NextResponse.next()
-  }
-
-  // "/" is the portfolio chooser for logged-out visitors (and the dashboard
-  // for authenticated ones) — app/page.tsx branches on session itself, so the
-  // proxy never gates it.
-  if (pathname === "/") {
-    return NextResponse.next()
-  }
-
-  // Verify JWT — not just presence but cryptographic validity
-  const token = req.cookies.get("atlas_session")?.value
-  if (!token) {
-    return NextResponse.redirect(new URL("/", req.url))
-  }
-
-  try {
-    await jwtVerify(token, getSecret())
-  } catch {
-    // Expired or tampered token — clear cookie and redirect
-    const res = NextResponse.redirect(new URL("/", req.url))
-    res.cookies.delete("atlas_session")
-    return res
-  }
-
-  // Legacy utilities are consolidated into the current information architecture. Keep old
-  // bookmarks working without exposing or maintaining a second application in parallel.
-  const consolidated: Record<string, string> = {
-    "/holdings": "/portfolio", "/trades": "/portfolio",
-    "/dividends": "/portfolio", "/rebalance": "/portfolio", "/history": "/portfolio", "/ytd": "/portfolio",
-    "/calendar": "/compliance", "/behaviour": "/compliance", "/governance": "/compliance",
-    "/smart-money": "/reports", "/watchlist": "/reports", "/export": "/settings",
-  }
-  if (consolidated[pathname]) return NextResponse.redirect(new URL(consolidated[pathname], req.url))
-
-  return NextResponse.next()
+  const loginUrl = req.nextUrl.clone()
+  loginUrl.pathname = "/login"
+  loginUrl.search = ""
+  return NextResponse.redirect(loginUrl)
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg).*)"],
 }
