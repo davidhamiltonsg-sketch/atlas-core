@@ -6,6 +6,17 @@ export interface SbrPosition {
   ticker: string; name: string; color: string; value: number; actualPct: number
   targetPct: number; rangeLow: number; rangeHigh: number; hardCap: number | null
   floor?: number; latestPrice: number; hi52: number
+  /**
+   * Provenance for latestPrice, which is an SGD figure. latestPrice is only
+   * meaningful with these three: which currency the quote arrived in, whether
+   * it is a live quote or the last snapshot's price, and which FX rate produced
+   * the SGD figure. A price without them is how DBMFE's €132.76 quote was read
+   * as S$132.76 on 16 Nov 2026. Callers that do not set them must treat
+   * latestPrice as snapshot-sourced and unconverted.
+   */
+  latestPriceCurrency?: string
+  latestPriceSource?: "live" | "snapshot"
+  latestPriceFxRate?: number | null
 }
 export interface SbrEngineOpts {
   drawdownPct?: number
@@ -148,6 +159,14 @@ export function computeSbrHealth(positions:SbrPosition[],totalValue:number,snaps
 export interface AccrualBalance { [ticker:string]:number }
 export interface ShareBuyInstruction { ticker:string; sharesToBuy:number; lotSize:number; costSgd:number; carryForward:number; priceSgd:number }
 export interface WholeSharBuyResult { instructions:ShareBuyInstruction[]; totalDeployed:number; totalCarried:number; note:string|null }
+/**
+ * NOTE (16 Nov 2026): `prices` here MUST be SGD per-unit prices — the field is
+ * literally named priceSgd. A native-currency quote (e.g. DBMFE's €132.76) fed
+ * in raw buys ~1.42× too many units. Convert first via lib/sbr-currency's
+ * toSgdPrice() with the live EUR/SGD rate, or derive the SGD unit price from
+ * the snapshot (value / units) as lib/next-move-plan.ts does. This function has
+ * no callers today; anyone wiring it up must pass converted prices.
+ */
 export function computeWholeShareBuy(plan:DcaPlan,prices:Record<string,number>,accrual:AccrualBalance={},commissionSgd=0,c:Constitution=SILICON_BRICK_ROAD):WholeSharBuyResult {
   const closed=closedTickers(c)
   const instructions:ShareBuyInstruction[]=[]; let totalDeployed=0,totalCarried=0; let commissionRemaining=Math.max(0,commissionSgd)

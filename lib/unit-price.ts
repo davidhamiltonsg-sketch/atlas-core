@@ -12,7 +12,10 @@
 //   DISPLAY — derive, don't trust: show value/units as an S$ per-unit price.
 //   WRITE   — keep value authoritative: if the price being written cannot
 //             reproduce the SGD value under either currency reading, store the
-//             value-consistent figure instead (valueConsistentPrice).
+//             value-consistent figure instead (valueConsistentPrice). When the
+//             price's currency is known (fund spec), only that currency's
+//             reading counts — a EUR price that happens to reproduce the value
+//             as SGD is a misread, not a consistent price (16 Nov 2026, DBMFE).
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -38,11 +41,30 @@ const PRICE_VALUE_TOLERANCE = 0.2
  * Otherwise the price is misread/conflated (e.g. a double-converted OCR figure)
  * and the value-consistent SGD per-unit figure is stored instead, so price and
  * value in one snapshot can never disagree wildly again.
+ *
+ * Currency-aware form (16 Nov 2026): when the price's currency is known and it
+ * is EUR, only the EUR reading counts — a EUR price entered as SGD (DBMFE's
+ * €132.76 stored as S$132.76) passes the plain SGD reading above while being
+ * wrong by the EUR/SGD factor, so the SGD reading must not rescue it. Pass
+ * `currency` (from the fund spec) and `eurSgdRate` whenever both are known.
  */
-export function valueConsistentPrice(units: number, price: number, valueSgd: number, usdSgdRate: number): number {
+export function valueConsistentPrice(
+  units: number,
+  price: number,
+  valueSgd: number,
+  usdSgdRate: number,
+  opts?: { currency?: string | null; eurSgdRate?: number | null },
+): number {
   if (!(units > 0) || !(valueSgd > 0)) return price
   if (!(price > 0)) return valueSgd / units
   const within = (x: number) => Math.abs(x - valueSgd) / valueSgd <= PRICE_VALUE_TOLERANCE
+  const currency = opts?.currency?.trim().toUpperCase()
+  if (currency === "EUR" && opts?.eurSgdRate) {
+    // EUR-denominated price: only the EUR-converted reading is consistent.
+    // A price that reproduces the value only as SGD is a misread EUR quote.
+    if (within(units * price * opts.eurSgdRate)) return price
+    return valueSgd / units
+  }
   if (within(units * price * usdSgdRate) || within(units * price)) return price
   return valueSgd / units
 }

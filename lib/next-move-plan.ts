@@ -16,6 +16,8 @@ import { ATLAS_SPEC, SBR_SPEC } from "@/lib/portfolio-spec"
 import { planWholeSharePurchases, type DcaPrice } from "@/lib/dca-cash-bank"
 import { executionCostReserveSgd } from "@/lib/constants"
 import { getCachedUsdSgdRate } from "@/lib/fx-cache"
+import { getSbrMarketData } from "@/lib/sbr-market"
+import { planPriceIsTrustworthy, priceDisagreementPct } from "@/lib/sbr-currency"
 import { money, convert } from "@/lib/money"
 import { formatCurrency } from "@/lib/utils"
 import { sgtToday, sgtMonthKey, dealingWindowStatus } from "@/lib/sgt-date"
@@ -152,10 +154,62 @@ export async function computeNextMovePlan(userId: string, constitutionId: string
   const selectedSgdPrice = instruction
     ? instruction.securityCost / Math.max(1, instruction.units)
     : buyTicker ? (sgdPriceOf.get(buyTicker) ?? 0) : 0
-  const shares = instruction ? instruction.units : selectedSgdPrice > 0 ? 0 : null
+  let shares: number | null = instruction ? instruction.units : selectedSgdPrice > 0 ? 0 : null
+
+  // ── Mixing guard (16 Nov 2026, issue #120) ──────────────────────────────
+  // The plan's share count is built from snapshot SGD prices (value / units).
+  // A snapshot price carries no currency guarantee — DBMFE's €132.76 quote was
+  // once stored as S$132.76, which would have produced 106 units instead of 2.
+  // Cross-check the buy ticker's snapshot price against the live SGD-converted
+  // quote before publishing a share count: a stale snapshot, or a live price
+  // that disagrees with the snapshot by more than 20%, blocks the count
+  // (shares: null + a reason) instead of mixing the two sources into one number.
+  // A stale live feed alone does not block — the plan is then snapshot-only and
+  // labelled as such. Atlas (USD book) is exempt: its snapshots are IBKR-synced,
+  // not hand-entered, and its prices are USD-denominated throughout.
+  let planBlockedReason: string | null = null
+  let planStaleNote: string | null = null
+  let priceSource: "snapshot" | "blocked" = "snapshot"
+  let priceDisagreement: number | null = null
+  let snapshotAgeDays: number | null = null
+  if (isSbr && buyTicker) {
+    const latestSnapshotDate = holdings.reduce<Date | null>((d, h) => {
+      const s = h.snapshots[0]?.date
+      return s && (!d || s > d) ? s : d
+    }, null)
+    snapshotAgeDays = latestSnapshotDate
+      ? Math.floor((Date.now() - new Date(latestSnapshotDate).getTime()) / 86_400_000)
+      : 999
+    let marketStale = true
+    let liveSgd = 0
+    try {
+      const market = await getSbrMarketData()
+      marketStale = market.stale
+      liveSgd = market.positions[buyTicker]?.price ?? 0
+    } catch {
+      // Live feed unreachable: fall through with marketStale=true — the plan
+      // stays snapshot-only and is labelled, never silently live.
+      marketStale = true
+    }
+    const snapshotSgd = sgdPriceOf.get(buyTicker) ?? 0
+    priceDisagreement = liveSgd > 0 ? priceDisagreementPct(snapshotSgd, liveSgd) : null
+    const trust = planPriceIsTrustworthy({ snapshotAgeDays, marketStale, disagreementPct: priceDisagreement })
+    planStaleNote = trust.staleNote
+    if (!trust.ok) {
+      planBlockedReason = trust.reason
+      priceSource = "blocked"
+      shares = null
+    }
+    // No "live" branch: the share count is always computed from snapshot SGD
+    // prices — a live quote that agrees only confirms the snapshot, it does
+    // not become the price the count was computed from. Calling the source
+    // "live" would re-introduce the mixing this guard exists to prevent.
+  }
 
   let planLine: string | null = null
-  if (buyTicker && selectedSgdPrice > 0 && shares !== null) {
+  if (planBlockedReason) {
+    planLine = null
+  } else if (buyTicker && selectedSgdPrice > 0 && shares !== null) {
     const carry = formatCurrency(plan.closingBank, "SGD")
     planLine = isSbr
       ? `Set-aside cash ${formatCurrency(bankBalance, "SGD")} + this month's ${formatCurrency(amountSgd, "SGD")} buys ${shares} whole share${shares === 1 ? "" : "s"} of ${buyTicker}; ${carry} waits for next time.`
@@ -188,6 +242,8 @@ export async function computeNextMovePlan(userId: string, constitutionId: string
     daysToWindow: window.isOpen ? null : window.daysUntilOpen,
     windowClosesLabel: window.windowClosesLabel,
     planAmount, alreadyLogged: logged !== null,
+    // Price provenance for the share count (SBR only; null for Atlas).
+    planBlockedReason, planStaleNote, priceSource, priceDisagreementPct: priceDisagreement, snapshotAgeDays,
   }
 }
 

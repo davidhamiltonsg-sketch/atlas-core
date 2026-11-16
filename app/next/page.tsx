@@ -38,6 +38,7 @@ export default async function NextPage() {
         shares={d.shares}
         sgdPrice={d.selectedSgdPrice > 0 ? d.selectedSgdPrice : null}
         planLine={d.planLine}
+        planBlockedReason={d.planBlockedReason}
         windowOpen={d.windowOpen}
         windowLabel={d.windowLabel}
         accent={isSbr ? "sky" : "violet"}
