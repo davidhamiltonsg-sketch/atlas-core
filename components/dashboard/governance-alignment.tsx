@@ -9,9 +9,9 @@ export function GovernanceAlignment({ data }: { data: GovAlignment }) {
     : `${data.breaches} rule${data.breaches > 1 ? "s" : ""} need${data.breaches > 1 ? "" : "s"} action`
 
   const headCls =
-    data.overall === "ok" ? "text-green-600 dark:text-green-400"
-    : data.overall === "watch" ? "text-amber-600 dark:text-amber-400"
-    : "text-red-600 dark:text-red-400"
+    data.overall === "ok" ? "text-success dark:text-success"
+    : data.overall === "watch" ? "text-warning dark:text-warning"
+    : "text-danger dark:text-danger"
 
   return (
     <div className="rounded-xl border border-border bg-card overflow-hidden">
@@ -26,7 +26,7 @@ export function GovernanceAlignment({ data }: { data: GovAlignment }) {
       <ul className="divide-y divide-border">
         {data.checks.map((c) => {
           const Icon = c.status === "ok" ? CheckCircle2 : c.status === "watch" ? AlertTriangle : XCircle
-          const cls = c.status === "ok" ? "text-green-500" : c.status === "watch" ? "text-amber-500" : "text-red-500"
+          const cls = c.status === "ok" ? "text-success" : c.status === "watch" ? "text-warning" : "text-danger"
           return (
             <li key={c.id} className="flex items-start gap-3 px-5 py-2.5">
               <Icon className={`h-4 w-4 shrink-0 mt-0.5 ${cls}`} />

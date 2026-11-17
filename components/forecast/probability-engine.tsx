@@ -9,7 +9,7 @@ import {
 } from '@/lib/gbm-engine'
 import { yearsToHorizon } from '@/lib/forecast'
 
-const GREEN = '#00d68f'
+const GREEN = '#1F7A4D'
 
 // ── Component ─────────────────────────────────────────────────────────────────
 // Matches the horizon the rest of /forecast uses (yearsToHorizon(2045)) rather than a
@@ -20,7 +20,7 @@ const MS = [1e6, 2e6, 3e6]
 const MSL = ['$1M', '$2M', '$3M']
 const MSY = [5, 10, 15, NY]
 const DD_LBLS = ['Minor (>20%)', 'Correction (>30%)', 'Severe (>40%)', 'Crisis (>50%)']
-const DD_CLRS = ['text-amber-400', 'text-orange-400', 'text-red-400', 'text-red-600']
+const DD_CLRS = ['text-warning', 'text-warning', 'text-danger', 'text-danger']
 const DD_GOV = [
   'Tiers 1–2: Continue DCA, no structural change',
   'Tiers 2–3: Accelerate contributions if income permits',
@@ -99,9 +99,9 @@ export function ProbabilityEngine({
     accentColor: GREEN,
     currencySymbol: '$',
     milestones: [
-      { value: 1e6, label: '$1M', color: '#60a5fa' },
-      { value: 2e6, label: '$2M', color: '#a78bfa' },
-      { value: 3e6, label: '$3M', color: '#c084fc' },
+      { value: 1e6, label: '$1M', color: '#0F6A8A' },
+      { value: 2e6, label: '$2M', color: '#6D5BD0' },
+      { value: 3e6, label: '$3M', color: '#6D5BD0' },
     ],
     xGridStepYears: 5,
     markerYears: [19],
@@ -124,9 +124,9 @@ export function ProbabilityEngine({
   }, [result, chartOpts])
 
   const SCENARIOS = [
-    { label: 'Conservative', color: 'text-amber-400' },
-    { label: 'Base Case',    color: 'text-blue-400'  },
-    { label: 'Aggressive',   color: 'text-green-400' },
+    { label: 'Conservative', color: 'text-warning' },
+    { label: 'Base Case',    color: 'text-[var(--deck-accent)]'  },
+    { label: 'Aggressive',   color: 'text-success' },
   ]
 
   const sharpe = result ? sharpeRatio(result.cagrStats, riskFreeRate) : null
@@ -143,7 +143,7 @@ export function ProbabilityEngine({
           </p>
         </div>
         {isRunning && (
-          <span className="text-[11px] text-primary animate-pulse font-medium">Running…</span>
+          <span className="text-[11px] text-primary font-medium">Running…</span>
         )}
       </div>
 
@@ -269,15 +269,15 @@ export function ProbabilityEngine({
         {result && (
           <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1.5">
-              <span className="inline-block w-4 h-1.5 rounded" style={{ background: '#00d68f', opacity: 0.15 }} />
+              <span className="inline-block w-4 h-1.5 rounded" style={{ background: '#1F7A4D', opacity: 0.15 }} />
               P10–P90 range
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="inline-block w-4 h-1.5 rounded" style={{ background: '#00d68f', opacity: 0.35 }} />
+              <span className="inline-block w-4 h-1.5 rounded" style={{ background: '#1F7A4D', opacity: 0.35 }} />
               P25–P75 range
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="inline-block w-4 h-2" style={{ background: '#00d68f', borderRadius: 2 }} />
+              <span className="inline-block w-4 h-2" style={{ background: '#1F7A4D', borderRadius: 2 }} />
               P50 median
             </span>
           </div>
@@ -290,7 +290,7 @@ export function ProbabilityEngine({
           {(['P10', 'P25', 'P50 Median', 'P75', 'P90', '4% Rule / mo'] as const).map((lbl, i) => {
             const v = result.fan[19]
             const vals = [v[1], v[2], v[3], v[4], v[5], v[3] * 0.04 / 12]
-            const colors = ['text-muted-foreground', 'text-amber-400', 'text-blue-400', 'text-green-400', 'text-green-400', 'text-blue-400']
+            const colors = ['text-muted-foreground', 'text-warning', 'text-[var(--deck-accent)]', 'text-success', 'text-success', 'text-[var(--deck-accent)]']
             return (
               <div key={lbl} className="px-3 py-2.5">
                 <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{lbl} · yr 19</p>
@@ -317,12 +317,12 @@ export function ProbabilityEngine({
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-x divide-border border-t border-border">
             {[
-              { label: 'Sharpe', value: sharpe === null ? '—' : sharpe.toFixed(2), color: 'text-blue-400' },
-              { label: 'Sortino', value: sortino === null ? '—' : sortino.toFixed(2), color: 'text-blue-400' },
-              { label: 'Diversification', value: `${risk.diversificationRatio.toFixed(2)}×`, color: 'text-green-400' },
-              { label: 'Independent Bets', value: risk.effectiveBets.toFixed(1), color: 'text-green-400' },
-              { label: 'Drawdown VaR 95', value: `${(result.drawdownRisk.var95 * 100).toFixed(0)}%`, color: 'text-amber-400' },
-              { label: 'Drawdown CVaR 95', value: `${(result.drawdownRisk.cvar95 * 100).toFixed(0)}%`, color: 'text-red-400' },
+              { label: 'Sharpe', value: sharpe === null ? '—' : sharpe.toFixed(2), color: 'text-[var(--deck-accent)]' },
+              { label: 'Sortino', value: sortino === null ? '—' : sortino.toFixed(2), color: 'text-[var(--deck-accent)]' },
+              { label: 'Diversification', value: `${risk.diversificationRatio.toFixed(2)}×`, color: 'text-success' },
+              { label: 'Independent Bets', value: risk.effectiveBets.toFixed(1), color: 'text-success' },
+              { label: 'Drawdown VaR 95', value: `${(result.drawdownRisk.var95 * 100).toFixed(0)}%`, color: 'text-warning' },
+              { label: 'Drawdown CVaR 95', value: `${(result.drawdownRisk.cvar95 * 100).toFixed(0)}%`, color: 'text-danger' },
             ].map(({ label, value, color }) => (
               <div key={label} className="px-3 py-2.5">
                 <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
@@ -351,7 +351,7 @@ export function ProbabilityEngine({
                     <tr key={c.ticker}>
                       <td className="py-1.5 font-bold text-foreground">{c.ticker}</td>
                       <td className="py-1.5 text-right tabular-nums text-muted-foreground">{c.weight.toFixed(1)}%</td>
-                      <td className={`py-1.5 text-right tabular-nums font-semibold ${c.pctOfVariance > c.weight * 1.2 ? 'text-amber-400' : 'text-foreground'}`}>
+                      <td className={`py-1.5 text-right tabular-nums font-semibold ${c.pctOfVariance > c.weight * 1.2 ? 'text-warning' : 'text-foreground'}`}>
                         {c.pctOfVariance.toFixed(1)}%
                       </td>
                     </tr>
@@ -399,7 +399,7 @@ export function ProbabilityEngine({
                             className="h-full rounded-full"
                             style={{
                               width: `${Math.round(p * 100)}%`,
-                              background: i < 2 ? '#f59e0b' : '#f87171',
+                              background: i < 2 ? '#8A6100' : '#B3261E',
                             }}
                           />
                         </div>

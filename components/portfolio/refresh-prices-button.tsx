@@ -44,8 +44,8 @@ export function RefreshPricesButton() {
       {result && (
         <div className={`flex items-start gap-2 rounded-lg px-3 py-2 text-xs ${
           result.success
-            ? "bg-green-500/10 text-green-600 dark:text-green-400 border border-green-500/20"
-            : "bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20"
+            ? "bg-success/10 text-success dark:text-success border border-success/20"
+            : "bg-danger/10 text-danger dark:text-danger border border-danger/20"
         }`}>
           {result.success
             ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />

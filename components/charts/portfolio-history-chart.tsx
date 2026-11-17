@@ -40,7 +40,7 @@ function CustomTooltip({ active, payload, label }: {
   )
 }
 
-export function PortfolioHistoryChart({ data, height = 260, accent = "var(--deck-accent, #8567ff)" }: Props) {
+export function PortfolioHistoryChart({ data, height = 260, accent = "var(--deck-accent, #453BA8)" }: Props) {
   if (data.length < 2) {
     return (
       <div className="flex items-center justify-center text-[11px] text-muted-foreground" style={{ height }}>

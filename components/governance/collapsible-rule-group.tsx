@@ -51,7 +51,7 @@ export function CollapsibleRuleGroup({ category, rules, defaultOpen = false }: C
         className="w-full flex items-center justify-between px-5 py-4 hover:bg-accent/30 transition-colors text-left"
       >
         <div className="flex items-center gap-3">
-          {(() => { const Icon = CATEGORY_ICONS[category] ?? Circle; return <Icon className="h-4 w-4 text-violet-400 shrink-0" aria-hidden /> })()}
+          {(() => { const Icon = CATEGORY_ICONS[category] ?? Circle; return <Icon className="h-4 w-4 text-[var(--deck-accent)] shrink-0" aria-hidden /> })()}
           <div>
             <p className="text-sm font-semibold">{category}</p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -61,7 +61,7 @@ export function CollapsibleRuleGroup({ category, rules, defaultOpen = false }: C
         </div>
         <div className="flex items-center gap-2.5 shrink-0">
           {/* Active pill */}
-          <span className="rounded-full bg-green-500/10 text-green-500 text-[11px] font-semibold px-2 py-0.5 ring-1 ring-green-500/20">
+          <span className="rounded-full bg-success/10 text-success text-[11px] font-semibold px-2 py-0.5 ring-1 ring-success/20">
             {activeCount} active
           </span>
           <ChevronDown
@@ -75,14 +75,14 @@ export function CollapsibleRuleGroup({ category, rules, defaultOpen = false }: C
         <div className="divide-y divide-border border-t border-border">
           {rules.map(({ id, title, description, active }) => (
             <div key={id} className="flex items-start gap-3 px-5 py-4">
-              <div className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${active ? "bg-green-500/15" : "bg-muted"}`}>
-                <ShieldCheck className={`h-3 w-3 ${active ? "text-green-500" : "text-muted-foreground"}`} />
+              <div className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${active ? "bg-success/15" : "bg-muted"}`}>
+                <ShieldCheck className={`h-3 w-3 ${active ? "text-success" : "text-muted-foreground"}`} />
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium">{title}</p>
                 <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{description}</p>
               </div>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${active ? "bg-green-500/10 text-green-500" : "bg-muted text-muted-foreground"}`}>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${active ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
                 {active ? "Active" : "Off"}
               </span>
             </div>

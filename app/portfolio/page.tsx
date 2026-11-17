@@ -320,13 +320,13 @@ export default async function Portfolio() {
 
     {/* Stale data warning */}
     {daysSinceUpdate !== null && daysSinceUpdate >= 3 && (
-      <div className={`mb-4 flex items-center gap-3 rounded-xl border px-5 py-3 ${
+      <div className={`mb-4 flex items-center gap-3 rounded-xl border border-l-4 px-5 py-3 ${
         daysSinceUpdate >= 7
-          ? "border-red-500/30 bg-red-500/[0.07]"
-          : "border-amber-400/30 bg-amber-400/[0.07]"
+          ? "border-danger/30 border-l-danger bg-danger/[0.07]"
+          : "border-warning/30 border-l-warning bg-warning/[0.07]"
       }`}>
-        <Activity className={`h-4 w-4 shrink-0 ${daysSinceUpdate >= 7 ? "text-red-500" : "text-amber-500"}`} />
-        <p className={`text-xs flex-1 ${daysSinceUpdate >= 7 ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-400"}`}>
+        <Activity className={`h-4 w-4 shrink-0 ${daysSinceUpdate >= 7 ? "text-danger" : "text-warning"}`} />
+        <p className={`text-xs flex-1 ${daysSinceUpdate >= 7 ? "text-danger dark:text-danger" : "text-warning dark:text-warning"}`}>
           <span className="font-bold">Prices last updated {daysSinceUpdate} day{daysSinceUpdate !== 1 ? "s" : ""} ago.</span>
           {daysSinceUpdate >= 7 ? " Values may be significantly out of date." : " Consider updating your prices."}
         </p>
@@ -352,17 +352,17 @@ export default async function Portfolio() {
     {hasBalance && hardBreaches > 0 && (() => {
       const firstHard = holdings.find(h => h.isHard)
       return (
-        <a href={firstHard ? `#holding-${firstHard.ticker}` : "#holdings"} className="mb-4 flex items-center gap-3 rounded-xl border border-red-500/40 bg-red-500/10 dark:bg-red-500/[0.12] px-5 py-3.5 glow-red flash-red cursor-pointer hover:bg-red-500/[0.16] transition-colors group">
-          <XCircle className="h-5 w-5 text-red-500 shrink-0" />
+        <a href={firstHard ? `#holding-${firstHard.ticker}` : "#holdings"} className="mb-4 flex items-center gap-3 rounded-xl border border-l-4 border-danger/40 border-l-danger bg-danger/10 dark:bg-danger/[0.12] px-5 py-3.5 flash-red cursor-pointer hover:bg-danger/[0.16] transition-colors group">
+          <XCircle className="h-5 w-5 text-danger shrink-0" />
           <div className="flex-1">
-            <p className="text-sm font-bold text-red-600 dark:text-red-400">
+            <p className="text-sm font-bold text-danger dark:text-danger">
               {hardBreaches} hard breach{hardBreaches > 1 ? "es" : ""} detected
             </p>
-            <p className="text-xs text-red-600/80 dark:text-red-400/80 mt-0.5">
+            <p className="text-xs text-danger/80 dark:text-danger/80 mt-0.5">
               One or more positions have exceeded hard drift thresholds. Review allocation immediately.
             </p>
           </div>
-          <span className="shrink-0 text-xs font-semibold text-red-500/70 group-hover:text-red-500 transition-colors">Jump to row ↓</span>
+          <span className="shrink-0 text-xs font-semibold text-danger/70 group-hover:text-danger transition-colors">Jump to row ↓</span>
         </a>
       )
     })()}
@@ -371,17 +371,17 @@ export default async function Portfolio() {
     {hasBalance && softBreaches > 0 && hardBreaches === 0 && (() => {
       const firstSoft = holdings.find(h => h.isSoft)
       return (
-        <a href={firstSoft ? `#holding-${firstSoft.ticker}` : "#holdings"} className="mb-4 flex items-center gap-3 rounded-xl border border-amber-400/40 bg-amber-400/10 dark:bg-amber-400/[0.08] px-5 py-3.5 glow-amber cursor-pointer hover:bg-amber-400/[0.14] transition-colors group">
-          <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0" />
+        <a href={firstSoft ? `#holding-${firstSoft.ticker}` : "#holdings"} className="mb-4 flex items-center gap-3 rounded-xl border border-l-4 border-warning/40 border-l-warning bg-warning/10 dark:bg-warning/[0.08] px-5 py-3.5 cursor-pointer hover:bg-warning/[0.14] transition-colors group">
+          <AlertTriangle className="h-5 w-5 text-warning shrink-0" />
           <div className="flex-1">
-            <p className="text-sm font-bold text-amber-700 dark:text-amber-400">
+            <p className="text-sm font-bold text-warning dark:text-warning">
               {softBreaches} soft drift{softBreaches > 1 ? "s" : ""} — redirect contributions
             </p>
-            <p className="text-xs text-amber-700/80 dark:text-amber-400/80 mt-0.5">
+            <p className="text-xs text-warning/80 dark:text-warning/80 mt-0.5">
               Positions outside tolerance bands. Redirect next month&apos;s contributions to restore balance.
             </p>
           </div>
-          <span className="shrink-0 text-xs font-semibold text-amber-500/70 group-hover:text-amber-500 transition-colors">Jump to row ↓</span>
+          <span className="shrink-0 text-xs font-semibold text-warning/70 group-hover:text-warning transition-colors">Jump to row ↓</span>
         </a>
       )
     })()}
@@ -396,12 +396,12 @@ export default async function Portfolio() {
           {(hasBalance ? [
             { label: "Total Value", value: formatCurrency(totalValue, "SGD"), sub: isSbr ? "SGD" : "SGD · IBKR", accent: "" },
             { label: "Holdings", value: String(holdings.length), sub: "Active positions", accent: "" },
-            { label: "Within Tolerance", value: `${withinCount}/${displaySlots.length}`, sub: "Sleeves in band", accent: withinCount === displaySlots.length ? "text-green-500" : "text-amber-500" },
-            { label: "Hard Breaches", value: String(hardBreaches), sub: hardBreaches === 0 ? "None — all clear" : "Immediate review", accent: hardBreaches > 0 ? "text-red-500" : "text-green-500" },
+            { label: "Within Tolerance", value: `${withinCount}/${displaySlots.length}`, sub: "Sleeves in band", accent: withinCount === displaySlots.length ? "text-success" : "text-warning" },
+            { label: "Hard Breaches", value: String(hardBreaches), sub: hardBreaches === 0 ? "None — all clear" : "Immediate review", accent: hardBreaches > 0 ? "text-danger" : "text-success" },
           ] : [
             { label: "Holdings", value: String(holdings.length), sub: "Target allocations set", accent: "" },
             { label: "Largest Target", value: `${Math.max(...holdings.map(h => h.targetPct))}%`, sub: holdings.reduce((m, h) => h.targetPct > m.targetPct ? h : m, holdings[0])?.ticker ?? "—", accent: "" },
-            { label: "Hard Caps Defined", value: String(holdings.filter(h => h.hardCapPct !== null).length), sub: "Governance guardrails", accent: "text-green-500" },
+            { label: "Hard Caps Defined", value: String(holdings.filter(h => h.hardCapPct !== null).length), sub: "Governance guardrails", accent: "text-success" },
             { label: "Status", value: "Ready", sub: "Add first snapshot to begin", accent: "text-primary" },
           ]).map(({ label, value, sub, accent }) => (
             <div key={label} className="rounded-xl border border-border bg-card p-4 card-elevated flex flex-col gap-2">
@@ -430,7 +430,7 @@ export default async function Portfolio() {
                 it updates from manual entry or an uploaded screenshot (see lib/ibkr-config.ts). */}
             {!isSbr && (
               <div className="px-5 py-4 flex items-start gap-3 bg-card">
-                <div className="shrink-0 h-8 w-8 rounded-lg bg-violet-500/10 flex items-center justify-center mt-0.5">
+                <div className="shrink-0 h-8 w-8 rounded-lg bg-[var(--deck-accent)]/10 flex items-center justify-center mt-0.5">
                   <span className="text-sm">🔄</span>
                 </div>
                 <div className="flex-1 min-w-0">
@@ -476,8 +476,8 @@ export default async function Portfolio() {
               </div>
             </div>
             <div className="px-5 py-4 flex items-start gap-3 bg-card">
-              <div className="shrink-0 h-8 w-8 rounded-lg bg-violet-500/10 flex items-center justify-center mt-0.5">
-                <span className="text-sm font-black text-violet-500">📷</span>
+              <div className="shrink-0 h-8 w-8 rounded-lg bg-[var(--deck-accent)]/10 flex items-center justify-center mt-0.5">
+                <span className="text-sm font-black text-[var(--deck-accent)]">📷</span>
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold mb-1">Upload a screenshot</p>
@@ -502,7 +502,7 @@ export default async function Portfolio() {
             {/* Live prices panel — spans the full row on its own beneath the columns above,
                 matching the reconciliation panel's full-width treatment. */}
             <div className={`sm:col-span-2 ${isSbr ? "" : "lg:col-span-3"} px-5 py-4 flex items-start gap-3 bg-card`}>
-              <div className="shrink-0 h-8 w-8 rounded-lg bg-green-500/10 flex items-center justify-center mt-0.5">
+              <div className="shrink-0 h-8 w-8 rounded-lg bg-success/10 flex items-center justify-center mt-0.5">
                 <span className="text-sm">📡</span>
               </div>
               <div className="flex-1 min-w-0 flex flex-wrap items-start justify-between gap-4">
@@ -523,7 +523,7 @@ export default async function Portfolio() {
                 equivalent fallback is the manual cost-basis panel below (id="cost-basis"). */}
             {!isSbr && (
               <div id="reconcile" className="sm:col-span-2 lg:col-span-3 px-5 py-4 flex items-start gap-4 bg-card scroll-mt-24">
-                <div className="shrink-0 h-8 w-8 rounded-lg bg-amber-500/10 flex items-center justify-center mt-0.5">
+                <div className="shrink-0 h-8 w-8 rounded-lg bg-warning/10 flex items-center justify-center mt-0.5">
                   <span className="text-sm">🧮</span>
                 </div>
                 <div className="flex-1 min-w-0 flex flex-wrap items-start justify-between gap-4">
@@ -535,7 +535,7 @@ export default async function Portfolio() {
                   </div>
                   <div className="flex items-center gap-4 shrink-0">
                     {needsReconcileCount > 0 ? (
-                      <span className="text-xs font-medium text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                      <span className="text-xs font-medium text-warning dark:text-warning whitespace-nowrap">
                         {needsReconcileCount} holding{needsReconcileCount === 1 ? "" : "s"} awaiting reconciliation
                       </span>
                     ) : hasBalance ? (
@@ -720,10 +720,10 @@ export default async function Portfolio() {
         <div className="mt-5 space-y-2.5 border-t border-border pt-4">
           {displaySlots.map((h) => {
             const driftColor = h.isHard
-              ? "#ef4444"                                 // red-500 — hard breach always red
+              ? "#B3261E"                                 // red-500 — hard breach always red
               : h.isSoft
-              ? (h.drift < 0 ? "#facc15" : "#f97316")   // yellow-400 / orange-500
-              : "#22c55e"                                 // green-500
+              ? (h.drift < 0 ? "#8A6100" : "#B3261E")   // yellow-400 / orange-500
+              : "#1F7A4D"                                 // green-500
             return (
               <div key={h.ticker}>
                 <div className="flex items-center justify-between mb-1">

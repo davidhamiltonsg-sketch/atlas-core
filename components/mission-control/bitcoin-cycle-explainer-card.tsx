@@ -32,7 +32,7 @@ export function BitcoinCycleExplainerCard({ scope, mono }: { scope: SleeveScope;
   const referenceNote = `Reference prices (cycle high $${BTC_POST_HALVING_CYCLE_HIGH_USD.toLocaleString()}, spot $${BTC_SPOT_REFERENCE_USD.toLocaleString()}) are manually maintained, last set ${BTC_CYCLE_REFERENCE_AS_OF}.`
 
   return (
-    <section className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
+    <section className="rounded-[14px] border p-4" style={{ background: C.card, borderColor: C.line }}>
       <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>BITCOIN CYCLE — WHY THE CAP IS {caps[phase]}% RIGHT NOW</p>
       <h2 className="text-sm font-semibold mt-1" style={{ color: C.text }}>{PHASE_LABEL[phase]} phase</h2>
 

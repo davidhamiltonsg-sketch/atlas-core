@@ -62,7 +62,7 @@ export function RebalancingGuide({ portfolio, currentDrift }: RebalancingGuidePr
           : 'Rebalancing keeps funds aligned with your plan. Use your monthly contributions to bring underweight funds back into range gradually.'}
       </p>
 
-      <div className="space-y-3 mb-5">
+      <div className="space-y-3 mb-6">
         {steps.map((step) => {
           const Icon = step.icon
           return (

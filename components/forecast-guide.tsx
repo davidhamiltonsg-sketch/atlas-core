@@ -8,7 +8,7 @@ export function ForecastGuide() {
       <h2 className="text-sm font-bold mb-3">Understanding Your Forecast</h2>
       <div className="space-y-2.5 text-sm text-muted-foreground">
         <div className="flex gap-2.5">
-          <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-green-500" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-success" />
           <div>
             <p className="font-medium text-foreground">1. Check Compliance First</p>
             <p className="text-xs">The governance dashboard at the top shows your current compliance status. Make sure all rules are satisfied before reviewing projections.</p>
@@ -22,7 +22,7 @@ export function ForecastGuide() {
           </div>
         </div>
         <div className="flex gap-2.5">
-          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-500" />
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-warning" />
           <div>
             <p className="font-medium text-foreground">3. Explore Scenarios</p>
             <p className="text-xs">Review Conservative, Base, and Aggressive scenarios. These show ranges based on historical volatility, not predictions. Your actual outcome will likely fall somewhere in between.</p>

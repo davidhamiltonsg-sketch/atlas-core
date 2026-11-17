@@ -25,7 +25,7 @@ export function HelpTooltip({ title, description, link }: HelpTooltipProps) {
       </button>
 
       {isOpen && (
-        <div className="absolute z-50 mt-2 w-64 rounded-lg border border-border bg-card p-3 shadow-lg bottom-full right-0 mb-2">
+        <div className="absolute z-50 mt-2 w-64 rounded-lg border border-border bg-card p-3 shadow-sm bottom-full right-0 mb-2">
           <p className="font-semibold text-sm text-foreground">{title}</p>
           <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">{description}</p>
           {link && (

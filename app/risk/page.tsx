@@ -361,7 +361,7 @@ export default async function RiskPage() {
 
         {/* Data quality notice */}
         {!hasSufficientData && (
-          <div className="rounded-xl border border-warning/30 bg-warning/5 p-4 flex gap-3">
+          <div className="rounded-xl border border-l-4 border-warning/30 border-l-warning bg-warning/5 p-4 flex gap-3">
             <Info className="h-4 w-4 text-warning shrink-0 mt-0.5" />
             <div>
               <p className="text-xs font-semibold text-warning">
@@ -454,7 +454,7 @@ export default async function RiskPage() {
               <AlertTriangle className="h-4 w-4 text-warning" />
               <h2 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Value at Risk — Parametric 95%</h2>
             </div>
-            <div className="mx-5 mt-4 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 flex items-start gap-2">
+            <div className="mx-5 mt-4 rounded-lg border border-l-4 border-warning/30 border-l-warning bg-warning/5 px-3 py-2 flex items-start gap-2">
               <Info className="h-3.5 w-3.5 text-warning shrink-0 mt-0.5" />
               <p className="text-[11px] text-warning">
                 <span className="font-semibold">Parametric VaR — assumes normality.</span>{" "}

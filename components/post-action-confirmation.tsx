@@ -16,8 +16,8 @@ export function PostActionConfirmation({ action, onDismiss }: PostActionConfirma
       message: 'Your holdings have been synced and forecast recalculated.',
       cta: 'See your new forecast',
       link: '/forecast',
-      color: 'bg-green-500/10 border-green-500/30',
-      textColor: 'text-green-700 dark:text-green-300',
+      color: 'bg-success/10 border-success/30',
+      textColor: 'text-success dark:text-success',
     },
     'forecast-adjustment': {
       icon: CheckCircle2,
@@ -25,8 +25,8 @@ export function PostActionConfirmation({ action, onDismiss }: PostActionConfirma
       message: 'Your forecast assumptions have been adjusted.',
       cta: 'Review your settings',
       link: '/settings',
-      color: 'bg-blue-500/10 border-blue-500/30',
-      textColor: 'text-blue-700 dark:text-blue-300',
+      color: 'bg-[var(--deck-accent)]/10 border-[var(--deck-accent)]/30',
+      textColor: 'text-[var(--deck-accent)] dark:text-[var(--deck-accent)]',
     },
   }
 

@@ -6,17 +6,17 @@ import type { ReactNode } from "react"
 export type Status = "positive" | "caution" | "critical" | "info" | "neutral"
 
 const STATUS_TEXT: Record<Status, string> = {
-  positive: "text-green-600 dark:text-green-400",
-  caution:  "text-amber-600 dark:text-amber-400",
-  critical: "text-red-600 dark:text-red-400",
-  info:     "text-violet-600 dark:text-violet-400",
+  positive: "text-success",
+  caution:  "text-warning",
+  critical: "text-danger",
+  info:     "text-primary",
   neutral:  "text-muted-foreground",
 }
 const STATUS_PILL: Record<Status, string> = {
-  positive: "bg-green-500/10 text-green-600 dark:text-green-400 ring-green-500/20",
-  caution:  "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20",
-  critical: "bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20",
-  info:     "bg-violet-500/10 text-violet-600 dark:text-violet-400 ring-violet-500/20",
+  positive: "bg-success/10 text-success ring-success/25",
+  caution:  "bg-warning/10 text-warning ring-warning/25",
+  critical: "bg-danger/10 text-danger ring-danger/25",
+  info:     "bg-primary/10 text-primary ring-primary/25",
   neutral:  "bg-muted text-muted-foreground ring-border",
 }
 const STATUS_ICON = {
@@ -36,7 +36,7 @@ export function Pill({ status = "neutral", icon = true, children, className }: {
   const Icon = STATUS_ICON[status]
   return (
     <span className={cn(
-      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1",
+      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ring-1",
       STATUS_PILL[status], className,
     )}>
       {icon && <Icon className="h-3 w-3" />}
@@ -48,7 +48,7 @@ export function Pill({ status = "neutral", icon = true, children, className }: {
 // ─── Card — one surface primitive (soft elevation, one radius) ───────────────
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={cn("rounded-xl border border-border bg-card card-elevated", className)}>
+    <div className={cn("rounded-[14px] border border-border bg-card card-elevated", className)}>
       {children}
     </div>
   )

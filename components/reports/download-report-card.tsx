@@ -10,8 +10,8 @@ const PERIODS = [
 ] as const
 
 const ACCENT = {
-  violet: { icon: "text-violet-500", bg: "bg-violet-500/10", hover: "hover:border-violet-500/40 hover:bg-violet-500/5" },
-  sky: { icon: "text-sky-400", bg: "bg-sky-500/10", hover: "hover:border-sky-500/40 hover:bg-sky-500/5" },
+  violet: { icon: "text-[var(--deck-accent)]", bg: "bg-[var(--deck-accent)]/10", hover: "hover:border-[var(--deck-accent)]/40 hover:bg-[var(--deck-accent)]/5" },
+  sky: { icon: "text-[var(--deck-accent)]", bg: "bg-[var(--deck-accent)]/10", hover: "hover:border-[var(--deck-accent)]/40 hover:bg-[var(--deck-accent)]/5" },
 } as const
 
 export function DownloadReportCard({

@@ -80,7 +80,6 @@ interface SidebarProps {
 function NavLink({ href, label, icon: Icon, onClick, constitutionId = "atlas-core" }: { href: string; label: string; icon: React.ElementType; onClick: () => void; constitutionId?: ConstitutionId }) {
   const pathname = usePathname()
   const active = pathname === href
-  const sbr = constitutionId === "silicon-brick-road"
   const resolvedHref = href === "/mission-control" ? `${href}?portfolio=${constitutionId}` : href
   return (
     <Link
@@ -88,20 +87,18 @@ function NavLink({ href, label, icon: Icon, onClick, constitutionId = "atlas-cor
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-150 active:scale-[0.98]",
+        "group relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
         active
-          ? sbr
-            ? "bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300"
-            : "bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-300"
-          : "text-muted-foreground hover:bg-accent/80 hover:text-foreground"
+          ? "bg-[color-mix(in_srgb,var(--deck-accent,#453BA8)_10%,#ffffff)] text-[var(--deck-text,#17181C)]"
+          : "text-[var(--deck-soft,#5B6068)] hover:bg-[color-mix(in_srgb,var(--deck-accent,#453BA8)_6%,#ffffff)] hover:text-[var(--deck-text,#17181C)]"
       )}
     >
       {active && (
-        <span className={cn("absolute left-0 inset-y-1.5 w-0.5 rounded-full", sbr ? "bg-sky-500" : "bg-violet-500")} />
+        <span aria-hidden="true" className="absolute left-0 inset-y-1.5 w-[2px] rounded-full bg-[var(--deck-accent,#453BA8)]" />
       )}
       <Icon className={cn(
-        "h-4 w-4 shrink-0 transition-all duration-200 group-hover:scale-110 motion-reduce:transform-none",
-        active ? (sbr ? "text-sky-600 dark:text-sky-400" : "text-violet-600 dark:text-violet-400") : ""
+        "h-4 w-4 shrink-0",
+        active ? "text-[var(--deck-accent,#453BA8)]" : ""
       )} />
       {label}
     </Link>
@@ -111,7 +108,7 @@ function NavLink({ href, label, icon: Icon, onClick, constitutionId = "atlas-cor
 function NavGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-0.5">
-      <p className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60">{label}</p>
+      <p className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--deck-soft,#5B6068)]">{label}</p>
       {children}
     </div>
   )
@@ -125,38 +122,38 @@ export function Sidebar({ open, onClose, isAdmin = false, constitutionId = "atla
       {/* Mobile overlay */}
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
           onClick={onClose}
         />
       )}
 
       {/* Sidebar */}
       <aside
+        data-sidebar
         className={cn(
-          "atlas-sidebar fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col border-r transition-transform duration-200 lg:translate-x-0 lg:static lg:z-auto",
-          "bg-[hsl(var(--sidebar-bg))]/95 border-[hsl(var(--sidebar-border))] backdrop-blur-xl",
+          "atlas-sidebar fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col border-r border-[var(--deck-line,#E4E0D8)] bg-white transition-transform duration-200 lg:translate-x-0 lg:static lg:z-auto",
           open ? "translate-x-0" : "-translate-x-full"
         )}
       >
         {/* Logo */}
-        <div className="flex h-16 items-center justify-between px-4 border-b border-[hsl(var(--sidebar-border))]">
+        <div className="flex h-16 items-center justify-between px-4 border-b border-[var(--deck-line,#E4E0D8)]">
           <div className="flex items-center gap-3">
-            <BrandMark constitutionId={constitutionId} className="h-9 w-9 shrink-0 drop-shadow-md transition-transform duration-300 hover:scale-110 hover:-rotate-2 motion-reduce:transform-none" />
+            <BrandMark constitutionId={constitutionId} className="h-9 w-9 shrink-0" />
             <div>
-              <p className="text-sm font-bold tracking-tight leading-none">{brand.name}</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5 leading-none">{brand.version}</p>
+              <p className="text-sm font-bold tracking-tight leading-none text-[var(--deck-text,#17181C)]">{brand.name}</p>
+              <p className="text-[11px] text-[var(--deck-soft,#5B6068)] mt-0.5 leading-none">{brand.version}</p>
             </div>
           </div>
           <button
             onClick={onClose}
             aria-label="Close menu"
-            className="lg:hidden flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent transition-colors"
+            className="lg:hidden flex h-11 w-11 items-center justify-center rounded-[10px] text-[var(--deck-soft,#5B6068)] hover:bg-[color-mix(in_srgb,var(--deck-accent,#453BA8)_8%,#ffffff)] hover:text-[var(--deck-text,#17181C)] transition-colors"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        <div className="deck-active-portfolio mx-5 mt-5 border p-4">
+        <div className="deck-active-portfolio mx-5 mt-5 rounded-[14px] border border-[var(--deck-line,#E4E0D8)] bg-white p-4">
           <p>ACTIVE PORTFOLIO</p>
           <strong>{brand.name}</strong>
           <span><i /> Constitution current</span>
@@ -176,8 +173,8 @@ export function Sidebar({ open, onClose, isAdmin = false, constitutionId = "atla
         </nav>
 
         {/* Footer */}
-        <div className="border-t border-[hsl(var(--sidebar-border))] p-3 flex items-center justify-between">
-          <span className="text-[11px] text-muted-foreground/70">{brand.name} · {brand.version}</span>
+        <div className="border-t border-[var(--deck-line,#E4E0D8)] p-3 flex items-center justify-between">
+          <span className="text-[11px] text-[var(--deck-soft,#5B6068)]">{brand.name} · {brand.version}</span>
         </div>
       </aside>
     </>

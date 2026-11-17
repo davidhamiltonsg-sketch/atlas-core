@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react"
 import Link from "next/link"
 import { forgotPasswordAction } from "./actions"
+import { AtlasCoreMark } from "@/components/brand/brand-mark"
 import { Mail, ArrowLeft, CheckCircle2 } from "lucide-react"
 
 export default function ForgotPasswordPage() {
@@ -22,27 +23,24 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+    <div data-theme="atlas-core" className="min-h-screen flex items-center justify-center bg-[var(--deck-bg,#F7F6F3)] px-4">
       <div className="w-full max-w-sm">
-        {/* Logo */}
+        {/* Logo — same static universe mark as sign-in; no portfolio badge pre-login */}
         <div className="flex flex-col items-center mb-8">
-          <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-violet-600 shadow-lg shadow-violet-500/30 mb-4">
-            <span className="text-sm font-black text-white tracking-tight">AC</span>
-            <div className="absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/20" />
-          </div>
-          <h1 className="text-xl font-bold tracking-tight">Forgot password</h1>
-          <p className="text-xs text-muted-foreground mt-1">Enter your email to receive a reset link</p>
+          <AtlasCoreMark className="mb-4 h-16 w-16" />
+          <h1 className="text-xl font-semibold tracking-tight text-[var(--deck-text,#17181C)]">Forgot password</h1>
+          <p className="text-xs text-[var(--deck-soft,#5B6068)] mt-1">Enter your email to receive a reset link</p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+        <div className="rounded-[14px] card-lux p-6">
           {sent ? (
             <div className="flex flex-col items-center gap-3 py-4 text-center">
-              <div className="h-12 w-12 rounded-full bg-green-50 dark:bg-green-500/10 flex items-center justify-center">
-                <CheckCircle2 className="h-6 w-6 text-green-500" />
+              <div className="h-12 w-12 rounded-full bg-[#E9F4EC] flex items-center justify-center">
+                <CheckCircle2 className="h-6 w-6 text-[#1F7A4D]" />
               </div>
               <div>
-                <p className="text-sm font-semibold">Check your email</p>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                <p className="text-sm font-semibold text-[var(--deck-text,#17181C)]">Check your email</p>
+                <p className="text-xs text-[var(--deck-soft,#5B6068)] mt-1 leading-relaxed">
                   If that email is registered, you&apos;ll receive a reset link shortly. It expires in 1 hour.
                 </p>
               </div>
@@ -50,19 +48,19 @@ export default function ForgotPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label htmlFor="email" className="block text-xs font-medium text-muted-foreground mb-1.5">Email</label>
+                <label htmlFor="email" className="block text-xs font-medium text-[var(--deck-soft,#5B6068)] mb-1.5">Email</label>
                 <input
                   type="email"
                   name="email"
                   required
                   autoComplete="email"
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 transition-all"
-                  placeholder="you@atlas.local"
+                  className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line,#E4E0D8)] bg-white px-3 py-2.5 text-sm text-[var(--deck-text,#17181C)] outline-none transition-colors placeholder:text-[var(--deck-soft,#5B6068)] focus:border-[var(--deck-accent,#453BA8)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent,#453BA8)_35%,transparent)]"
+                  placeholder="you@example.com"
                  id="email"/>
               </div>
 
               {error && (
-                <div className="rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 px-3 py-2.5 text-xs text-red-600 dark:text-red-400">
+                <div className="rounded-[10px] border border-[#EFC5C1] border-l-2 border-l-[#B3261E] bg-[#FCECEA] px-3 py-2.5 text-xs text-[#B3261E]">
                   {error}
                 </div>
               )}
@@ -70,7 +68,7 @@ export default function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={isPending}
-                className="w-full flex items-center justify-center gap-2 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white text-sm font-semibold py-2.5 transition-colors"
+                className="btn-brand w-full min-h-11 flex items-center justify-center gap-2 rounded-[10px] disabled:opacity-60 text-sm font-semibold py-2.5"
               >
                 <Mail className="h-3.5 w-3.5" />
                 {isPending ? "Sending…" : "Send reset link"}
@@ -80,7 +78,7 @@ export default function ForgotPasswordPage() {
         </div>
 
         <div className="flex justify-center mt-5">
-          <Link href="/login" className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+          <Link href="/login" className="flex items-center gap-1.5 text-xs text-[var(--deck-soft,#5B6068)] hover:text-[var(--deck-text,#17181C)] transition-colors">
             <ArrowLeft className="h-3 w-3" />
             Back to sign in
           </Link>

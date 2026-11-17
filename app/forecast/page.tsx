@@ -33,9 +33,9 @@ const GLOBAL_BENCHMARK_RATE = ASSET_EXPECTED_RETURNS.VWRA?.base ?? ASSET_EXPECTE
 const CONE_VOL_DEFAULT = 0.15 // fallback annual vol for the P10/P90 band when history is thin
 
 const SCENARIO_META = [
-  { key: "conservative" as const, label: "Conservative", color: "#a78bfa" },
-  { key: "base" as const,         label: "Base Case",    color: "#6366f1" },
-  { key: "aggressive" as const,   label: "Aggressive",   color: "#22c55e" },
+  { key: "conservative" as const, label: "Conservative", color: "#6D5BD0" },
+  { key: "base" as const,         label: "Base Case",    color: "#453BA8" },
+  { key: "aggressive" as const,   label: "Aggressive",   color: "#1F7A4D" },
 ]
 
 const horizons = [10, 15, 19]
@@ -91,18 +91,18 @@ async function getForecastData(userId: string) {
 /** Banner presentation derived from real governance state — never a literal. */
 function complianceBanner(gov: { overall: "ok" | "watch" | "breach"; breaches: number; watches: number }) {
   if (gov.overall === "breach") return {
-    ring: "border-red-500/30 bg-red-500/5 dark:bg-red-500/[0.07] hover:border-red-500/50 hover:bg-red-500/10",
-    chip: "bg-red-500/20", icon: "text-red-600 dark:text-red-400", hover: "group-hover:text-red-600 dark:group-hover:text-red-400",
+    ring: "border-danger/30 bg-danger/5 dark:bg-danger/[0.07] hover:border-danger/50 hover:bg-danger/10",
+    chip: "bg-danger/20", icon: "text-danger dark:text-danger", hover: "group-hover:text-danger dark:group-hover:text-danger",
     summary: `${gov.breaches} check${gov.breaches !== 1 ? "s" : ""} outside a hard limit`,
   }
   if (gov.overall === "watch") return {
-    ring: "border-amber-500/30 bg-amber-500/5 dark:bg-amber-500/[0.07] hover:border-amber-500/50 hover:bg-amber-500/10",
-    chip: "bg-amber-500/20", icon: "text-amber-600 dark:text-amber-400", hover: "group-hover:text-amber-600 dark:group-hover:text-amber-400",
+    ring: "border-warning/30 bg-warning/5 dark:bg-warning/[0.07] hover:border-warning/50 hover:bg-warning/10",
+    chip: "bg-warning/20", icon: "text-warning dark:text-warning", hover: "group-hover:text-warning dark:group-hover:text-warning",
     summary: `${gov.watches} check${gov.watches !== 1 ? "s" : ""} approaching a soft band`,
   }
   return {
-    ring: "border-green-500/30 bg-green-500/5 dark:bg-green-500/[0.07] hover:border-green-500/50 hover:bg-green-500/10",
-    chip: "bg-green-500/20", icon: "text-green-600 dark:text-green-400", hover: "group-hover:text-green-600 dark:group-hover:text-green-400",
+    ring: "border-success/30 bg-success/5 dark:bg-success/[0.07] hover:border-success/50 hover:bg-success/10",
+    chip: "bg-success/20", icon: "text-success dark:text-success", hover: "group-hover:text-success dark:group-hover:text-success",
     summary: "All governance rules satisfied",
   }
 }
@@ -163,7 +163,7 @@ async function SbrForecast({ userId, userName, isAdmin }: { userId: string; user
         </div>
         <div className="rounded-xl border border-border bg-card p-4 card-elevated">
           <p className="text-xs text-muted-foreground">Base planning return</p>
-          <p className="mt-1 text-xl font-black tabular-nums text-sky-400">{(d.growthRates.base * 100).toFixed(1)}%</p>
+          <p className="mt-1 text-xl font-black tabular-nums text-[var(--deck-accent)]">{(d.growthRates.base * 100).toFixed(1)}%</p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">Blended from actual holdings</p>
         </div>
         <div className="rounded-xl border border-border bg-card p-4 card-elevated">
@@ -175,12 +175,12 @@ async function SbrForecast({ userId, userName, isAdmin }: { userId: string; user
         </div>
       </div>
 
-      <div className="mb-5 rounded-xl border border-sky-500/20 bg-sky-500/[0.04] p-4 text-xs leading-relaxed text-muted-foreground">
+      <div className="mb-6 rounded-xl border border-[var(--deck-accent)]/20 bg-[var(--deck-accent)]/[0.04] p-4 text-xs leading-relaxed text-muted-foreground">
         SBR has no fixed value target and no required end date. These illustrations use S${d.monthly.toLocaleString()} monthly, S${d.annual.toLocaleString()} annually and {(d.growth*100).toFixed(1)}% yearly contribution growth from Settings. They are not probabilities, guarantees, valuations or trading signals.
       </div>
-      <div className="mb-5 overflow-x-auto rounded-xl border border-border bg-card p-5">
+      <div className="mb-6 overflow-x-auto rounded-xl border border-border bg-card p-5">
         <h2 className="text-lg font-bold">Illustrative growth ranges</h2>
-        <table className="mt-4 w-full min-w-[620px] text-sm"><thead><tr className="text-left text-muted-foreground"><th className="py-2">Horizon</th><th>Cash contributed</th><th>Conservative</th><th>Base</th><th>Strong</th></tr></thead><tbody>{d.horizons.map(row => <tr key={row.years} className="border-t border-border"><td className="py-3 font-bold">{row.years} years</td><td>SGD {Math.round(row.contributed).toLocaleString()}</td><td>SGD {Math.round(row.conservative).toLocaleString()}</td><td className="font-bold text-sky-400">SGD {Math.round(row.base).toLocaleString()}</td><td>SGD {Math.round(row.aggressive).toLocaleString()}</td></tr>)}</tbody></table>
+        <table className="mt-4 w-full min-w-[620px] text-sm"><thead><tr className="text-left text-muted-foreground"><th className="py-2">Horizon</th><th>Cash contributed</th><th>Conservative</th><th>Base</th><th>Strong</th></tr></thead><tbody>{d.horizons.map(row => <tr key={row.years} className="border-t border-border"><td className="py-3 font-bold">{row.years} years</td><td>SGD {Math.round(row.contributed).toLocaleString()}</td><td>SGD {Math.round(row.conservative).toLocaleString()}</td><td className="font-bold text-[var(--deck-accent)]">SGD {Math.round(row.base).toLocaleString()}</td><td>SGD {Math.round(row.aggressive).toLocaleString()}</td></tr>)}</tbody></table>
       </div>
 
       {/* Growth assumptions */}
@@ -191,9 +191,9 @@ async function SbrForecast({ userId, userName, isAdmin }: { userId: string; user
         </p>
         <div className="grid grid-cols-3 gap-3">
           {[
-            { label: "Conservative", rate: d.growthRates.conservative, color: "text-amber-400" },
-            { label: "Base", rate: d.growthRates.base, color: "text-sky-400" },
-            { label: "Aggressive", rate: d.growthRates.aggressive, color: "text-green-400" },
+            { label: "Conservative", rate: d.growthRates.conservative, color: "text-warning" },
+            { label: "Base", rate: d.growthRates.base, color: "text-[var(--deck-accent)]" },
+            { label: "Aggressive", rate: d.growthRates.aggressive, color: "text-success" },
           ].map(({ label, rate, color }) => (
             <div key={label} className="rounded-lg bg-muted/30 p-3 text-center">
               <p className="text-[11px] text-muted-foreground mb-1">{label}</p>
@@ -213,15 +213,15 @@ async function SbrForecast({ userId, userName, isAdmin }: { userId: string; user
       </div>
 
       {/* Compliance status — link to dedicated compliance page */}
-      <Link href="/compliance" className="group flex items-start gap-4 rounded-xl border border-green-500/30 bg-green-500/5 dark:bg-green-500/[0.07] px-5 py-4 mb-6 hover:border-green-500/50 hover:bg-green-500/10 transition-colors">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-500/20 shrink-0 mt-0.5">
-          <ShieldCheck className="h-4 w-4 text-green-600 dark:text-green-400" />
+      <Link href="/compliance" className="group flex items-start gap-4 rounded-xl border border-success/30 bg-success/5 dark:bg-success/[0.07] px-5 py-4 mb-6 hover:border-success/50 hover:bg-success/10 transition-colors">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-success/20 shrink-0 mt-0.5">
+          <ShieldCheck className="h-4 w-4 text-success dark:text-success" />
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-foreground">Compliance & Watch Status</p>
           <p className="text-xs text-muted-foreground mt-0.5">Contribution pace: S${d.monthly.toLocaleString()}/month · Growth: {(d.growthRates.base * 100).toFixed(1)}% p.a. · Watch/Pause tiers active</p>
         </div>
-        <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-green-600 dark:group-hover:text-green-400 transition-colors shrink-0">View full status →</span>
+        <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-success dark:group-hover:text-success transition-colors shrink-0">View full status →</span>
       </Link>
 
       <RebalancingGuide portfolio="silicon-brick-road" />
@@ -405,7 +405,7 @@ export default async function Forecast() {
         </div>
         <div className="rounded-xl border border-border bg-card p-4 card-elevated">
           <p className="text-xs text-muted-foreground">Aggressive — 2045</p>
-          <p className="mt-1 text-xl font-black tabular-nums text-green-500">{fmtM(aggressive2045)}</p>
+          <p className="mt-1 text-xl font-black tabular-nums text-success">{fmtM(aggressive2045)}</p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">{(rates.aggressive * 100).toFixed(1)}% p.a. · 19 years</p>
         </div>
         <div className="rounded-xl border border-border bg-card p-4 card-elevated">
@@ -416,7 +416,7 @@ export default async function Forecast() {
       </div>
 
       {/* Principle */}
-      <div className="mb-5 rounded-xl border border-primary/20 bg-primary/5 dark:bg-primary/[0.07] p-4">
+      <div className="mb-6 rounded-xl border border-primary/20 bg-primary/5 dark:bg-primary/[0.07] p-4">
         <p className="text-xs text-foreground/80 leading-relaxed max-w-2xl">
           <span className="font-bold text-foreground">The point is not prediction.</span>{" "}
           The point is making long-term compounding emotionally visible — making staying the course feel rational and worthwhile.
@@ -452,7 +452,7 @@ export default async function Forecast() {
       </div>
 
       {/* Assumptions */}
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: "Monthly Contribution", value: `S$${MONTHLY_CONTRIBUTION.toLocaleString()}`, sub: "SGD/month" },
           { label: "Annual Lump Sum",       value: `S$${ANNUAL_LUMP_SUM.toLocaleString()}`, sub: "SGD/year" },
@@ -491,7 +491,7 @@ export default async function Forecast() {
                 <h3 className="text-sm font-bold">{label}</h3>
                 <span className="text-xs font-medium text-muted-foreground">{rateLabel}</span>
               </div>
-            <div className="h-px bg-border my-3" style={{ background: `linear-gradient(to right, ${color}50, transparent)` }} />
+            <div className="h-px my-3" style={{ background: color, opacity: 0.35 }} />
             <div className="space-y-4">
               {values.map(({ years, projected }) => (
                 <div key={years}>
@@ -526,7 +526,7 @@ export default async function Forecast() {
           <h3 className="text-sm font-semibold">Bank Savings Reference</h3>
           <span className="text-xs text-muted-foreground ml-auto">{(RISK_FREE_RATE * 100).toFixed(1)}% p.a.</span>
         </div>
-        <p className="text-[11px] text-muted-foreground mb-5">
+        <p className="text-[11px] text-muted-foreground mb-6">
           Your Settings risk-free-rate assumption ({(RISK_FREE_RATE * 100).toFixed(1)}% — a T-bill / high-yield savings proxy, editable on the Settings page) · same contributions · SGD-denominated.
           {" "}P10/P90 cone uses {(coneVol * 100).toFixed(0)}% annual volatility ({volIsReal ? "your portfolio's actual history" : `default — too little history yet`}).
         </p>
@@ -539,7 +539,7 @@ export default async function Forecast() {
               </div>
               <div className="h-1.5 rounded-full bg-muted overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-slate-400/50 bar-fill"
+                  className="h-full rounded-full bg-muted/50 bar-fill"
                   style={{ width: `${Math.min(100, (projected / maxProjected) * 100)}%` }}
                 />
               </div>
@@ -593,7 +593,7 @@ export default async function Forecast() {
                     <td className="px-5 py-3 text-right text-muted-foreground border-l border-border tabular-nums">
                       {fmtM(sav)}
                     </td>
-                    <td className="px-5 py-3 text-right font-black text-green-500 tabular-nums">
+                    <td className="px-5 py-3 text-right font-black text-success tabular-nums">
                       {mult.toFixed(1)}x
                     </td>
                   </tr>

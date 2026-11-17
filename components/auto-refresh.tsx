@@ -79,9 +79,9 @@ export function AutoRefresh({ intervalHours }: AutoRefreshProps) {
       }
       className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
         status === "done"
-          ? "border-green-500/40 bg-green-500/10 text-green-600 dark:text-green-400"
+          ? "border-success/40 bg-success/10 text-success dark:text-success"
           : status === "error"
-          ? "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400"
+          ? "border-danger/40 bg-danger/10 text-danger dark:text-danger"
           : "border-border bg-card hover:bg-accent text-foreground"
       }`}
     >

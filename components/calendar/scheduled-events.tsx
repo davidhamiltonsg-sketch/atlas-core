@@ -2,9 +2,9 @@ import { CalendarDays, Building2, Landmark, AlertTriangle, Info } from "lucide-r
 import type { ScheduledEvent } from "@/lib/finnhub"
 
 const KIND_META = {
-  economic: { label: "Economic", Icon: Landmark,   cls: "text-violet-500 bg-violet-500/10" },
-  earnings: { label: "Earnings", Icon: Building2,  cls: "text-violet-500 bg-violet-500/10" },
-  policy:   { label: "Policy",   Icon: AlertTriangle, cls: "text-amber-500 bg-amber-500/10" },
+  economic: { label: "Economic", Icon: Landmark,   cls: "text-[var(--deck-accent)] bg-[var(--deck-accent)]/10" },
+  earnings: { label: "Earnings", Icon: Building2,  cls: "text-[var(--deck-accent)] bg-[var(--deck-accent)]/10" },
+  policy:   { label: "Policy",   Icon: AlertTriangle, cls: "text-warning bg-warning/10" },
 } as const
 
 function fmt(d: string): string {
@@ -25,7 +25,7 @@ export function ScheduledEvents({ events, stale, note }: { events: ScheduledEven
           <p className="text-[11px] text-muted-foreground">Known dates ahead — context, not signals. Nothing here recommends a trade.</p>
         </div>
         {stale && (
-          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-bold">
+          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 bg-warning/10 text-warning dark:text-warning text-[11px] font-bold">
             <AlertTriangle className="h-2.5 w-2.5" /> STALE
           </span>
         )}

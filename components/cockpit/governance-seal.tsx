@@ -56,8 +56,8 @@ export function GovernanceSeal({ overall, overallLabel, dimensions, constitution
     <Wrapper
       {...(wrapperProps as { href: string })}
       className={cn(
-        "group rounded-xl border border-border bg-card p-5 flex flex-col sm:flex-row gap-5 items-start sm:items-center relative",
-        href && "transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5"
+        "group rounded-xl border border-border bg-card p-5 flex flex-col sm:flex-row gap-6 items-start sm:items-center relative",
+        href && "transition-all hover:-translate-y-px hover:border-primary/30 hover:shadow-sm hover:shadow-primary/5"
       )}
     >
       {/* Ring */}

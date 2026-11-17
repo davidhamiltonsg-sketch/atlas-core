@@ -104,7 +104,7 @@ export function DriftNotifications({ alerts, constitutionName = "Atlas Core" }: 
       }
       className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
         enabled
-          ? "border-violet-500/40 bg-violet-500/10 text-violet-600 dark:text-violet-400"
+          ? "border-[var(--deck-accent)]/40 bg-[var(--deck-accent)]/10 text-[var(--deck-accent)] dark:text-[var(--deck-accent)]"
           : "border-border bg-card hover:bg-accent text-muted-foreground"
       } ${permission === "denied" ? "opacity-50 cursor-not-allowed" : ""}`}
     >

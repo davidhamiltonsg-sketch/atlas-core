@@ -53,7 +53,7 @@ const SAMPLE_CONTEXT: PortfolioContext = {
     ticker: f.ticker,
     name: ({ VWRA: "Global equity core", SMHLN: "UCITS semiconductor tilt", VFEA: "Emerging markets tilt", MMLP: "Midstream energy infrastructure", IBIT: "Bitcoin sleeve" } as Record<string, string>)[f.ticker] ?? f.ticker,
     pct: f.target,
-    color: ({ VWRA: "#4A9EFF", SMHLN: "#8B7FE8", VFEA: "#C9A84C", MMLP: "#2ECC9A", IBIT: "#E0913A" } as Record<string, string>)[f.ticker] ?? "#64748b",
+    color: ({ VWRA: "#0F6A8A", SMHLN: "#453BA8", VFEA: "#A8842F", MMLP: "#1F7A4D", IBIT: "#8A6100" } as Record<string, string>)[f.ticker] ?? "#5B6068",
   })),
 }
 
@@ -94,7 +94,7 @@ async function loadPortfolioContext(active?: { constitutionId: "atlas-core" | "s
       .map(h => ({
         ticker: h.ticker,
         name: h.name,
-        color: h.color || "#5A6B8C",
+        color: h.color || "#54636E",
         targetPct: h.targetPct,
         toleranceBand: h.toleranceBand,
         value: h.snapshots[0]?.value ?? 0,
@@ -208,7 +208,7 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
         return {
           ticker: h.ticker,
           name: h.name,
-          color: h.color || "#5A6B8C",
+          color: h.color || "#54636E",
           value,
           actualPct,
           targetPct: h.targetPct,

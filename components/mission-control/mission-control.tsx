@@ -379,7 +379,7 @@ function BuildingBlockBasis({ variant, mono }: { variant: "atlas" | "sbr"; mono:
   const freshDays = variant === "atlas" ? LOOKTHROUGH_FRESH_DAYS : SBR_FRESH_DAYS
   const staleDays = variant === "atlas" ? LOOKTHROUGH_STALE_DAYS : SBR_STALE_DAYS
   const rules = [["US country", `${us.soft}%`, `${us.hard}%`], ["Info technology", `${tech.soft}%`, `${tech.hard}%`], ["Semiconductors", `${semis.soft}%`, `${semis.hard}%`], ["Single company", `${company.soft}%`, `${company.hard}%`]]
-  return <section className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
+  return <section className="rounded-[14px] border p-4" style={{ background: C.card, borderColor: C.line }}>
     <div className="flex flex-wrap items-start justify-between gap-3 mb-3"><div><SectionLabel mono={mono}>LOOK-THROUGH BASIS</SectionLabel><h2 className="text-sm font-semibold mt-1" style={{ color: C.text }}>Fund building blocks used</h2></div><span className="text-[11px]" style={{ color: C.dim }}>Fund composition refreshes automatically every day</span></div>
     <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-[11px]"><thead><tr style={{ color: C.dim, borderBottom: `1px solid ${C.line}` }}><th className="py-2">Fund</th><th>US %</th><th>Info-tech %</th><th>Semis %</th><th>Source / note</th></tr></thead><tbody>{buildingBlocks.map(r=><tr key={r.fund} style={{ borderBottom: `1px solid ${C.line}` }}><td className="py-2 font-semibold">{r.fund}</td><td>{r.us}</td><td>{r.tech}</td><td>{r.semis}</td><td><a href={r.href} target="_blank" rel="noreferrer" className="underline underline-offset-2" style={{ color: C.blue }}>{r.note} ↗</a></td></tr>)}</tbody></table></div>
     <p className="mt-3 text-[11px] leading-relaxed" style={{ color: C.dim }}>The figures in this reference table are benchmark context. Live exposure is calculated from the refreshed database coefficients and reconciled fund-by-fund in Look-through. Stale or missing source data blocks concentration-led trades. {variant === "atlas" ? "MMLP is energy infrastructure, not technology, and never emergency cash; Bitcoin is reported separately." : "DBMFE is not cash or a capital guarantee; Bitcoin is reported separately."}</p>
@@ -535,7 +535,7 @@ export function MissionControl({ context, findings, initialSweeps = [], nextActi
             <ArrowLeft className="h-4 w-4" style={{ color: C.dim }} />
           </Link>
           <div className="flex items-center gap-2.5">
-            <span className="mc-live-dot" style={{ background: activeCount ? C.green : brand }} />
+            <span className="inline-block h-2 w-2 rounded-full" style={{ background: activeCount ? C.green : brand }} />
             <div>
               <h1 className={`${spaceGrotesk} text-sm font-bold tracking-wide`} style={{ color: C.bright }}>
                 {context.variant === "sbr" ? "Silicon Brick Road" : "Atlas Mission Control"}
@@ -572,7 +572,7 @@ export function MissionControl({ context, findings, initialSweeps = [], nextActi
                   onClick={() => setSelected(agent.id)}
                   aria-pressed={isSel}
                   aria-label={`${agent.name}, ${st}. Select to inspect; use the Run button to execute.`}
-                  className={`mc-tile group relative flex items-start gap-3 rounded-xl border p-3 text-left transition-all ${st === "active" ? "mc-tile-active" : ""}`}
+                  className={`mc-tile group relative flex items-start gap-3 rounded-xl border p-3 text-left transition-all ${st === "active" ? "" : ""}`}
                   style={{
                     background: isSel ? C.cardHi : C.card,
                     borderColor: st === "active" ? agent.accent : st === "alert" ? C.red : isSel ? agent.accent : C.line,
@@ -613,7 +613,7 @@ export function MissionControl({ context, findings, initialSweeps = [], nextActi
               dashboard card describing an event that already happened. */}
           <BitcoinCycleExplainerCard scope={context.variant === "sbr" ? "silicon-brick-road" : "atlas-core"} mono={mono} />
           {/* Active mission card */}
-          <section className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
+          <section className="rounded-[14px] border p-4" style={{ background: C.card, borderColor: C.line }}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl" style={{ background: "color-mix(in srgb, var(--deck-text) 5%, transparent)", color: selectedAgent.accent }}>
@@ -652,7 +652,7 @@ export function MissionControl({ context, findings, initialSweeps = [], nextActi
 
           {/* Flagged findings — surfaces WHAT each alert is, not just the count */}
           {liveAlerts.length > 0 && (
-            <section className="rounded-2xl border p-4" style={{ background: "rgba(224,85,85,0.06)", borderColor: "rgba(224,85,85,0.35)" }}>
+            <section className="rounded-[14px] border p-4" style={{ background: "rgba(224,85,85,0.06)", borderColor: "rgba(224,85,85,0.35)" }}>
               <div className="mb-2.5 flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4" style={{ color: C.red }} />
                 <span className={`${mono} text-[11px] font-semibold tracking-widest`} style={{ color: C.red }}>{copy.flaggedTitle}</span>
@@ -663,7 +663,7 @@ export function MissionControl({ context, findings, initialSweeps = [], nextActi
                   <li key={a.codename}>
                     <button
                       onClick={() => setSelected(AGENTS.find(x => x.codename === a.codename)?.id ?? selected)}
-                      className="flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors hover:brightness-125"
+                      className="flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors"
                       style={{ borderColor: C.line, background: "color-mix(in srgb, var(--deck-text) 3%, transparent)" }}
                     >
                       <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ background: a.accent }} />
@@ -682,12 +682,12 @@ export function MissionControl({ context, findings, initialSweeps = [], nextActi
           )}
 
           {/* Execution log — the real-time ops feed */}
-          <section className="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-2xl border" style={{ background: C.terminal, borderColor: C.line }}>
+          <section className="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-[14px] border" style={{ background: C.terminal, borderColor: C.line }}>
             <div className="flex items-center justify-between border-b px-4 py-2.5" style={{ borderColor: C.line }}>
               <div className="flex items-center gap-2">
                 <Activity className="h-3.5 w-3.5" style={{ color: C.green }} />
                 <span className={`${mono} text-[11px] font-semibold tracking-widest`} style={{ color: C.text }}>{copy.log}</span>
-                <span className="mc-live-dot" style={{ background: C.green, width: 6, height: 6 }} />
+                <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: C.green }} />
               </div>
               <button onClick={resetAll} className={`${mono} flex items-center gap-1 text-[11px] transition-colors hover:opacity-80`} style={{ color: C.dim }}>
                 <Square className="h-3 w-3" /> CLEAR
@@ -712,7 +712,7 @@ export function MissionControl({ context, findings, initialSweeps = [], nextActi
         {/* ── Right: portfolio context ──────────────────────────────────── */}
         <aside className="flex flex-col gap-3">
           {nextAction && (nextAction.ticker || nextAction.alreadyLogged) && (
-            <div className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
+            <div className="rounded-[14px] border p-4" style={{ background: C.card, borderColor: C.line }}>
               <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>THIS MONTH&apos;S ACTION</p>
               {nextAction.ticker && nextAction.shares !== null && nextAction.shares > 0 ? (
                 <>
@@ -738,7 +738,7 @@ export function MissionControl({ context, findings, initialSweeps = [], nextActi
 
           <SectionLabel mono={mono}>{copy.ctx}</SectionLabel>
 
-          <div className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
+          <div className="rounded-[14px] border p-4" style={{ background: C.card, borderColor: C.line }}>
             <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>TOTAL VALUE</p>
             <p className={`${spaceGrotesk} mt-1 text-2xl font-bold tabular-nums`} style={{ color: C.bright }}>
               {fmtMoney(context.totalValue, context.currency)}
@@ -755,7 +755,7 @@ export function MissionControl({ context, findings, initialSweeps = [], nextActi
             </div>
           </div>
 
-          <div className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
+          <div className="rounded-[14px] border p-4" style={{ background: C.card, borderColor: C.line }}>
             <div className="flex items-center justify-between">
               <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>{copy.alloc}</p>
               {context.driftAlerts > 0 && (
@@ -783,7 +783,7 @@ export function MissionControl({ context, findings, initialSweeps = [], nextActi
           </div>
 
           {/* Sweep history — a record of each full run and exactly what it flagged */}
-          <div className="rounded-2xl border p-4" style={{ background: C.card, borderColor: C.line }}>
+          <div className="rounded-[14px] border p-4" style={{ background: C.card, borderColor: C.line }}>
             <p className={`${mono} text-[11px] tracking-wider`} style={{ color: C.dim }}>{copy.historyTitle}</p>
             {sweeps.length === 0 ? (
               <p className="mt-2 text-xs" style={{ color: C.dim }}>{copy.noSweeps}</p>
@@ -826,7 +826,6 @@ function StatusDot({ status }: { status: AgentStatus }) {
   const color = statusColor(status)
   return (
     <span className="relative flex h-2 w-2 shrink-0">
-      {status === "active" && <span className="mc-ping absolute inline-flex h-full w-full rounded-full opacity-70" style={{ background: color }} />}
       <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: color }} />
     </span>
   )

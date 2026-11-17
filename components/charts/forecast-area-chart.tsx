@@ -76,20 +76,20 @@ export function ForecastAreaChart({ data, currentValue, milestones = [] }: Props
         <AreaChart data={data} margin={{ top: 10, right: 16, left: 10, bottom: 0 }}>
           <defs>
             <linearGradient id="gradAggressive" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%"  stopColor="#22c55e" stopOpacity={0.28} />
-              <stop offset="95%" stopColor="#22c55e" stopOpacity={0.02} />
+              <stop offset="5%"  stopColor="#1F7A4D" stopOpacity={0.28} />
+              <stop offset="95%" stopColor="#1F7A4D" stopOpacity={0.02} />
             </linearGradient>
             <linearGradient id="gradBase" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%"  stopColor="#1d4ed8" stopOpacity={0.32} />
-              <stop offset="95%" stopColor="#1d4ed8" stopOpacity={0.02} />
+              <stop offset="5%"  stopColor="#0F6A8A" stopOpacity={0.32} />
+              <stop offset="95%" stopColor="#0F6A8A" stopOpacity={0.02} />
             </linearGradient>
             <linearGradient id="gradConservative" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%"  stopColor="#f59e0b" stopOpacity={0.25} />
-              <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.02} />
+              <stop offset="5%"  stopColor="#8A6100" stopOpacity={0.25} />
+              <stop offset="95%" stopColor="#8A6100" stopOpacity={0.02} />
             </linearGradient>
             <linearGradient id="gradSavings" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%"  stopColor="#64748b" stopOpacity={0.15} />
-              <stop offset="95%" stopColor="#64748b" stopOpacity={0.01} />
+              <stop offset="5%"  stopColor="#5B6068" stopOpacity={0.15} />
+              <stop offset="95%" stopColor="#5B6068" stopOpacity={0.01} />
             </linearGradient>
           </defs>
 
@@ -131,34 +131,34 @@ export function ForecastAreaChart({ data, currentValue, milestones = [] }: Props
             <ReferenceLine
               key={m.label}
               y={m.value}
-              stroke="#94a3b8"
+              stroke="#5B6068"
               strokeDasharray="3 4"
               strokeOpacity={0.6}
-              label={{ value: m.label, position: "insideTopRight", fontSize: 9, fill: "#94a3b8" }}
+              label={{ value: m.label, position: "insideTopRight", fontSize: 9, fill: "#5B6068" }}
             />
           ))}
 
           <Area
             type="monotone" dataKey="savings"      name="savings"
-            stroke="#64748b" strokeWidth={1.5} strokeDasharray="5 3"
+            stroke="#5B6068" strokeWidth={1.5} strokeDasharray="5 3"
             fill="url(#gradSavings)" dot={false} activeDot={{ r: 4 }}
             isAnimationActive={true} animationBegin={0} animationDuration={1200} animationEasing="ease-out"
           />
           <Area
             type="monotone" dataKey="conservative" name="conservative"
-            stroke="#f59e0b" strokeWidth={2}
+            stroke="#8A6100" strokeWidth={2}
             fill="url(#gradConservative)" dot={false} activeDot={{ r: 4 }}
             isAnimationActive={true} animationBegin={200} animationDuration={1200} animationEasing="ease-out"
           />
           <Area
             type="monotone" dataKey="base"         name="base"
-            stroke="#1d4ed8" strokeWidth={2.5}
+            stroke="#0F6A8A" strokeWidth={2.5}
             fill="url(#gradBase)" dot={false} activeDot={{ r: 5 }}
             isAnimationActive={true} animationBegin={400} animationDuration={1200} animationEasing="ease-out"
           />
           <Area
             type="monotone" dataKey="aggressive"   name="aggressive"
-            stroke="#22c55e" strokeWidth={2}
+            stroke="#1F7A4D" strokeWidth={2}
             fill="url(#gradAggressive)" dot={false} activeDot={{ r: 4 }}
             isAnimationActive={true} animationBegin={600} animationDuration={1200} animationEasing="ease-out"
           />

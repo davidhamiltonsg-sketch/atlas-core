@@ -5,10 +5,10 @@ import type { ReactNode } from "react"
 export type AlertType = "success" | "error" | "warning" | "info"
 
 const ALERT_STYLES: Record<AlertType, string> = {
-  success: "bg-green-50 border-green-200 text-green-900 dark:bg-green-950 dark:border-green-800 dark:text-green-100",
-  error: "bg-red-50 border-red-200 text-red-900 dark:bg-red-950 dark:border-red-800 dark:text-red-100",
-  warning: "bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950 dark:border-amber-800 dark:text-amber-100",
-  info: "bg-blue-50 border-blue-200 text-blue-900 dark:bg-blue-950 dark:border-blue-800 dark:text-blue-100",
+  success: "border-success/30 border-l-2 border-l-success bg-success/10 text-success",
+  error: "border-danger/30 border-l-2 border-l-danger bg-danger/10 text-danger",
+  warning: "border-warning/30 border-l-2 border-l-warning bg-warning/10 text-warning",
+  info: "border-primary/30 border-l-2 border-l-primary bg-primary/10 text-primary",
 }
 
 const ALERT_ICONS: Record<AlertType, React.ComponentType<{ className?: string }>> = {
@@ -32,7 +32,7 @@ export function Alert({ type = "info", title, message, icon = true, className }:
   return (
     <div
       className={cn(
-        "rounded-lg border px-4 py-3 flex gap-3",
+        "rounded-[14px] border px-4 py-3 flex gap-3",
         ALERT_STYLES[type],
         className
       )}

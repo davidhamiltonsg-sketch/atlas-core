@@ -19,16 +19,16 @@ export function GovernanceWarningWizard({
   onDismiss,
 }: GovernanceWarningWizardProps) {
   const isCritical = status === 'critical'
-  const bgColor = isCritical ? 'bg-red-500/10 border-red-500/30' : 'bg-amber-500/10 border-amber-500/30'
-  const textColor = isCritical ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-300'
-  const borderColor = isCritical ? 'border-red-500/50' : 'border-amber-500/50'
+  const bgColor = isCritical ? 'bg-danger/10 border-danger/30' : 'bg-warning/10 border-warning/30'
+  const textColor = isCritical ? 'text-danger dark:text-danger' : 'text-warning dark:text-warning'
+  const borderColor = isCritical ? 'border-danger/50' : 'border-warning/50'
 
   // Portal straight to document.body — see update-portfolio-modal.tsx: a `backdrop-filter`
   // on an ancestor `bg-card` panel creates a new containing block for `position: fixed`,
   // silently shrinking this dialog to that panel's box instead of the real viewport.
   return createPortal(
     <div className={`fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4`}>
-      <div className={`rounded-2xl border ${bgColor} ${borderColor} max-w-2xl w-full max-h-[90vh] overflow-y-auto`}>
+      <div className={`rounded-[14px] border ${bgColor} ${borderColor} max-w-2xl w-full max-h-[90vh] overflow-y-auto`}>
         {/* Header */}
         <div className="flex items-start justify-between p-6 border-b border-inherit">
           <div className="flex items-start gap-3 flex-1">

@@ -112,7 +112,7 @@ export function HoldingsTable({ positions, totalValue, priceStale = false, contr
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="h-2 w-2 rounded-full shrink-0" style={{ background: p.color }} />
                       <span className="font-bold">{p.ticker}</span>
-                      {alt && <span className="rounded-full bg-violet-500/10 text-violet-500 dark:text-violet-400 ring-1 ring-violet-500/20 px-1.5 py-0.5 text-[11px] font-semibold">{alt}</span>}
+                      {alt && <span className="rounded-full bg-[var(--deck-accent)]/10 text-[var(--deck-accent)] dark:text-[var(--deck-accent)] ring-1 ring-[var(--deck-accent)]/20 px-1.5 py-0.5 text-[11px] font-semibold">{alt}</span>}
                       {offScope && <StatusChip status="warn" label="not in plan — review" className="px-1.5 text-[11px]" />}
                     </div>
                     <span className="text-[11px] text-muted-foreground">{p.name}</span>

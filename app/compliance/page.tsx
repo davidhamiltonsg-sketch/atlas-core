@@ -254,7 +254,7 @@ export default async function CompliancePage() {
       <div className="space-y-6">
 
         {versionDrift && (
-          <div className="rounded-xl border border-danger/40 bg-danger/10 px-5 py-4 text-xs text-danger">
+          <div className="rounded-xl border border-l-4 border-danger/40 border-l-danger bg-danger/10 px-5 py-4 text-xs text-danger">
             <b className="block text-sm mb-1">Constitution integrity check failed</b>
             Version v{c.version} first recorded on {versionDrift.recordedAt.toISOString().slice(0, 10)} with different governing content than what is now live under the same version number. Article VI requires a version increment for any material change — resolve by either reverting the unintended edit or bumping the version.
           </div>
@@ -262,11 +262,11 @@ export default async function CompliancePage() {
 
         {ltFreshness && (
           <div
-            className={`rounded-xl border px-4 py-2.5 text-xs flex flex-wrap items-center gap-1.5 ${
+            className={`rounded-xl border border-l-4 px-4 py-2.5 text-xs flex flex-wrap items-center gap-1.5 ${
               ltFreshness.freshness === "stale"
-                ? "border-danger/40 bg-danger/10 text-danger"
+                ? "border-danger/40 border-l-danger bg-danger/10 text-danger"
                 : ltFreshness.freshness === "review"
-                ? "border-warning/40 bg-warning/10 text-warning"
+                ? "border-warning/40 border-l-warning bg-warning/10 text-warning"
                 : "border-border bg-muted/40 text-muted-foreground"
             }`}
           >

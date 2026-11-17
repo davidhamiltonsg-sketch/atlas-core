@@ -195,7 +195,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
   // shrinking it to that panel's box instead of the real viewport.
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
 
       <div
         ref={dialogRef}
@@ -203,7 +203,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
         aria-modal="true"
         aria-labelledby="ibkr-activity-title"
         style={viewportHeight ? { maxHeight: `${viewportHeight - 16}px` } : undefined}
-        className="relative z-10 flex max-h-[calc(100dvh-16px)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+        className="relative z-10 flex max-h-[calc(100dvh-16px)] w-full max-w-xl flex-col overflow-hidden rounded-[14px] border border-border bg-card shadow-sm"
       >
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-border">
@@ -223,8 +223,8 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
 
           {state === "idle" && (
             <div className="flex flex-col items-center gap-4 py-8">
-              <div className="h-14 w-14 rounded-2xl bg-violet-500/10 flex items-center justify-center">
-                <RefreshCw className="h-7 w-7 text-violet-500" />
+              <div className="h-14 w-14 rounded-[14px] bg-[var(--deck-accent)]/10 flex items-center justify-center">
+                <RefreshCw className="h-7 w-7 text-[var(--deck-accent)]" />
               </div>
               <div className="text-center">
                 <p className="text-sm font-semibold">Fetch IBKR Activity</p>
@@ -234,7 +234,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
               </div>
               <button
                 onClick={handleFetch}
-                className="flex items-center gap-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold px-5 py-2.5 transition-colors"
+                className="flex items-center gap-2 rounded-lg bg-[var(--deck-accent)] hover:bg-[var(--deck-accent)] text-white text-xs font-semibold px-5 py-2.5 transition-colors"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 Fetch from IBKR
@@ -244,24 +244,24 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
 
           {state === "fetching" && (
             <div className="flex flex-col items-center gap-3 py-10">
-              <RefreshCw className="h-8 w-8 text-violet-500 animate-spin" />
+              <RefreshCw className="h-8 w-8 text-[var(--deck-accent)] animate-spin" />
               <p className="text-sm font-medium">Fetching activity report…</p>
               <p className="text-xs text-muted-foreground">Generating FLEX report — usually 5–15 seconds</p>
             </div>
           )}
 
           {state === "error" && (
-            <div className="rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 p-4">
+            <div className="rounded-xl bg-danger dark:bg-danger/10 border border-danger dark:border-danger/20 p-4">
               <div className="flex items-start gap-2 mb-3">
-                <AlertCircle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 text-danger shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-xs font-semibold text-red-600 dark:text-red-400">Fetch failed</p>
-                  <p className="text-xs text-red-500 mt-0.5">{errorMsg}</p>
+                  <p className="text-xs font-semibold text-danger dark:text-danger">Fetch failed</p>
+                  <p className="text-xs text-danger mt-0.5">{errorMsg}</p>
                 </div>
               </div>
               <button
                 onClick={() => { setState("idle"); setErrorMsg(null) }}
-                className="text-xs text-red-600 dark:text-red-400 underline"
+                className="text-xs text-danger dark:text-danger underline"
               >
                 Try again
               </button>
@@ -269,14 +269,14 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
           )}
 
           {importResult && (
-            <div className="flex items-center gap-2 rounded-lg bg-green-50 dark:bg-green-500/10 border border-green-200 dark:border-green-500/20 px-4 py-3 text-xs font-medium text-green-700 dark:text-green-400">
+            <div className="flex items-center gap-2 rounded-lg bg-success dark:bg-success/10 border border-success dark:border-success/20 px-4 py-3 text-xs font-medium text-success dark:text-success">
               <Check className="h-4 w-4 shrink-0" />
               Imported {importResult.tradesImported} trade{importResult.tradesImported !== 1 ? "s" : ""}, {importResult.dividendsImported} dividend{importResult.dividendsImported !== 1 ? "s" : ""}, and {importResult.ledgerImported ?? 0} cash/adjustment entr{(importResult.ledgerImported ?? 0) === 1 ? "y" : "ies"}
             </div>
           )}
 
           {state === "preview" && !importResult && (
-            <div className="space-y-5">
+            <div className="space-y-6">
               {accountId && (
                 <p className="text-[11px] text-muted-foreground">Account: {accountId}</p>
               )}
@@ -288,7 +288,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
                     Trades ({executions.length})
                   </h3>
                   {newTrades.length > 0 && (
-                    <span className="text-[11px] text-violet-500 font-semibold">{newTrades.length} new</span>
+                    <span className="text-[11px] text-[var(--deck-accent)] font-semibold">{newTrades.length} new</span>
                   )}
                 </div>
                 {executions.length === 0 ? (
@@ -307,7 +307,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
                             e.alreadyImported
                               ? "border-border bg-muted/30 opacity-50 cursor-not-allowed"
                               : isSelected
-                              ? "border-violet-500/40 bg-violet-500/[0.06] cursor-pointer"
+                              ? "border-[var(--deck-accent)]/40 bg-[var(--deck-accent)]/[0.06] cursor-pointer"
                               : "border-border bg-card cursor-pointer hover:bg-accent/30"
                           }`}
                         >
@@ -323,16 +323,16 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
                                 return next
                               })
                             }}
-                            className="shrink-0 accent-violet-600"
+                            className="shrink-0 accent-[var(--deck-accent)]"
                           />
-                          <ArrowUpCircle className={`h-3.5 w-3.5 shrink-0 ${e.buySell === "BUY" ? "text-green-500" : "text-red-500"}`} />
+                          <ArrowUpCircle className={`h-3.5 w-3.5 shrink-0 ${e.buySell === "BUY" ? "text-success" : "text-danger"}`} />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className={`text-xs font-bold ${e.buySell === "BUY" ? "text-green-500" : "text-red-500"}`}>{e.buySell}</span>
+                              <span className={`text-xs font-bold ${e.buySell === "BUY" ? "text-success" : "text-danger"}`}>{e.buySell}</span>
                               <span className="text-xs font-semibold">{e.symbol}</span>
                               <span className="text-[11px] text-muted-foreground">{e.quantity} × ${e.price.toFixed(2)}</span>
-                              {!e.holdingKnown && <span className="text-[11px] text-violet-400 italic">new — will be added</span>}
-                              {!isInScope(e.symbol) && <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">not in plan</span>}
+                              {!e.holdingKnown && <span className="text-[11px] text-[var(--deck-accent)] italic">new — will be added</span>}
+                              {!isInScope(e.symbol) && <span className="text-[11px] text-warning dark:text-warning font-semibold">not in plan</span>}
                             </div>
                           </div>
                           <div className="text-right shrink-0">
@@ -358,7 +358,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
                     Dividends ({dividends.length})
                   </h3>
                   {newDivs.length > 0 && (
-                    <span className="text-[11px] text-violet-500 font-semibold">{newDivs.length} new</span>
+                    <span className="text-[11px] text-[var(--deck-accent)] font-semibold">{newDivs.length} new</span>
                   )}
                 </div>
                 {dividends.length === 0 ? (
@@ -377,7 +377,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
                             d.alreadyImported
                               ? "border-border bg-muted/30 opacity-50 cursor-not-allowed"
                               : isSelected
-                              ? "border-green-500/40 bg-green-500/[0.04] cursor-pointer"
+                              ? "border-success/40 bg-success/[0.04] cursor-pointer"
                               : "border-border bg-card cursor-pointer hover:bg-accent/30"
                           }`}
                         >
@@ -393,19 +393,19 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
                                 return next
                               })
                             }}
-                            className="shrink-0 accent-violet-600"
+                            className="shrink-0 accent-[var(--deck-accent)]"
                           />
-                          <TrendingUp className="h-3.5 w-3.5 shrink-0 text-green-500" />
+                          <TrendingUp className="h-3.5 w-3.5 shrink-0 text-success" />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1.5">
                               <span className="text-xs font-semibold">{d.symbol}</span>
                               <span className="text-[11px] text-muted-foreground truncate">{d.description}</span>
-                              {!d.holdingKnown && <span className="text-[11px] text-violet-400 italic">new — will be added</span>}
-                              {!isInScope(d.symbol) && <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">not in plan</span>}
+                              {!d.holdingKnown && <span className="text-[11px] text-[var(--deck-accent)] italic">new — will be added</span>}
+                              {!isInScope(d.symbol) && <span className="text-[11px] text-warning dark:text-warning font-semibold">not in plan</span>}
                             </div>
                           </div>
                           <div className="text-right shrink-0">
-                            <div className="text-[11px] tabular-nums font-semibold text-green-500">
+                            <div className="text-[11px] tabular-nums font-semibold text-success">
                               +S${d.amount.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
                             <div className="text-[11px] text-muted-foreground">{formatFlexDate(d.payDate)}</div>
@@ -426,7 +426,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
                   <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
                     Cash &amp; adjustments ({ledger.length})
                   </h3>
-                  {ledger.length > 0 && <span className="text-[11px] text-violet-500 font-semibold">deduplicated automatically</span>}
+                  {ledger.length > 0 && <span className="text-[11px] text-[var(--deck-accent)] font-semibold">deduplicated automatically</span>}
                 </div>
                 {ledger.length === 0 ? (
                   <p className="text-xs text-muted-foreground py-2">No deposits, withdrawals, fees, taxes, interest or corporate actions were returned. Include Cash Transactions and Corporate Actions in the Flex query.</p>
@@ -439,7 +439,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
                           <p className="truncate text-[11px] font-medium">{entry.description || entry.rawType}</p>
                           <p className="text-[11px] text-muted-foreground">{entry.symbol || entry.currency} · {formatFlexDate(entry.date)}</p>
                         </div>
-                        <span className={`text-[11px] font-semibold tabular-nums ${entry.amount >= 0 ? "text-green-500" : "text-red-500"}`}>
+                        <span className={`text-[11px] font-semibold tabular-nums ${entry.amount >= 0 ? "text-success" : "text-danger"}`}>
                           {entry.amount >= 0 ? "+" : ""}{entry.amount.toLocaleString("en-SG", { maximumFractionDigits: 2 })} {entry.currency}
                         </span>
                       </div>
@@ -450,10 +450,10 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
 
             {/* Units reconciliation notice — shown whenever there are net unit changes */}
             {Object.keys(sellSummary).some(k => sellSummary[k] !== 0) && (
-              <div className="rounded-lg border border-blue-400/30 bg-blue-400/5 px-4 py-3 flex items-start gap-2">
-                <Info className="h-3.5 w-3.5 text-blue-400 shrink-0 mt-0.5" />
+              <div className="rounded-lg border border-[var(--deck-accent)]/30 bg-[var(--deck-accent)]/5 px-4 py-3 flex items-start gap-2">
+                <Info className="h-3.5 w-3.5 text-[var(--deck-accent)] shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-[11px] font-semibold text-blue-500">Update your portfolio snapshot after import</p>
+                  <p className="text-[11px] font-semibold text-[var(--deck-accent)]">Update your portfolio snapshot after import</p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     Trade log records the transaction — snapshot units must also be updated manually on the Portfolio page:
                   </p>
@@ -462,7 +462,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
                       .filter(([, delta]) => delta !== 0)
                       .map(([ticker, delta]) => (
                         <li key={ticker} className="text-[11px] tabular-nums font-semibold">
-                          <span className={delta > 0 ? "text-green-500" : "text-red-500"}>
+                          <span className={delta > 0 ? "text-success" : "text-danger"}>
                             {ticker}: {delta > 0 ? "+" : ""}{delta} units
                           </span>
                         </li>
@@ -474,16 +474,16 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
 
             {/* Behaviour log gate — required acknowledgment for SELL trades */}
             {hasSells && (
-              <span className="flex items-start gap-3 rounded-lg border border-amber-400/40 bg-amber-400/5 px-4 py-3 cursor-pointer">
+              <span className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/5 px-4 py-3 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={behaviourAcknowledged}
                   onChange={e => setBehaviourAcknowledged(e.target.checked)}
-                  className="mt-0.5 shrink-0 accent-amber-500"
+                  className="mt-0.5 shrink-0 accent-warning"
                 />
                 <div className="flex items-start gap-1.5">
-                  <ShieldAlert className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />
-                  <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                  <ShieldAlert className="h-3.5 w-3.5 text-warning shrink-0 mt-0.5" />
+                  <p className="text-[11px] text-warning dark:text-warning">
                     <span className="font-semibold">Governance gate:</span> I confirm this sale was reviewed against the investment policy (v{policyVersion}), justified by the Behaviour Log, and does not constitute panic selling or speculation.
                   </p>
                 </div>
@@ -505,7 +505,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
             <button
               onClick={handleConfirm}
               disabled={isPending || !canImport}
-              className="flex items-center gap-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-semibold px-4 py-2 transition-colors"
+              className="flex items-center gap-1.5 rounded-lg bg-[var(--deck-accent)] hover:bg-[var(--deck-accent)] disabled:opacity-50 text-white text-xs font-semibold px-4 py-2 transition-colors"
             >
               {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
               Import {totalNew} item{totalNew !== 1 ? "s" : ""}

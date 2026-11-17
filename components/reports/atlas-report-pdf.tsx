@@ -77,7 +77,7 @@ export function AtlasReportPdf({ data }: { data: AtlasReportData }) {
             { header: "Actual", width: "16%", align: "right", render: (r) => `${r.actualPct.toFixed(1)}%` },
             { header: "Target", width: "16%", align: "right", render: (r) => `${r.targetPct.toFixed(1)}%` },
             { header: "Drift", width: "15%", align: "right", render: (r) => `${r.drift >= 0 ? "+" : ""}${r.drift.toFixed(1)}%` },
-            { header: "Status", width: "15%", align: "right", render: (r) => r.status === "hard" ? "Breach" : r.status === "soft" ? "Drift" : "Healthy", color: (r) => r.status === "hard" ? "#dc2626" : r.status === "soft" ? "#d97706" : "#16a34a" },
+            { header: "Status", width: "15%", align: "right", render: (r) => r.status === "hard" ? "Breach" : r.status === "soft" ? "Drift" : "Healthy", color: (r) => r.status === "hard" ? "#B3261E" : r.status === "soft" ? "#8A6100" : "#1F7A4D" },
           ]}
           rows={data.positions}
         />
@@ -89,7 +89,7 @@ export function AtlasReportPdf({ data }: { data: AtlasReportData }) {
             { header: "Exposure", width: "40%", render: (r: typeof topExposures[number]) => r.label },
             { header: "Effective %", width: "20%", align: "right", render: (r) => `${r.pct.toFixed(1)}%` },
             { header: "Soft / Hard Limit", width: "25%", align: "right", render: (r) => `${r.soft}% / ${r.hard}%` },
-            { header: "Status", width: "15%", align: "right", render: (r) => r.status === "breach" ? "Breach" : r.status === "watch" ? "Watch" : "OK", color: (r) => r.status === "breach" ? "#dc2626" : r.status === "watch" ? "#d97706" : "#16a34a" },
+            { header: "Status", width: "15%", align: "right", render: (r) => r.status === "breach" ? "Breach" : r.status === "watch" ? "Watch" : "OK", color: (r) => r.status === "breach" ? "#B3261E" : r.status === "watch" ? "#8A6100" : "#1F7A4D" },
           ]}
           rows={topExposures}
         />
@@ -99,7 +99,7 @@ export function AtlasReportPdf({ data }: { data: AtlasReportData }) {
           theme={theme}
           columns={[
             { header: "Rule", width: "35%", render: (r: typeof data.governance.checks[number]) => r.label },
-            { header: "Status", width: "15%", align: "right", render: (r) => r.status === "breach" ? "Breach" : r.status === "watch" ? "Watch" : "OK", color: (r) => r.status === "breach" ? "#dc2626" : r.status === "watch" ? "#d97706" : "#16a34a" },
+            { header: "Status", width: "15%", align: "right", render: (r) => r.status === "breach" ? "Breach" : r.status === "watch" ? "Watch" : "OK", color: (r) => r.status === "breach" ? "#B3261E" : r.status === "watch" ? "#8A6100" : "#1F7A4D" },
             { header: "Detail", width: "50%", render: (r) => r.detail },
           ]}
           rows={data.governance.checks}

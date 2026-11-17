@@ -163,10 +163,10 @@ export function ExecutionPlan({
 
       {/* Market overlay note — explains why the plan adapted to conditions */}
       {dcaPlan.marketOverlayActive && dcaPlan.overlayNote && (
-        <div className="px-5 py-3 border-b border-violet-500/20 bg-violet-500/[0.05] flex gap-2.5">
-          <TrendingDown className="h-4 w-4 text-violet-500 shrink-0 mt-0.5" />
+        <div className="px-5 py-3 border-b border-[var(--deck-accent)]/20 bg-[var(--deck-accent)]/[0.05] flex gap-2.5">
+          <TrendingDown className="h-4 w-4 text-[var(--deck-accent)] shrink-0 mt-0.5" />
           <div>
-            <p className="text-[11px] font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wide mb-0.5">
+            <p className="text-[11px] font-bold text-[var(--deck-accent)] dark:text-[var(--deck-accent)] uppercase tracking-wide mb-0.5">
               Plan adjusted for market conditions
             </p>
             <p className="text-xs text-muted-foreground leading-relaxed">{dcaPlan.overlayNote}</p>
@@ -185,26 +185,26 @@ export function ExecutionPlan({
           const under = p.driftPct < 0
           const iconWrapCls = isHard ? "pulse-red" : ""
           const iconCls = isHealthy
-            ? "text-green-500"
+            ? "text-success"
             : isSoft
-            ? (under ? "text-yellow-400" : "text-orange-500")
-            : "text-red-500"
+            ? (under ? "text-warning" : "text-warning")
+            : "text-danger"
 
           const rowCls = isHard
-            ? "border-l-[4px] border-red-500 bg-red-500/[0.025] dark:bg-red-500/[0.05]"
+            ? "border-l-[4px] border-danger bg-danger/[0.025] dark:bg-danger/[0.05]"
             : isSoft
             ? under
-              ? "border-l-[3px] border-yellow-400 bg-yellow-400/[0.02] dark:bg-yellow-400/[0.04]"
-              : "border-l-[3px] border-orange-500 bg-orange-500/[0.02] dark:bg-orange-500/[0.04]"
+              ? "border-l-[3px] border-warning bg-warning/[0.02] dark:bg-warning/[0.04]"
+              : "border-l-[3px] border-warning bg-warning/[0.02] dark:bg-warning/[0.04]"
             : "border-l-4 border-transparent"
 
           const badgeCls = isHealthy
-            ? "bg-green-500/10 text-green-600 dark:text-green-400 ring-1 ring-green-500/20"
+            ? "bg-success/10 text-success dark:text-success ring-1 ring-success/20"
             : isSoft
             ? under
-              ? "bg-yellow-400/15 text-yellow-700 dark:text-yellow-400 ring-1 ring-yellow-400/30"
-              : "bg-orange-500/15 text-orange-700 dark:text-orange-400 ring-1 ring-orange-500/30"
-            : "bg-red-500/15 text-red-700 dark:text-red-400 ring-1 ring-red-500/30"
+              ? "bg-warning/15 text-warning dark:text-warning ring-1 ring-warning/30"
+              : "bg-warning/15 text-warning dark:text-warning ring-1 ring-warning/30"
+            : "bg-danger/15 text-danger dark:text-danger ring-1 ring-danger/30"
 
           const badgeLabel = isHealthy
             ? "On track"
@@ -222,9 +222,9 @@ export function ExecutionPlan({
           const amountCls = p.allocationTag === "zeroed"
             ? "text-muted-foreground/60 line-through"
             : isHard
-            ? "text-red-600 dark:text-red-400"
+            ? "text-danger dark:text-danger"
             : p.allocationTag === "boosted"
-            ? (under ? "text-yellow-600 dark:text-yellow-400" : "text-orange-600 dark:text-orange-400")
+            ? (under ? "text-warning dark:text-warning" : "text-warning dark:text-warning")
             : "text-foreground"
           const amountSub = p.allocationTag === "zeroed"
             ? "paused"
@@ -238,7 +238,7 @@ export function ExecutionPlan({
           const currentBarW = Math.min(100, (p.actualPct / 70) * 100)
           const projBarW    = Math.min(100, (p.projectedPct / 70) * 100)
           const impvSign    = p.driftImprovement > 0.05 ? "+" : p.driftImprovement < -0.05 ? "−" : "≈"
-          const impvCls     = p.driftImprovement > 0.05 ? "text-green-500" : p.driftImprovement < -0.05 ? "text-red-500" : "text-muted-foreground"
+          const impvCls     = p.driftImprovement > 0.05 ? "text-success" : p.driftImprovement < -0.05 ? "text-danger" : "text-muted-foreground"
 
           const rowContent = (
             <>
@@ -317,15 +317,15 @@ export function ExecutionPlan({
 
       {/* Allocation plan footer */}
       <div className={`border-t ${hasAnyAlert
-        ? "border-amber-400/40 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-500/[0.07] dark:to-orange-500/[0.05] dark:border-amber-500/20"
+        ? "border-warning/40 bg-warning/[0.07] hover:bg-warning/[0.05] dark:border-warning/20"
         : "border-border bg-muted/20"
       }`}>
         {/* Top row — amounts */}
         <div className="px-5 pt-4 pb-3 flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-3">
-              <Zap className={`h-3.5 w-3.5 shrink-0 ${hasAnyAlert ? "text-amber-500" : "text-muted-foreground"}`} />
-              <p className={`text-xs font-bold uppercase tracking-wide ${hasAnyAlert ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>
+              <Zap className={`h-3.5 w-3.5 shrink-0 ${hasAnyAlert ? "text-warning" : "text-muted-foreground"}`} />
+              <p className={`text-xs font-bold uppercase tracking-wide ${hasAnyAlert ? "text-warning dark:text-warning" : "text-muted-foreground"}`}>
                 {hasAnyAlert ? "Adjusted Plan — Invest This Much This Month" : "Standard Monthly Investment Plan"}
               </p>
             </div>
@@ -341,12 +341,12 @@ export function ExecutionPlan({
                     <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">{ticker}</span>
                     <span className={`text-base font-black tabular-nums ${
                       isZeroed  ? "text-muted-foreground/50 line-through" :
-                      isBoosted ? "text-amber-600 dark:text-amber-400" :
+                      isBoosted ? "text-warning dark:text-warning" :
                       "text-foreground"
                     }`}>
                       ${amount.toLocaleString()}
                     </span>
-                    {isBoosted && <span className="text-[11px] text-amber-600 dark:text-amber-500 font-semibold">↑ boosted</span>}
+                    {isBoosted && <span className="text-[11px] text-warning dark:text-warning font-semibold">↑ boosted</span>}
                     {isZeroed  && <span className="text-[11px] text-muted-foreground font-semibold">paused</span>}
                   </div>
                 )
@@ -371,14 +371,14 @@ export function ExecutionPlan({
           <div className="h-8 w-px bg-border/50 hidden sm:block" />
           <div>
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-0.5">Positions improving</p>
-            <p className="text-sm font-black tabular-nums text-green-500">
+            <p className="text-sm font-black tabular-nums text-success">
               {positionsWithAlloc.filter(p => p.driftImprovement > 0.05).length} / {positionsWithAlloc.length}
             </p>
           </div>
           <div className="h-8 w-px bg-border/50 hidden sm:block" />
           <div>
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-0.5">Avg move toward target</p>
-            <p className="text-sm font-black tabular-nums text-green-500">
+            <p className="text-sm font-black tabular-nums text-success">
               {(() => {
                 const improving = positionsWithAlloc.filter(p => p.suggestedAmount > 0)
                 if (improving.length === 0) return "—"
@@ -395,12 +395,12 @@ export function ExecutionPlan({
 
       {/* Annual lump sum section */}
       {annualLumpSum > 0 && (
-        <div className="border-t border-border bg-violet-500/[0.03] px-5 py-4">
+        <div className="border-t border-border bg-[var(--deck-accent)]/[0.03] px-5 py-4">
           <div className="flex items-start justify-between gap-4">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-2">
-                <Zap className="h-3.5 w-3.5 text-violet-500 shrink-0" />
-                <p className="text-xs font-bold uppercase tracking-wide text-violet-700 dark:text-violet-400">Annual Lump Sum — S${annualLumpSum.toLocaleString()}</p>
+                <Zap className="h-3.5 w-3.5 text-[var(--deck-accent)] shrink-0" />
+                <p className="text-xs font-bold uppercase tracking-wide text-[var(--deck-accent)] dark:text-[var(--deck-accent)]">Annual Lump Sum — S${annualLumpSum.toLocaleString()}</p>
               </div>
               <p className="text-xs text-muted-foreground mb-3">Deploy as a single batch. Allocate proportionally — boost the most underweight positions first.</p>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
@@ -415,10 +415,10 @@ export function ExecutionPlan({
                   return (
                     <div key={ticker} className="flex flex-col items-start">
                       <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">{ticker}</span>
-                      <span className={`text-sm font-black tabular-nums ${isZeroed ? "text-muted-foreground/50 line-through" : isBoosted ? "text-violet-600 dark:text-violet-400" : "text-foreground"}`}>
+                      <span className={`text-sm font-black tabular-nums ${isZeroed ? "text-muted-foreground/50 line-through" : isBoosted ? "text-[var(--deck-accent)] dark:text-[var(--deck-accent)]" : "text-foreground"}`}>
                         ${amount.toLocaleString()}
                       </span>
-                      {isBoosted && <span className="text-[11px] text-violet-600 dark:text-violet-500 font-semibold">boosted</span>}
+                      {isBoosted && <span className="text-[11px] text-[var(--deck-accent)] dark:text-[var(--deck-accent)] font-semibold">boosted</span>}
                       {isZeroed && <span className="text-[11px] text-muted-foreground font-semibold">skip</span>}
                     </div>
                   )
