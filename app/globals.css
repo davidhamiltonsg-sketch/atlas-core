@@ -501,11 +501,17 @@ body {
   animation: donut-centre-in .5s ease-out .45s both;
 }
 
-/* Donut centre total — fixed 20px, not a scale step: the hole is ~90px wide
-   at 390px and "S$149,901" at the 26px h2 top would spill out of it (the
-   known v3 cosmetic). 20px is the largest size that fits the longest
-   realistic total in the hole; measured, not a scale violation. */
-.donut-centre-total { font-size: 20px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--deck-text); }
+/* Donut centre total — scales with the donut's own width, so it always fits
+   the hole. The hole's diameter is 40% of the donut's smaller dimension
+   (inner ring innerRadius 40%), so at a narrow desktop orbit-bay width the
+   fixed 20px "S$149,901" used to spill past the ring (the known v3
+   cosmetic). The wrapper is a size container, so 6.8cqw tracks the bay:
+   20px at 320px+ wide, shrinking in step below that, and it never wraps
+   mid-number. Floor is ~13px at a 190px bay — still legible, still the
+   same tabular figure. 6.8 is the largest factor that still fits a
+   10-figure total ("S$1,000,000") in the narrow bay's 76px hole. */
+.donut-wrap { container-type: inline-size; }
+.donut-centre-total { font-size: min(20px, 6.8cqw); line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--deck-text); }
 
 /* ─── Login entrance (v3 follow-up) ──────────────────────────────────────────
    Same staged reveal as the rest of the app: the mark lands first, then the

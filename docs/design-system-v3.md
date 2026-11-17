@@ -115,6 +115,13 @@ printed report is a light document by design.
    risk metrics, rules, actions), Login, donut legend/centre. No one-off
    `px` font-sizes remain in those files (login input text stays at the
    standard 14px form-control size, which is not a hierarchy role).
+   The same pass later covered the two auth pages and the topbar, which
+   were still on raw Tailwind sizes (forgot/reset `text-xl` headings,
+   topbar `text-xl` page title): their headings are now `type-h3` /
+   `type-h2`, body copy `type-small`, labels and links `type-caption`.
+   Secondary screens (Forecast, Risk, Settings, Portfolio, admin) still
+   carry raw Tailwind sizes and have NOT been audited to the scale —
+   that is a separate pass, not part of this PR.
 
 ## Type scale — one scale, one role each
 
@@ -136,10 +143,14 @@ Serif is for display / H1 / hero figures only; everything else is Inter.
 The key move is **sub-heading = body size, heavier weight**: a sub-heading
 is a body line with authority, not a smaller heading. That is what stopped
 the Compliance hero from needing three different sizes in one card. The
-one measured exception is the donut centre total (`.donut-centre-total`,
-fixed 20px): the hole is ~90px wide at 390px and the 26px H2 top would
-spill "S$149,901" out of it — that was the known v3 cosmetic, and 20px is
-the largest size that fits the longest realistic total in the hole.
+one measured exception is the donut centre total (`.donut-centre-total`):
+the hole is 40% of the donut's smaller dimension, so at the narrow desktop
+orbit-bay width (~220px wrapper) the hole is only ~88px and a fixed 20px
+"S$149,901" spilled past the ring. The total now scales with the donut
+itself — the wrapper is a size container and the total is
+`min(20px, 6.8cqw)`, never wrapping — so it fits the hole at every width
+(20px at 320px+, ~13px in the narrow bay). Fixed 17 Nov, after the
+follow-up that first noted the spill.
 
 ## Entrance animation — donut + login (follow-up, 17 Nov)
 

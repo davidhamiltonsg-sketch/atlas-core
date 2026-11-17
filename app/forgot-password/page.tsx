@@ -28,8 +28,8 @@ export default function ForgotPasswordPage() {
         {/* Logo — same static universe mark as sign-in; no portfolio badge pre-login */}
         <div className="flex flex-col items-center mb-8">
           <AtlasCoreMark className="mb-4 h-16 w-16" />
-          <h1 className="text-xl font-semibold tracking-tight text-[var(--deck-text, #edeff3)]">Forgot password</h1>
-          <p className="text-xs text-[var(--deck-soft, #8890a3)] mt-1">Enter your email to receive a reset link</p>
+          <h1 className="type-h3 text-[var(--deck-text, #edeff3)]">Forgot password</h1>
+          <p className="type-small text-[var(--deck-soft, #8890a3)] mt-1">Enter your email to receive a reset link</p>
         </div>
 
         <div className="rounded-[14px] card-lux p-6">
@@ -39,8 +39,8 @@ export default function ForgotPasswordPage() {
                 <CheckCircle2 className="h-6 w-6 text-[#1F7A4D]" />
               </div>
               <div>
-                <p className="text-sm font-semibold text-[var(--deck-text, #edeff3)]">Check your email</p>
-                <p className="text-xs text-[var(--deck-soft, #8890a3)] mt-1 leading-relaxed">
+                <p className="type-sub text-[var(--deck-text, #edeff3)]">Check your email</p>
+                <p className="type-small text-[var(--deck-soft, #8890a3)] mt-1">
                   If that email is registered, you&apos;ll receive a reset link shortly. It expires in 1 hour.
                 </p>
               </div>
@@ -48,7 +48,7 @@ export default function ForgotPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label htmlFor="email" className="block text-xs font-medium text-[var(--deck-soft, #8890a3)] mb-1.5">Email</label>
+                <label htmlFor="email" className="type-caption block text-[var(--deck-soft, #8890a3)] mb-1.5">Email</label>
                 <input
                   type="email"
                   name="email"
@@ -60,7 +60,7 @@ export default function ForgotPasswordPage() {
               </div>
 
               {error && (
-                <div className="rounded-[10px] border border-[rgba(255,143,143,.35)] border-l-2 border-l-[#ff8f8f] bg-[rgba(255,143,143,.12)] px-3 py-2.5 text-xs text-[#ff8f8f]">
+                <div className="type-small rounded-[10px] border border-[rgba(255,143,143,.35)] border-l-2 border-l-[#ff8f8f] bg-[rgba(255,143,143,.12)] px-3 py-2.5 text-[#ff8f8f]">
                   {error}
                 </div>
               )}
@@ -68,7 +68,7 @@ export default function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={isPending}
-                className="btn-brand w-full min-h-11 flex items-center justify-center gap-2 rounded-[10px] disabled:opacity-60 text-sm font-semibold py-2.5"
+                className="btn-brand type-sub w-full min-h-11 flex items-center justify-center gap-2 rounded-[10px] disabled:opacity-60 py-2.5"
               >
                 <Mail className="h-3.5 w-3.5" />
                 {isPending ? "Sending…" : "Send reset link"}
@@ -78,7 +78,7 @@ export default function ForgotPasswordPage() {
         </div>
 
         <div className="flex justify-center mt-5">
-          <Link href="/login" className="flex items-center gap-1.5 text-xs text-[var(--deck-soft, #8890a3)] hover:text-[var(--deck-text, #edeff3)] transition-colors">
+          <Link href="/login" className="type-caption flex items-center gap-1.5 text-[var(--deck-soft, #8890a3)] hover:text-[var(--deck-text, #edeff3)] transition-colors">
             <ArrowLeft className="h-3 w-3" />
             Back to sign in
           </Link>

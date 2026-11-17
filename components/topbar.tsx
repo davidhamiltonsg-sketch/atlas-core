@@ -37,9 +37,9 @@ export function Topbar({ onMenuClick, title, subtitle, userName, constitutionId 
 
       <div className="flex-1 min-w-0">
         <Breadcrumbs pathname={pathname} constitutionId={constitutionId} />
-        <h1 className="text-xl font-bold leading-tight tracking-tight text-[var(--deck-text, #edeff3)] truncate">{title}</h1>
+        <h1 className="type-h2 text-[var(--deck-text, #edeff3)] truncate">{title}</h1>
         {subtitle && (
-          <p className="mt-1 text-xs text-[var(--deck-soft, #8890a3)] truncate">{subtitle}</p>
+          <p className="type-caption mt-1 text-[var(--deck-soft, #8890a3)] truncate">{subtitle}</p>
         )}
       </div>
 

@@ -19,8 +19,8 @@ function ResetPasswordForm() {
   if (!token) {
     return (
       <div className="text-center">
-        <p className="text-sm text-[var(--deck-soft, #8890a3)]">Invalid reset link. Please request a new one.</p>
-        <Link href="/forgot-password" className="mt-3 inline-block text-xs text-[var(--deck-accent, #a897ff)] underline">
+        <p className="type-small text-[var(--deck-soft, #8890a3)]">Invalid reset link. Please request a new one.</p>
+        <Link href="/forgot-password" className="type-caption mt-3 inline-block text-[var(--deck-accent, #a897ff)] underline">
           Request new link
         </Link>
       </div>
@@ -41,7 +41,7 @@ function ResetPasswordForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label htmlFor="password" className="block text-xs font-medium text-[var(--deck-soft, #8890a3)] mb-1.5">New Password</label>
+        <label htmlFor="password" className="type-caption block text-[var(--deck-soft, #8890a3)] mb-1.5">New Password</label>
         <div className="relative">
           <input
             type={showPwd ? "text" : "password"}
@@ -63,7 +63,7 @@ function ResetPasswordForm() {
       </div>
 
       <div>
-        <label htmlFor="confirm" className="block text-xs font-medium text-[var(--deck-soft, #8890a3)] mb-1.5">Confirm New Password</label>
+        <label htmlFor="confirm" className="type-caption block text-[var(--deck-soft, #8890a3)] mb-1.5">Confirm New Password</label>
         <input
           type={showPwd ? "text" : "password"}
           name="confirm"
@@ -75,7 +75,7 @@ function ResetPasswordForm() {
       </div>
 
       {error && (
-        <div className="rounded-[10px] border border-[rgba(255,143,143,.35)] border-l-2 border-l-[#ff8f8f] bg-[rgba(255,143,143,.12)] px-3 py-2.5 text-xs text-[#ff8f8f]">
+        <div className="type-small rounded-[10px] border border-[rgba(255,143,143,.35)] border-l-2 border-l-[#ff8f8f] bg-[rgba(255,143,143,.12)] px-3 py-2.5 text-[#ff8f8f]">
           {error}
         </div>
       )}
@@ -83,7 +83,7 @@ function ResetPasswordForm() {
       <button
         type="submit"
         disabled={isPending}
-        className="btn-brand w-full min-h-11 flex items-center justify-center gap-2 rounded-[10px] disabled:opacity-60 text-sm font-semibold py-2.5"
+        className="btn-brand type-sub w-full min-h-11 flex items-center justify-center gap-2 rounded-[10px] disabled:opacity-60 py-2.5"
       >
         <Lock className="h-3.5 w-3.5" />
         {isPending ? "Saving…" : "Set new password"}
@@ -99,18 +99,18 @@ export default function ResetPasswordPage() {
         {/* Logo — same static universe mark as sign-in; no portfolio badge pre-login */}
         <div className="flex flex-col items-center mb-8">
           <AtlasCoreMark className="mb-4 h-16 w-16" />
-          <h1 className="text-xl font-semibold tracking-tight text-[var(--deck-text, #edeff3)]">Set new password</h1>
-          <p className="text-xs text-[var(--deck-soft, #8890a3)] mt-1">Choose a strong password for your account</p>
+          <h1 className="type-h3 text-[var(--deck-text, #edeff3)]">Set new password</h1>
+          <p className="type-small text-[var(--deck-soft, #8890a3)] mt-1">Choose a strong password for your account</p>
         </div>
 
         <div className="rounded-[14px] card-lux p-6">
-          <Suspense fallback={<div className="text-xs text-[var(--deck-soft, #8890a3)]">Loading…</div>}>
+          <Suspense fallback={<div className="type-caption text-[var(--deck-soft, #8890a3)]">Loading…</div>}>
             <ResetPasswordForm />
           </Suspense>
         </div>
 
         <div className="flex justify-center mt-5">
-          <Link href="/login" className="text-xs text-[var(--deck-soft, #8890a3)] hover:text-[var(--deck-text, #edeff3)] transition-colors">
+          <Link href="/login" className="type-caption text-[var(--deck-soft, #8890a3)] hover:text-[var(--deck-text, #edeff3)] transition-colors">
             Back to sign in
           </Link>
         </div>
