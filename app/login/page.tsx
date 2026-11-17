@@ -48,18 +48,18 @@ function LoginForm() {
             rule, large serif wordmark, grey-blue subcopy. Portfolio-neutral
             by design (see the comment on LOGIN_META above): no portfolio
             name, mark or email placeholder leaks pre-login. */}
-        <div className="flex flex-col items-center mb-8 text-center">
+        <div className="login-anim login-d1 flex flex-col items-center mb-8 text-center">
           <Mark className="mb-5 h-16 w-16" />
           <p className="login-kicker">OWNER-GOVERNED · PRIVATE</p>
-          <h1 className="font-display text-[34px] leading-[1.05] font-normal tracking-[-0.015em] text-[var(--deck-text, #edeff3)] mt-3">{meta.name}</h1>
-          <p className="text-[13px] leading-relaxed text-[var(--deck-soft, #8890a3)] mt-2 max-w-[280px]">Two constitutions, one discipline. Sign in to open your book.</p>
+          <h1 className="type-h1 text-[var(--deck-text, #edeff3)] mt-3">{meta.name}</h1>
+          <p className="type-small leading-relaxed text-[var(--deck-soft, #8890a3)] mt-2 max-w-[280px]">Two constitutions, one discipline. Sign in to open your book.</p>
         </div>
 
         {/* Form */}
-        <div className="rounded-[14px] card-lux p-6">
+        <div className="login-anim login-d2 rounded-[14px] card-lux p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="email" className="block text-xs font-medium text-[var(--deck-soft, #8890a3)] mb-1.5">
+              <label htmlFor="email" className="block type-caption font-medium text-[var(--deck-soft, #8890a3)] mb-1.5">
                 Email
               </label>
               <input
@@ -73,7 +73,7 @@ function LoginForm() {
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-xs font-medium text-[var(--deck-soft, #8890a3)] mb-1.5">
+              <label htmlFor="password" className="block type-caption font-medium text-[var(--deck-soft, #8890a3)] mb-1.5">
                 Password
               </label>
               <input
@@ -87,7 +87,7 @@ function LoginForm() {
             </div>
 
             {error && (
-              <div className="rounded-[10px] border border-[rgba(255,143,143,.35)] border-l-2 border-l-[#ff8f8f] bg-[rgba(255,143,143,.12)] px-3 py-2.5 text-xs text-[#ff8f8f]">
+              <div className="rounded-[10px] border border-[rgba(255,143,143,.35)] border-l-2 border-l-[#ff8f8f] bg-[rgba(255,143,143,.12)] px-3 py-2.5 type-caption text-[#ff8f8f]">
                 {error}
               </div>
             )}
@@ -95,7 +95,7 @@ function LoginForm() {
             <button
               type="submit"
               disabled={isPending}
-              className="btn-brand w-full min-h-11 flex items-center justify-center gap-2 rounded-[10px] disabled:opacity-60 text-sm font-semibold py-2.5"
+              className="btn-brand w-full min-h-11 flex items-center justify-center gap-2 rounded-[10px] disabled:opacity-60 type-small font-semibold py-2.5"
             >
               <Lock className="h-3.5 w-3.5" />
               {isPending ? "Signing in…" : "Sign in"}
@@ -103,13 +103,13 @@ function LoginForm() {
           </form>
         </div>
 
-        <div className="flex justify-center mt-5">
-          <Link href="/forgot-password" className="text-xs text-[var(--deck-soft, #8890a3)] hover:text-[var(--deck-text, #edeff3)] transition-colors">
+        <div className="login-anim login-d3 flex justify-center mt-5">
+          <Link href="/forgot-password" className="type-caption text-[var(--deck-soft, #8890a3)] hover:text-[var(--deck-text, #edeff3)] transition-colors">
             Forgot password?
           </Link>
         </div>
 
-        <p className="text-center text-[11px] leading-relaxed text-[var(--deck-faint, #7e879c)] mt-4">
+        <p className="login-anim login-d4 text-center type-caption leading-relaxed text-[var(--deck-faint, #7e879c)] mt-4">
           {meta.footer}
         </p>
       </div>

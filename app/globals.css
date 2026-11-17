@@ -38,7 +38,14 @@
   --type-h3: 1.0625rem;
   --type-body: 0.9375rem;
   --type-small: 0.8125rem;
+  --type-caption: 0.75rem;
   --type-label: 0.6875rem;
+  /* Sub-heading — SAME size as body, heavier weight. A sub-heading is a body
+     line with authority, not a smaller heading: that is what keeps a card's
+     label, value and detail on one visual register instead of three clashing
+     ones (the Compliance "Governance Status" hero had an 18px heading, a
+     30px gold status word and 14px body all in one card). */
+  --type-sub: 0.9375rem;
   --background:         229 56% 4%;     /* ink #050710 */
   --foreground:         220 14% 94%;    /* #edeff3 */
   --card:               222 37% 8%;     /* panel #0d111c */
@@ -80,6 +87,31 @@
   --deck-soft: #8890a3; --deck-faint: #7e879c; --deck-text: #edeff3; --deck-warn: #e0ac6c;
   --deck-shadow: 0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65);
 }
+
+/* ─── Type scale — one scale, one role each ───────────────────────────────────
+   display: hero headline / hero total (serif) · h1: page hero heading (serif)
+   h2: card hero / big status word / large figure · h3: card & section title
+   sub: sub-heading — body size, semibold · body: running text · small: secondary
+   text · caption: detail / legend / helper text · label: uppercase eyebrow.
+   Every screen must use these tokens (or the .type-* classes below) for its
+   role — no one-off px font-sizes. Serif is for display/h1/hero figures only;
+   everything else is Inter. Line-heights are part of the scale: a role that
+   changes size without changing line-height is still off-scale.
+   The !important is load-bearing, not laziness: globals.css also carries the
+   v3 "Typography contract" (.command-shell :where(h2) etc. and
+   .command-shell p), which sits LATER in this file and at EQUAL-or-higher
+   specificity — without !important a <h2 className="type-h3"> renders at
+   the 20px h2 size and a <p className="type-small"> at 15px body, which is
+   exactly the drift this scale exists to stop. Utilities win, always. */
+.type-display { font: 500 var(--type-display)/1.02 var(--font-editorial) !important; letter-spacing: -.02em !important; }
+.type-h1 { font: 500 var(--type-h1)/1.05 var(--font-editorial) !important; letter-spacing: -.015em !important; }
+.type-h2 { font-size: var(--type-h2) !important; line-height: 1.15 !important; font-weight: 800 !important; letter-spacing: -.02em !important; }
+.type-h3 { font-size: var(--type-h3) !important; line-height: 1.25 !important; font-weight: 700 !important; letter-spacing: -.01em !important; }
+.type-sub { font-size: var(--type-sub) !important; line-height: 1.35 !important; font-weight: 650 !important; letter-spacing: -.005em !important; }
+.type-body { font-size: var(--type-body) !important; line-height: 1.55 !important; font-weight: 400 !important; }
+.type-small { font-size: var(--type-small) !important; line-height: 1.5 !important; font-weight: 400 !important; }
+.type-caption { font-size: var(--type-caption) !important; line-height: 1.45 !important; font-weight: 400 !important; }
+.type-label { font-size: var(--type-label) !important; line-height: 1.3 !important; font-weight: 650 !important; letter-spacing: .04em !important; text-transform: uppercase !important; }
 
 /* ─── Atlas Core · Dark — Violet Obsidian ───────────────────────────────────── */
 .dark {
@@ -289,30 +321,46 @@ body {
 .atlas-flightdeck-head .atlas-kicker { display:flex;align-items:center;gap:10px;color:var(--deck-gold, #c9a668); }
 .atlas-flightdeck-head .atlas-kicker::before { content:"";flex:none;width:26px;height:1px;background:var(--deck-gold, #c9a668); }
 .atlas-flightdeck-head h2 { margin:12px 0 8px;font:400 clamp(34px,5vw,58px)/1.05 var(--font-editorial);letter-spacing:-.015em;color:var(--deck-text); }
-.atlas-flightdeck-head p:not(.atlas-kicker) { margin:0;color:var(--deck-soft, #8890a3);font-size:13px;line-height:1.65;max-width:600px; }
-.atlas-kicker,.atlas-panel-title span,.atlas-value-stats span,.atlas-command-line span,.atlas-flightdeck-foot span { color:var(--deck-soft, #8890a3);font:650 11px/1.3 var(--font-interface, var(--font-ibm-plex-mono));letter-spacing:.04em;text-transform:uppercase; }
+.atlas-flightdeck-head p:not(.atlas-kicker) { margin:0;color:var(--deck-soft, #8890a3);font-size:var(--type-small);line-height:1.65;max-width:600px; }
+.atlas-kicker,.atlas-panel-title span,.atlas-value-stats span,.atlas-command-line span,.atlas-flightdeck-foot span { color:var(--deck-soft, #8890a3);font-size:var(--type-label);line-height:1.3;font-weight:650;font-family:var(--font-interface, var(--font-ibm-plex-mono));letter-spacing:.04em;text-transform:uppercase; }
 /* Snapshot status: wraps, never nowrap, never wider than its container. */
-.atlas-freshness { display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;max-width:100%;color:var(--deck-soft, #8890a3);font:600 11px/1.5 var(--font-interface); }
+.atlas-freshness { display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;max-width:100%;color:var(--deck-soft, #8890a3);font-size:var(--type-caption);line-height:1.5;font-weight:600;font-family:var(--font-interface); }
 .atlas-freshness .atlas-freshness-dot { flex:none;width:7px;height:7px;border-radius:50%;background:var(--deck-signal, #5fd9c0); }
 .atlas-freshness .atlas-freshness-dot.warn { background:var(--deck-warn, #e0ac6c); }
 /* FX provenance — its OWN row, full width, below the head line. Never a flex
    item beside the snapshot text, never overlaid on the hero figure. */
-.atlas-fx-line { display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0;max-width:100%;margin-top:14px;padding-top:14px;border-top:1px solid var(--deck-line, #1d2536);color:var(--deck-soft, #8890a3);font:600 11px/1.6 var(--font-interface);font-variant-numeric:tabular-nums; }
+.atlas-fx-line { display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0;max-width:100%;margin-top:14px;padding-top:14px;border-top:1px solid var(--deck-line, #1d2536);color:var(--deck-soft, #8890a3);font-size:var(--type-caption);line-height:1.6;font-weight:600;font-family:var(--font-interface);font-variant-numeric:tabular-nums; }
 /* Direct child of the (row) flightdeck head: takes a whole row of its own. */
 .atlas-flightdeck-head > .atlas-fx-line { flex-basis:100%; }
 .atlas-fx-line b { color:var(--deck-text, #edeff3);font-weight:650; }
 .atlas-fx-line .atlas-fx-live { color:var(--deck-signal, #5fd9c0); }
 .atlas-fx-line .atlas-fx-stale { color:var(--deck-warn, #e0ac6c); }
 
+/* ─── Cockpit toolbar — one uniform plate grid ───────────────────────────────
+   The four top plates (two action buttons + two status badges) used to sit in
+   a flex-wrap row, so each sized itself to its own content: the "Refresh Live
+   Prices" pill was wider than "Closing Refresh", the "Normal" badge wider
+   than "Window opens in 1d", heights differed, and at 390px the first
+   button's label clipped. They are now ONE grid — 2 equal columns on
+   phones, 4 equal columns on desktop — so every plate has the same width,
+   the same height (grid stretch), the same radius, the same padding and the
+   same baseline. A plate's label may wrap to two lines inside its cell; it
+   can never clip, because the cell grows and its siblings stretch with it. */
+.cockpit-toolbar { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:8px;margin-bottom:24px; }
+.cockpit-toolbar > * { min-width:0; }
+@media(min-width:900px){ .cockpit-toolbar { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+/* Refresh result toast: full-width row under the grid, never a grid cell. */
+.cockpit-toolbar-note { grid-column:1/-1; }
+
 /* Bitcoin cycle badge — replaces the old hardcoded bg-blue-50/border-emerald-200 Tailwind
    chips, which never picked up Atlas's violet or SBR's cyan identity and looked like a
    default shadcn alert dropped into a premium hero. Same deck-token system as everything
    else in the flightdeck, so the pill reads as part of the instrument, not a stray banner. */
-.cycle-badge { display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border-radius:12px;border:1px solid var(--deck-line);background:var(--deck-surface);box-shadow:0 1px 2px rgba(0,0,0,.4); }
-.cycle-badge .dot { flex-shrink:0;margin-top:5px;width:7px;height:7px;border-radius:50%; }
+.cycle-badge { display:flex;align-items:center;gap:10px;min-height:56px;height:100%;padding:10px 14px;border-radius:14px;border:1px solid var(--deck-line);background:var(--deck-surface);box-shadow:0 1px 2px rgba(0,0,0,.4); }
+.cycle-badge .dot { flex:none;width:7px;height:7px;border-radius:50%; }
 .cycle-badge p { margin:0; }
-.cycle-badge p:first-child { font:650 12.5px/1.2 var(--font-interface);color:var(--deck-text);letter-spacing:-.005em; }
-.cycle-badge p:last-child { margin-top:2px;font-size:11px;line-height:1.4;color:var(--deck-soft); }
+.cycle-badge p:first-child { font-size:var(--type-small);line-height:1.25;font-weight:650;font-family:var(--font-interface);color:var(--deck-text);letter-spacing:-.005em; }
+.cycle-badge p:last-child { margin-top:2px;font-size:var(--type-caption);line-height:1.45;color:var(--deck-soft); }
 .cycle-badge.is-normal { border-color:color-mix(in srgb,var(--deck-accent) 32%,var(--deck-line));background:color-mix(in srgb,var(--deck-accent) 6%,var(--deck-surface)); }
 .cycle-badge.is-normal .dot { background:var(--deck-accent); }
 .cycle-badge.is-bull { border-color:color-mix(in srgb,var(--deck-signal) 38%,var(--deck-line));background:color-mix(in srgb,var(--deck-signal) 7%,var(--deck-surface)); }
@@ -320,11 +368,17 @@ body {
 .cycle-badge.is-bear { border-color:color-mix(in srgb,var(--deck-warn) 38%,var(--deck-line));background:color-mix(in srgb,var(--deck-warn) 8%,var(--deck-surface)); }
 .cycle-badge.is-bear .dot { background:var(--deck-warn); }
 
-/* Closing Refresh / Update Values — a pill button that matches the deck system instead of
-   the generic bordered rectangle every other button in the app used to fall back to. */
-.deck-button-refresh { display:flex;align-items:center;gap:8px;min-height:42px;padding:0 18px;border-radius:999px;border:1px solid var(--deck-line);background:var(--deck-surface);color:var(--deck-text);font:650 12.5px/1 var(--font-interface);letter-spacing:.005em;box-shadow:0 1px 2px rgba(0,0,0,.4);transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease; }
+/* Closing Refresh / Update Values — a plate, the same plate as the status
+   badges beside it in .cockpit-toolbar: same 14px radius, same 56px minimum
+   height, same padding, same 13px label. A pill next to a card read as two
+   different kinds of control; a plate next to a plate reads as one row.
+   The label may wrap to two lines at narrow widths (line-height 1.25, text
+   centred) — wrapping, never clipping: the grid cell stretches and every
+   sibling plate stretches with it. */
+.deck-button-refresh { display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;height:100%;padding:10px 12px;border-radius:14px;border:1px solid var(--deck-line);background:var(--deck-surface);color:var(--deck-text);font-size:var(--type-small);line-height:1.25;font-weight:650;font-family:var(--font-interface);letter-spacing:.005em;text-align:center;white-space:normal;box-shadow:0 1px 2px rgba(0,0,0,.4);transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease; }
 .deck-button-refresh:hover { border-color:var(--deck-line-hi);box-shadow:0 10px 24px rgba(0,0,0,.55);transform:translateY(-1px); }
-.deck-button-refresh svg { color:var(--deck-accent); }
+.deck-button-refresh svg { flex:none;color:var(--deck-accent); }
+.deck-button-refresh span { min-width:0; }
 .atlas-flightdeck-grid { display:grid;grid-template-columns:minmax(290px,.85fr) minmax(380px,1.35fr) minmax(260px,.65fr);gap:16px;padding:16px;background:var(--deck-rail, #0a0e1a); }
 .atlas-value-bay,.atlas-chart-bay,.atlas-orbit-bay { min-width:0;padding:26px 28px;border-radius:16px;border:1px solid var(--deck-line, #1d2536);background:var(--deck-surface, #0d111c);box-shadow:none; }
 .atlas-orbit-bay { color:inherit;text-decoration:none;transition:transform .15s ease,box-shadow .15s ease; }
@@ -336,24 +390,24 @@ body {
    hairline top/bottom, faint labels. */
 .atlas-value-stats { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:18px 0;border-block:1px solid var(--deck-line, #1d2536); }
 .atlas-value-stats>div { min-width:0; }
-.atlas-value-stats span { display:block;min-height:2.8em;letter-spacing:.05em;color:var(--deck-faint, #7e879c);font-size:10px;line-height:1.4; }
-.atlas-value-stats b { display:block;margin-top:8px;font:500 17px/1.1 var(--font-editorial);letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--deck-text); }
+.atlas-value-stats span { display:block;min-height:2.8em;letter-spacing:.05em;color:var(--deck-faint, #7e879c);font-size:var(--type-label);line-height:1.4; }
+.atlas-value-stats b { display:block;margin-top:8px;font:500 var(--type-h3)/1.1 var(--font-editorial);letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--deck-text); }
 /* Tokens, not !important hex — the deck defines --deck-positive/--deck-negative and the
    !important here made its own override at .deck-ledger .up dead code. */
 .up { color:var(--deck-positive, #5ee0ae); }.down { color:var(--deck-negative, #ff7c8e); }
 .atlas-command-line { margin-top:20px;padding:16px;border:1px solid var(--deck-line, #1d2536);border-left:2px solid var(--deck-accent, #a897ff);border-radius:10px;background:color-mix(in srgb,var(--deck-accent, #a897ff) 7%,var(--deck-surface, #0d111c)); }
 .atlas-command-line b { display:block;margin-top:7px;font:600 17px var(--font-fraunces); }
-.atlas-command-line p { margin:5px 0 0;color:var(--deck-soft, #8890a3);font-size:11px;line-height:1.55; }
+.atlas-command-line p { margin:5px 0 0;color:var(--deck-soft, #8890a3);font-size:var(--type-caption);line-height:1.55; }
 .atlas-panel-title { display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:18px; }
-.atlas-panel-title span,.atlas-panel-title b { display:block; }.atlas-panel-title b { margin-top:6px;font:600 14px var(--font-geist-sans); }
-.atlas-panel-title strong { font:700 11px var(--font-ibm-plex-mono);font-variant-numeric:tabular-nums; }.atlas-panel-title em { color:var(--deck-accent);font:600 10px var(--font-geist-sans);font-style:normal;white-space:nowrap; }
+.atlas-panel-title span,.atlas-panel-title b { display:block; }.atlas-panel-title b { margin-top:6px;font-size:var(--type-sub);line-height:1.35;font-weight:600;font-family:var(--font-geist-sans); }
+.atlas-panel-title strong { font-size:var(--type-caption);line-height:1.45;font-weight:700;font-family:var(--font-ibm-plex-mono);font-variant-numeric:tabular-nums; }.atlas-panel-title em { color:var(--deck-accent);font-size:var(--type-label);line-height:1.3;font-weight:600;font-family:var(--font-geist-sans);font-style:normal;white-space:nowrap; }
 .atlas-chart-bay .recharts-responsive-container { min-height:250px; }
-.atlas-empty-chart { min-height:250px;display:grid;place-items:center;align-content:center;gap:12px;color:var(--deck-soft, #8890a3);text-align:center;font-size:11px; }
+.atlas-empty-chart { min-height:250px;display:grid;place-items:center;align-content:center;gap:12px;color:var(--deck-soft, #8890a3);text-align:center;font-size:var(--type-caption); }
 .atlas-empty-chart svg { width:24px;height:24px;color:var(--deck-accent); }
 .atlas-orbit-bay .recharts-responsive-container { min-height:230px; }
 .atlas-flightdeck-foot { display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--deck-line, #1d2536);background:var(--deck-rail, #0a0e1a); }
 .atlas-flightdeck-foot div { padding:20px 28px 22px;border-right:1px solid var(--deck-line, #1d2536); }.atlas-flightdeck-foot div:last-child{border-right:0}
-.atlas-flightdeck-foot span { display:block;letter-spacing:.09em;color:var(--deck-faint, #7e879c); }.atlas-flightdeck-foot b { display:block;margin-top:8px;font:500 22px/1.1 var(--font-editorial);letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--deck-text); }
+.atlas-flightdeck-foot span { display:block;letter-spacing:.09em;color:var(--deck-faint, #7e879c); }.atlas-flightdeck-foot b { display:block;margin-top:8px;font:500 var(--type-h2)/1.1 var(--font-editorial);letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--deck-text); }
 /* A link inside a stat value (e.g. "Reconcile now →") is an action, not a
    figure — it keeps body size instead of inheriting the serif stat size. */
 .atlas-value-stats b a { font:600 12px/1.4 var(--font-interface);letter-spacing:0; }
@@ -368,10 +422,10 @@ body {
 .atlas-allocation-strip { display:flex;height:10px;width:100%;overflow:hidden;border-radius:99px;background:var(--deck-line);margin:6px 0 14px; }
 .atlas-allocation-strip i { display:block;height:100%;min-width:2px; }
 .atlas-allocation-list { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;width:100%;text-align:left; }
-.atlas-allocation-list div { display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;min-width:0;font-size:11px; }
+.atlas-allocation-list div { display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;min-width:0;font-size:var(--type-caption); }
 .atlas-allocation-list i { flex:none;width:7px;height:7px;border-radius:2px;align-self:center; }
-.atlas-allocation-list b { font:600 11px var(--font-interface);color:var(--deck-text); }
-.atlas-allocation-list span { margin-left:auto;font:500 13px var(--font-editorial);font-variant-numeric:tabular-nums;color:var(--deck-text);white-space:nowrap; }
+.atlas-allocation-list b { font-size:var(--type-caption);line-height:1.45;font-weight:600;font-family:var(--font-interface);color:var(--deck-text); }
+.atlas-allocation-list span { margin-left:auto;font:500 var(--type-small)/1.2 var(--font-editorial);font-variant-numeric:tabular-nums;color:var(--deck-text);white-space:nowrap; }
 .atlas-allocation-list small { color:var(--deck-faint, #7e879c);white-space:nowrap;font-variant-numeric:tabular-nums; }
 
 /* ─── Login v3 — constitution register ──────────────────────────────────────
@@ -384,7 +438,7 @@ body {
     radial-gradient(ellipse 600px 320px at 5% 0%, rgb(15 47 46 / .22) 0%, transparent 55%),
     var(--deck-bg, #050710);
 }
-.login-kicker { display:flex;align-items:center;justify-content:center;gap:10px;color:var(--deck-gold, #c9a668);font:600 11px/1 var(--font-interface);letter-spacing:.14em; }
+.login-kicker { display:flex;align-items:center;justify-content:center;gap:10px;color:var(--deck-gold, #c9a668);font-size:var(--type-label);line-height:1;font-weight:600;font-family:var(--font-interface);letter-spacing:.14em; }
 .login-kicker::before { content:"";width:26px;height:1px;background:var(--deck-gold, #c9a668); }
 
 /* ─── Scrollbar ───────────────────────────────────────────────────────────── */
@@ -424,6 +478,49 @@ body {
 .chart-enter {
   animation: chart-enter 0.5s ease-out forwards;
 }
+
+/* ─── Donut entrance (v3 follow-up) ──────────────────────────────────────────
+   The allocation wheel draws itself in on load: the rings sweep via Recharts
+   (outer 800ms, inner staggered +150ms — see allocation-donut.tsx) while the
+   whole wheel fades + settles from 96% scale and the centre total fades in
+   last, after the rings have mostly drawn. ~700–900ms total, then fully
+   static and readable — it never spins, and reduced-motion users get the
+   settled end state instantly (see the reduced-motion block below). */
+@keyframes donut-enter {
+  from { opacity: 0; transform: scale(.96) translateY(6px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.donut-enter {
+  animation: donut-enter .7s cubic-bezier(.22,.8,.3,1) both;
+}
+@keyframes donut-centre-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.donut-centre {
+  animation: donut-centre-in .5s ease-out .45s both;
+}
+
+/* Donut centre total — fixed 20px, not a scale step: the hole is ~90px wide
+   at 390px and "S$149,901" at the 26px h2 top would spill out of it (the
+   known v3 cosmetic). 20px is the largest size that fits the longest
+   realistic total in the hole; measured, not a scale violation. */
+.donut-centre-total { font-size: 20px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--deck-text); }
+
+/* ─── Login entrance (v3 follow-up) ──────────────────────────────────────────
+   Same staged reveal as the rest of the app: the mark lands first, then the
+   wordmark, then the form card, then the footer — each rising 12px and fading
+   in, 600ms, staggered 100ms apart. Static end state; reduced-motion gets
+   everything instantly (see the reduced-motion block below). */
+@keyframes login-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.login-anim { animation: login-rise .6s cubic-bezier(.22,.8,.3,1) both; }
+.login-d1 { animation-delay: .05s; }
+.login-d2 { animation-delay: .15s; }
+.login-d3 { animation-delay: .25s; }
+.login-d4 { animation-delay: .35s; }
 
 /* ─── Card shadow ─────────────────────────────────────────────────────────── */
 .card-elevated {
@@ -622,7 +719,7 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 
 /* ─── Motion respect ──────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  .ring-hero, .loadbar, .float-soft, .spin-slow, .chart-enter,
+  .ring-hero, .loadbar, .float-soft, .spin-slow, .chart-enter, .donut-enter, .donut-centre, .login-anim,
   .pulse-red, .pulse-fire,
   .reveal-stack > *, .bar-fill, .skeleton::after, .btn-brand::after,
   .seal-ring-fill, .marker-land, .animate-spin {
@@ -1561,7 +1658,7 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 
 .governance-deck{display:grid;gap:22px}.governance-deck>section{border:1px solid var(--deck-line);border-radius:14px;background:var(--deck-surface);box-shadow:var(--deck-shadow)}
 .governance-hero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:50px;padding:44px;border-radius:16px!important;border-color:var(--deck-line)!important;border-top:2px solid var(--deck-accent);box-shadow:var(--deck-shadow)!important}.governance-hero::after{display:none}
-.governance-hero>div{position:relative;z-index:1}.governance-hero p,.governance-deck header>p{color:var(--deck-accent);font:600 10px/1 var(--font-data-face),monospace;letter-spacing:.2em}.governance-hero h1{max-width:900px;margin:12px 0 18px;font:520 clamp(34px,5vw,64px)/.98 var(--font-editorial),serif;letter-spacing:-.058em}.governance-hero>div>span{display:block;max-width:860px;color:var(--deck-soft);font-size:14px;line-height:1.75}.governance-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}.governance-actions a,.rule-register>header>a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 15px;border:1px solid color-mix(in srgb,var(--deck-accent) 40%,var(--deck-line));border-radius:10px;color:var(--deck-text);font-size:12px;font-weight:650;background:color-mix(in srgb,var(--deck-accent) 8%,transparent)}.governance-actions svg{width:14px;height:14px;color:var(--deck-accent)}
+.governance-hero>div{position:relative;z-index:1}.governance-hero p,.governance-deck header>p{color:var(--deck-accent);font-size:var(--type-label);line-height:1;font-weight:600;font-family:var(--font-data-face),monospace;letter-spacing:.2em}.governance-hero h1{max-width:900px;margin:12px 0 18px;font:520 clamp(34px,5vw,64px)/.98 var(--font-editorial),serif;letter-spacing:-.058em}.governance-hero>div>span{display:block;max-width:860px;color:var(--deck-soft);font-size:var(--type-body);line-height:1.65}.governance-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}.governance-actions a,.rule-register>header>a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 15px;border:1px solid color-mix(in srgb,var(--deck-accent) 40%,var(--deck-line));border-radius:10px;color:var(--deck-text);font-size:12px;font-weight:650;background:color-mix(in srgb,var(--deck-accent) 8%,transparent)}.governance-actions svg{width:14px;height:14px;color:var(--deck-accent)}
 /* ─── Constitution seal v3 — a seal PLATE, not a circle ─────────────────────
    BUG FIX (17 Nov, photographed at ~390px): "CANONICAL · CURRENT" and
    "Owner: David" were set inside a 190px circle (132px on mobile) at 8px
@@ -1572,8 +1669,8 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
    CANONICAL / CURRENT as two separate stacked lines with Owner below —
    each line short, wrapping allowed, width min(260px, 100%). Nothing can
    spill past an edge because there is no curved edge to spill past. */
-.constitution-seal{align-self:center;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:min(260px,100%);min-height:0;padding:26px 20px;border:1px solid color-mix(in srgb,var(--deck-gold) 55%,var(--deck-line));border-radius:14px;background:var(--deck-surface);box-shadow:inset 0 0 0 1px var(--deck-bg),inset 0 0 0 2px color-mix(in srgb,var(--deck-gold) 28%,transparent);text-align:center;overflow-wrap:anywhere}.constitution-seal svg{width:28px;height:28px;color:var(--deck-gold)}.constitution-seal b{font:500 38px/1 var(--font-editorial);font-variant-numeric:tabular-nums;color:var(--deck-text)}.constitution-seal span,.constitution-seal small{display:block;max-width:100%;font:600 10px/1.6 var(--font-interface);letter-spacing:.14em;color:var(--deck-soft);text-transform:uppercase;overflow-wrap:anywhere}.constitution-seal small{letter-spacing:.1em;text-transform:none;color:var(--deck-faint, #7e879c)}
-.governance-hierarchy,.governance-math,.governance-allocation{padding:32px;border-radius:14px!important}.governance-deck header h2{margin:9px 0 7px;font:520 clamp(25px,3vw,38px)/1.08 var(--font-editorial),serif;letter-spacing:-.04em}.governance-deck header>span{color:var(--deck-soft);font-size:13px}.governance-hierarchy ol{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:28px 0 0;padding:0;list-style:none}.governance-hierarchy li{position:relative;min-height:158px;padding:18px;border:1px solid var(--deck-line);border-radius:8px;background:color-mix(in srgb,var(--deck-bg) 55%,transparent)}.governance-hierarchy li>i{color:var(--deck-accent);font:600 11px var(--font-data-face),monospace;font-style:normal}.governance-hierarchy li b,.governance-hierarchy li span{display:block}.governance-hierarchy li b{margin-top:18px;font-size:13px}.governance-hierarchy li span{margin-top:7px;color:var(--deck-soft);font-size:11px;line-height:1.55}.governance-hierarchy li>svg{position:absolute;right:-14px;top:50%;z-index:2;width:16px;transform:rotate(-90deg);color:var(--deck-accent)}
+.constitution-seal{align-self:center;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:min(260px,100%);min-height:0;padding:26px 20px;border:1px solid color-mix(in srgb,var(--deck-gold) 55%,var(--deck-line));border-radius:14px;background:var(--deck-surface);box-shadow:inset 0 0 0 1px var(--deck-bg),inset 0 0 0 2px color-mix(in srgb,var(--deck-gold) 28%,transparent);text-align:center;overflow-wrap:anywhere}.constitution-seal svg{width:28px;height:28px;color:var(--deck-gold)}.constitution-seal b{font:500 38px/1 var(--font-editorial);font-variant-numeric:tabular-nums;color:var(--deck-text)}.constitution-seal span,.constitution-seal small{display:block;max-width:100%;font-size:var(--type-label);line-height:1.6;font-weight:600;font-family:var(--font-interface);letter-spacing:.14em;color:var(--deck-soft);text-transform:uppercase;overflow-wrap:anywhere}.constitution-seal small{letter-spacing:.1em;text-transform:none;color:var(--deck-faint, #7e879c)}
+.governance-hierarchy,.governance-math,.governance-allocation{padding:32px;border-radius:14px!important}.governance-deck header h2{margin:9px 0 7px;font:520 clamp(25px,3vw,38px)/1.08 var(--font-editorial),serif;letter-spacing:-.04em}.governance-deck header>span{color:var(--deck-soft);font-size:var(--type-small)}.governance-hierarchy ol{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:28px 0 0;padding:0;list-style:none}.governance-hierarchy li{position:relative;min-height:158px;padding:18px;border:1px solid var(--deck-line);border-radius:8px;background:color-mix(in srgb,var(--deck-bg) 55%,transparent)}.governance-hierarchy li>i{color:var(--deck-accent);font-size:var(--type-caption);line-height:1.45;font-weight:600;font-family:var(--font-data-face),monospace;font-style:normal}.governance-hierarchy li b,.governance-hierarchy li span{display:block}.governance-hierarchy li b{margin-top:18px;font-size:var(--type-small)}.governance-hierarchy li span{margin-top:7px;color:var(--deck-soft);font-size:var(--type-caption);line-height:1.55}.governance-hierarchy li>svg{position:absolute;right:-14px;top:50%;z-index:2;width:16px;transform:rotate(-90deg);color:var(--deck-accent)}
 .math-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:25px}.math-grid article{padding:22px;border:1px solid var(--deck-line);border-radius:8px;background:var(--deck-bg)}.math-grid article>span{color:var(--deck-soft);font:600 9px var(--font-data-face),monospace;letter-spacing:.15em}.math-grid code{display:block;margin:14px 0;color:var(--deck-accent-2);font:500 clamp(15px,2vw,21px) var(--font-data-face);font-variant-numeric:tabular-nums}.math-grid p{color:var(--deck-soft);font-size:12px;line-height:1.65}
 .governance-allocation>div{display:grid;gap:8px;margin-top:25px}.governance-allocation article{display:grid;grid-template-columns:200px 65px minmax(200px,1fr) 230px;align-items:center;gap:18px;padding:16px 18px;border:1px solid var(--deck-line);border-radius:7px;background:var(--deck-bg)}.governance-allocation article>div:first-child b,.governance-allocation article>div:first-child span{display:block}.governance-allocation article>div:first-child b{font:650 13px var(--font-data-face);font-variant-numeric:tabular-nums}.governance-allocation article>div:first-child span,.governance-allocation article small{color:var(--deck-soft);font-size:10px}.governance-allocation strong{font:650 22px var(--font-data-face);font-variant-numeric:tabular-nums}.band-track{position:relative;height:8px;border-radius:99px;background:var(--deck-line)}.band-track i{position:absolute;top:0;height:100%;min-width:4px;border-radius:99px;background:var(--deck-accent);box-shadow:none}.band-track em{position:absolute;top:-4px;width:2px;height:16px;background:var(--deck-text)}
 .rule-register{border-radius:14px!important;overflow:hidden}.rule-register>header{display:flex;justify-content:space-between;gap:30px;align-items:center;padding:30px 32px;border-bottom:1px solid var(--deck-line)}.rule-register>div{padding:30px 32px}.rule-register>div>section+section{margin-top:34px;padding-top:34px;border-top:1px solid var(--deck-line)}.rule-category{display:flex;align-items:center;gap:12px;margin-bottom:14px}.rule-category i{color:var(--deck-accent);font:600 11px var(--font-data-face),monospace;font-style:normal}.rule-category h3{font:520 22px var(--font-editorial),serif}.rule-category span{margin-left:auto;color:var(--deck-soft);font:500 10px var(--font-data-face),monospace}.rule-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.rule-grid article{padding:22px;border:1px solid var(--deck-line);border-radius:8px;background:color-mix(in srgb,var(--deck-bg) 68%,transparent)}.rule-grid article>span{color:var(--deck-accent);font:600 9px var(--font-data-face),monospace}.rule-grid h4{margin:9px 0 17px;font-size:15px}.rule-grid dl{display:grid;gap:13px}.rule-grid dl div{display:grid;grid-template-columns:115px 1fr;gap:12px;padding-top:11px;border-top:1px solid var(--deck-line)}.rule-grid dt{color:var(--deck-soft);font:600 9px var(--font-data-face),monospace;text-transform:uppercase;letter-spacing:.08em}.rule-grid dd{font-size:12px;line-height:1.6}

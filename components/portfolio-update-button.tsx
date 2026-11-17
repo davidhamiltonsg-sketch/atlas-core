@@ -27,7 +27,7 @@ export function PortfolioUpdateButton({ holdings, defaultMode = "choose", label 
     <>
       <button onClick={() => setOpen(true)} className="deck-button-refresh">
         <RefreshCw className="h-3.5 w-3.5" />
-        {label}
+        <span>{label}</span>
       </button>
 
       {open && (

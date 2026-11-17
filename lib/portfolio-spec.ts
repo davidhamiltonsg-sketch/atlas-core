@@ -97,6 +97,17 @@ export interface SbrFundSpec {
   isin?: string
   cusip?: string
   exchange?: string
+  /**
+   * The currency the fund's market price is quoted in — the single source for
+   * "what currency is this price". DBMFE is the one governed fund quoted in EUR
+   * ("R EUR" share class, Euronext Paris); every other SBR fund is quoted in USD
+   * except A35 (SGX, SGD). Any code that turns a price into SGD must read this
+   * field and convert through lib/fx-cache — never assume a price is already SGD.
+   * Added after the 16 Nov 2026 incident where DBMFE's €132.76 quote was treated
+   * as S$132.76, understating its value by the EUR/SGD factor and routing the
+   * month's cash to an already-overweight sleeve.
+   */
+  currency?: "USD" | "EUR" | "SGD"
 }
 
 // ── §10 governance periods — the waiting rules, as NUMBERS ──────────────────
@@ -345,9 +356,9 @@ export const SBR_SPEC = {
   // redesign carried out over a few days, not a series of independent structural redesigns
   // each separately invoking the once-per-year rule; see the "Redesign moratorium" rule card.
   funds: [
-    { ticker: "VWRA", target: 61.89, rangeLow: 58.01, rangeHigh: 67.68, hardCap: 72.52, isin: "IE00BK5BQT80", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.085, aggressive: 0.12 } },
-    { ticker: "EQAC", target: 9.67, rangeLow: 7.26, rangeHigh: 12.09, hardCap: 14.50, isin: "IE00BFZXGZ54", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.105, aggressive: 0.15 } },
-    { ticker: "SMH", target: 4.83, rangeLow: 3.62, rangeHigh: 6.05, hardCap: 9.67, isin: "IE00BMC38736", exchange: "LSE", expectedReturn: { conservative: 0.04, base: 0.115, aggressive: 0.18 } },
+    { ticker: "VWRA", target: 61.89, currency: "USD", rangeLow: 58.01, rangeHigh: 67.68, hardCap: 72.52, isin: "IE00BK5BQT80", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.085, aggressive: 0.12 } },
+    { ticker: "EQAC", target: 9.67, currency: "USD", rangeLow: 7.26, rangeHigh: 12.09, hardCap: 14.50, isin: "IE00BFZXGZ54", exchange: "LSE", expectedReturn: { conservative: 0.05, base: 0.105, aggressive: 0.15 } },
+    { ticker: "SMH", target: 4.83, currency: "USD", rangeLow: 3.62, rangeHigh: 6.05, hardCap: 9.67, isin: "IE00BMC38736", exchange: "LSE", expectedReturn: { conservative: 0.04, base: 0.115, aggressive: 0.18 } },
     // hardCap here is the "normal"-phase baseline only — Article II's halving-cycle overlay
     // (lib/bitcoin-cycle.ts) live-overrides it to 10 (post-halving bull) or 6 (bear) at every
     // governance and routing call site; never read this field directly for BTC.
@@ -355,11 +366,11 @@ export const SBR_SPEC = {
     // above, it's never read directly for BTC anyway, and a scaled number next to the cycle
     // overlay's own fixed 10/8/6 table would read as a typo rather than the decorative
     // fallback it is.
-    { ticker: "BTC", target: 4.83, rangeLow: 3.62, rangeHigh: 6.05, floor: 1.93, hardCap: 8, cusip: "46438F101", exchange: "NASDAQ", expectedReturn: { conservative: -0.10, base: 0.12, aggressive: 0.25 } },
+    { ticker: "BTC", target: 4.83, currency: "USD", rangeLow: 3.62, rangeHigh: 6.05, floor: 1.93, hardCap: 8, cusip: "46438F101", exchange: "NASDAQ", expectedReturn: { conservative: -0.10, base: 0.12, aggressive: 0.25 } },
     // Held flat through the v1.1 A35 reinstatement, v1.2's IBKR closure and this A35 rebase —
     // deliberately never scaled at any step (see the file-level comment above for why), so
     // its own target/band/hard cap are still its original, un-rescaled numbers.
-    { ticker: "DBMFE", target: 14.25, rangeLow: 10.69, rangeHigh: 17.81, floor: 7.13, hardCap: 21.38, isin: "LU2951555403", exchange: "EURONEXT PARIS", expectedReturn: { conservative: 0.00, base: 0.06, aggressive: 0.10 } },
+    { ticker: "DBMFE", target: 14.25, currency: "EUR", rangeLow: 10.69, rangeHigh: 17.81, floor: 7.13, hardCap: 21.38, isin: "LU2951555403", exchange: "EURONEXT PARIS", expectedReturn: { conservative: 0.00, base: 0.06, aggressive: 0.10 } },
     // Admitted once the account was found actually holding it (a small IBKR Flex-confirmed
     // position, not a deliberate allocation): the broker's own listed stock, distinct from
     // "IBKR" the broker itself referenced elsewhere in this file. A one-off issuance the
@@ -370,7 +381,7 @@ export const SBR_SPEC = {
     // held weight sits well inside its target already, so a price-drift review trigger isn't
     // needed here the way it is for A35). No percentage was displaced by this closure — the
     // target stays exactly where it was, held rather than funded.
-    { ticker: "IBKR", target: 0.95, rangeLow: 0, rangeHigh: 1.9, hardCap: null, contributionsClosed: true, cusip: "45841N107", exchange: "NASDAQ", expectedReturn: { conservative: -0.15, base: 0.07, aggressive: 0.20 } },
+    { ticker: "IBKR", target: 0.95, currency: "USD", rangeLow: 0, rangeHigh: 1.9, hardCap: null, contributionsClosed: true, cusip: "45841N107", exchange: "NASDAQ", expectedReturn: { conservative: -0.15, base: 0.07, aggressive: 0.20 } },
     // v1.3: target REBASED from its stale 5% to 3.58% — a live reconciliation of what the
     // account actually holds (440 units, Sep 2026), not a step toward zero. A35 is not being
     // sold; it is held, contributionsClosed, indefinitely, the same "held, not funded"
@@ -383,7 +394,7 @@ export const SBR_SPEC = {
     // signal — without falsely flagging the day-one starting point itself. Re-verify this
     // figure at the next reconciliation — SBR is manual-snapshot-only, so it moves only when
     // a real snapshot is entered.
-    { ticker: "A35", target: 3.58, rangeLow: 0, rangeHigh: 3.58, hardCap: 3.60, contributionsClosed: true, isin: "SG1S08926457", exchange: "SGX", expectedReturn: { conservative: 0.02, base: 0.03, aggressive: 0.04 } },
+    { ticker: "A35", target: 3.58, currency: "SGD", rangeLow: 0, rangeHigh: 3.58, hardCap: 3.60, contributionsClosed: true, isin: "SG1S08926457", exchange: "SGX", expectedReturn: { conservative: 0.02, base: 0.03, aggressive: 0.04 } },
   ] as SbrFundSpec[],
   // Derived the same way as Atlas's own combinedTech rule: each fund's own hard cap summed
   // (EQAC 14.50 + SMH 9.67 = 24.17 hard) and soft-band tops summed (12.09 + 6.05 = 18.14) —

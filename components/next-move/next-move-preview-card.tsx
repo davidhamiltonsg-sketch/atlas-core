@@ -13,6 +13,7 @@ export interface NextMovePreviewCardProps {
   windowOpen: boolean
   windowLabel: string
   accent: "violet" | "sky"
+  planBlockedReason?: string | null // why no share count was published — shown, never silent
   children?: React.ReactNode // slot for <LogExecutionButton>
 }
 
@@ -62,6 +63,12 @@ export function NextMovePreviewCard(p: NextMovePreviewCardProps) {
           <ArrowRight className={`h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 ${accentText}`} />
         </Link>
       </div>
+
+      {p.planBlockedReason && (
+        <p className="rounded-xl border border-warning/40 bg-warning/[0.06] px-3 py-2.5 text-[11px] text-warning" role="alert">
+          Share count withheld: {p.planBlockedReason}
+        </p>
+      )}
 
       {p.children}
     </section>

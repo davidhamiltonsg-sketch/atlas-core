@@ -108,19 +108,24 @@ export function GovernanceComplianceDashboard({
     <div className="space-y-6">
       {/* Status Overview */}
       <div className={`rounded-xl border p-6 ${palette[overallStatus]}`}>
-        <div className="flex items-start justify-between">
-          <div>
-            <h2 className="text-lg font-bold mb-1">{portfolioName} Governance Status</h2>
-            <p className="text-sm text-muted-foreground mb-4">
+        {/* Stacked on phones, row on desktop: at 390px a side-by-side row
+            squeezes the title into a ~175px column ("Atlas / Core /
+            Governance / Status" on four lines) and the status word into the
+            other half. Stacked, the title and body take the full width and
+            the status word sits on its own line below them. */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="min-w-0">
+            <h2 className="type-h3 mb-1">{portfolioName} Governance Status</h2>
+            <p className="type-small text-muted-foreground mb-4">
               Portfolio compliance with constitutional rules and governance tiers
             </p>
           </div>
-          <div className="text-right">
-            <div className={`text-3xl font-black capitalize ${statusTextColors[paletteKey][overallStatus]}`}>
+          <div className="shrink-0 sm:text-right">
+            <div className={`type-h2 capitalize ${statusTextColors[paletteKey][overallStatus]}`}>
               {overallStatus === 'compliant' ? '✓ Compliant' :
                overallStatus === 'caution' ? '⚠ Review' : '🚨 Action'}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="type-caption text-muted-foreground mt-1">
               {overallStatus === 'compliant' ? 'All rules satisfied' :
                overallStatus === 'caution' ? 'Some rules approaching limits' : 'Governance action required'}
             </p>
@@ -138,13 +143,13 @@ export function GovernanceComplianceDashboard({
               className={`rounded-lg border p-4 ${palette[indicator.status]}`}
             >
               <div className="flex items-start justify-between mb-2">
-                <h3 className="text-sm font-semibold">{indicator.label}</h3>
+                <h3 className="type-sub">{indicator.label}</h3>
                 <Icon className={`h-4 w-4 ${statusTextColors[paletteKey][indicator.status]}`} />
               </div>
-              <p className="text-2xl font-black tabular-nums mb-1">{indicator.value}</p>
-              <p className="text-xs text-muted-foreground mb-2">{indicator.detail}</p>
+              <p className="type-h2 tabular-nums mb-1">{indicator.value}</p>
+              <p className="type-caption text-muted-foreground mb-2">{indicator.detail}</p>
               {indicator.action && (
-                <p className="text-xs font-medium text-foreground">{indicator.action}</p>
+                <p className="type-caption font-medium text-foreground">{indicator.action}</p>
               )}
             </div>
           )
@@ -154,7 +159,7 @@ export function GovernanceComplianceDashboard({
       {/* Risk Metrics */}
       {riskMetrics && (
         <div className="rounded-xl border border-border bg-card p-5">
-          <h3 className="text-sm font-bold mb-4">Risk Metrics</h3>
+          <h3 className="type-h3 mb-4">Risk Metrics</h3>
           <div className="grid grid-cols-3 gap-4">
             {/* Colour by VALUE, not by metric. These were hardcoded red/amber/orange, so a
                 perfectly healthy figure still rendered as an alarm — on a page whose whole
@@ -163,25 +168,25 @@ export function GovernanceComplianceDashboard({
                 20-year period, and concentration is the largest single company or sector,
                 not the top 3 holdings. */}
             <div>
-              <p className="text-xs text-muted-foreground mb-1">Maximum Drawdown</p>
-              <p className={`text-lg font-black tabular-nums ${metricTone(riskMetrics.maxDrawdown * 100, 20, 30)}`}>
+              <p className="type-caption text-muted-foreground mb-1">Maximum Drawdown</p>
+              <p className={`type-h2 tabular-nums ${metricTone(riskMetrics.maxDrawdown * 100, 20, 30)}`}>
                 {(riskMetrics.maxDrawdown * 100).toFixed(1)}%
               </p>
-              <p className="text-[11px] text-muted-foreground mt-1">Worst peak-to-trough in snapshot history</p>
+              <p className="type-caption text-muted-foreground mt-1">Worst peak-to-trough in snapshot history</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground mb-1">Annualized Volatility</p>
-              <p className={`text-lg font-black tabular-nums ${metricTone(riskMetrics.volatility * 100, 20, 25)}`}>
+              <p className="type-caption text-muted-foreground mb-1">Annualized Volatility</p>
+              <p className={`type-h2 tabular-nums ${metricTone(riskMetrics.volatility * 100, 20, 25)}`}>
                 {(riskMetrics.volatility * 100).toFixed(1)}%
               </p>
-              <p className="text-[11px] text-muted-foreground mt-1">From snapshot history</p>
+              <p className="type-caption text-muted-foreground mt-1">From snapshot history</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground mb-1">Concentration Risk</p>
-              <p className={`text-lg font-black tabular-nums ${metricTone(riskMetrics.concentration * 100, riskMetrics.concentrationWatch, riskMetrics.concentrationHard)}`}>
+              <p className="type-caption text-muted-foreground mb-1">Concentration Risk</p>
+              <p className={`type-h2 tabular-nums ${metricTone(riskMetrics.concentration * 100, riskMetrics.concentrationWatch, riskMetrics.concentrationHard)}`}>
                 {(riskMetrics.concentration * 100).toFixed(1)}%
               </p>
-              <p className="text-[11px] text-muted-foreground mt-1">Largest single company or sector</p>
+              <p className="type-caption text-muted-foreground mt-1">Largest single company or sector</p>
             </div>
           </div>
         </div>
@@ -190,20 +195,20 @@ export function GovernanceComplianceDashboard({
       {/* Governance Rules */}
       <div className="rounded-xl border border-border bg-card overflow-hidden">
         <div className="px-5 py-4 border-b border-border">
-          <h3 className="text-sm font-bold">Governance Rules</h3>
-          <p className="text-xs text-muted-foreground mt-1">Constitutional compliance check</p>
+          <h3 className="type-h3">Governance Rules</h3>
+          <p className="type-caption text-muted-foreground mt-1">Constitutional compliance check</p>
         </div>
         <div className="divide-y divide-border">
           {rules.map((rule) => (
             <div key={`${rule.category}-${rule.rule}`} className="px-5 py-4">
               <div className="flex items-start justify-between mb-2">
                 <div>
-                  <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
+                  <p className="type-label text-muted-foreground">
                     {rule.category}
                   </p>
-                  <p className="text-sm font-semibold mt-1">{rule.rule}</p>
+                  <p className="type-sub mt-1">{rule.rule}</p>
                 </div>
-                <div className={`text-xs font-bold px-2 py-1 rounded-full ${
+                <div className={`type-caption font-bold px-2 py-1 rounded-full ${
                   rule.status === 'pass' ? 'bg-success/10 text-success' :
                   rule.status === 'warning' ? 'bg-warning/10 text-warning' :
                   'bg-danger/10 text-danger'
@@ -212,9 +217,9 @@ export function GovernanceComplianceDashboard({
                    rule.status === 'warning' ? '⚠ WARNING' : '✗ FAIL'}
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground mb-2">{rule.description}</p>
+              <p className="type-caption text-muted-foreground mb-2">{rule.description}</p>
               {rule.nextAction && (
-                <p className="text-xs font-medium text-foreground bg-muted/30 rounded px-2 py-1">
+                <p className="type-caption font-medium text-foreground bg-muted/30 rounded px-2 py-1">
                   → {rule.nextAction}
                 </p>
               )}
@@ -227,8 +232,8 @@ export function GovernanceComplianceDashboard({
       {nextActions.length > 0 && (
         <div className="rounded-xl border border-border bg-card overflow-hidden">
           <div className="px-5 py-4 border-b border-border">
-            <h3 className="text-sm font-bold">Action Items</h3>
-            <p className="text-xs text-muted-foreground mt-1">Governance-required or recommended actions</p>
+            <h3 className="type-h3">Action Items</h3>
+            <p className="type-caption text-muted-foreground mt-1">Governance-required or recommended actions</p>
           </div>
           <div className="divide-y divide-border">
             {nextActions.map((action, idx) => {
@@ -248,13 +253,13 @@ export function GovernanceComplianceDashboard({
                       'fill-[var(--deck-accent)] text-[var(--deck-accent)]'
                     }`} />
                     <div>
-                      <p className="text-sm font-semibold">{action.action}</p>
-                      <p className="text-xs text-muted-foreground mt-1">{action.trigger}</p>
+                      <p className="type-sub">{action.action}</p>
+                      <p className="type-caption text-muted-foreground mt-1">{action.trigger}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 ml-2">
                     {action.deadline && (
-                      <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+                      <span className="type-caption font-medium text-muted-foreground whitespace-nowrap">
                         {action.deadline}
                       </span>
                     )}

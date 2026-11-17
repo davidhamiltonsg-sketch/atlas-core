@@ -93,6 +93,72 @@ printed report is a light document by design.
    (`app/compliance/page.tsx`), width `min(260px, 100%)`. A circle can never
    be trusted to contain a line of text at every width; the plate cannot
    spill.
+3. **Cockpit toolbar ragged (follow-up, 17 Nov).** The top row — "Refresh
+   Live Prices" / "Closing Refresh" buttons and the "Normal" / "Window
+   opens in 1d" status badges — sat in a `flex-wrap` row, so each plate
+   sized itself to its own content: uneven widths and heights, the first
+   button's label clipped at 390px. They are now **one grid**
+   (`.cockpit-toolbar`): 2 equal columns on phones, 4 equal columns ≥900px,
+   every cell the same width/height/radius/padding, labels wrapping to two
+   lines inside their cell instead of clipping. Both buttons and both
+   badges share the plate treatment (14px radius, 56px minimum height):
+   `.deck-button-refresh` is a plate, not a pill, and `.cycle-badge` is
+   vertically centred the same way. `RefreshPricesButton` returns a
+   fragment so the button itself is a grid cell; its result toast spans
+   the full row (`.cockpit-toolbar-note`). The same plate pattern was
+   applied to the Compliance status cards (see § Type scale below).
+4. **Type scale drift (follow-up, 17 Nov).** The Compliance hero card held
+   an 18px heading, a 30px gold "Review" and 14px body in one card; the
+   Cockpit value-stats labels were 10px against 17px values and the donut
+   legend 11px. There is now **one scale** (below) and every screen was
+   audited to it — Cockpit, SBR cockpit, Compliance (hero, indicators,
+   risk metrics, rules, actions), Login, donut legend/centre. No one-off
+   `px` font-sizes remain in those files (login input text stays at the
+   standard 14px form-control size, which is not a hierarchy role).
+
+## Type scale — one scale, one role each
+
+Tokens in `:root` (`app/globals.css`), with `.type-*` utility classes.
+Serif is for display / H1 / hero figures only; everything else is Inter.
+
+| role | token | size | weight | line-height | used for |
+|---|---|---|---|---|---|
+| display | --type-display | clamp(34px, 4vw, 62px) | 500 serif | 1.02 | hero headline / hero total |
+| H1 | --type-h1 | clamp(28px, 3vw, 44px) | 500 serif | 1.05 | page hero heading, login wordmark |
+| H2 | --type-h2 | clamp(20px, 2vw, 26px) | 800 | 1.15 | card hero / big status word / large figure |
+| H3 | --type-h3 | 17px | 700 | 1.25 | card & section title |
+| sub-heading | --type-sub | 15px | 650 | 1.35 | sub-heading — body size, heavier weight |
+| body | --type-body | 15px | 400 | 1.55 | running text |
+| small | --type-small | 13px | 400 | 1.5 | secondary text, badges, buttons |
+| caption | --type-caption | 12px | 400 | 1.45 | detail / legend / helper text |
+| label | --type-label | 11px | 650, uppercase, .04em | 1.3 | eyebrow / kicker / table heading |
+
+The key move is **sub-heading = body size, heavier weight**: a sub-heading
+is a body line with authority, not a smaller heading. That is what stopped
+the Compliance hero from needing three different sizes in one card. The
+one measured exception is the donut centre total (`.donut-centre-total`,
+fixed 20px): the hole is ~90px wide at 390px and the 26px H2 top would
+spill "S$149,901" out of it — that was the known v3 cosmetic, and 20px is
+the largest size that fits the longest realistic total in the hole.
+
+## Entrance animation — donut + login (follow-up, 17 Nov)
+
+- **Donut** (`components/charts/allocation-donut.tsx` + `.donut-enter` /
+  `.donut-centre` in `globals.css`): on load the rings sweep in — outer
+  ring 800ms from 100ms, inner ring 800ms from 250ms (Recharts
+  `animationBegin`/`animationDuration`) — while the whole wheel fades and
+  settles from 96% scale (700ms) and the centre total fades in last
+  (450ms delay) with the number counting up behind it (`AnimatedNumber`
+  delay 300ms / 900ms). Total entrance ~900ms, then fully static: the
+  wheel never spins and no data animates.
+- **Login** (`app/login/page.tsx` + `.login-anim` / `.login-d1`–`.login-d4`):
+  the same staged reveal — mark/wordmark first, form card second, forgot
+  link third, footer last — each rising 12px and fading in over 600ms,
+  staggered 100ms apart.
+- **Reduced motion**: `prefers-reduced-motion: reduce` disables
+  `.donut-enter`, `.donut-centre` and `.login-anim` (and the Recharts
+  sweep is skipped by the same media query path) — reduced-motion users
+  get the static end state instantly.
 
 ## Screens
 

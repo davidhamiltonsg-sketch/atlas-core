@@ -36,7 +36,7 @@ function CustomTooltip({ active, payload, currency }: { active?: boolean; payloa
         <div className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
         <span className="font-bold text-foreground">{d.ticker}</span>
       </div>
-      <div className="space-y-0.5 text-[11px] text-muted-foreground">
+      <div className="space-y-0.5 type-caption text-muted-foreground">
         <div className="flex justify-between gap-4">
           <span>Actual</span>
           <span className="font-semibold text-foreground tabular-nums">{d.actualPct.toFixed(1)}%</span>
@@ -56,7 +56,7 @@ function CustomTooltip({ active, payload, currency }: { active?: boolean; payloa
 
 export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }: Props) {
   return (
-    <div className="flex flex-col items-center gap-0 chart-enter">
+    <div className="flex flex-col items-center gap-0 donut-enter">
       {/* Donut */}
       {/* willChange/translateZ force this onto its own compositor layer — mobile Safari
           sometimes fails to repaint a rapidly-changing SVG <path d> without this hint, so the
@@ -83,8 +83,8 @@ export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }
               startAngle={90}
               endAngle={-270}
               isAnimationActive={true}
-              animationBegin={0}
-              animationDuration={1000}
+              animationBegin={100}
+              animationDuration={800}
               animationEasing="ease-out"
             >
               {data.map((entry) => (
@@ -105,8 +105,8 @@ export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }
               startAngle={90}
               endAngle={-270}
               isAnimationActive={true}
-              animationBegin={200}
-              animationDuration={1000}
+              animationBegin={250}
+              animationDuration={800}
               animationEasing="ease-out"
             >
               {data.map((entry) => (
@@ -117,18 +117,18 @@ export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }
           </PieChart>
         </ResponsiveContainer>
 
-        {/* Centre label */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Total</span>
-          <span className="text-xl font-black tabular-nums leading-tight text-foreground">
-            <AnimatedNumber value={totalValue} currency={currency} />
+        {/* Centre label — fades in after the rings have mostly drawn. */}
+        <div className="donut-centre absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+          <span className="type-caption font-medium text-muted-foreground uppercase tracking-wider">Total</span>
+          <span className="donut-centre-total leading-tight">
+            <AnimatedNumber value={totalValue} currency={currency} delay={300} duration={900} />
           </span>
-          <span className="text-[11px] text-muted-foreground mt-0.5">{subLabel ?? `${currency} · Live`}</span>
+          <span className="type-caption text-muted-foreground mt-0.5">{subLabel ?? `${currency} · Live`}</span>
         </div>
       </div>
 
       {/* Ring legend */}
-      <div className="flex items-center gap-4 text-[11px] text-muted-foreground mb-2">
+      <div className="flex items-center gap-4 type-caption text-muted-foreground mb-2">
         <div className="flex items-center gap-1.5">
           <div className="h-2.5 w-2.5 rounded-full bg-foreground/70" />
           <span>Actual (outer)</span>

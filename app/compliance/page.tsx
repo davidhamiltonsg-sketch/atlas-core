@@ -254,15 +254,15 @@ export default async function CompliancePage() {
       <div className="space-y-6">
 
         {versionDrift && (
-          <div className="rounded-xl border border-l-4 border-danger/40 border-l-danger bg-danger/10 px-5 py-4 text-xs text-danger">
-            <b className="block text-sm mb-1">Constitution integrity check failed</b>
+          <div className="rounded-xl border border-l-4 border-danger/40 border-l-danger bg-danger/10 px-5 py-4 type-caption text-danger">
+            <b className="block type-sub mb-1">Constitution integrity check failed</b>
             Version v{c.version} first recorded on {versionDrift.recordedAt.toISOString().slice(0, 10)} with different governing content than what is now live under the same version number. Article VI requires a version increment for any material change — resolve by either reverting the unintended edit or bumping the version.
           </div>
         )}
 
         {ltFreshness && (
           <div
-            className={`rounded-xl border border-l-4 px-4 py-2.5 text-xs flex flex-wrap items-center gap-1.5 ${
+            className={`rounded-xl border border-l-4 px-4 py-2.5 type-caption flex flex-wrap items-center gap-1.5 ${
               ltFreshness.freshness === "stale"
                 ? "border-danger/40 border-l-danger bg-danger/10 text-danger"
                 : ltFreshness.freshness === "review"
@@ -631,7 +631,7 @@ export default async function CompliancePage() {
             </header>
             <div className="rule-grid">
               {versionHistory.length === 0
-                ? <p className="text-xs text-muted-foreground">No version recorded yet — this appears after the page&apos;s first load.</p>
+                ? <p className="type-caption text-muted-foreground">No version recorded yet — this appears after the page&apos;s first load.</p>
                 : versionHistory.map((v) => (
                   <article key={v.id}>
                     <span>v{v.version}</span>
@@ -646,12 +646,12 @@ export default async function CompliancePage() {
         {/* ── LIVE POSITION GAUGES ────────────────────────────────────── */}
         <div className="mt-6 rounded-xl border border-border bg-card overflow-hidden">
           <div className="px-5 py-4 border-b border-border">
-            <h2 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{sbr ? "Where each fund sits right now" : "Live positions vs bands"}</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">{sbr ? "Each fund's share of your money against its comfortable range and outer limits — updates with every sync." : "Actual sleeve weight against the soft band and hard limits above — refreshed with each broker sync."}</p>
+            <h2 className="type-label text-muted-foreground">{sbr ? "Where each fund sits right now" : "Live positions vs bands"}</h2>
+            <p className="type-caption text-muted-foreground mt-0.5">{sbr ? "Each fund's share of your money against its comfortable range and outer limits — updates with every sync." : "Actual sleeve weight against the soft band and hard limits above — refreshed with each broker sync."}</p>
           </div>
           {totalValue > 0
             ? <ThresholdGauge rows={gaugeRows} allocMap={allocMap} />
-            : <p className="px-5 py-6 text-xs text-muted-foreground">{sbr ? "No funds valued yet — this appears after the first broker sync." : "No valued holdings yet — positions appear after the first broker sync."}</p>
+            : <p className="px-5 py-6 type-caption text-muted-foreground">{sbr ? "No funds valued yet — this appears after the first broker sync." : "No valued holdings yet — positions appear after the first broker sync."}</p>
           }
         </div>
 
