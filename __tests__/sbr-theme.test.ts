@@ -2,12 +2,18 @@ import fs from "node:fs"
 import path from "node:path"
 import { describe, it, expect } from "vitest"
 
-// Part 2 — SBR "Harbour Ink" theme + cockpit entrance. These are the
+// Part 4 — SBR "Aqua Ground" theme + cockpit entrance. These are the
 // machine-checkable parts of the design contract in docs/design-system-v3.md:
 // the two books must differ in ground, accent and display treatment (not just
 // one token), the entrance must exist and must be disabled under
 // prefers-reduced-motion, and login must stay portfolio-neutral (Universe
 // mark, not a portfolio crest).
+//
+// History: Parts 2–3 were dark "Harbour Ink / Harbour Chart". David's verdict
+// on Part 3 was that the dark chart "reads poo sick" — murky, sickly
+// green-brown — so Part 4 inverts SBR to light aqua fading into white. The
+// assertions below pin the light book: pale-aqua token ground, deep-teal
+// accent that stays legible as text on white, dark teal-ink text.
 
 const ROOT = process.cwd()
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), "utf8")
@@ -44,27 +50,38 @@ function reducedMotionBlocks(): string[] {
   return blocks
 }
 
-describe("SBR theme — Harbour Ink", () => {
+describe("SBR theme — Aqua Ground", () => {
   it("SBR differs from Atlas in ground, surface, hairline and both accents", () => {
     const atlas = deckTokens("atlas-core")
     const sbr = deckTokens("sbr")
-    // Ground alone must distinguish the books before any accent is read.
-    expect(sbr.bg).toBe("#04120e")
+    // Ground alone must distinguish the books before any accent is read —
+    // now by lightness, not tint: SBR is a bright aqua book, Atlas is ink.
+    expect(sbr.bg).toBe("#dff3ec")
     expect(sbr.bg).not.toBe(atlas.bg)
+    expect(sbr.surface).toBe("#ffffff")
     expect(sbr.surface).not.toBe(atlas.surface)
     expect(sbr.line).not.toBe(atlas.line)
-    expect(sbr.accent).toBe("#2dd4bf")
+    // Deep teal accent: the old lagoon #2dd4bf washed out on white, so the
+    // accent deepened to a text-safe teal. Same for the second accent.
+    expect(sbr.accent).toBe("#0f766e")
     expect(sbr.accent).not.toBe(atlas.accent)
-    expect(sbr["accent-2"]).toBe("#7dd3fc")
+    expect(sbr["accent-2"]).toBe("#0284c7")
     expect(sbr["accent-2"]).not.toBe(atlas["accent-2"])
     // Shared house gold: the two books are one house, two constitutions.
     expect(sbr.gold).toBe("#c9a668")
     expect(sbr.gold).toBe(atlas.gold)
-    // Semantic status colours are shared, not identity.
-    expect(sbr.positive).toBe(atlas.positive)
-    expect(sbr.negative).toBe(atlas.negative)
-    expect(sbr.warn).toBe(atlas.warn)
-    expect(sbr.text).toBe(atlas.text)
+    // Status colours are NOT shared any more: the dark book's mint/coral/
+    // amber text colours wash out on white, so SBR deepens them. Gold is
+    // the only shared colour; text is the opposite pole (dark ink on white
+    // vs near-white on ink).
+    expect(sbr.positive).toBe("#0f766e")
+    expect(sbr.positive).not.toBe(atlas.positive)
+    expect(sbr.negative).toBe("#dc2626")
+    expect(sbr.negative).not.toBe(atlas.negative)
+    expect(sbr.warn).toBe("#b45309")
+    expect(sbr.warn).not.toBe(atlas.warn)
+    expect(sbr.text).toBe("#0b2b23")
+    expect(sbr.text).not.toBe(atlas.text)
   })
 
   it("the HSL semantic layer agrees with the deck layer (no azure leftovers)", () => {
@@ -73,7 +90,7 @@ describe("SBR theme — Harbour Ink", () => {
     expect(CSS).not.toContain("#7cc7e8")
     const m = CSS.match(/\[data-theme="sbr"\]\s*\{([\s\S]*?)\}/)
     expect(m).not.toBeNull()
-    expect(m![1]).toContain("--primary:            172 66% 51%")
+    expect(m![1]).toContain("--primary:            175 84% 26%")
     expect(m![1]).not.toContain("212 92%")
     expect(m![1]).not.toContain("202 95%")
   })
@@ -87,8 +104,8 @@ describe("SBR theme — Harbour Ink", () => {
     expect(CSS).toMatch(/\.command-shell\[data-theme="sbr"\] \.atlas-total,[\s\S]*?font-style: normal !important/)
   })
 
-  it("the SBR loader and seal wear Harbour Ink, not sky", () => {
-    expect(CSS).toContain(".premium-loader.is-sbr { --loader-accent:#2dd4bf;--loader-accent-2:#7dd3fc;background:#04120e")
+  it("the SBR loader and seal wear Aqua Ground, not sky", () => {
+    expect(CSS).toContain(".premium-loader.is-sbr { --loader-accent:#0f766e;--loader-accent-2:#0284c7;background:linear-gradient(180deg,#bfe9dd,#ffffff);color:#0b2b23")
     expect(CSS).toContain('[data-theme="sbr"]       { --seal: 172 70% 45%; }')
   })
 })
@@ -140,12 +157,13 @@ describe("Cockpit entrance", () => {
   })
 })
 
-describe("SBR harbour-chart background (Part 3)", () => {
-  // David's verdict on Part 2: SBR's background still felt like Atlas's —
-  // a flat #04120e against a flat #050710 is a tint, not a different ground.
-  // Part 3 gives SBR a chart ground (depth gradient + graticule + horizon
-  // glow) while Atlas stays flat document ink. These assertions pin the
-  // difference in kind, not just in hue.
+describe("SBR aqua ground (Part 4)", () => {
+  // David's verdict on Part 3: the dark harbour chart "reads poo sick" —
+  // murky, sickly green-brown. Part 4 inverts SBR to light aqua fading into
+  // white. The chart idea survives, but only in light tints — a faint aqua
+  // graticule, a pale horizon glow, contours in light aqua on white — while
+  // Atlas stays flat document ink. These assertions pin the light ground
+  // and that no dark ground survives anywhere in the SBR rules.
 
   /** Bodies of every `.command-shell[data-theme="…"] { … }` block. */
   function themeBlocks(theme: "atlas-core" | "sbr"): string[] {
@@ -158,20 +176,31 @@ describe("SBR harbour-chart background (Part 3)", () => {
     return out
   }
 
-  it("SBR's shell ground is a chart: depth gradient, graticule, horizon glow", () => {
+  it("SBR's shell ground is aqua teal fading into white, with a light graticule", () => {
     const blocks = themeBlocks("sbr")
     expect(blocks.length).toBeGreaterThan(0)
     const ground = blocks.find((b) => b.includes("background-image"))
     expect(ground, "missing SBR shell background-image rule").toBeDefined()
-    // Depth: shallow teal at the top falling to deep water at the bottom.
-    expect(ground).toContain("linear-gradient(160deg, #0a2e22 0%, #04120e 45%, #020d0a 100%)")
-    // Graticule: a chart grid on both axes.
-    expect(ground).toContain("repeating-linear-gradient(0deg, rgb(45 212 191 / .05) 0 1px, transparent 1px 64px)")
-    expect(ground).toContain("repeating-linear-gradient(90deg, rgb(45 212 191 / .05) 0 1px, transparent 1px 64px)")
-    // Horizon: sky light band fading out 220px down from the top.
-    expect(ground).toContain("rgb(125 211 252 / .09)")
-    // The token is unchanged — the gradient is built on #04120e, not a new ground.
-    expect(ground).toContain("background-color: #04120e")
+    // Aqua fall: clear aqua at the top fading to white at the bottom.
+    expect(ground).toContain("linear-gradient(180deg, #a9e2d4 0%, #d3f1e8 34%, #f2fbf7 68%, #ffffff 100%)")
+    // Graticule: a chart grid on both axes, in a light aqua tint.
+    expect(ground).toContain("repeating-linear-gradient(0deg, rgb(13 148 136 / .07) 0 1px, transparent 1px 64px)")
+    expect(ground).toContain("repeating-linear-gradient(90deg, rgb(13 148 136 / .07) 0 1px, transparent 1px 64px)")
+    // Horizon: aqua glow band fading out 220px down from the top.
+    expect(ground).toContain("rgb(20 184 166 / .12)")
+    // The token is the light aqua ground — the gradient is built on it.
+    expect(ground).toContain("background-color: #dff3ec")
+  })
+
+  it("no dark harbour ground survives in any SBR rule", () => {
+    for (const block of themeBlocks("sbr")) {
+      for (const dark of ["#04120e", "#0a1e17", "#0a2e22", "#020d0a", "#0e2a20", "#061712"]) {
+        expect(block, `dark ground ${dark} still in an SBR rule`).not.toContain(dark)
+      }
+    }
+    // The flightdeck fallback, the button and the loader are light too.
+    expect(CSS).not.toContain("var(--deck-surface, #0a1e17)")
+    expect(CSS).not.toContain('.premium-loader.is-sbr { --loader-accent:#2dd4bf')
   })
 
   it("Atlas has no chart layer anywhere — its ground stays flat ink", () => {
@@ -183,18 +212,22 @@ describe("SBR harbour-chart background (Part 3)", () => {
     expect(CSS).not.toContain('[data-theme="atlas-core"] .atlas-flightdeck')
   })
 
-  it("SBR's flightdeck is a harbour chart with bathymetric contours", () => {
+  it("SBR's flightdeck is an aqua chart with light bathymetric contours", () => {
     const m = CSS.match(
       /\.command-shell\[data-theme="sbr"\] \.atlas-flightdeck\s*\{([\s\S]*?)\}/,
     )
     expect(m, "missing SBR flightdeck rule").not.toBeNull()
-    // Contours: concentric rings out from the destination corner.
+    // Contours: concentric rings out from the destination corner, in a
+    // light aqua tint on white.
     expect(m![1]).toContain("repeating-radial-gradient(ellipse 900px 420px at 88% -10%")
+    expect(m![1]).toContain("rgb(13 148 136 / .10)")
     // The graticule runs through the hero too.
-    expect(m![1]).toContain("repeating-linear-gradient(0deg, rgb(45 212 191 / .04)")
-    // The Part 2 washes survive underneath.
-    expect(m![1]).toContain("rgb(45 212 191 / .16)")
-    expect(m![1]).toContain("rgb(125 211 252 / .10)")
+    expect(m![1]).toContain("repeating-linear-gradient(0deg, rgb(13 148 136 / .05)")
+    // The Part 2 washes survive underneath, at half strength.
+    expect(m![1]).toContain("rgb(45 212 191 / .10)")
+    expect(m![1]).toContain("rgb(125 211 252 / .12)")
+    // White surface under the chart, not harbour ink.
+    expect(m![1]).toContain("var(--deck-surface, #ffffff)")
     // The head must be transparent, or the chart is painted behind an
     // opaque panel and nobody sees it — which is what happened to the
     // Part 2 wash.
@@ -203,7 +236,7 @@ describe("SBR harbour-chart background (Part 3)", () => {
     )
   })
 
-  it("SBR's rail, topbar, well, foot and bays carry the chart; all of it static", () => {
+  it("SBR's rail, topbar, well, foot and bays carry the aqua chart; all of it static", () => {
     for (const sel of [
       '.command-shell[data-theme="sbr"] .atlas-sidebar',
       '.command-shell[data-theme="sbr"] .atlas-topbar',
@@ -212,9 +245,14 @@ describe("SBR harbour-chart background (Part 3)", () => {
     ]) {
       expect(CSS, `${sel} missing`).toContain(sel)
     }
-    // Bays: shallow-water fall + a 1px teal waterline inset on top.
-    expect(CSS).toContain("linear-gradient(180deg, #0d251c 0%, #0a1e17 34%")
-    expect(CSS).toContain("inset 0 1px 0 rgb(45 212 191 / .16)")
+    // Bays: white cards settling into pale aqua, with a 1px deep-teal
+    // waterline inset on top — and soft teal-tinted shadows, not black ink.
+    expect(CSS).toContain("linear-gradient(180deg, #ffffff 0%, #f4fbf8 100%)")
+    expect(CSS).toContain("inset 0 1px 0 rgb(13 148 136 / .25)")
+    expect(CSS).toContain("rgb(11 43 35 / .07)")
+    // The primary button is deep teal with white text (≈5.9:1), not lagoon
+    // teal with ink text.
+    expect(CSS).toContain('.command-shell[data-theme="sbr"] .btn-brand { background: var(--deck-accent, #0f766e); color: #ffffff; }')
     // Static by construction: background layers only, no animation on any
     // chart rule, so there is nothing for prefers-reduced-motion to disable.
     // (The pre-existing `@keyframes chart-enter` is the chart component's
@@ -222,6 +260,12 @@ describe("SBR harbour-chart background (Part 3)", () => {
     for (const block of themeBlocks("sbr")) {
       expect(block).not.toContain("animation")
     }
+  })
+
+  it("SBR's light status tints are deepened so they read on white", () => {
+    expect(CSS).toContain('.command-shell[data-theme="sbr"] .text-red-400 { color: #dc2626 !important; }')
+    expect(CSS).toContain('.command-shell[data-theme="sbr"] .text-green-400 { color: #15803d !important; }')
+    expect(CSS).toContain('.command-shell[data-theme="sbr"] .text-amber-400 { color: #b45309 !important; }')
   })
 })
 
