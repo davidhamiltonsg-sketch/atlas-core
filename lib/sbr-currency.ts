@@ -100,6 +100,57 @@ export function priceDisagreementPct(snapshotSgd: number, liveSgd: number): numb
 
 /** A snapshot this old may not drive a share count — update before acting. */
 export const PLAN_STALE_SNAPSHOT_DAYS = 7
+
+/** A holding's latest snapshot date, for the plan guard's age check. */
+export interface SnapshotDateRow {
+  ticker: string
+  date: Date | string | null | undefined
+}
+
+/**
+ * Age (whole days) of the BUY ticker's own snapshot — the only age the mixing guard
+ * may judge. The previous call site took the FRESHEST holding's date, so a stale
+ * buy-ticker price passed the guard whenever any other holding had been updated
+ * recently. Unknown/missing date → 999 (blocks, never passes).
+ */
+export function planSnapshotAgeDays(rows: SnapshotDateRow[], buyTicker: string, nowMs: number = Date.now()): number {
+  const row = rows.find((r) => r.ticker === buyTicker)
+  const t = row?.date ? new Date(row.date).getTime() : NaN
+  if (!Number.isFinite(t)) return 999
+  return Math.floor((nowMs - t) / 86_400_000)
+}
+
+export interface LiveQuote {
+  price: number
+  currency: PriceCurrency
+  fxRate: number | null
+}
+
+export interface ResolvedLatestPrice {
+  latestPrice: number
+  latestPriceCurrency: PriceCurrency | null
+  latestPriceSource: "live" | "snapshot"
+  latestPriceFxRate: number | null
+}
+
+/**
+ * Resolve a position's latest price WITH its provenance. A live quote arrives
+ * SGD-converted with its own currency; a snapshot price is in the fund's native
+ * currency (EUR for DBMFE) and must be labelled as such — labelling it "SGD"
+ * (as the dashboard previously did when no live quote existed) re-introduces the
+ * 16 Nov misread at the label level. Unknown tickers yield a null currency, never
+ * a guessed one.
+ */
+export function resolveLatestPrice(
+  live: LiveQuote | undefined | null,
+  snapshotPrice: number,
+  ticker: string,
+): ResolvedLatestPrice {
+  if (live) {
+    return { latestPrice: live.price, latestPriceCurrency: live.currency, latestPriceSource: "live", latestPriceFxRate: live.fxRate }
+  }
+  return { latestPrice: snapshotPrice, latestPriceCurrency: sbrFundCurrency(ticker), latestPriceSource: "snapshot", latestPriceFxRate: null }
+}
 /** Live-vs-snapshot disagreement above this blocks a share count. */
 export const PRICE_DISAGREEMENT_LIMIT = 0.2
 

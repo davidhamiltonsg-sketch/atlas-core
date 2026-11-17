@@ -87,6 +87,35 @@ export function daysSinceDate(date: Date): number {
   return Math.floor(ageMs / 86_400_000)
 }
 
+export interface SnapshotDateBounds {
+  /** Newest snapshot date — what "last updated" honestly means on a display. */
+  latest: Date | null
+  /** Oldest snapshot date — what a freshness/health score must judge, so one stale holding cannot hide behind a fresh one. */
+  oldest: Date | null
+}
+
+/**
+ * Newest and oldest snapshot dates from a set of holdings.
+ *
+ * The cockpit previously kept the MINIMUM in a variable called latestSnapshotDate
+ * and rendered it as "Prices last updated X days ago" — the oldest holding's date
+ * wearing the newest one's name. Display takes `latest`; health/freshness scores
+ * take `oldest`. Callers filter to holdings with a value first (a zero-value row's
+ * date says nothing about the book's freshness).
+ */
+export function snapshotDateBounds(dates: Array<Date | string | null | undefined>): SnapshotDateBounds {
+  let latest: Date | null = null
+  let oldest: Date | null = null
+  for (const d of dates) {
+    if (!d) continue
+    const t = d instanceof Date ? d : new Date(d)
+    if (Number.isNaN(t.getTime())) continue
+    if (latest === null || t > latest) latest = t
+    if (oldest === null || t < oldest) oldest = t
+  }
+  return { latest, oldest }
+}
+
 /**
  * Check if a snapshot is fresh enough for operational decisions.
  * Returns true if the snapshot is less than 3 days old.

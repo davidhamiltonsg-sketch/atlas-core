@@ -12,6 +12,7 @@ import { AllocationDonut } from "@/components/charts/allocation-donut"
 import { PortfolioHistoryChart } from "@/components/charts/portfolio-history-chart"
 import { GovernanceSeal, type SealDimension } from "@/components/cockpit/governance-seal"
 import { computePortfolioHealth } from "@/lib/health"
+import { snapshotDateBounds } from "@/lib/freshness-calc"
 import { TICKER_TARGETS } from "@/lib/constants"
 import { computeMarketAwareDca, applyEconomicSleeves, BITCOIN_SLEEVE_TARGET_PCT, type PositionInput } from "@/lib/next-best-move"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
@@ -227,11 +228,14 @@ async function getDashboardData(userId: string) {
   const driftAlerts  = hardBreaches + softBreaches
   const maxDrift     = hasBalance ? positions.reduce((max, p) => Math.max(max, Math.abs(p.driftPct)), 0) : 0
 
-  const latestSnapshotDate = holdings.reduce<Date | null>((latest, h) => {
-    const d = h.snapshots[0]?.date
-    if (!d || (h.snapshots[0]?.value??0)<=0) return latest
-    return latest === null || d < latest ? d : latest
-  }, null)
+  // Newest vs oldest split (lib/freshness-calc.ts: snapshotDateBounds). The display
+  // "Prices last updated X days ago" reads the NEWEST snapshot; the health score's
+  // snapshotAgeDays reads the OLDEST, so one stale holding still depresses the
+  // freshness score. The previous code kept the minimum in a variable called
+  // latestSnapshotDate and rendered it as the last-update date.
+  const { latest: latestSnapshotDate, oldest: oldestSnapshotDate } = snapshotDateBounds(
+    holdings.filter((h) => (h.snapshots[0]?.value ?? 0) > 0).map((h) => h.snapshots[0]?.date),
+  )
   const daysSinceUpdate = latestSnapshotDate
     ? Math.floor((Date.now() - new Date(latestSnapshotDate).getTime()) / 86_400_000)
     : null
@@ -240,7 +244,11 @@ async function getDashboardData(userId: string) {
     db.governanceRule.count({ where: { active: true } }),
     db.governanceRule.count(),
   ])
-  const snapshotAgeDays = daysSinceUpdate ?? 999
+  // Health judges the OLDEST holding's snapshot (conservative): a stale holding
+  // must still depress the freshness score even when another holding synced today.
+  const snapshotAgeDays = oldestSnapshotDate
+    ? Math.floor((Date.now() - new Date(oldestSnapshotDate).getTime()) / 86_400_000)
+    : 999
   const refreshedLt = await refreshedLookThroughData()
   const lookThrough = computeLookThrough(positions,new Date(),refreshedLt.updatedAt,refreshedLt.weights)
   const companyHardBreaches = lookThrough.companies.filter(c => c.status === "breach").length
@@ -580,7 +588,7 @@ export default async function Dashboard() {
     )}
 
     {/* FX rate provenance — a hardcoded fallback rate is never presented as live.
-        When Yahoo + the secondary source are both down, NAV in SGD is indicative. */}
+        When Finnhub, Yahoo and er-api are all down, NAV in SGD is indicative. */}
     {d.fxInfo.stale && (
       <div className="mb-6 flex items-center gap-3 rounded-xl border border-l-4 border-warning/30 border-l-warning bg-warning/[0.07] px-5 py-3" role="alert">
         <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
@@ -635,7 +643,7 @@ export default async function Dashboard() {
         </div>
         {/* FX rate provenance — its own row, never beside the snapshot text
             and never over the hero total. A hardcoded fallback rate is never
-            presented as live: when Yahoo + the secondary source are both down,
+            presented as live: when Finnhub, Yahoo and er-api are all down,
             NAV in SGD is indicative. */}
         <div className="atlas-fx-line" role="note">
           <span>USD/SGD</span>

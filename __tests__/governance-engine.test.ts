@@ -41,6 +41,25 @@ describe("evaluateFundLimits — boundary inclusivity", () => {
   })
 })
 
+describe("evaluateFundLimits — zero floor", () => {
+  it("does not flag a breach for a fund at 0% against a 0% floor (MMLP)", () => {
+    // A zero floor is a real floor (portfolio-spec: "Zero is a real floor (MMLP), never an
+    // absence") — 0% MEETS a 0% floor. The old `a <= floor` read flagged MMLP-at-0 as a hard
+    // breach on the compliance page while the dashboard (judgeAtlasSleeves) read it healthy.
+    const funds: ConstitutionFund[] = [
+      ...FUNDS,
+      { ticker: "MMLP", name: "MMLP", role: "", target: 4, rangeLow: 3, rangeHigh: 6, hardCap: 8, floor: 0, color: "#000" },
+    ]
+    const result = evaluateFundLimits(funds, pos({}), SBR)
+    // 0% against a 4% target is still outside MMLP's soft band (3–6%) — a watch, not a
+    // pass. The claim is narrower: it must not be a HARD breach, and the hard-limit
+    // wording must not name it.
+    expect(result.status).toBe("watch")
+    expect(result.detail).toContain("outside a soft band")
+    expect(result.detail).not.toContain("outside a hard limit")
+  })
+})
+
 describe("evaluateFundLimits — unheld floor fund", () => {
   it("flags a floor breach for a governed fund entirely absent from positions", () => {
     // BTC sold to zero (or never bought) — the fund isn't in the positions array at all,

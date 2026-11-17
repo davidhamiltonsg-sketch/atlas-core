@@ -2,14 +2,17 @@
  * Unit tests for fx-cache.ts
  * Tests FX rate caching and TTL behavior.
  *
- * fx-cache owns the USD/SGD fetch (Yahoo Finance), so the network is mocked by
- * stubbing global fetch with a Yahoo-shaped payload.
+ * fx-cache owns the USD/SGD + EUR/SGD fetch (Finnhub first, then Yahoo,
+ * then er-api, then the hardcoded fallback), so the network is mocked by
+ * stubbing global fetch with provider-shaped payloads.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import {
   getCachedUsdSgdRate,
+  getCachedUsdSgdRateInfo,
   getCachedEurSgdRate,
+  getCachedEurSgdRateInfo,
   clearFxCache,
   getCacheState,
   _testResetCache,
@@ -321,6 +324,125 @@ describe("fx-cache", () => {
     it("a supplied eurSgdRate never makes a different currency convertible", () => {
       expect(isConvertibleToSgd("GBP", 1.45)).toBe(false)
       expect(isConvertibleToSgd(null, 1.45)).toBe(false)
+    })
+  })
+
+  describe("Finnhub-first source order", () => {
+    // URL-aware dispatch mock: each provider's behaviour is controlled
+    // independently, and calls are counted per provider — the reorder is
+    // about WHO answers, so the tests must see each hop, not just a total.
+    // Distinct rates per provider prove which one actually served the rate.
+    let calls: { finnhub: number; yahoo: number; erApi: number }
+    let finnhubBehaviour: "ok" | "throw" | "empty"
+    let yahooBehaviour: "ok" | "throw"
+    let erApiBehaviour: "ok" | "throw"
+
+    const dispatchMock = vi.fn(async (url: string) => {
+      if (url.includes("finnhub.io")) {
+        calls.finnhub++
+        if (finnhubBehaviour === "throw") throw new Error("finnhub down")
+        if (finnhubBehaviour === "empty") {
+          return { ok: true, json: async () => ({ base: "USD", quote: {} }) } as unknown as Response
+        }
+        const base = url.match(/base=([A-Z]{3})/)?.[1] ?? "USD"
+        const rate = base === "EUR" ? 1.47 : 1.31
+        return { ok: true, json: async () => ({ base, quote: { SGD: rate } }) } as unknown as Response
+      }
+      if (url.includes("open.er-api.com")) {
+        calls.erApi++
+        if (erApiBehaviour === "throw") throw new Error("er-api down")
+        return { ok: true, json: async () => ({ rates: { SGD: 1.33 } }) } as unknown as Response
+      }
+      calls.yahoo++
+      if (yahooBehaviour === "throw") throw new Error("yahoo down")
+      return {
+        ok: true,
+        json: async () => ({
+          chart: { result: [{ meta: { regularMarketPrice: 1.35, regularMarketTime: 1760000000 } }] },
+        }),
+      } as unknown as Response
+    })
+
+    beforeEach(() => {
+      _testResetCache()
+      calls = { finnhub: 0, yahoo: 0, erApi: 0 }
+      finnhubBehaviour = "ok"
+      yahooBehaviour = "ok"
+      erApiBehaviour = "ok"
+      vi.stubEnv("FINNHUB_API_KEY", "test-key")
+      vi.stubGlobal("fetch", dispatchMock)
+    })
+
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    it("uses Finnhub when it succeeds and labels it finnhub-live", async () => {
+      const info = await getCachedUsdSgdRateInfo()
+      expect(info.rate).toBe(1.31)
+      expect(info.source).toBe("finnhub-live")
+      expect(info.stale).toBe(false)
+      expect(info.fallback).toBe(false)
+      expect(calls).toEqual({ finnhub: 1, yahoo: 0, erApi: 0 })
+    })
+
+    it("falls through to Yahoo when Finnhub fails", async () => {
+      finnhubBehaviour = "throw"
+      const info = await getCachedUsdSgdRateInfo()
+      expect(info.rate).toBe(1.35)
+      expect(info.source).toBe("yahoo-live")
+      expect(info.stale).toBe(false)
+      expect(info.fallback).toBe(false)
+      expect(calls).toEqual({ finnhub: 1, yahoo: 1, erApi: 0 })
+    })
+
+    it("falls through to Yahoo when Finnhub returns no SGD quote", async () => {
+      finnhubBehaviour = "empty"
+      const info = await getCachedUsdSgdRateInfo()
+      expect(info.rate).toBe(1.35)
+      expect(info.source).toBe("yahoo-live")
+      expect(calls).toEqual({ finnhub: 1, yahoo: 1, erApi: 0 })
+    })
+
+    it("falls through to er-api when Finnhub and Yahoo both fail", async () => {
+      finnhubBehaviour = "throw"
+      yahooBehaviour = "throw"
+      const info = await getCachedUsdSgdRateInfo()
+      expect(info.rate).toBe(1.33)
+      expect(info.source).toBe("er-api-live")
+      expect(info.stale).toBe(false)
+      expect(info.fallback).toBe(false)
+      expect(calls).toEqual({ finnhub: 1, yahoo: 2, erApi: 1 })
+    })
+
+    it("falls back to the hardcoded rate only when all three live sources fail", async () => {
+      finnhubBehaviour = "throw"
+      yahooBehaviour = "throw"
+      erApiBehaviour = "throw"
+      const info = await getCachedUsdSgdRateInfo()
+      expect(info.rate).toBe(1.35)
+      expect(info.source).toBe("hardcoded-fallback")
+      expect(info.stale).toBe(true)
+      expect(info.fallback).toBe(true)
+      expect(info.asOf).toBeNull()
+    })
+
+    it("Finnhub is first for EUR/SGD too", async () => {
+      const info = await getCachedEurSgdRateInfo()
+      expect(info.rate).toBe(1.47)
+      expect(info.source).toBe("finnhub-live")
+      expect(info.stale).toBe(false)
+      expect(info.fallback).toBe(false)
+      expect(calls).toEqual({ finnhub: 1, yahoo: 0, erApi: 0 })
+    })
+
+    it("a Finnhub-served rate is still cached for 5 minutes", async () => {
+      const first = await getCachedUsdSgdRateInfo()
+      expect(first.source).toBe("finnhub-live")
+      const second = await getCachedUsdSgdRateInfo()
+      expect(second.rate).toBe(1.31)
+      expect(second.source).toBe("cache")
+      expect(calls.finnhub).toBe(1)
     })
   })
 

@@ -64,7 +64,12 @@ export function evaluateFundLimits(funds: ConstitutionFund[], positions: Pos[], 
   for (const f of funds) {
     const a = actual.get(f.ticker) ?? 0
     const overHard = f.hardCap !== null && a >= f.hardCap
-    const underFloor = f.floor !== undefined && a <= f.floor
+    // A zero floor is met at zero (MMLP's hard band opens at 0.0 — holding nothing
+    // satisfies it), while a positive floor is breached at zero. The bare `a <= floor`
+    // read flagged MMLP-at-0 as a hard breach on the compliance page while the dashboard
+    // (judgeAtlasSleeves) read it healthy; the `(a > 0 || floor > 0)` guard is the one
+    // rule both pinned behaviours agree on — see the zero-floor tests.
+    const underFloor = f.floor !== undefined && a <= f.floor && (a > 0 || f.floor > 0)
     if (overHard || underFloor) { hard++; hardTickers.push(f.ticker) }
     else if (a < f.rangeLow || a > f.rangeHigh) { soft++; softTickers.push(f.ticker) }
   }

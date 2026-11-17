@@ -86,13 +86,23 @@ export function decidePortfolio(c: Constitution, positions: GovernedPosition[], 
     }
   }
 
+  // Held at its standing target but never a contribution destination (currently SBR's A35
+  // and IBKR — see lib/sbr-engine.ts's equivalent route(), the actually-wired SBR routing
+  // engine; this file has no live callers today but is exercised by scripts/check-portfolio-v2.ts,
+  // so it needs the same exclusion to stay behaviorally consistent with it). Defined
+  // before the legacy branch because that branch sorts for a destination too.
+  const routable = c.funds.filter((f) => !f.contributionsClosed)
+
   if (legacyTickers.length) {
     return {
       state: "transition",
       legacyTickers,
       move: move("high", null, "Review the migration trades", `Keep ${legacyTickers.join(", ")} visible as legacy positions until their sale executions settle. Replacement purchases begin only from settled proceeds.`, "Historical cost basis and realised gains must remain attached to the original instruments; ticker renaming is prohibited.", "#d6a74f"),
-      contribution: allocationPlan(c, monthly, c.funds
-        .slice().sort((a,b) => ((positions.filter(p => economicSleeveTicker(p.ticker, scope) === a.ticker).reduce((s,p)=>s+p.actualPct,0))-a.target)-((positions.filter(p => economicSleeveTicker(p.ticker, scope) === b.ticker).reduce((s,p)=>s+p.actualPct,0))-b.target))[0], "Migration cash remains unavailable until settlement; ordinary contributions still go to the furthest-underweight approved sleeve."),
+      // Routable only: sorting ALL funds here once sent a contribution to A35 at 0%
+      // (furthest underweight in the whole book) even though A35 is contributionsClosed.
+      // The same exclusion the normal path applies — see routable below.
+      contribution: allocationPlan(c, monthly, routable
+        .slice().sort((a,b) => ((positions.filter(p => economicSleeveTicker(p.ticker, scope) === a.ticker).reduce((s,p)=>s+p.actualPct,0))-a.target)-((positions.filter(p => economicSleeveTicker(p.ticker, scope) === b.ticker).reduce((s,p)=>s+p.actualPct,0))-b.target))[0] ?? null, "Migration cash remains unavailable until settlement; ordinary contributions still go to the furthest-underweight approved sleeve."),
     }
   }
 
@@ -101,11 +111,6 @@ export function decidePortfolio(c: Constitution, positions: GovernedPosition[], 
     const sleeve = economicSleeveTicker(p.ticker, scope)
     if (approved.has(sleeve)) actual.set(sleeve, (actual.get(sleeve) ?? 0) + p.actualPct)
   }
-  // Held at its standing target but never a contribution destination (currently SBR's A35
-  // and IBKR — see lib/sbr-engine.ts's equivalent route(), the actually-wired SBR routing
-  // engine; this file has no live callers today but is exercised by scripts/check-portfolio-v2.ts,
-  // so it needs the same exclusion to stay behaviorally consistent with it).
-  const routable = c.funds.filter((f) => !f.contributionsClosed)
   const hardBreach = routable
     .filter((f) => f.hardCap !== null && (actual.get(f.ticker) ?? 0) >= f.hardCap)
     .sort((a, b) => ((actual.get(b.ticker) ?? 0) - (b.hardCap ?? 100)) - ((actual.get(a.ticker) ?? 0) - (a.hardCap ?? 100)))[0]

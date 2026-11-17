@@ -59,8 +59,8 @@ async function fhGet<T>(path: string, revalidate: number): Promise<T | null> {
 // Finnhub's /forex/rates endpoint (base currency → all quotes) is the one
 // proper, keyed FX provider this app already pays for / already has a key
 // for — unlike Yahoo's chart endpoint, which is an unofficial scrape of a
-// consumer site. It sits second in lib/fx-cache.ts's source order (after
-// Yahoo's live chart price, before the free er-api.com fallback) because:
+// consumer site. It sits first in lib/fx-cache.ts's source order (before
+// Yahoo's live chart price and the free er-api.com fallback) because:
 // - the endpoint returns no per-quote timestamp, so "as-of" is the fetch
 //   time, not a real quote time (Yahoo's regularMarketTime is a real one);
 // - on the free Finnhub tier the forex endpoint may be unavailable, in

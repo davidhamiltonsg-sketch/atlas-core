@@ -5,6 +5,7 @@ import { getExternalLiquidityVerified } from "@/lib/external-liquidity"
 import { formatCurrency } from "@/lib/utils"
 import { Activity, ChevronRight, TrendingUp } from "lucide-react"
 import { getSbrMarketData } from "@/lib/sbr-market"
+import { resolveLatestPrice } from "@/lib/sbr-currency"
 import { buildPortfolioTimeline } from "@/lib/portfolio-metrics"
 import { SILICON_BRICK_ROAD as SBR } from "@/lib/constitutions"
 import { computeSbrNextMove, computeSbrDca, computeSbrHealth, type SbrPosition } from "@/lib/sbr-engine"
@@ -114,11 +115,10 @@ async function getSbrData(userId: string) {
       // snapshot price is used instead and labelled as such — a snapshot price
       // is in the fund's native currency, so it must never be read as SGD
       // without its currency. Values/weights still come from snapshots only.
-      latestPrice: live?.price ?? h.snapshots[0]?.price ?? 0,
+      // resolveLatestPrice is the single place that rule lives (lib/sbr-currency.ts):
+      // snapshot-sourced → the fund's native currency (EUR for DBMFE), never "SGD".
+      ...resolveLatestPrice(live, h.snapshots[0]?.price ?? 0, h.ticker),
       hi52: live?.hi52 ?? 0,
-      latestPriceCurrency: live?.currency ?? "SGD",
-      latestPriceSource: live ? "live" : "snapshot",
-      latestPriceFxRate: live?.fxRate ?? null,
     }
   })
 

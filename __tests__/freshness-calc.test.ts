@@ -10,6 +10,7 @@ import {
   isFreshEnoughForTrading,
   isStale,
   formatFreshnessDisplay,
+  snapshotDateBounds,
 } from "@/lib/freshness-calc"
 
 describe("freshness-calc", () => {
@@ -234,5 +235,29 @@ describe("freshness-calc", () => {
 
       expect(Math.floor(freshness.hoursOld / 24)).toBe(freshness.daysOld)
     })
+  })
+})
+
+describe("snapshotDateBounds", () => {
+  it("returns the newest date as latest and the oldest as oldest", () => {
+    const now = new Date("2026-11-17T12:00:00+08:00")
+    const day = 86_400_000
+    const b = snapshotDateBounds([
+      new Date(now.getTime() - 10 * day),
+      new Date(now.getTime() - 1 * day),
+      null,
+      undefined,
+    ])
+    expect(b.latest).toEqual(new Date(now.getTime() - 1 * day))
+    expect(b.oldest).toEqual(new Date(now.getTime() - 10 * day))
+  })
+  it("accepts ISO strings and ignores invalid ones", () => {
+    const b = snapshotDateBounds(["2026-11-16T00:00:00Z", "not-a-date", "2026-11-01T00:00:00Z"])
+    expect(b.latest?.toISOString()).toBe("2026-11-16T00:00:00.000Z")
+    expect(b.oldest?.toISOString()).toBe("2026-11-01T00:00:00.000Z")
+  })
+  it("returns nulls when there are no usable dates", () => {
+    expect(snapshotDateBounds([])).toEqual({ latest: null, oldest: null })
+    expect(snapshotDateBounds([null, undefined])).toEqual({ latest: null, oldest: null })
   })
 })
