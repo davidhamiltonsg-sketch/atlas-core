@@ -12,9 +12,9 @@ interface Props {
 }
 
 const SEVERITY_STYLES: Record<Severity, string> = {
-  critical: "border-red-500/60 bg-red-500/[0.08] text-red-700 dark:text-red-300",
-  high:     "border-amber-500/60 bg-amber-500/[0.08] text-amber-700 dark:text-amber-300",
-  medium:   "border-cyan-500/40 bg-cyan-500/[0.08] text-cyan-700 dark:text-cyan-300",
+  critical: "border-danger/60 bg-danger/[0.08] text-danger dark:text-danger",
+  high:     "border-warning/60 bg-warning/[0.08] text-warning dark:text-warning",
+  medium:   "border-[var(--deck-accent)]/40 bg-[var(--deck-accent)]/[0.08] text-[var(--deck-accent)] dark:text-[var(--deck-accent)]",
   low:      "border-border bg-card/60 text-foreground",
   none:     "border-border bg-card/60 text-foreground",
 }
@@ -30,7 +30,7 @@ const stepStatusColor: Record<SbrLadderStepStatus, string> = {
   not_reached:   "text-muted-foreground/40",
 }
 const stepNodeStyle: Record<SbrLadderStepStatus, string> = {
-  fired:         "bg-fire text-white pulse-fire",
+  fired:         "bg-fire text-white ",
   watch:         "bg-drift/20 text-drift ring-1 ring-drift/50",
   passed:        "bg-pass/15 text-pass ring-1 ring-pass/40",
   not_evaluated: "bg-transparent text-muted-foreground/70 ring-1 ring-border",
@@ -44,7 +44,7 @@ const stepNodeStyle: Record<SbrLadderStepStatus, string> = {
 export function SbrDecisionLadderCard({ steps, statuses, severity, reason, constitutionVersion }: Props) {
   const activeStep = steps.find((s) => statuses[s.n] === "fired" || statuses[s.n] === "watch")
   return (
-    <div className="rounded-2xl ring-hero overflow-hidden">
+    <div className="rounded-[14px] ring-hero overflow-hidden">
       <div className="px-5 py-3.5 border-b border-border">
         <p className="font-data text-[11px] font-bold uppercase tracking-widest text-primary">Decision Ladder</p>
         <p className="font-display text-sm font-bold mt-0.5">This month&apos;s routing rule</p>

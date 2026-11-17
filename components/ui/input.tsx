@@ -27,17 +27,17 @@ export function Input({
       <input
         id={inputId}
         className={cn(
-          "w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm",
+          "w-full rounded-[10px] border border-border bg-white px-3 py-2.5 text-sm min-h-11",
           "placeholder:text-muted-foreground",
-          "focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary",
+          "focus:outline-none focus:ring-2 focus:ring-primary/35 focus:border-primary",
           "disabled:opacity-50 disabled:cursor-not-allowed",
-          error && "border-red-500 focus:ring-red-500",
+          error && "border-danger focus:ring-danger/35",
           className
         )}
         {...props}
       />
       {error && typeof error === "string" && (
-        <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>
+        <p className="mt-1 text-xs text-danger">{error}</p>
       )}
       {helper && !error && (
         <p className="mt-1 text-xs text-muted-foreground">{helper}</p>
@@ -72,18 +72,18 @@ export function Textarea({
       <textarea
         id={textareaId}
         className={cn(
-          "w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm",
+          "w-full rounded-[10px] border border-border bg-white px-3 py-2.5 text-sm min-h-11",
           "placeholder:text-muted-foreground",
-          "focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary",
+          "focus:outline-none focus:ring-2 focus:ring-primary/35 focus:border-primary",
           "disabled:opacity-50 disabled:cursor-not-allowed",
           "resize-none",
-          error && "border-red-500 focus:ring-red-500",
+          error && "border-danger focus:ring-danger/35",
           className
         )}
         {...props}
       />
       {error && typeof error === "string" && (
-        <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>
+        <p className="mt-1 text-xs text-danger">{error}</p>
       )}
       {helper && !error && (
         <p className="mt-1 text-xs text-muted-foreground">{helper}</p>

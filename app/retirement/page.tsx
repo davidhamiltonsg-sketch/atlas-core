@@ -54,7 +54,7 @@ export default async function RetirementPage() {
       isAdmin={session.role === "admin"}
       constitutionId={active.constitutionId}
     >
-      <div className="space-y-5">
+      <div className="space-y-6">
         <div className="rounded-xl border border-border bg-card/60 p-5">
           <div className="flex items-start gap-3">
             <Landmark className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />

@@ -128,7 +128,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
           <a
             href="/compliance#vehicle-divergence"
             title="§5.6 — this line stands in for the mandated vehicle, so its verdict is reached through a documented mapping"
-            className="shrink-0 rounded px-1 py-px text-[9px] font-bold uppercase tracking-wider border border-violet-500/30 bg-violet-500/10 text-violet-500 hover:bg-violet-500/20 transition-colors"
+            className="shrink-0 rounded px-1 py-px text-[9px] font-bold uppercase tracking-wider border border-[var(--deck-accent)]/30 bg-[var(--deck-accent)]/10 text-[var(--deck-accent)] hover:bg-[var(--deck-accent)]/20 transition-colors"
           >
             §5.6
           </a>

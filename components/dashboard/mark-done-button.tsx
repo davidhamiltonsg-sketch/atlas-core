@@ -11,7 +11,7 @@ export function MarkDoneButton({ action }: { action: string }) {
 
   if (done) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-green-600 dark:text-green-400">
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-success dark:text-success">
         <CheckCircle2 className="h-3.5 w-3.5" /> Logged — nicely done
       </span>
     )

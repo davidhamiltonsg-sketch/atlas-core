@@ -469,7 +469,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
   // instead of the real viewport, clipping it and leaving the Save button unreachable.
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
 
       <div
         ref={dialogRef}
@@ -477,7 +477,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
         aria-modal="true"
         aria-labelledby="update-portfolio-title"
         style={viewportHeight ? { maxHeight: `${viewportHeight - 16}px` } : undefined}
-        className="relative z-10 flex max-h-[calc(100dvh-16px)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+        className="relative z-10 flex max-h-[calc(100dvh-16px)] w-full max-w-lg flex-col overflow-hidden rounded-[14px] border border-border bg-card shadow-sm"
       >
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-border">
@@ -501,10 +501,10 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
               {!disableIbkr && (
                 <button
                   onClick={() => { setMode("ibkr"); handleIBKRSync() }}
-                  className="flex flex-col items-center gap-3 rounded-xl border border-violet-500/30 bg-violet-500/[0.06] p-4 hover:bg-violet-500/10 transition-colors text-left group"
+                  className="flex flex-col items-center gap-3 rounded-xl border border-[var(--deck-accent)]/30 bg-[var(--deck-accent)]/[0.06] p-4 hover:bg-[var(--deck-accent)]/10 transition-colors text-left group"
                 >
-                  <div className="h-10 w-10 rounded-xl bg-violet-100 dark:bg-violet-500/15 flex items-center justify-center group-hover:bg-violet-200 dark:group-hover:bg-violet-500/25 transition-colors">
-                    <RefreshCw className="h-5 w-5 text-violet-600 dark:text-violet-400" />
+                  <div className="h-10 w-10 rounded-xl bg-[var(--deck-accent)] dark:bg-[var(--deck-accent)]/15 flex items-center justify-center group-hover:bg-[var(--deck-accent)] dark:group-hover:bg-[var(--deck-accent)]/25 transition-colors">
+                    <RefreshCw className="h-5 w-5 text-[var(--deck-accent)] dark:text-[var(--deck-accent)]" />
                   </div>
                   <div>
                     <p className="text-sm font-semibold">Closing Refresh</p>
@@ -548,24 +548,24 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
             <div>
               {ibkrState === "fetching" && (
                 <div className="flex flex-col items-center gap-3 py-10">
-                  <RefreshCw className="h-8 w-8 text-violet-500 animate-spin" />
+                  <RefreshCw className="h-8 w-8 text-[var(--deck-accent)] animate-spin" />
                   <p className="text-sm font-medium">Fetching from IBKR…</p>
                   <p className="text-xs text-muted-foreground">Generating FLEX report — usually takes 5–10 seconds</p>
                 </div>
               )}
 
               {ibkrState === "error" && (
-                <div className="rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 p-4">
+                <div className="rounded-xl bg-danger dark:bg-danger/10 border border-danger dark:border-danger/20 p-4">
                   <div className="flex items-start gap-2 mb-3">
-                    <AlertCircle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
+                    <AlertCircle className="h-4 w-4 text-danger shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-xs font-semibold text-red-600 dark:text-red-400">IBKR sync failed</p>
-                      <p className="text-xs text-red-500 mt-0.5">{ibkrError}</p>
+                      <p className="text-xs font-semibold text-danger dark:text-danger">IBKR sync failed</p>
+                      <p className="text-xs text-danger mt-0.5">{ibkrError}</p>
                     </div>
                   </div>
                   <button
                     onClick={() => { setIbkrState("idle"); handleIBKRSync() }}
-                    className="text-xs text-red-600 dark:text-red-400 underline"
+                    className="text-xs text-danger dark:text-danger underline"
                   >
                     Retry
                   </button>
@@ -590,18 +590,18 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                         key={pos.symbol}
                         className={`flex items-center justify-between rounded-lg px-3 py-2.5 border ${
                           pos.matched
-                            ? "bg-green-50 dark:bg-green-500/10 border-green-200 dark:border-green-500/20"
-                            : "bg-violet-50 dark:bg-violet-500/[0.08] border-violet-200 dark:border-violet-500/20"
+                            ? "bg-success dark:bg-success/10 border-success dark:border-success/20"
+                            : "bg-[var(--deck-accent)] dark:bg-[var(--deck-accent)]/[0.08] border-[var(--deck-accent)] dark:border-[var(--deck-accent)]/20"
                         }`}
                       >
                         <div className="flex items-center gap-2">
                           {pos.matched
-                            ? <Check className="h-3.5 w-3.5 text-green-500" />
-                            : <ArrowUpCircle className="h-3.5 w-3.5 text-violet-500" />
+                            ? <Check className="h-3.5 w-3.5 text-success" />
+                            : <ArrowUpCircle className="h-3.5 w-3.5 text-[var(--deck-accent)]" />
                           }
                           <span className="text-xs font-bold">{pos.symbol}</span>
-                          {!pos.matched && <span className="text-[11px] text-violet-500">new — will be added</span>}
-                          {offScope && <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">not in plan</span>}
+                          {!pos.matched && <span className="text-[11px] text-[var(--deck-accent)]">new — will be added</span>}
+                          {offScope && <span className="text-[11px] text-warning dark:text-warning font-semibold">not in plan</span>}
                         </div>
                         <div className="text-right">
                           <span className="text-xs font-semibold tabular-nums">
@@ -611,7 +611,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                             {pos.units} × {pos.units > 0 && pos.positionValue > 0 ? `S$${(pos.positionValue / pos.units).toFixed(2)}` : `${pos.markPrice.toFixed(2)} (fund ccy)`}
                           </span>
                           {pos.prevUnits !== null && pos.prevUnits !== pos.units && (
-                            <span className="ml-2 text-[11px] text-amber-500">
+                            <span className="ml-2 text-[11px] text-warning">
                               was {pos.prevUnits}u
                             </span>
                           )}
@@ -637,11 +637,11 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                       </h3>
                       <div className="space-y-2">
                         {ibkrClosing.map((row) => (
-                          <div key={row.id} className="flex items-center justify-between rounded-lg border border-amber-200 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-500/[0.06] px-3 py-2.5">
+                          <div key={row.id} className="flex items-center justify-between rounded-lg border border-warning dark:border-warning/20 bg-warning/60 dark:bg-warning/[0.06] px-3 py-2.5">
                             <div className="flex items-center gap-2">
-                              <MinusCircle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                              <MinusCircle className="h-3.5 w-3.5 text-warning shrink-0" />
                               <span className="text-xs font-bold">{row.ticker}</span>
-                              <span className="text-[11px] text-amber-700 dark:text-amber-400">not in this report — will be closed</span>
+                              <span className="text-[11px] text-warning dark:text-warning">not in this report — will be closed</span>
                             </div>
                             <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
                               {row.units.toLocaleString("en-SG")} u → 0
@@ -657,23 +657,23 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
 
                   {/* Activity — optional half of the closing refresh */}
                   {activityState === "unavailable" && (
-                    <div className="mt-4 rounded-lg border border-amber-300/40 bg-amber-400/5 px-3 py-2.5 flex items-start gap-2">
-                      <Info className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />
+                    <div className="mt-4 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2.5 flex items-start gap-2">
+                      <Info className="h-3.5 w-3.5 text-warning shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Trades, dividends &amp; cash weren&apos;t pulled</p>
+                        <p className="text-[11px] font-semibold text-warning dark:text-warning">Trades, dividends &amp; cash weren&apos;t pulled</p>
                         <p className="text-[11px] text-muted-foreground mt-0.5">{activityError} Positions above are still current and can be saved on their own.</p>
                       </div>
                     </div>
                   )}
 
                   {activityState === "loaded" && (
-                    <div className="mt-5 space-y-5">
+                    <div className="mt-5 space-y-6">
                       {/* Trades */}
                       <div>
                         <div className="flex items-center justify-between mb-2">
                           <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Trades ({executions.length})</h3>
                           {executions.some((e) => !e.alreadyImported) && (
-                            <span className="text-[11px] text-violet-500 font-semibold">{executions.filter((e) => !e.alreadyImported).length} new</span>
+                            <span className="text-[11px] text-[var(--deck-accent)] font-semibold">{executions.filter((e) => !e.alreadyImported).length} new</span>
                           )}
                         </div>
                         {executions.length === 0 ? (
@@ -686,22 +686,22 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                               return (
                                 <span key={e.tradeID} className={`flex items-center gap-3 rounded-lg px-3 py-2 border transition-colors ${
                                   e.alreadyImported ? "border-border bg-muted/30 opacity-50 cursor-not-allowed"
-                                    : isSelected ? "border-violet-500/40 bg-violet-500/[0.06] cursor-pointer"
+                                    : isSelected ? "border-[var(--deck-accent)]/40 bg-[var(--deck-accent)]/[0.06] cursor-pointer"
                                     : "border-border bg-card cursor-pointer hover:bg-accent/30"
                                 }`}>
-                                  <input type="checkbox" checked={isSelected} disabled={!canSelect} className="shrink-0 accent-violet-600"
+                                  <input type="checkbox" checked={isSelected} disabled={!canSelect} className="shrink-0 accent-[var(--deck-accent)]"
                                     onChange={(ev) => setSelectedTrades((prev) => {
                                       const next = new Set(prev)
                                       if (ev.target.checked) next.add(e.tradeID); else next.delete(e.tradeID)
                                       return next
                                     })}
                                   />
-                                  <ArrowUpCircle className={`h-3.5 w-3.5 shrink-0 ${e.buySell === "BUY" ? "text-green-500" : "text-red-500"}`} />
+                                  <ArrowUpCircle className={`h-3.5 w-3.5 shrink-0 ${e.buySell === "BUY" ? "text-success" : "text-danger"}`} />
                                   <div className="flex-1 min-w-0 flex items-center gap-1.5">
-                                    <span className={`text-xs font-bold ${e.buySell === "BUY" ? "text-green-500" : "text-red-500"}`}>{e.buySell}</span>
+                                    <span className={`text-xs font-bold ${e.buySell === "BUY" ? "text-success" : "text-danger"}`}>{e.buySell}</span>
                                     <span className="text-xs font-semibold">{e.symbol}</span>
                                     <span className="text-[11px] text-muted-foreground">{e.quantity} × ${e.price.toFixed(2)}</span>
-                                    {!e.holdingKnown && <span className="text-[11px] text-violet-400 italic">new</span>}
+                                    {!e.holdingKnown && <span className="text-[11px] text-[var(--deck-accent)] italic">new</span>}
                                   </div>
                                   <span className="text-[11px] text-muted-foreground shrink-0">{formatFlexDate(e.tradeDate)}</span>
                                   {e.alreadyImported && <span className="text-[11px] text-muted-foreground italic shrink-0">imported</span>}
@@ -717,7 +717,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                         <div className="flex items-center justify-between mb-2">
                           <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Dividends ({dividends.length})</h3>
                           {dividends.some((d) => !d.alreadyImported) && (
-                            <span className="text-[11px] text-violet-500 font-semibold">{dividends.filter((d) => !d.alreadyImported).length} new</span>
+                            <span className="text-[11px] text-[var(--deck-accent)] font-semibold">{dividends.filter((d) => !d.alreadyImported).length} new</span>
                           )}
                         </div>
                         {dividends.length === 0 ? (
@@ -730,22 +730,22 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                               return (
                                 <span key={d.transactionID} className={`flex items-center gap-3 rounded-lg px-3 py-2 border transition-colors ${
                                   d.alreadyImported ? "border-border bg-muted/30 opacity-50 cursor-not-allowed"
-                                    : isSelected ? "border-green-500/40 bg-green-500/[0.04] cursor-pointer"
+                                    : isSelected ? "border-success/40 bg-success/[0.04] cursor-pointer"
                                     : "border-border bg-card cursor-pointer hover:bg-accent/30"
                                 }`}>
-                                  <input type="checkbox" checked={isSelected} disabled={!canSelect} className="shrink-0 accent-violet-600"
+                                  <input type="checkbox" checked={isSelected} disabled={!canSelect} className="shrink-0 accent-[var(--deck-accent)]"
                                     onChange={(ev) => setSelectedDivs((prev) => {
                                       const next = new Set(prev)
                                       if (ev.target.checked) next.add(d.transactionID); else next.delete(d.transactionID)
                                       return next
                                     })}
                                   />
-                                  <TrendingUp className="h-3.5 w-3.5 shrink-0 text-green-500" />
+                                  <TrendingUp className="h-3.5 w-3.5 shrink-0 text-success" />
                                   <div className="flex-1 min-w-0 flex items-center gap-1.5">
                                     <span className="text-xs font-semibold">{d.symbol}</span>
                                     <span className="text-[11px] text-muted-foreground truncate">{d.description}</span>
                                   </div>
-                                  <span className="text-[11px] tabular-nums font-semibold text-green-500 shrink-0">
+                                  <span className="text-[11px] tabular-nums font-semibold text-success shrink-0">
                                     +S${d.amount.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                   </span>
                                   {d.alreadyImported && <span className="text-[11px] text-muted-foreground italic shrink-0">imported</span>}
@@ -770,7 +770,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                                   <p className="truncate text-[11px] font-medium">{entry.description || entry.rawType}</p>
                                   <p className="text-[11px] text-muted-foreground">{entry.symbol || entry.currency} · {formatFlexDate(entry.date)}</p>
                                 </div>
-                                <span className={`text-[11px] font-semibold tabular-nums shrink-0 ${entry.amount >= 0 ? "text-green-500" : "text-red-500"}`}>
+                                <span className={`text-[11px] font-semibold tabular-nums shrink-0 ${entry.amount >= 0 ? "text-success" : "text-danger"}`}>
                                   {entry.amount >= 0 ? "+" : ""}{entry.amount.toLocaleString("en-SG", { maximumFractionDigits: 2 })} {entry.currency}
                                 </span>
                               </div>
@@ -781,11 +781,11 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
 
                       {/* Governance gate — required acknowledgment for SELL trades */}
                       {hasSells && (
-                        <span className="flex items-start gap-3 rounded-lg border border-amber-400/40 bg-amber-400/5 px-4 py-3 cursor-pointer">
-                          <input type="checkbox" checked={behaviourAcknowledged} onChange={(e) => setBehaviourAcknowledged(e.target.checked)} className="mt-0.5 shrink-0 accent-amber-500" />
+                        <span className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/5 px-4 py-3 cursor-pointer">
+                          <input type="checkbox" checked={behaviourAcknowledged} onChange={(e) => setBehaviourAcknowledged(e.target.checked)} className="mt-0.5 shrink-0 accent-warning" />
                           <div className="flex items-start gap-1.5">
-                            <ShieldAlert className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />
-                            <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                            <ShieldAlert className="h-3.5 w-3.5 text-warning shrink-0 mt-0.5" />
+                            <p className="text-[11px] text-warning dark:text-warning">
                               <span className="font-semibold">Governance gate:</span> I confirm this sale was reviewed against the investment policy, justified by the Behaviour Log, and does not constitute panic selling or speculation.
                             </p>
                           </div>
@@ -795,19 +795,19 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                   )}
 
                   {activityError && activityState === "loaded" && (
-                    <div className="mt-3 rounded-lg border border-red-300/40 bg-red-400/5 px-3 py-2 text-[11px] text-red-600 dark:text-red-400">
+                    <div className="mt-3 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-[11px] text-danger dark:text-danger">
                       {activityError}
                     </div>
                   )}
 
                   {saveError && (
-                    <div className="mt-3 rounded-lg border border-red-300/40 bg-red-400/5 px-3 py-2 text-[11px] text-red-600 dark:text-red-400">
+                    <div className="mt-3 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-[11px] text-danger dark:text-danger">
                       {saveError}
                     </div>
                   )}
 
                   {saveSummary && (
-                    <div className="mt-3 rounded-lg border border-green-300/40 bg-green-400/5 px-3 py-2.5 text-[11px] text-green-700 dark:text-green-400">
+                    <div className="mt-3 rounded-lg border border-success/40 bg-success/5 px-3 py-2.5 text-[11px] text-success dark:text-success">
                       Saved {saveSummary.positions} position{saveSummary.positions !== 1 ? "s" : ""}
                       {saveSummary.closed > 0 && ` · closed ${saveSummary.closed} no longer held`}
                       {(saveSummary.trades > 0 || saveSummary.dividends > 0 || saveSummary.ledger > 0) &&
@@ -831,7 +831,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                       type="button"
                       onClick={() => setManualCurrency(c)}
                       className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                        manualCurrency === c ? "bg-violet-600 text-white" : "text-muted-foreground hover:text-foreground"
+                        manualCurrency === c ? "bg-[var(--deck-accent)] text-white" : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       {c}
@@ -855,14 +855,14 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                     step="0.001"
                     value={manualValues[h.id]?.units ?? ""}
                     onChange={(e) => handleManualChange(h.id, "units", e.target.value)}
-                    className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs text-right outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 transition-all"
+                    className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs text-right outline-none focus:ring-2 focus:ring-[var(--deck-accent)]/30 focus:border-[var(--deck-accent)] transition-all"
                   />
                   <input
                     type="number"
                     step="0.01"
                     value={manualValues[h.id]?.price ?? ""}
                     onChange={(e) => handleManualChange(h.id, "price", e.target.value)}
-                    className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs text-right outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 transition-all"
+                    className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs text-right outline-none focus:ring-2 focus:ring-[var(--deck-accent)]/30 focus:border-[var(--deck-accent)] transition-all"
                   />
                 </div>
               ))}
@@ -877,10 +877,10 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                   <input ref={fileInputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={handleFileChange} />
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-full flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-border hover:border-violet-400 dark:hover:border-violet-500 py-10 transition-colors group"
+                    className="w-full flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-border hover:border-[var(--deck-accent)] dark:hover:border-[var(--deck-accent)] py-10 transition-colors group"
                   >
-                    <div className="h-12 w-12 rounded-xl bg-muted flex items-center justify-center group-hover:bg-violet-50 dark:group-hover:bg-violet-500/10 transition-colors">
-                      <Upload className="h-6 w-6 text-muted-foreground group-hover:text-violet-500 transition-colors" />
+                    <div className="h-12 w-12 rounded-xl bg-muted flex items-center justify-center group-hover:bg-[var(--deck-accent)] dark:group-hover:bg-[var(--deck-accent)]/10 transition-colors">
+                      <Upload className="h-6 w-6 text-muted-foreground group-hover:text-[var(--deck-accent)] transition-colors" />
                     </div>
                     <div className="text-center">
                       <p className="text-sm font-medium">Click to upload screenshot</p>
@@ -892,22 +892,22 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
 
               {screenshotState === "processing" && (
                 <div className="flex flex-col items-center gap-3 py-10">
-                  <Loader2 className="h-8 w-8 text-violet-500 animate-spin" />
+                  <Loader2 className="h-8 w-8 text-[var(--deck-accent)] animate-spin" />
                   <p className="text-sm font-medium">Analysing screenshot…</p>
                   <p className="text-xs text-muted-foreground">Claude AI is extracting your holdings data</p>
                 </div>
               )}
 
               {screenshotState === "error" && (
-                <div className="rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 p-4">
+                <div className="rounded-xl bg-danger dark:bg-danger/10 border border-danger dark:border-danger/20 p-4">
                   <div className="flex items-start gap-2">
-                    <AlertCircle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
+                    <AlertCircle className="h-4 w-4 text-danger shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-xs font-semibold text-red-600 dark:text-red-400">Extraction failed</p>
-                      <p className="text-xs text-red-500 mt-0.5">{extractError}</p>
+                      <p className="text-xs font-semibold text-danger dark:text-danger">Extraction failed</p>
+                      <p className="text-xs text-danger mt-0.5">{extractError}</p>
                     </div>
                   </div>
-                  <button onClick={() => setScreenshotState("idle")} className="mt-3 text-xs text-red-600 dark:text-red-400 underline">
+                  <button onClick={() => setScreenshotState("idle")} className="mt-3 text-xs text-danger dark:text-danger underline">
                     Try again
                   </button>
                 </div>
@@ -921,12 +921,12 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                       const matched = holdings.find((h) => h.ticker === row.ticker)
                       const offScope = !isInScope(row.ticker)
                       return (
-                        <div key={row.ticker} className={`flex items-center justify-between rounded-lg px-3 py-2 border ${matched ? "bg-green-50 dark:bg-green-500/10 border-green-200 dark:border-green-500/20" : "bg-violet-50 dark:bg-violet-500/[0.08] border-violet-200 dark:border-violet-500/20"}`}>
+                        <div key={row.ticker} className={`flex items-center justify-between rounded-lg px-3 py-2 border ${matched ? "bg-success dark:bg-success/10 border-success dark:border-success/20" : "bg-[var(--deck-accent)] dark:bg-[var(--deck-accent)]/[0.08] border-[var(--deck-accent)] dark:border-[var(--deck-accent)]/20"}`}>
                           <div className="flex items-center gap-2">
-                            {matched ? <Check className="h-3.5 w-3.5 text-green-500" /> : <ArrowUpCircle className="h-3.5 w-3.5 text-violet-500" />}
+                            {matched ? <Check className="h-3.5 w-3.5 text-success" /> : <ArrowUpCircle className="h-3.5 w-3.5 text-[var(--deck-accent)]" />}
                             <span className="text-xs font-bold">{row.ticker}</span>
-                            {!matched && <span className="text-[11px] text-violet-500">new — will be added</span>}
-                            {offScope && <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">not in plan</span>}
+                            {!matched && <span className="text-[11px] text-[var(--deck-accent)]">new — will be added</span>}
+                            {offScope && <span className="text-[11px] text-warning dark:text-warning font-semibold">not in plan</span>}
                           </div>
                           <div className="text-right">
                             {/* row.value is still in ITS OWN currency here — conversion to SGD happens
@@ -949,18 +949,18 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
 
               {screenshotState === "flagged" && (
                 <div>
-                  <div className="rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 p-4 mb-3">
+                  <div className="rounded-xl bg-warning dark:bg-warning/10 border border-warning dark:border-warning/30 p-4 mb-3">
                     <div className="flex items-start gap-2">
-                      <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                      <AlertCircle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">These rows look wrong — nothing was written</p>
-                        <p className="text-xs text-amber-700/80 dark:text-amber-400/80 mt-0.5">
+                        <p className="text-xs font-semibold text-warning dark:text-warning">These rows look wrong — nothing was written</p>
+                        <p className="text-xs text-warning/80 dark:text-warning/80 mt-0.5">
                           {totalMismatch
                             ? `Applying this import would move the portfolio total from S$${totalMismatch.currentTotal.toLocaleString("en-SG")} to S$${totalMismatch.proposedTotal.toLocaleString("en-SG")} — that usually means one row below was misread, not that every row is wrong. Compare each "was → now" figure against your brokerage before confirming.`
                             : "Unknown tickers or very large jumps usually mean the screenshot was misread. Only confirm if the numbers match your brokerage exactly."}
                         </p>
                         {flaggedRows.some((r) => r.unreadable) && (
-                          <p className="text-xs text-red-700/90 dark:text-red-400/90 mt-1">
+                          <p className="text-xs text-danger/90 dark:text-danger/90 mt-1">
                             Rows marked in red were recognised but had no readable unit count or value — those will not be written even if you confirm below. Add them with Manual entry instead.
                           </p>
                         )}
@@ -969,16 +969,16 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                   </div>
                   <div className="space-y-2 mb-1">
                     {flaggedRows.map((row) => (
-                      <div key={row.ticker} className={`rounded-lg border px-3 py-2 ${row.unreadable ? "border-red-200 dark:border-red-500/20 bg-red-50/60 dark:bg-red-500/[0.06]" : "border-amber-200 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-500/[0.06]"}`}>
+                      <div key={row.ticker} className={`rounded-lg border px-3 py-2 ${row.unreadable ? "border-danger dark:border-danger/20 bg-danger/60 dark:bg-danger/[0.06]" : "border-warning dark:border-warning/20 bg-warning/60 dark:bg-warning/[0.06]"}`}>
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold">{row.ticker}</span>
                           {row.unreadable ? (
-                            <span className="text-[11px] text-red-600 dark:text-red-400 font-semibold">not included below</span>
+                            <span className="text-[11px] text-danger dark:text-danger font-semibold">not included below</span>
                           ) : (
                             <span className="text-[11px] text-muted-foreground tabular-nums">{row.units} × {row.price && row.price > 0 ? row.price : row.units > 0 ? (row.value / row.units).toFixed(2) : "—"} (fund ccy)</span>
                           )}
                         </div>
-                        <p className={`text-[11px] mt-0.5 ${row.unreadable ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400"}`}>{row.reason}</p>
+                        <p className={`text-[11px] mt-0.5 ${row.unreadable ? "text-danger dark:text-danger" : "text-warning dark:text-warning"}`}>{row.reason}</p>
                       </div>
                     ))}
                   </div>
@@ -1002,7 +1002,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
 
           <div className="flex items-center gap-2">
             {saved && (
-              <div className="flex items-center gap-1.5 text-green-500 text-xs font-medium">
+              <div className="flex items-center gap-1.5 text-success text-xs font-medium">
                 <Check className="h-3.5 w-3.5" />
                 Saved
               </div>
@@ -1012,7 +1012,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
               <button
                 onClick={handleConfirmIBKR}
                 disabled={isPending || saved || !canConfirmIBKR}
-                className="flex items-center gap-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
+                className="flex items-center gap-1.5 rounded-lg bg-[var(--deck-accent)] hover:bg-[var(--deck-accent)] disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
               >
                 {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 Save Closing Refresh
@@ -1029,7 +1029,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
               <button
                 onClick={handleSaveManual}
                 disabled={isPending || saved}
-                className="flex items-center gap-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
+                className="flex items-center gap-1.5 rounded-lg bg-[var(--deck-accent)] hover:bg-[var(--deck-accent)] disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
               >
                 {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 Save Values
@@ -1042,7 +1042,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                 <button
                   onClick={handleConfirmFlagged}
                   disabled={isPending || saved || writableCount === 0}
-                  className="flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
+                  className="flex items-center gap-1.5 rounded-lg bg-warning hover:bg-warning disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
                 >
                   {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AlertCircle className="h-3.5 w-3.5" />}
                   {writableCount > 0
@@ -1056,7 +1056,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
               <button
                 onClick={handleConfirmScreenshot}
                 disabled={isPending || saved || extractedRows.filter((r) => r.ticker && r.ticker.trim()).length === 0}
-                className="flex items-center gap-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
+                className="flex items-center gap-1.5 rounded-lg bg-[var(--deck-accent)] hover:bg-[var(--deck-accent)] disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 transition-colors"
               >
                 {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 Confirm & Save

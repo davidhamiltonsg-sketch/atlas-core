@@ -23,13 +23,13 @@ export function LogExecutionButton({ ticker, shares, alreadyLogged, canLog, acce
 
   if (done) {
     return (
-      <div className="flex items-center justify-center gap-2 rounded-2xl border border-success/30 bg-success/10 px-5 py-4 text-sm font-semibold text-success">
+      <div className="flex items-center justify-center gap-2 rounded-[14px] border border-success/30 bg-success/10 px-5 py-4 text-sm font-semibold text-success">
         <Check className="h-4 w-4" /> Logged for this month
       </div>
     )
   }
 
-  const bg = accent === "sky" ? "bg-sky-600 hover:bg-sky-700" : "bg-violet-600 hover:bg-violet-700"
+  const bg = accent === "sky" ? "bg-[var(--deck-accent)] hover:bg-[var(--deck-accent)]" : "bg-[var(--deck-accent)] hover:bg-[var(--deck-accent)]"
   return (
     <div className="space-y-2">
       <button
@@ -42,7 +42,7 @@ export function LogExecutionButton({ ticker, shares, alreadyLogged, canLog, acce
           })
         }}
         disabled={pending}
-        className={`w-full flex items-center justify-center gap-2 rounded-2xl ${bg} disabled:opacity-60 text-white text-sm font-bold px-5 py-4 transition-colors`}
+        className={`w-full flex items-center justify-center gap-2 rounded-[14px] ${bg} disabled:opacity-60 text-white text-sm font-bold px-5 py-4 transition-colors`}
       >
         {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
         I bought {shares} share{shares === 1 ? "" : "s"} of {ticker}

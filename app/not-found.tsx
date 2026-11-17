@@ -13,7 +13,7 @@ export default async function NotFound() {
   return (
     <div data-theme={hint === "silicon-brick-road" ? "sbr" : hint === "atlas-core" ? "atlas-core" : undefined} className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm text-center flex flex-col items-center">
-        <Mark className="h-16 w-16 drop-shadow-lg mb-6" />
+        <Mark className="h-16 w-16 mb-6" />
         <p className={`font-display text-6xl font-semibold tracking-tight mb-2 ${known ? "gradient-text" : "gradient-text-universe"} pb-1`}>404</p>
         <h1 className="font-display text-xl font-semibold tracking-tight mb-2">Page not found</h1>
         <p className="text-sm text-muted-foreground mb-6 leading-relaxed">

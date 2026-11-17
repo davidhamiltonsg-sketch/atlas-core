@@ -146,7 +146,7 @@ export default async function ContributionsPage() {
       isAdmin={session.role === "admin"}
       constitutionId={active.constitutionId}
     >
-      <div className="space-y-5">
+      <div className="space-y-6">
 
         {/* Rebalancing strategy guide */}
         <RebalancingGuide portfolio={isSbr ? "silicon-brick-road" : "atlas-core"} />
@@ -169,7 +169,7 @@ export default async function ContributionsPage() {
               </div>
             </div>
           ) : (
-            <div className="rounded-xl border border-warning/40 bg-warning/10 p-5 flex gap-3">
+            <div className="rounded-xl border border-l-4 border-warning/40 border-l-warning bg-warning/10 p-5 flex gap-3">
               <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
               <div>
                 <p className="text-xs font-semibold">No broker activity feed is connected for this portfolio</p>

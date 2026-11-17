@@ -39,9 +39,9 @@ export default function Error({
   return (
     <div data-theme={hint === "silicon-brick-road" ? "sbr" : hint === "atlas-core" ? "atlas-core" : undefined} className="min-h-screen flex items-center justify-center bg-background text-foreground p-6">
       <div className="max-w-md w-full flex flex-col items-center gap-5">
-        <Mark className="h-14 w-14 drop-shadow-lg" />
-        <div className="w-full rounded-2xl card-lux p-6">
-          <h2 className="font-display text-red-600 dark:text-red-400 font-semibold text-lg mb-2">Something went wrong</h2>
+        <Mark className="h-14 w-14" />
+        <div className="w-full rounded-[14px] card-lux p-6">
+          <h2 className="font-display text-danger font-semibold text-lg mb-2">Something went wrong</h2>
           {isDbError ? (
             <div className="space-y-3 text-sm text-muted-foreground">
               <p>The database connection failed. This usually means the environment variables are not set on Vercel.</p>
@@ -62,7 +62,7 @@ export default function Error({
         </div>
         <button
           onClick={reset}
-          className="w-full py-2.5 rounded-lg btn-brand text-sm font-semibold"
+          className="w-full min-h-11 py-2.5 rounded-[10px] btn-brand text-sm font-semibold"
         >
           Try again
         </button>

@@ -19,10 +19,17 @@ interface ToastContextValue {
 const ToastContext = createContext<ToastContextValue | null>(null)
 
 const TOAST_STYLES: Record<AlertType, string> = {
-  success: "bg-green-50 border-green-200 text-green-900 dark:bg-green-950 dark:border-green-800 dark:text-green-100",
-  error: "bg-red-50 border-red-200 text-red-900 dark:bg-red-950 dark:border-red-800 dark:text-red-100",
-  warning: "bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950 dark:border-amber-800 dark:text-amber-100",
-  info: "bg-blue-50 border-blue-200 text-blue-900 dark:bg-blue-950 dark:border-blue-800 dark:text-blue-100",
+  success: "border-l-2 border-l-success",
+  error: "border-l-2 border-l-danger",
+  warning: "border-l-2 border-l-warning",
+  info: "border-l-2 border-l-primary",
+}
+
+const TOAST_ICON_STYLES: Record<AlertType, string> = {
+  success: "text-success",
+  error: "text-danger",
+  warning: "text-warning",
+  info: "text-primary",
 }
 
 const TOAST_ICONS: Record<AlertType, React.ComponentType<{ className?: string }>> = {
@@ -67,12 +74,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               key={t.id}
               role="status"
               className={cn(
-                "pointer-events-auto rounded-lg border px-4 py-3 shadow-lg flex gap-3 items-start",
+                "pointer-events-auto rounded-[14px] border border-border bg-white px-4 py-3 text-foreground shadow-[0_1px_2px_rgb(20_20_30/.05),0_12px_32px_-16px_rgb(20_20_30/.14)] flex gap-3 items-start",
                 "motion-safe:animate-in motion-safe:slide-in-from-bottom-2 motion-safe:fade-in duration-200",
                 TOAST_STYLES[t.type]
               )}
             >
-              <Icon className="h-5 w-5 shrink-0 mt-0.5" />
+              <Icon className={cn("h-5 w-5 shrink-0 mt-0.5", TOAST_ICON_STYLES[t.type])} />
               <div className="flex-1 min-w-0">
                 {t.title && <p className="font-semibold text-sm">{t.title}</p>}
                 <p className={cn("text-sm", t.title && "mt-0.5")}>{t.message}</p>
@@ -80,7 +87,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               <button
                 onClick={() => dismiss(t.id)}
                 aria-label="Dismiss notification"
-                className="shrink-0 rounded p-0.5 hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                className="shrink-0 rounded min-h-11 min-w-11 flex items-center justify-center hover:bg-black/5 transition-colors"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

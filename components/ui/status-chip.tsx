@@ -7,9 +7,9 @@ export type StatusChipStatus = "good" | "warn" | "crit"
 // this replaces the repeated `bg-X-500/10 text-X-600 dark:text-X-400 ring-X-500/20`
 // pattern that hardcoded the palette per call-site.
 const CHIP_STYLES: Record<StatusChipStatus, string> = {
-  good: "bg-success/10 text-success ring-success/20",
-  warn: "bg-warning/10 text-warning ring-warning/20",
-  crit: "bg-danger/10 text-danger ring-danger/20",
+  good: "bg-success/10 text-success ring-success/25",
+  warn: "bg-warning/10 text-warning ring-warning/25",
+  crit: "bg-danger/10 text-danger ring-danger/25",
 }
 
 interface StatusChipProps {
@@ -25,7 +25,7 @@ export function StatusChip({ status, label, className, title }: StatusChipProps)
     <span
       title={title}
       className={cn(
-        "inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1",
+        "inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ring-1",
         CHIP_STYLES[status],
         className
       )}

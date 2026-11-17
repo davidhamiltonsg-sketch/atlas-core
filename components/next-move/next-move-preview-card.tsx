@@ -23,10 +23,10 @@ export interface NextMovePreviewCardProps {
  * this month's move.
  */
 export function NextMovePreviewCard(p: NextMovePreviewCardProps) {
-  const accentText = p.accent === "sky" ? "text-sky-500" : "text-violet-500"
-  const accentBorder = p.accent === "sky" ? "hover:border-sky-500/30" : "hover:border-violet-500/30"
+  const accentText = p.accent === "sky" ? "text-[var(--deck-accent)]" : "text-[var(--deck-accent)]"
+  const accentBorder = p.accent === "sky" ? "hover:border-[var(--deck-accent)]/30" : "hover:border-[var(--deck-accent)]/30"
   return (
-    <section className="rounded-2xl border border-border bg-card card-elevated p-5">
+    <section className="rounded-[14px] border border-border bg-card card-elevated p-5">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">What&apos;s next</p>

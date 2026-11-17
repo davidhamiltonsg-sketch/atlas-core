@@ -10,7 +10,7 @@ interface TableProps {
 export function Table({ children, className, striped = false }: TableProps) {
   return (
     <div className="overflow-x-auto">
-      <table className={cn("w-full text-sm", className)}>
+      <table className={cn("w-full text-sm tabular-nums", className)}>
         {children}
       </table>
     </div>
@@ -24,7 +24,7 @@ interface TableHeadProps {
 
 export function TableHead({ children, className }: TableHeadProps) {
   return (
-    <thead className={cn("bg-muted border-b border-border text-muted-foreground font-semibold", className)}>
+    <thead className={cn("bg-muted border-b border-border text-muted-foreground text-[10px] uppercase tracking-wider font-semibold", className)}>
       {children}
     </thead>
   )
@@ -52,7 +52,7 @@ interface TableRowProps {
 export function TableRow({ children, className, striped }: TableRowProps) {
   return (
     <tr className={cn(
-      "hover:bg-muted/50 transition-colors",
+      "hover:bg-primary/[0.03] transition-colors",
       striped && "odd:bg-muted/30",
       className
     )}>
@@ -81,7 +81,7 @@ export function TableCell({ children, className, align = "left", header = false 
     <Element className={cn(
       "px-4 py-3",
       alignClass,
-      header && "font-semibold text-sm",
+      header && "font-semibold text-[10px] uppercase tracking-wider text-muted-foreground",
       !header && "text-muted-foreground",
       className
     )}>

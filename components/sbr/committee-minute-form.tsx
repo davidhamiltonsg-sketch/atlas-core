@@ -51,8 +51,8 @@ export function CommitteeMinuteForm({ defaultArticle }: Props) {
         onClick={() => { setOpen(true); setDone(false) }}
         className={`w-full rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors text-left ${
           done
-            ? "border-green-500/30 bg-green-500/10 text-green-500"
-            : "border-sky-500/30 bg-sky-500/[0.06] text-sky-400 hover:bg-sky-500/[0.10]"
+            ? "border-success/30 bg-success/10 text-success"
+            : "border-[var(--deck-accent)]/30 bg-[var(--deck-accent)]/[0.06] text-[var(--deck-accent)] hover:bg-[var(--deck-accent)]/[0.10]"
         }`}
       >
         {done ? "✓ Minute filed — circuit breaker satisfied" : "File committee minute"}
@@ -61,8 +61,8 @@ export function CommitteeMinuteForm({ defaultArticle }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-xl border border-sky-500/30 bg-sky-500/[0.06] p-4 space-y-3">
-      <p className="text-xs font-bold text-sky-400 uppercase tracking-widest">Committee Minute</p>
+    <form onSubmit={handleSubmit} className="rounded-xl border border-[var(--deck-accent)]/30 bg-[var(--deck-accent)]/[0.06] p-4 space-y-3">
+      <p className="text-xs font-bold text-[var(--deck-accent)] uppercase tracking-widest">Committee Minute</p>
       <p className="text-[11px] text-muted-foreground leading-relaxed">
         Both David and Dami must agree before any discretionary sell during an Exceptional Market Event.
         Record the decision here. This becomes the audit trail.
@@ -73,7 +73,7 @@ export function CommitteeMinuteForm({ defaultArticle }: Props) {
         <select
           value={article}
           onChange={(e) => setArticle(e.target.value)}
-          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-sky-500"
+          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-[var(--deck-accent)]"
          id="article-rule-triggered">
           {SBR_ARTICLES.map((a) => <option key={a} value={a}>{a}</option>)}
         </select>
@@ -86,7 +86,7 @@ export function CommitteeMinuteForm({ defaultArticle }: Props) {
           onChange={(e) => setDecision(e.target.value)}
           rows={3}
           placeholder="e.g. Agreed to hold all positions — drawdown is within normal volatility for the plan. No sells this month."
-          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-sky-500 resize-none"
+          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-[var(--deck-accent)] resize-none"
          id="decision-what-was-agreed"/>
       </div>
 
@@ -95,20 +95,20 @@ export function CommitteeMinuteForm({ defaultArticle }: Props) {
           type="checkbox"
           checked={confirmed}
           onChange={(e) => setConfirmed(e.target.checked)}
-          className="mt-0.5 h-3.5 w-3.5 rounded accent-sky-500"
+          className="mt-0.5 h-3.5 w-3.5 rounded accent-[var(--deck-accent)]"
         />
         <span className="text-[11px] text-muted-foreground leading-relaxed">
           Both David and Dami have discussed and agreed to the above. This minute is filed under the Silicon Brick Road constitution.
         </span>
       </span>
 
-      {error && <p className="text-[11px] text-red-400">{error}</p>}
+      {error && <p className="text-[11px] text-danger">{error}</p>}
 
       <div className="flex gap-2 pt-1">
         <button
           type="submit"
           disabled={pending}
-          className="flex-1 rounded-lg bg-sky-500 px-4 py-2 text-xs font-bold text-white hover:bg-sky-400 disabled:opacity-50 transition-colors"
+          className="flex-1 rounded-lg bg-[var(--deck-accent)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--deck-accent)] disabled:opacity-50 transition-colors"
         >
           {pending ? "Filing…" : "File minute"}
         </button>

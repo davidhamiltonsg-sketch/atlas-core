@@ -45,14 +45,14 @@ interface GovernanceComplianceDashboardProps {
 
 const statusColors = {
   atlas: {
-    compliant: 'border-green-500/30 bg-green-500/5',
-    caution: 'border-amber-500/30 bg-amber-500/5',
-    critical: 'border-red-500/30 bg-red-500/5',
+    compliant: 'border-success/30 bg-success/5',
+    caution: 'border-warning/30 bg-warning/5',
+    critical: 'border-danger/30 bg-danger/5',
   },
   sbr: {
-    compliant: 'border-cyan-500/30 bg-cyan-500/5',
-    caution: 'border-yellow-500/30 bg-yellow-500/5',
-    critical: 'border-orange-500/30 bg-orange-500/5',
+    compliant: 'border-[var(--deck-accent)]/30 bg-[var(--deck-accent)]/5',
+    caution: 'border-warning/30 bg-warning/5',
+    critical: 'border-warning/30 bg-warning/5',
   },
 }
 
@@ -69,22 +69,22 @@ const statusIcons = {
 // consistent with the panel it sits in.
 const statusTextColors = {
   atlas: {
-    compliant: 'text-green-500',
-    caution: 'text-amber-500',
-    critical: 'text-red-500',
+    compliant: 'text-success',
+    caution: 'text-warning',
+    critical: 'text-danger',
   },
   sbr: {
-    compliant: 'text-cyan-500',
-    caution: 'text-yellow-500',
-    critical: 'text-orange-500',
+    compliant: 'text-[var(--deck-accent)]',
+    caution: 'text-warning',
+    critical: 'text-warning',
   },
 }
 
 /** Neutral inside the band, warning at the watch line, danger past the hard limit. A number
  *  that is fine must not be painted as an alarm. */
 function metricTone(valuePct: number, watch: number, hard: number): string {
-  if (valuePct >= hard) return "text-red-500"
-  if (valuePct >= watch) return "text-amber-500"
+  if (valuePct >= hard) return "text-danger"
+  if (valuePct >= watch) return "text-warning"
   return "text-foreground"
 }
 
@@ -204,9 +204,9 @@ export function GovernanceComplianceDashboard({
                   <p className="text-sm font-semibold mt-1">{rule.rule}</p>
                 </div>
                 <div className={`text-xs font-bold px-2 py-1 rounded-full ${
-                  rule.status === 'pass' ? 'bg-green-500/10 text-green-600' :
-                  rule.status === 'warning' ? 'bg-amber-500/10 text-amber-600' :
-                  'bg-red-500/10 text-red-600'
+                  rule.status === 'pass' ? 'bg-success/10 text-success' :
+                  rule.status === 'warning' ? 'bg-warning/10 text-warning' :
+                  'bg-danger/10 text-danger'
                 }`}>
                   {rule.status === 'pass' ? '✓ PASS' :
                    rule.status === 'warning' ? '⚠ WARNING' : '✗ FAIL'}
@@ -233,19 +233,19 @@ export function GovernanceComplianceDashboard({
           <div className="divide-y divide-border">
             {nextActions.map((action, idx) => {
               const rowClass = `px-5 py-4 flex items-start justify-between gap-2 ${
-                action.priority === 'critical' ? 'bg-red-500/5 border-l-2 border-red-500' :
-                action.priority === 'high' ? 'bg-orange-500/5 border-l-2 border-orange-500' :
-                action.priority === 'medium' ? 'bg-amber-500/5 border-l-2 border-amber-500' :
-                'bg-blue-500/5 border-l-2 border-blue-500'
+                action.priority === 'critical' ? 'bg-danger/5 border-l-2 border-danger' :
+                action.priority === 'high' ? 'bg-warning/5 border-l-2 border-warning' :
+                action.priority === 'medium' ? 'bg-warning/5 border-l-2 border-warning' :
+                'bg-[var(--deck-accent)]/5 border-l-2 border-[var(--deck-accent)]'
               }`
               const body = (
                 <>
                   <div className="flex items-start gap-3">
                     <Circle className={`h-2 w-2 mt-2 shrink-0 ${
-                      action.priority === 'critical' ? 'fill-red-500 text-red-500' :
-                      action.priority === 'high' ? 'fill-orange-500 text-orange-500' :
-                      action.priority === 'medium' ? 'fill-amber-500 text-amber-500' :
-                      'fill-blue-500 text-blue-500'
+                      action.priority === 'critical' ? 'fill-danger text-danger' :
+                      action.priority === 'high' ? 'fill-warning text-warning' :
+                      action.priority === 'medium' ? 'fill-warning text-warning' :
+                      'fill-[var(--deck-accent)] text-[var(--deck-accent)]'
                     }`} />
                     <div>
                       <p className="text-sm font-semibold">{action.action}</p>

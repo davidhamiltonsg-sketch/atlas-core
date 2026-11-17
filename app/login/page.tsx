@@ -42,20 +42,20 @@ function LoginForm() {
   }
 
   return (
-    <div data-theme={meta.theme} className="min-h-screen flex items-center justify-center bg-background px-4">
+    <div data-theme={meta.theme} className="min-h-screen flex items-center justify-center bg-[var(--deck-bg,#F7F6F3)] px-4">
       <div className="w-full max-w-sm">
-        {/* Logo */}
+        {/* Logo — static mark; brass universe accent only in the wordmark */}
         <div className="flex flex-col items-center mb-8">
-          <Mark className="brand-mark-enter mb-4 h-16 w-16" />
-          <h1 className="font-display text-xl font-semibold tracking-tight">{meta.name}</h1>
-          <p className="text-xs text-muted-foreground mt-1">{meta.version}</p>
+          <Mark className="mb-4 h-16 w-16" />
+          <h1 className="gradient-text-universe text-xl font-semibold tracking-tight">{meta.name}</h1>
+          <p className="text-xs text-[var(--deck-soft,#5B6068)] mt-1">{meta.version}</p>
         </div>
 
         {/* Form */}
-        <div className="rounded-2xl card-lux p-6">
+        <div className="rounded-[14px] card-lux p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="email" className="block text-xs font-medium text-muted-foreground mb-1.5">
+              <label htmlFor="email" className="block text-xs font-medium text-[var(--deck-soft,#5B6068)] mb-1.5">
                 Email
               </label>
               <input
@@ -63,13 +63,13 @@ function LoginForm() {
                 name="email"
                 required
                 autoComplete="email"
-                className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
+                className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line,#E4E0D8)] bg-white px-3 py-2.5 text-sm text-[var(--deck-text,#17181C)] outline-none transition-colors placeholder:text-[var(--deck-soft,#5B6068)] focus:border-[var(--deck-accent,#453BA8)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent,#453BA8)_35%,transparent)]"
                 placeholder={meta.placeholder}
                id="email"/>
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-xs font-medium text-muted-foreground mb-1.5">
+              <label htmlFor="password" className="block text-xs font-medium text-[var(--deck-soft,#5B6068)] mb-1.5">
                 Password
               </label>
               <input
@@ -77,13 +77,13 @@ function LoginForm() {
                 name="password"
                 required
                 autoComplete="current-password"
-                className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
+                className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line,#E4E0D8)] bg-white px-3 py-2.5 text-sm text-[var(--deck-text,#17181C)] outline-none transition-colors placeholder:text-[var(--deck-soft,#5B6068)] focus:border-[var(--deck-accent,#453BA8)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent,#453BA8)_35%,transparent)]"
                 placeholder="••••••••"
                id="password"/>
             </div>
 
             {error && (
-              <div className="rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 px-3 py-2.5 text-xs text-red-600 dark:text-red-400">
+              <div className="rounded-[10px] border border-[#EFC5C1] border-l-2 border-l-[#B3261E] bg-[#FCECEA] px-3 py-2.5 text-xs text-[#B3261E]">
                 {error}
               </div>
             )}
@@ -91,7 +91,7 @@ function LoginForm() {
             <button
               type="submit"
               disabled={isPending}
-              className="w-full flex items-center justify-center gap-2 rounded-lg btn-brand disabled:opacity-60 text-sm font-semibold py-2.5"
+              className="btn-brand w-full min-h-11 flex items-center justify-center gap-2 rounded-[10px] disabled:opacity-60 text-sm font-semibold py-2.5"
             >
               <Lock className="h-3.5 w-3.5" />
               {isPending ? "Signing in…" : "Sign in"}
@@ -100,12 +100,12 @@ function LoginForm() {
         </div>
 
         <div className="flex justify-center mt-5">
-          <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+          <Link href="/forgot-password" className="text-xs text-[var(--deck-soft,#5B6068)] hover:text-[var(--deck-text,#17181C)] transition-colors">
             Forgot password?
           </Link>
         </div>
 
-        <p className="text-center text-[11px] text-muted-foreground mt-4">
+        <p className="text-center text-[11px] text-[var(--deck-soft,#5B6068)] mt-4">
           {meta.footer}
         </p>
       </div>
@@ -115,7 +115,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[var(--deck-bg,#F7F6F3)]" />}>
       <LoginForm />
     </Suspense>
   )

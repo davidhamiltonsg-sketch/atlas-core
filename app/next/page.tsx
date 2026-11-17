@@ -55,7 +55,7 @@ export default async function NextPage() {
           <p className="text-xs text-center text-success font-semibold">This month&apos;s purchase is already logged.</p>
         )}
         {isSbr && d.sbrStepStatuses !== null && (
-          <details className="group rounded-2xl border border-border bg-card card-elevated overflow-hidden">
+          <details className="group rounded-[14px] border border-border bg-card card-elevated overflow-hidden">
             <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-[11px] font-bold uppercase tracking-widest text-muted-foreground [&::-webkit-details-marker]:hidden">
               Why this month&apos;s rule — SBR decision ladder
               <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
@@ -72,7 +72,7 @@ export default async function NextPage() {
           </details>
         )}
         {!isSbr && d.ladder && (
-          <details className="group rounded-2xl border border-border bg-card card-elevated overflow-hidden">
+          <details className="group rounded-[14px] border border-border bg-card card-elevated overflow-hidden">
             <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-[11px] font-bold uppercase tracking-widest text-muted-foreground [&::-webkit-details-marker]:hidden">
               Why this move — Art. III ladder
               <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />

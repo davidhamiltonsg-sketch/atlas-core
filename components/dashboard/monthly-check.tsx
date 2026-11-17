@@ -25,8 +25,8 @@ export function MonthlyCheck({ lastCheckIso }: { lastCheckIso: string | null }) 
 
   if (!due) {
     return (
-      <div className="flex items-center gap-2.5 rounded-xl border border-green-500/25 bg-green-500/[0.05] px-4 py-2.5">
-        <Check className="h-4 w-4 text-green-500 shrink-0" />
+      <div className="flex items-center gap-2.5 rounded-xl border border-success/25 bg-success/[0.05] px-4 py-2.5">
+        <Check className="h-4 w-4 text-success shrink-0" />
         <p className="text-xs text-muted-foreground">
           <span className="font-semibold text-foreground">You&apos;re up to date.</span>{" "}
           Last check {daysSince === 0 ? "today" : `${daysSince} day${daysSince === 1 ? "" : "s"} ago`} · next due in {dueIn} day{dueIn === 1 ? "" : "s"}. Nothing to do — close the app.

@@ -8,14 +8,14 @@ import {
   computeRiskBreakdown, sharpeRatio, sortinoRatio, type MCResult,
 } from '@/lib/gbm-engine'
 
-const CYAN = '#06b6d4'
+const CYAN = '#0F6A8A'
 
 // ── Component ─────────────────────────────────────────────────────────────────
 const MS = [500_000, 1_000_000, 1_500_000]
 const MSL = ['S$500K', 'S$1M', 'S$1.5M']
 const MSY = [5, 10, 15]
 const DD_LBLS = ['Minor (>20%)', 'Correction (>30%)', 'Severe (>40%)', 'Crisis (>50%)']
-const DD_CLRS = ['text-yellow-400', 'text-orange-400', 'text-red-400', 'text-red-600']
+const DD_CLRS = ['text-warning', 'text-warning', 'text-danger', 'text-danger']
 const DD_GOV = [
   'Watch: Monitor monthly, continue contributions',
   'Pause: Review next move, may reduce contributions',
@@ -96,9 +96,9 @@ export function SbrProbabilityEngine({
     accentColor: CYAN,
     currencySymbol: 'S$',
     milestones: [
-      { value: 500_000, label: 'S$500K', color: '#22d3ee' },
-      { value: 1_000_000, label: 'S$1M', color: '#0ea5e9' },
-      { value: 1_500_000, label: 'S$1.5M', color: '#0369a1' },
+      { value: 500_000, label: 'S$500K', color: '#2E8FA8' },
+      { value: 1_000_000, label: 'S$1M', color: '#0F6A8A' },
+      { value: 1_500_000, label: 'S$1.5M', color: '#0F6A8A' },
     ],
     xGridStepYears: 5,
     // Flexible horizon — no fixed target year, so mark whichever waypoints fall within range
@@ -121,9 +121,9 @@ export function SbrProbabilityEngine({
   }, [result, horizon, chartOpts])
 
   const SCENARIOS = [
-    { label: 'Conservative', color: 'text-amber-400' },
-    { label: 'Base Case', color: 'text-cyan-400' },
-    { label: 'Aggressive', color: 'text-green-400' },
+    { label: 'Conservative', color: 'text-warning' },
+    { label: 'Base Case', color: 'text-[var(--deck-accent)]' },
+    { label: 'Aggressive', color: 'text-success' },
   ]
 
   const sharpe = result ? sharpeRatio(result.cagrStats, riskFreeRate) : null
@@ -140,7 +140,7 @@ export function SbrProbabilityEngine({
           </p>
         </div>
         {isRunning && (
-          <span className="text-[11px] text-cyan-400 animate-pulse font-medium">Running…</span>
+          <span className="text-[11px] text-[var(--deck-accent)] font-medium">Running…</span>
         )}
       </div>
 
@@ -154,7 +154,7 @@ export function SbrProbabilityEngine({
             <input
               type="range" min={0} max={500000} step={5000} value={sv}
               onChange={e => setSv(+e.target.value)}
-              className="flex-1 h-1 accent-cyan-400"
+              className="flex-1 h-1 accent-[var(--deck-accent)]"
              id="starting-value-sgd"/>
             <span className="text-sm font-bold tabular-nums w-20 text-right">
               S${(sv / 1000).toFixed(0)}K
@@ -173,8 +173,8 @@ export function SbrProbabilityEngine({
                 onClick={() => setHorizon(y)}
                 className={`text-[11px] font-bold px-2 py-1 rounded border transition-colors ${
                   horizon === y
-                    ? 'bg-cyan-400/20 text-cyan-400 border-cyan-400/50'
-                    : 'bg-transparent border-border text-muted-foreground hover:border-cyan-400/30'
+                    ? 'bg-[var(--deck-accent)]/20 text-[var(--deck-accent)] border-[var(--deck-accent)]/50'
+                    : 'bg-transparent border-border text-muted-foreground hover:border-[var(--deck-accent)]/30'
                 }`}
               >
                 {y}y
@@ -194,8 +194,8 @@ export function SbrProbabilityEngine({
                 onClick={() => setDca(v)}
                 className={`text-[11px] font-bold px-1.5 py-0.5 rounded border text-xs transition-colors ${
                   dca === v
-                    ? 'bg-cyan-400/20 text-cyan-400 border-cyan-400/50'
-                    : 'bg-transparent border-border text-muted-foreground hover:border-cyan-400/30'
+                    ? 'bg-[var(--deck-accent)]/20 text-[var(--deck-accent)] border-[var(--deck-accent)]/50'
+                    : 'bg-transparent border-border text-muted-foreground hover:border-[var(--deck-accent)]/30'
                 }`}
               >
                 {(v / 1000).toFixed(0)}K
@@ -254,15 +254,15 @@ export function SbrProbabilityEngine({
         {result && (
           <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1.5">
-              <span className="inline-block w-4 h-1.5 rounded" style={{ background: '#06b6d4', opacity: 0.15 }} />
+              <span className="inline-block w-4 h-1.5 rounded" style={{ background: '#0F6A8A', opacity: 0.15 }} />
               P10–P90 range
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="inline-block w-4 h-1.5 rounded" style={{ background: '#06b6d4', opacity: 0.35 }} />
+              <span className="inline-block w-4 h-1.5 rounded" style={{ background: '#0F6A8A', opacity: 0.35 }} />
               P25–P75 range
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="inline-block w-4 h-2" style={{ background: '#06b6d4', borderRadius: 2 }} />
+              <span className="inline-block w-4 h-2" style={{ background: '#0F6A8A', borderRadius: 2 }} />
               P50 median
             </span>
           </div>
@@ -275,7 +275,7 @@ export function SbrProbabilityEngine({
           {(['P10', 'P25', 'P50 Median', 'P75', 'P90', 'P50 4% Rule'] as const).map((lbl, i) => {
             const v = result.fan[horizon]
             const vals = [v[1], v[2], v[3], v[4], v[5], v[3] * 0.04 / 12]
-            const colors = ['text-muted-foreground', 'text-amber-400', 'text-cyan-400', 'text-green-400', 'text-green-400', 'text-cyan-400']
+            const colors = ['text-muted-foreground', 'text-warning', 'text-[var(--deck-accent)]', 'text-success', 'text-success', 'text-[var(--deck-accent)]']
             return (
               <div key={lbl} className="px-3 py-2.5">
                 <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{lbl}</p>
@@ -302,12 +302,12 @@ export function SbrProbabilityEngine({
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-x divide-border border-t border-border">
             {[
-              { label: 'Sharpe', value: sharpe === null ? '—' : sharpe.toFixed(2), color: 'text-cyan-400' },
-              { label: 'Sortino', value: sortino === null ? '—' : sortino.toFixed(2), color: 'text-cyan-400' },
-              { label: 'Diversification', value: `${risk.diversificationRatio.toFixed(2)}×`, color: 'text-green-400' },
-              { label: 'Independent Bets', value: risk.effectiveBets.toFixed(1), color: 'text-green-400' },
-              { label: 'Drawdown VaR 95', value: `${(result.drawdownRisk.var95 * 100).toFixed(0)}%`, color: 'text-amber-400' },
-              { label: 'Drawdown CVaR 95', value: `${(result.drawdownRisk.cvar95 * 100).toFixed(0)}%`, color: 'text-red-400' },
+              { label: 'Sharpe', value: sharpe === null ? '—' : sharpe.toFixed(2), color: 'text-[var(--deck-accent)]' },
+              { label: 'Sortino', value: sortino === null ? '—' : sortino.toFixed(2), color: 'text-[var(--deck-accent)]' },
+              { label: 'Diversification', value: `${risk.diversificationRatio.toFixed(2)}×`, color: 'text-success' },
+              { label: 'Independent Bets', value: risk.effectiveBets.toFixed(1), color: 'text-success' },
+              { label: 'Drawdown VaR 95', value: `${(result.drawdownRisk.var95 * 100).toFixed(0)}%`, color: 'text-warning' },
+              { label: 'Drawdown CVaR 95', value: `${(result.drawdownRisk.cvar95 * 100).toFixed(0)}%`, color: 'text-danger' },
             ].map(({ label, value, color }) => (
               <div key={label} className="px-3 py-2.5">
                 <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
@@ -336,7 +336,7 @@ export function SbrProbabilityEngine({
                     <tr key={c.ticker}>
                       <td className="py-1.5 font-bold text-foreground">{c.ticker}</td>
                       <td className="py-1.5 text-right tabular-nums text-muted-foreground">{c.weight.toFixed(1)}%</td>
-                      <td className={`py-1.5 text-right tabular-nums font-semibold ${c.pctOfVariance > c.weight * 1.2 ? 'text-amber-400' : 'text-foreground'}`}>
+                      <td className={`py-1.5 text-right tabular-nums font-semibold ${c.pctOfVariance > c.weight * 1.2 ? 'text-warning' : 'text-foreground'}`}>
                         {c.pctOfVariance.toFixed(1)}%
                       </td>
                     </tr>
@@ -380,7 +380,7 @@ export function SbrProbabilityEngine({
                             className="h-full rounded-full"
                             style={{
                               width: `${Math.round(p * 100)}%`,
-                              background: i < 2 ? '#eab308' : '#ef4444',
+                              background: i < 2 ? '#8A6100' : '#B3261E',
                             }}
                           />
                         </div>

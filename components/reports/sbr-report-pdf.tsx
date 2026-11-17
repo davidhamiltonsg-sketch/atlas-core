@@ -77,7 +77,7 @@ export function SbrReportPdf({ data }: { data: SbrReportData }) {
             { header: "Actual", width: "16%", align: "right", render: (r) => `${r.actualPct.toFixed(1)}%` },
             { header: "Target", width: "16%", align: "right", render: (r) => `${r.targetPct.toFixed(1)}%` },
             { header: "Drift", width: "15%", align: "right", render: (r) => `${r.drift >= 0 ? "+" : ""}${r.drift.toFixed(1)}%` },
-            { header: "Status", width: "15%", align: "right", render: (r) => r.status === "hard" ? "Over limit" : r.status === "soft" ? "Drift" : "Healthy", color: (r) => r.status === "hard" ? "#dc2626" : r.status === "soft" ? "#d97706" : "#16a34a" },
+            { header: "Status", width: "15%", align: "right", render: (r) => r.status === "hard" ? "Over limit" : r.status === "soft" ? "Drift" : "Healthy", color: (r) => r.status === "hard" ? "#B3261E" : r.status === "soft" ? "#8A6100" : "#1F7A4D" },
           ]}
           rows={data.positions}
         />
@@ -91,7 +91,7 @@ export function SbrReportPdf({ data }: { data: SbrReportData }) {
           columns={[
             { header: "Company", width: "45%", render: (r: typeof topCompanies[number]) => r.name },
             { header: "Effective %", width: "25%", align: "right", render: (r) => `${r.pct.toFixed(1)}%` },
-            { header: "Status", width: "30%", align: "right", render: (r) => r.pct > SBR_SINGLE_COMPANY_LIMIT ? "Over limit" : r.pct > SBR_SINGLE_COMPANY_LIMIT - 2 ? "Watch" : "OK", color: (r) => r.pct > SBR_SINGLE_COMPANY_LIMIT ? "#dc2626" : r.pct > SBR_SINGLE_COMPANY_LIMIT - 2 ? "#d97706" : "#16a34a" },
+            { header: "Status", width: "30%", align: "right", render: (r) => r.pct > SBR_SINGLE_COMPANY_LIMIT ? "Over limit" : r.pct > SBR_SINGLE_COMPANY_LIMIT - 2 ? "Watch" : "OK", color: (r) => r.pct > SBR_SINGLE_COMPANY_LIMIT ? "#B3261E" : r.pct > SBR_SINGLE_COMPANY_LIMIT - 2 ? "#8A6100" : "#1F7A4D" },
           ]}
           rows={topCompanies}
         />
@@ -101,7 +101,7 @@ export function SbrReportPdf({ data }: { data: SbrReportData }) {
           theme={theme}
           columns={[
             { header: "Rule", width: "35%", render: (r: typeof data.governance.checks[number]) => r.label },
-            { header: "Status", width: "15%", align: "right", render: (r) => r.status === "breach" ? "Breach" : r.status === "watch" ? "Watch" : "OK", color: (r) => r.status === "breach" ? "#dc2626" : r.status === "watch" ? "#d97706" : "#16a34a" },
+            { header: "Status", width: "15%", align: "right", render: (r) => r.status === "breach" ? "Breach" : r.status === "watch" ? "Watch" : "OK", color: (r) => r.status === "breach" ? "#B3261E" : r.status === "watch" ? "#8A6100" : "#1F7A4D" },
             { header: "Detail", width: "50%", render: (r) => r.detail },
           ]}
           rows={data.governance.checks}

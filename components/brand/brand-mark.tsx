@@ -78,17 +78,17 @@ export function AtlasCoreMark({ className }: { className?: string }) {
           rides a slow, gentle axial wobble (real precession, exaggerated for life), and a
           soft highlight drifts across it like shifting sunlight — three independent motions
           layered on one body, not one effect repeated three times. */}
-      <g className="mark-globe-wobble">
+      <g>
         <g stroke={url("orb")} fill="none">
           <circle cx="32" cy="31" r="10.5" strokeWidth="1.5" />
           <ellipse cx="32" cy="31" rx="10.5" ry="3.9" strokeWidth="1" opacity="0.9" />
-          <ellipse className="mark-globe-meridian mark-globe-meridian-1" cx="32" cy="31" rx="3.9" ry="10.5" strokeWidth="1" opacity="0.9" />
-          <ellipse className="mark-globe-meridian mark-globe-meridian-2" cx="32" cy="31" rx="14.5" ry="4.6" strokeWidth="1.1" opacity="0.75" />
-          <ellipse className="mark-globe-meridian mark-globe-meridian-3" cx="32" cy="31" rx="7.8" ry="10.5" strokeWidth="0.9" opacity="0.55" />
-          <ellipse className="mark-globe-meridian mark-globe-meridian-4" cx="32" cy="31" rx="12" ry="10.5" strokeWidth="0.8" opacity="0.45" />
-          <ellipse className="mark-globe-meridian mark-globe-meridian-5" cx="32" cy="31" rx="5.6" ry="10.5" strokeWidth="0.7" opacity="0.4" />
+          <ellipse cx="32" cy="31" rx="3.9" ry="10.5" strokeWidth="1" opacity="0.9" />
+          <ellipse cx="32" cy="31" rx="14.5" ry="4.6" strokeWidth="1.1" opacity="0.75" />
+          <ellipse cx="32" cy="31" rx="7.8" ry="10.5" strokeWidth="0.9" opacity="0.55" />
+          <ellipse cx="32" cy="31" rx="12" ry="10.5" strokeWidth="0.8" opacity="0.45" />
+          <ellipse cx="32" cy="31" rx="5.6" ry="10.5" strokeWidth="0.7" opacity="0.4" />
         </g>
-        <ellipse className="mark-globe-glow" cx="28" cy="27" rx="5" ry="4" fill={url("glow")} />
+        <ellipse cx="28" cy="27" rx="5" ry="4" fill={url("glow")} />
       </g>
 
       {/* Gold cradle — strength beneath the sphere */}
@@ -105,11 +105,11 @@ export function AtlasCoreMark({ className }: { className?: string }) {
       {/* Attendant stars — no longer fixed points, they orbit the sphere like tiny
           satellites (same technique as the sign-in loader's rings: a rotating parent
           carries a child fixed at its edge), each twinkling in place as it travels. */}
-      <g className="mark-orbit mark-orbit-1">
-        <path className="mark-star mark-star-1" d={STAR} transform="translate(16 24)" fill={url("gold")} />
+      <g>
+        <path d={STAR} transform="translate(16 24)" fill={url("gold")} />
       </g>
-      <g className="mark-orbit mark-orbit-2">
-        <path className="mark-star mark-star-2" d={STAR} transform="translate(48 24) scale(0.75)" fill={url("gold")} />
+      <g>
+        <path d={STAR} transform="translate(48 24) scale(0.75)" fill={url("gold")} />
       </g>
     </svg>
   )
@@ -161,10 +161,10 @@ export function SbrMark({ className }: { className?: string }) {
           in sequence, base to summit — a wave of light climbing toward the goal, not four
           static wedges. */}
       <g fill={url("road")}>
-        <path className="mark-sbr-brick mark-sbr-brick-1" d="M21 52L43 52L41.4 45.8L22.6 45.8Z" />
-        <path className="mark-sbr-brick mark-sbr-brick-2" d="M23.1 43.8L40.9 43.8L39.6 38.6L24.4 38.6Z" />
-        <path className="mark-sbr-brick mark-sbr-brick-3" d="M24.9 36.6L39.1 36.6L38 32.2L26 32.2Z" />
-        <path className="mark-sbr-brick mark-sbr-brick-4" d="M26.3 30.4L37.7 30.4L36.9 25.9L27.1 25.9Z" />
+        <path d="M21 52L43 52L41.4 45.8L22.6 45.8Z" />
+        <path d="M23.1 43.8L40.9 43.8L39.6 38.6L24.4 38.6Z" />
+        <path d="M24.9 36.6L39.1 36.6L38 32.2L26 32.2Z" />
+        <path d="M26.3 30.4L37.7 30.4L36.9 25.9L27.1 25.9Z" />
       </g>
       {/* Staggered mortar joints */}
       <g stroke="#0a1f3d" strokeWidth="1.2">
@@ -178,11 +178,10 @@ export function SbrMark({ className }: { className?: string }) {
 
       {/* Beacon rings — the home doesn't just glow, it pings, like a lighthouse marking
           the destination for whoever's still on the road. */}
-      <circle className="mark-sbr-ping mark-sbr-ping-1" cx="32" cy="15.5" r="4.5" fill="none" stroke={url("gold")} strokeWidth="0.9" />
-      <circle className="mark-sbr-ping mark-sbr-ping-2" cx="32" cy="15.5" r="4.5" fill="none" stroke={url("gold")} strokeWidth="0.9" />
+      <circle cx="32" cy="15.5" r="4.5" fill="none" stroke={url("gold")} strokeWidth="0.9" />
+      <circle cx="32" cy="15.5" r="4.5" fill="none" stroke={url("gold")} strokeWidth="0.9" />
       {/* The golden home — where the road leads. A soft glow, like a light left on. */}
       <path
-        className="mark-sbr-home"
         d="M25.5 21.5V15.3L32 9.8L38.5 15.3V21.5ZM30.6 21.5V17.2H33.4V21.5Z"
         fill={url("gold")}
         fillRule="evenodd"
@@ -196,20 +195,20 @@ export function SbrMark({ className }: { className?: string }) {
         <path d="M45.5 48.5V42.5H42.5" />
       </g>
       <g stroke="#67e8f9" strokeWidth="1.4" fill="none" strokeLinecap="round">
-        <path className="mark-sbr-pulse mark-sbr-pulse-1" d="M18.5 48.5V42.5H21.5" strokeDasharray="2 11" />
-        <path className="mark-sbr-pulse mark-sbr-pulse-2" d="M45.5 48.5V42.5H42.5" strokeDasharray="2 11" />
+        <path d="M18.5 48.5V42.5H21.5" strokeDasharray="2 11" />
+        <path d="M45.5 48.5V42.5H42.5" strokeDasharray="2 11" />
       </g>
-      <circle className="mark-sbr-contact mark-sbr-contact-1" cx="18.5" cy="50.6" r="1.2" fill="#22d3ee" />
-      <circle className="mark-sbr-contact mark-sbr-contact-2" cx="45.5" cy="50.6" r="1.2" fill="#22d3ee" />
+      <circle cx="18.5" cy="50.6" r="1.2" fill="#22d3ee" />
+      <circle cx="45.5" cy="50.6" r="1.2" fill="#22d3ee" />
 
       {/* Orbiting data packets — the same rotating-satellite mechanic as Atlas's stars
           (one shared visual language across the two crests), carrying silicon's own
           cyan/square motif instead of gold stars. */}
-      <g className="mark-orbit mark-orbit-1">
-        <rect className="mark-sbr-packet" x="-1.1" y="-1.1" width="2.2" height="2.2" rx="0.4" transform="translate(16 24) rotate(45)" fill="#67e8f9" />
+      <g>
+        <rect x="-1.1" y="-1.1" width="2.2" height="2.2" rx="0.4" transform="translate(16 24) rotate(45)" fill="#67e8f9" />
       </g>
-      <g className="mark-orbit mark-orbit-2">
-        <rect className="mark-sbr-packet" x="-0.9" y="-0.9" width="1.8" height="1.8" rx="0.35" transform="translate(48 24) rotate(45)" fill="#22d3ee" />
+      <g>
+        <rect x="-0.9" y="-0.9" width="1.8" height="1.8" rx="0.35" transform="translate(48 24) rotate(45)" fill="#22d3ee" />
       </g>
     </svg>
   )

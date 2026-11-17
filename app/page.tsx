@@ -529,7 +529,7 @@ export default async function Dashboard() {
   <Shell title="Cockpit" subtitle={`Atlas Core — Constitution v${ATLAS_CORE.version}`} userName={session.name} isAdmin={session.role === "admin"}>
 
     {/* Toolbar */}
-    <div className="mb-5 flex flex-wrap items-start gap-2">
+    <div className="mb-6 flex flex-wrap items-start gap-2">
       <RefreshPricesButton />
       <PortfolioUpdateButton label="Closing Refresh" defaultMode="ibkr" holdings={d.updateHoldings} />
       <BitcoinCycleBadge phase={d.btcCyclePhase} scope="atlas-core" />
@@ -558,10 +558,10 @@ export default async function Dashboard() {
     {/* Stale data warning — semantic tokens (danger ≥7d, warning 3–6d) so the banner
         re-skins with the theme instead of hardcoding the red/amber palette. */}
     {d.hasBalance && d.daysSinceUpdate !== null && d.daysSinceUpdate >= 3 && (
-      <a href="/portfolio" className={`mb-5 flex items-center gap-3 rounded-xl border px-5 py-3 transition-colors group ${
+      <a href="/portfolio" className={`mb-6 flex items-center gap-3 rounded-xl border border-l-4 px-5 py-3 transition-colors group ${
         d.daysSinceUpdate >= 7
-          ? "border-danger/30 bg-danger/[0.07] hover:bg-danger/[0.11]"
-          : "border-warning/30 bg-warning/[0.07] hover:bg-warning/[0.11]"
+          ? "border-danger/30 border-l-danger bg-danger/[0.07] hover:bg-danger/[0.11]"
+          : "border-warning/30 border-l-warning bg-warning/[0.07] hover:bg-warning/[0.11]"
       }`}>
         <Activity className={`h-4 w-4 shrink-0 ${d.daysSinceUpdate >= 7 ? "text-danger" : "text-warning"}`} />
         <p className={`text-xs flex-1 ${d.daysSinceUpdate >= 7 ? "text-danger" : "text-warning"}`}>
@@ -578,7 +578,7 @@ export default async function Dashboard() {
     {/* FX rate provenance — a hardcoded fallback rate is never presented as live.
         When Yahoo + the secondary source are both down, NAV in SGD is indicative. */}
     {d.fxInfo.stale && (
-      <div className="mb-5 flex items-center gap-3 rounded-xl border border-warning/30 bg-warning/[0.07] px-5 py-3" role="alert">
+      <div className="mb-6 flex items-center gap-3 rounded-xl border border-l-4 border-warning/30 border-l-warning bg-warning/[0.07] px-5 py-3" role="alert">
         <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
         <p className="text-xs flex-1 text-warning">
           <span className="font-bold">USD/SGD rate is stale — using fallback {d.fxInfo.rate.toFixed(2)}</span>
@@ -591,7 +591,7 @@ export default async function Dashboard() {
 
     {/* Out-of-scope holding alert — warning tokens */}
     {d.hasBalance && d.outOfScopeTickers.length > 0 && (
-      <a href="/portfolio" className="mb-5 flex items-center gap-4 rounded-xl border border-warning/40 bg-warning/10 px-5 py-3.5 hover:bg-warning/[0.14] transition-colors group">
+      <a href="/portfolio" className="mb-6 flex items-center gap-4 rounded-xl border border-l-4 border-warning/40 border-l-warning bg-warning/10 px-5 py-3.5 hover:bg-warning/[0.14] transition-colors group">
         <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
         <div className="flex-1">
           <p className="text-sm font-bold text-warning">
@@ -606,7 +606,7 @@ export default async function Dashboard() {
     )}
 
     {/* ── ATLAS FLIGHT DECK — portfolio first, governance second ─────── */}
-    <section className="atlas-flightdeck mb-6 overflow-hidden rounded-[28px] border border-violet-400/20">
+    <section className="atlas-flightdeck mb-6 overflow-hidden rounded-[14px] border border-[var(--deck-accent)]/20">
       <div className="atlas-flightdeck-head">
         <div>
           <p className="atlas-kicker">ATLAS CORE · LIVE PORTFOLIO POSITION</p>
@@ -662,8 +662,8 @@ export default async function Dashboard() {
       </div>
     </section>
 
-    <div className="grid gap-5">
-      <div className="space-y-5 min-w-0 reveal-stack">
+    <div className="grid gap-6">
+      <div className="space-y-6 min-w-0 reveal-stack">
 
         {/* ── TARGET POSITION LEDGER — promoted directly under the hero: this + the hero
             above IS "portfolio target holdings and performance visible at first glance." ── */}
@@ -715,25 +715,25 @@ export default async function Dashboard() {
         />
 
         {/* ── WHAT YOU OWN ─────────────────────────────────────────── */}
-        <Link href="/reports" className="group flex items-center gap-3 rounded-2xl border border-border bg-card/75 backdrop-blur-md px-5 py-4 card-elevated hover:bg-accent/40 hover:border-violet-500/30 hover:-translate-y-0.5 transition-all">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500/10 shrink-0">
-            <FileBarChart2 className="h-4 w-4 text-violet-500" />
+        <Link href="/reports" className="group flex items-center gap-3 rounded-[14px] border border-border bg-card/75 px-5 py-4 card-elevated hover:bg-accent/40 hover:border-[var(--deck-accent)]/30 hover:-translate-y-px transition-all">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--deck-accent)]/10 shrink-0">
+            <FileBarChart2 className="h-4 w-4 text-[var(--deck-accent)]" />
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-bold">What You Own — Full Report</p>
             <p className="text-xs text-muted-foreground">Look-through · concentration · governance compliance · health scorecard · PDF export</p>
           </div>
-          <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-violet-500 transition-colors shrink-0">Open →</span>
+          <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-[var(--deck-accent)] transition-colors shrink-0">Open →</span>
         </Link>
 
         {/* ── WHERE WE ARE GOING — shrunk to a one-line teaser now that the ledger above
             already shows every current target; this used to repeat the full target list. ── */}
-        <Link href="/forecast" className="group flex items-center gap-3 rounded-2xl border border-border bg-card/75 backdrop-blur-md px-5 py-4 card-elevated hover:bg-accent/40 hover:border-violet-500/30 hover:-translate-y-0.5 transition-all">
+        <Link href="/forecast" className="group flex items-center gap-3 rounded-[14px] border border-border bg-card/75 px-5 py-4 card-elevated hover:bg-accent/40 hover:border-[var(--deck-accent)]/30 hover:-translate-y-px transition-all">
           <div className="flex-1 min-w-0">
             <p className="text-sm font-bold">2045 disciplined accumulation</p>
             <p className="text-xs text-muted-foreground">See the 2045 base-case projection →</p>
           </div>
-          <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-violet-500 transition-colors shrink-0">Open forecast →</span>
+          <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-[var(--deck-accent)] transition-colors shrink-0">Open forecast →</span>
         </Link>
 
       </div>

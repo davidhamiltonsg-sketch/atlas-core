@@ -8,9 +8,9 @@ interface Props {
 }
 
 const SEVERITY_STYLES = {
-  critical: "border-red-500/60 bg-red-500/[0.08] text-red-700 dark:text-red-300",
-  high:     "border-amber-500/60 bg-amber-500/[0.08] text-amber-700 dark:text-amber-300",
-  medium:   "border-violet-500/40 bg-violet-500/[0.08] text-violet-700 dark:text-violet-300",
+  critical: "border-danger/60 bg-danger/[0.08] text-danger dark:text-danger",
+  high:     "border-warning/60 bg-warning/[0.08] text-warning dark:text-warning",
+  medium:   "border-[var(--deck-accent)]/40 bg-[var(--deck-accent)]/[0.08] text-[var(--deck-accent)] dark:text-[var(--deck-accent)]",
   low:      "border-border bg-card/60 text-foreground",
   none:     "border-border bg-card/60 text-foreground",
 }
@@ -31,10 +31,10 @@ const stepStatusColor: Record<StepStatus, string> = {
 }
 
 // Numbered node on the stepper rail. The fired node gets a solid --fire fill and
-// the gentle .pulse-fire ring (a box-shadow animation — so no Tailwind ring here,
+// the gentle . ring (a box-shadow animation — so no Tailwind ring here,
 // it would be overwritten mid-pulse); the rest are quiet tinted discs.
 const stepNodeStyle: Record<StepStatus, string> = {
-  fired:       "bg-fire text-white pulse-fire",
+  fired:       "bg-fire text-white ",
   passed:      "bg-pass/15 text-pass ring-1 ring-pass/40",
   warning:     "bg-drift/15 text-drift ring-1 ring-drift/40",
   not_reached: "bg-muted text-muted-foreground/60",
@@ -43,7 +43,7 @@ const stepNodeStyle: Record<StepStatus, string> = {
 /** Art. III Decision Ladder — 8-step display with instruction block. */
 export function DecisionLadderCard({ ladder, monthlyContribution, daysToWindow, windowClosesLabel }: Props) {
   return (
-    <div className="rounded-2xl ring-hero overflow-hidden">
+    <div className="rounded-[14px] ring-hero overflow-hidden">
       {/* Header */}
       <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-3">
         <div>
@@ -55,7 +55,7 @@ export function DecisionLadderCard({ ladder, monthlyContribution, daysToWindow, 
             WINDOW IN {daysToWindow}d
           </span>
         ) : windowClosesLabel ? (
-          <span className="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full border border-green-500/40 bg-green-500/10 text-green-600 dark:text-green-400">
+          <span className="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full border border-success/40 bg-success/10 text-success dark:text-success">
             WINDOW OPEN · CLOSES {windowClosesLabel}
           </span>
         ) : null}
@@ -115,13 +115,13 @@ export function DecisionLadderCard({ ladder, monthlyContribution, daysToWindow, 
 
       {/* Exceptions */}
       {ladder.exceptions.length > 0 && (
-        <div className="mx-4 mb-4 rounded-lg border border-amber-500/30 bg-amber-500/[0.06] p-3">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-1.5">
+        <div className="mx-4 mb-4 rounded-lg border border-warning/30 bg-warning/[0.06] p-3">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-warning dark:text-warning mb-1.5">
             {ladder.exceptions.length} Exception{ladder.exceptions.length > 1 ? "s" : ""} logged
           </p>
           <ul className="space-y-1">
             {ladder.exceptions.map((ex, i) => (
-              <li key={i} className="text-[11px] text-amber-700 dark:text-amber-300/90 leading-relaxed">· {ex}</li>
+              <li key={i} className="text-[11px] text-warning dark:text-warning/90 leading-relaxed">· {ex}</li>
             ))}
           </ul>
         </div>
