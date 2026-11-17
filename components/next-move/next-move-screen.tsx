@@ -9,6 +9,7 @@ export interface NextMoveScreenProps {
   shares: number | null      // whole shares the planner funds (cash bank + this month)
   sgdPrice: number | null    // SGD price per share the planner used
   planLine: string | null    // full planner sentence incl. cash bank and carry-forward
+  planBlockedReason?: string | null // why no share count was published (stale/mismatched prices) — shown, never silent
   windowOpen: boolean
   windowLabel: string        // "Closes 31 Jul" / "Opens in 6 days — 20 Jul" / next-month line
   accent: "violet" | "sky"
@@ -55,6 +56,11 @@ export function NextMoveScreen(p: NextMoveScreenProps) {
 
       {/* Whole-share plan incl. carried-forward cash */}
       {p.planLine && <p className="text-xs text-muted-foreground text-center px-2">{p.planLine}</p>}
+      {p.planBlockedReason && (
+        <p className="rounded-xl border border-warning/40 bg-warning/[0.06] px-4 py-3 text-xs text-warning text-center" role="alert">
+          Share count withheld: {p.planBlockedReason}
+        </p>
+      )}
 
       {/* The window */}
       <div className={`rounded-[14px] border p-5 text-center ${

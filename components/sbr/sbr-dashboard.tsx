@@ -16,7 +16,7 @@ import { GovernanceSeal, type SealDimension } from "@/components/cockpit/governa
 import { PortfolioHistoryChart } from "@/components/charts/portfolio-history-chart"
 import { AllocationDonut } from "@/components/charts/allocation-donut"
 import { AnimatedNumber } from "@/components/animated-number"
-import { getCachedUsdSgdRate, getCachedUsdSgdRateInfo } from "@/lib/fx-cache"
+import { getCachedUsdSgdRate, getCachedUsdSgdRateInfo, getCachedEurSgdRateInfo } from "@/lib/fx-cache"
 import { getFxReferenceRate } from "@/lib/fx-history"
 import { getDealingWindow, isInDealingWindow } from "@/lib/constitution"
 import { CommitteeMinuteForm } from "@/components/sbr/committee-minute-form"
@@ -54,7 +54,7 @@ async function getSbrData(userId: string) {
   // at zero units with its constitutional target) so the first IBKR sync matches by
   // ticker instead of minting a zero-target holding. Idempotent, SBR-gated inside.
   await ensureSbrPresentation(userId)
-  const [rawHoldings, market, recentExec, usdSgdRate, fxInfo, cashBank, recentMinute, owner, brokerCashSgd, contributionRecords] = await Promise.all([
+  const [rawHoldings, market, recentExec, usdSgdRate, fxInfo, eurSgdRateInfo, cashBank, recentMinute, owner, brokerCashSgd, contributionRecords] = await Promise.all([
     // Dami's owner ledger is SBR. Load every open instrument so an out-of-plan brokerage
     // holding remains visible and stays inside NAV/concentration denominators.
     db.holding.findMany({ where: { userId }, include: { snapshots: { orderBy: { date: "desc" }, take: 8 } } }),
@@ -62,6 +62,7 @@ async function getSbrData(userId: string) {
     getRecentExecutions(userId, 1),
     getCachedUsdSgdRate(),
     getCachedUsdSgdRateInfo(),
+    getCachedEurSgdRateInfo(),
     db.dcaCashBank.findUnique({ where: { userId_constitutionId_currency: { userId, constitutionId: "silicon-brick-road", currency: "SGD" } } }),
     db.behaviourLog.findFirst({
       where: { userId, type: "committee-minute", date: { gte: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000) } },
@@ -107,7 +108,17 @@ async function getSbrData(userId: string) {
       // "normal"-phase baseline; live-resolve it so this row can never disagree with the
       // compliance page (lib/sbr-governance.ts).
       hardCap: isBitcoinSleeveTicker(h.ticker) ? getBitcoinSleeveHardCap("silicon-brick-road") : h.hardCapPct,
-      floor: fund?.floor, latestPrice: live?.price || h.snapshots[0]?.price || 0, hi52: live?.hi52 || 0,
+      floor: fund?.floor,
+      // market.positions prices are SGD-converted by lib/sbr-market (native
+      // currency + FX rate travel with them). When no live quote exists the
+      // snapshot price is used instead and labelled as such — a snapshot price
+      // is in the fund's native currency, so it must never be read as SGD
+      // without its currency. Values/weights still come from snapshots only.
+      latestPrice: live?.price ?? h.snapshots[0]?.price ?? 0,
+      hi52: live?.hi52 ?? 0,
+      latestPriceCurrency: live?.currency ?? "SGD",
+      latestPriceSource: live ? "live" : "snapshot",
+      latestPriceFxRate: live?.fxRate ?? null,
     }
   })
 
@@ -221,6 +232,7 @@ async function getSbrData(userId: string) {
     snapshotAgeDays, latestSnapshotDate: latest,
     historyPoints, donutData, growthRates,
     usdSgdRate, fxInfo, fxDeviation, fxOutOfBand,
+    eurSgdRateInfo, eurSgdRate: market.eurSgdRate.rate,
     dealingWindow, windowOpen, nextWindowOpens,
     emeActive, emeMinuteFiled, drawdownPct,
     accrualMap, cashBankBalance: cashBank?.balance ?? 0, monthlyContribution, growthSinceStart,
@@ -277,6 +289,14 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
                 USD/SGD {d.fxInfo.rate.toFixed(4)} · {d.fxInfo.stale ? "STALE fallback" : `live (${d.fxInfo.source})`}
                 {d.fxInfo.asOf ? ` · ${new Date(d.fxInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}
                 {d.fxOutOfBand && d.fxDeviation !== null ? ` · ${d.fxDeviation >= 0 ? "+" : ""}${d.fxDeviation.toFixed(1)}% vs 12-month median — outside the ±5% band` : ""}
+              </span>
+              <span className="block text-[11px] opacity-80">
+                EUR/SGD {d.eurSgdRateInfo.rate.toFixed(4)} · {d.eurSgdRateInfo.stale ? "STALE fallback" : `live (${d.eurSgdRateInfo.source})`}
+                {d.eurSgdRateInfo.asOf ? ` · ${new Date(d.eurSgdRateInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}
+                {" · "}DBMFE is EUR-priced — live quotes are converted at this rate before any SGD figure is shown.
+              </span>
+              <span className="block text-[11px] opacity-80">
+                Values &amp; weights: snapshot{d.latestSnapshotDate ? ` ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""} · Live quotes: {d.marketStale ? "stale" : `as of ${new Date(d.marketAsOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}
               </span>
             </div>
             <BitcoinCycleBadge phase={d.btcCyclePhase} scope="silicon-brick-road" />
@@ -409,6 +429,7 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
             amountSecondary={nextPlan.amountSecondary}
             windowOpen={nextPlan.windowOpen}
             windowLabel={nextPlan.windowLabel}
+            planBlockedReason={nextPlan.planBlockedReason}
             accent="sky"
           >
             {nextPlan.buyTicker && nextPlan.shares !== null && nextPlan.shares > 0 && (

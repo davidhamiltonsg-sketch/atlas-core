@@ -440,6 +440,19 @@ export async function sendPasswordResetEmail(
   toName: string,
   token: string
 ) {
+  // Like every other sender in this file: no key → skip, don't throw. (This
+  // function used to be the one exception — instantiating Resend with no key
+  // throws — which the forgot-password action then surfaced as an error that
+  // only a registered address could ever see, leaking registration.)
+  if (!emailConfigured()) return { skipped: true as const, reason: "RESEND_API_KEY not set" }
+
+  // Resend sender (16 Nov 2026): FROM defaults to onboarding@resend.dev unless
+  // EMAIL_FROM is set. Resend's test domain only delivers to the Resend
+  // account owner's own address — mail to any other address (e.g. a second
+  // user) is rejected by Resend, not by the recipient. To deliver password
+  // resets to every Atlas user, EMAIL_FROM must be a sender on a verified
+  // domain. That is a Vercel env-var decision for the owner, not a code change;
+  // nothing here rotates or invents a key.
   const resetUrl = `${APP_URL}/reset-password?token=${token}`
 
   const { error } = await getResend().emails.send({

@@ -61,8 +61,13 @@ export async function forgotPasswordAction(formData: FormData) {
   try {
     await sendPasswordResetEmail(user.email, user.name, token)
   } catch (err) {
+    // Logged server-side only. Returning an error here would leak registration:
+    // this branch is reachable ONLY when the email belongs to a real user (an
+    // unregistered email returns success above, before any send is attempted),
+    // so a visible failure would confirm the address is registered. The page
+    // already says "If that email is registered, you'll receive a reset link
+    // shortly" — the honest wording for both cases.
     console.error("Failed to send reset email:", err)
-    return { error: "Failed to send reset email. Check RESEND_API_KEY configuration." }
   }
 
   return { success: true }

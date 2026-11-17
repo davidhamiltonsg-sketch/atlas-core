@@ -20,11 +20,27 @@ Authenticated `/api/health` reports presence (never values) for:
 | `IBKR_FLEX_TOKEN`, `IBKR_FLEX_QUERY_ID`, `IBKR_FLEX_QUERY_ID_ACTIVITY`, `IBKR_FLEX_ACCOUNT_ID`, `IBKR_FLEX_EMAIL_RECIPIENT` | Atlas Core IBKR Flex sync | Vercel env |
 | `IBKR_SBR_FLEX_TOKEN`, `IBKR_SBR_FLEX_QUERY_ID`, `IBKR_SBR_FLEX_QUERY_ID_ACTIVITY`, `IBKR_SBR_FLEX_ACCOUNT_ID` | SBR IBKR sync (separate set, no fallback between books) | Vercel env |
 
-## One-off verification (issue #122) — NOT yet completed
+## One-off verification (issue #122) — partially completed 14–16 Nov 2026
 
 The Vercel API returns 403 for the `dabo-s-projects1` team scope, so the
 env-var list could not be inspected from the connector, and nothing was
-rotated as part of this work. To verify, in the Vercel dashboard
+rotated as part of this work. Verified read-only in the Vercel dashboard on
+14 Nov 2026 (project atlas-core → Settings → Environment Variables): all
+variables above were present in Production, nothing was changed, rotated or
+copied. One flag: Vercel shows an advisory on `DATABASE_URL` ("consider
+rotating and saving as Secret") — no action taken. On 16 Nov 2026 the
+dashboard check also found `NEXT_PUBLIC_APP_URL` set to the malformed value
+`https://https://atlas-core-beta.vercel.app/` (double `https://`); it was
+corrected to `https://atlas-core-beta.vercel.app` and production redeployed
+(deployment 6YuGHqGW6, Ready). `EMAIL_FROM` exists in Production but is a
+write-only Secret — its value cannot be read back from the dashboard, so
+whether Atlas mail is sent from Resend's test domain or a verified domain
+remains unconfirmed (see lib/email.ts).
+
+What still closes #122: the owner re-checks items 1–5 below in the dashboard
+and records the date in the issue. Nothing in this PR rotates a secret.
+
+To verify, in the Vercel dashboard
 (https://vercel.com/dabo-s-projects1, project atlas-core → Settings →
 Environment Variables), check each row above exists for Production and:
 

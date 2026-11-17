@@ -9,7 +9,7 @@ import { upsertSnapshotToday, ensureCoreHoldings, ensureSbrPresentation, importI
 import { ibkrCredentialsFor } from "@/lib/ibkr-config"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import Anthropic from "@anthropic-ai/sdk"
-import { SBR_SPEC, ATLAS_SPEC, reportingCurrencyForConstitution } from "@/lib/portfolio-spec"
+import { SBR_SPEC, ATLAS_SPEC, reportingCurrencyForConstitution, sbrFund } from "@/lib/portfolio-spec"
 import { assertCanMutateOwner } from "@/lib/mutation-auth"
 import { economicSleeveTicker, instrumentIdentity, GOVERNED_LINE_ALIASES } from "@/lib/instrument-identity"
 import { mandatedSleeveFor } from "@/lib/ratified/divergence"
@@ -54,7 +54,17 @@ export async function updateHoldingsManually(
     })
     if (!holding) continue
 
-    const currency = u.currency?.trim().toUpperCase() || reportingCurrency
+    // The fund spec is the authority on a governed fund's price currency:
+    // a typed price for DBMFE is EUR, whatever the UI's currency selector
+    // defaults to. Trusting the selector (or the reporting currency) is what
+    // stored DBMFE's €132.76 as S$132.76 on 16 Nov 2026. A caller-supplied
+    // currency that contradicts the spec is overridden and logged.
+    const specCurrency = sbrFund(holding.ticker)?.currency
+    let currency = u.currency?.trim().toUpperCase() || reportingCurrency
+    if (specCurrency && currency !== specCurrency) {
+      console.warn(`[updateHoldingsManually] ${holding.ticker} priced in "${currency}" but the spec says ${specCurrency} — using ${specCurrency}`)
+      currency = specCurrency
+    }
     if (!isConvertibleToSgd(currency, eurSgdRate)) {
       console.warn(`[updateHoldingsManually] ${holding.ticker} priced in unhandled currency "${currency}" — value stored unconverted`)
     }
@@ -223,6 +233,13 @@ export async function applyExtractedHoldings(
     // hardcoding SGD — Atlas's IBKR positions are shown in USD far more often than not.
     const reportingCurrency = reportingCurrencyForConstitution(constitutionId)
     let currency = r.currency?.trim().toUpperCase() || reportingCurrency
+    // Same spec override as manual entry: an AI-guessed "SGD" for DBMFE is
+    // the same misread as a UI default — the spec says EUR, so EUR it is.
+    const specCurrency = sbrFund(sym)?.currency
+    if (specCurrency && currency !== specCurrency) {
+      console.warn(`[applyScreenshotHoldings] ${sym} read in "${currency}" but the spec says ${specCurrency} — using ${specCurrency}`)
+      currency = specCurrency
+    }
     // Cross-check an explicit-but-unconfirmable "SGD" claim: IBKR's per-position columns are
     // typically shown in the position's OWN trading currency (same as `price`), not the
     // account's base currency — unlike the account-level summary total. A screenshot with no
@@ -287,7 +304,7 @@ export async function applyExtractedHoldings(
         }
       }
     }
-    candidates.push({ ...r, sym, newValue })
+    candidates.push({ ...r, sym, newValue, currency })
   }
 
   // Portfolio-total guard: an import that swings NAV by >3× either way is almost
@@ -342,7 +359,7 @@ export async function applyExtractedHoldings(
     // column directly; prefer it when present and sane (already folded into newValue).
     // Value is authoritative SGD; a misread OCR price (e.g. an SGD-converted column)
     // must not be stored as-is next to it — see lib/unit-price.ts.
-    await upsertSnapshotToday(holding.id, { units: c.units, price: valueConsistentPrice(c.units, c.price ?? 0, c.newValue, usdSgdRate), value: c.newValue })
+    await upsertSnapshotToday(holding.id, { units: c.units, price: valueConsistentPrice(c.units, c.price ?? 0, c.newValue, usdSgdRate, { currency: c.currency, eurSgdRate }), value: c.newValue })
     updated++
   }
 
@@ -761,7 +778,9 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
       value = convertToSgd(rawValue, pos.currency, usdSgdRate, eurSgdRate)
       // IBKR's positionValue is now converted to SGD above; keep the stored price consistent
       // with it (a stray mark in the wrong currency would otherwise contradict the value).
-      price = valueConsistentPrice(units, pos.markPrice, value, usdSgdRate)
+      // Pass the position's own currency: a EUR mark must be judged against the EUR
+      // rate, not the USD rate it happens to sit within 20% of.
+      price = valueConsistentPrice(units, pos.markPrice, value, usdSgdRate, { currency: pos.currency, eurSgdRate })
       if (!latest || Math.abs((latest.units ?? 0) - units) > 1e-6) unitsUpdated++
     } else if (yh && latest) {
       // Yahoo price-only — carry units forward (no brokerage data for this holding).
@@ -778,13 +797,25 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
         price = yh
         value = convertToSgd(latest.units * yh, currency, usdSgdRate, eurSgdRate)
       } else {
-        // Currency not confirmed (batch-quote path, whose fields don't request one) — fall
-        // back to the existing SGD-priced-ticker allowlist, unchanged from prior behavior.
+        // Currency not confirmed (batch-quote path, whose fields don't request one).
+        // SGD-priced allowlist tickers keep the old behaviour. A governed fund
+        // whose currency the spec knows (DBMFE → EUR) converts at that rate.
+        // Anything else is left untouched: multiplying an unlabelled quote by
+        // the USD rate was the 16 Nov misread (a EUR quote × USD rate), and
+        // guessing is worse than a stale price.
         const yfSym = YF_TICKER_MAP[holding.ticker]
         const isSgdPriced = yfSym ? YF_SGD_PRICED.has(yfSym) : false
+        const specCurrency = sbrFund(holding.ticker)?.currency
         units = latest.units
         price = yh
-        value = latest.units * yh * (isSgdPriced ? 1 : usdSgdRate)
+        if (isSgdPriced) {
+          value = latest.units * yh
+        } else if (specCurrency && isConvertibleToSgd(specCurrency, eurSgdRate)) {
+          value = convertToSgd(latest.units * yh, specCurrency, usdSgdRate, eurSgdRate)
+        } else {
+          console.warn(`[refreshLivePrices] ${holding.ticker} quoted by Yahoo with no confirmed currency — price left unchanged`)
+          continue
+        }
       }
     } else {
       continue
