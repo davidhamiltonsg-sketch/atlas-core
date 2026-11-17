@@ -13,7 +13,7 @@ import { thesisHealthChecklists } from "@/lib/thesis-health"
 import { economicSleeveTicker, type SleeveScope } from "@/lib/instrument-identity"
 import { ThresholdGauge, type ThresholdGaugeRow } from "@/components/governance/threshold-gauge"
 import { GovernanceComplianceDashboard } from "@/components/dashboard/governance-compliance-dashboard"
-import { blendedGrowthRates, projectPortfolio } from "@/lib/forecast"
+import { blendedGrowthRates, projectPortfolio, yearsToHorizon } from "@/lib/forecast"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { formatCurrency } from "@/lib/utils"
 import { buildPortfolioTimeline, annualisedVolatility, maxDrawdown, currentDrawdown } from "@/lib/portfolio-metrics"
@@ -234,9 +234,11 @@ export default async function CompliancePage() {
   }
   const { rates } = blendedGrowthRates(allocMapForRates, RISK_FREE_RATE)
 
-  // 2045 projections
+  // 2045 projections — years to horizon, not a hardcoded 19 (which would silently
+  // become a 19-year projection to 2046 on 2027-01-01). Same helper as the forecast
+  // and cockpit pages (lib/forecast.ts: yearsToHorizon).
   const vestExtras = await vestExtraContributionsForUser(active.owner.id)
-  const base2045 = projectPortfolio(totalValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, rates.base, 19, CONTRIBUTION_GROWTH_RATE, vestExtras)
+  const base2045 = projectPortfolio(totalValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, rates.base, yearsToHorizon(2045), CONTRIBUTION_GROWTH_RATE, vestExtras)
 
   function fmtM(v: number) {
     if (v >= 1_000_000) return `S$${(v / 1_000_000).toFixed(2)}M`
@@ -366,7 +368,7 @@ export default async function CompliancePage() {
         {/* ── CONSTITUTION RULES ─────────────────────────────────────── */}
         <div className="governance-deck">
           <section className="governance-hero">
-            <div>
+            <div className="cockpit-enter cockpit-enter-d1">
               <p>THE CONTROLLING MANDATE</p>
               <h1>{sbr ? "A simple plan strong enough to survive difficult markets." : "A portfolio governed by mathematics, evidence and restraint."}</h1>
               <span>{c.objective}</span>
@@ -381,7 +383,7 @@ export default async function CompliancePage() {
                 circle overflowed at phone width — "CANONICAL · CURRENT" was
                 wider than the ring. CANONICAL / CURRENT are now two stacked
                 lines inside a rectangular plate, so nothing can spill. */}
-            <div className="constitution-seal">
+            <div className="constitution-seal cockpit-enter cockpit-enter-d2">
               <ShieldCheck />
               <b>v{c.version}</b>
               <span>Canonical</span>

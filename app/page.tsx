@@ -12,6 +12,7 @@ import { AllocationDonut } from "@/components/charts/allocation-donut"
 import { PortfolioHistoryChart } from "@/components/charts/portfolio-history-chart"
 import { GovernanceSeal, type SealDimension } from "@/components/cockpit/governance-seal"
 import { computePortfolioHealth } from "@/lib/health"
+import { snapshotDateBounds } from "@/lib/freshness-calc"
 import { TICKER_TARGETS } from "@/lib/constants"
 import { computeMarketAwareDca, applyEconomicSleeves, BITCOIN_SLEEVE_TARGET_PCT, type PositionInput } from "@/lib/next-best-move"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
@@ -227,11 +228,14 @@ async function getDashboardData(userId: string) {
   const driftAlerts  = hardBreaches + softBreaches
   const maxDrift     = hasBalance ? positions.reduce((max, p) => Math.max(max, Math.abs(p.driftPct)), 0) : 0
 
-  const latestSnapshotDate = holdings.reduce<Date | null>((latest, h) => {
-    const d = h.snapshots[0]?.date
-    if (!d || (h.snapshots[0]?.value??0)<=0) return latest
-    return latest === null || d < latest ? d : latest
-  }, null)
+  // Newest vs oldest split (lib/freshness-calc.ts: snapshotDateBounds). The display
+  // "Prices last updated X days ago" reads the NEWEST snapshot; the health score's
+  // snapshotAgeDays reads the OLDEST, so one stale holding still depresses the
+  // freshness score. The previous code kept the minimum in a variable called
+  // latestSnapshotDate and rendered it as the last-update date.
+  const { latest: latestSnapshotDate, oldest: oldestSnapshotDate } = snapshotDateBounds(
+    holdings.filter((h) => (h.snapshots[0]?.value ?? 0) > 0).map((h) => h.snapshots[0]?.date),
+  )
   const daysSinceUpdate = latestSnapshotDate
     ? Math.floor((Date.now() - new Date(latestSnapshotDate).getTime()) / 86_400_000)
     : null
@@ -240,7 +244,11 @@ async function getDashboardData(userId: string) {
     db.governanceRule.count({ where: { active: true } }),
     db.governanceRule.count(),
   ])
-  const snapshotAgeDays = daysSinceUpdate ?? 999
+  // Health judges the OLDEST holding's snapshot (conservative): a stale holding
+  // must still depress the freshness score even when another holding synced today.
+  const snapshotAgeDays = oldestSnapshotDate
+    ? Math.floor((Date.now() - new Date(oldestSnapshotDate).getTime()) / 86_400_000)
+    : 999
   const refreshedLt = await refreshedLookThroughData()
   const lookThrough = computeLookThrough(positions,new Date(),refreshedLt.updatedAt,refreshedLt.weights)
   const companyHardBreaches = lookThrough.companies.filter(c => c.status === "breach").length
@@ -533,7 +541,7 @@ export default async function Dashboard() {
         phones, 1×4 on desktop), same width, same height, same radius and
         same baseline. The old flex-wrap row sized each plate to its own
         content, so the row was ragged and the first button's label clipped. */}
-    <div className="cockpit-toolbar">
+    <div className="cockpit-toolbar cockpit-enter cockpit-enter-d1">
       <RefreshPricesButton />
       <PortfolioUpdateButton label="Closing Refresh" defaultMode="ibkr" holdings={d.updateHoldings} />
       <BitcoinCycleBadge phase={d.btcCyclePhase} scope="atlas-core" />
@@ -580,7 +588,7 @@ export default async function Dashboard() {
     )}
 
     {/* FX rate provenance — a hardcoded fallback rate is never presented as live.
-        When Yahoo + the secondary source are both down, NAV in SGD is indicative. */}
+        When Finnhub, Yahoo and er-api are all down, NAV in SGD is indicative. */}
     {d.fxInfo.stale && (
       <div className="mb-6 flex items-center gap-3 rounded-xl border border-l-4 border-warning/30 border-l-warning bg-warning/[0.07] px-5 py-3" role="alert">
         <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
@@ -618,12 +626,16 @@ export default async function Dashboard() {
         under the head, and the snapshot line wraps on its own. */}
     <section className="atlas-flightdeck mb-6 overflow-hidden rounded-[14px] border border-[var(--deck-line)]/20">
       <div className="atlas-flightdeck-head">
-        <div>
-          <p className="atlas-kicker">ATLAS CORE · LIVE PORTFOLIO POSITION</p>
+        {/* Cockpit entrance (Part 2): kicker rule draws + head rises first,
+            snapshot line follows, FX line after it — see .cockpit-enter in
+            app/globals.css. Pure CSS on server-rendered content: no data
+            is gated behind the animation. */}
+        <div className="cockpit-enter cockpit-enter-d1">
+          <p className="atlas-kicker enter-rule">ATLAS CORE · LIVE PORTFOLIO POSITION</p>
           <h2>Where we are now.</h2>
           <p>Performance, ownership and the next constitution-permitted action in one view.</p>
         </div>
-        <div className="atlas-freshness">
+        <div className="atlas-freshness cockpit-enter cockpit-enter-d2">
           <span className={`atlas-freshness-dot ${d.daysSinceUpdate !== null && d.daysSinceUpdate > 3 ? "warn" : ""}`} aria-hidden="true" />
           <span>
             {d.daysSinceUpdate === null
@@ -635,9 +647,9 @@ export default async function Dashboard() {
         </div>
         {/* FX rate provenance — its own row, never beside the snapshot text
             and never over the hero total. A hardcoded fallback rate is never
-            presented as live: when Yahoo + the secondary source are both down,
+            presented as live: when Finnhub, Yahoo and er-api are all down,
             NAV in SGD is indicative. */}
-        <div className="atlas-fx-line" role="note">
+        <div className="atlas-fx-line cockpit-enter cockpit-enter-d2" role="note">
           <span>USD/SGD</span>
           <b>{d.fxInfo.rate.toFixed(4)}</b>
           {d.fxInfo.stale ? (
@@ -650,9 +662,11 @@ export default async function Dashboard() {
       </div>
 
       <div className="atlas-flightdeck-grid">
-        <div className="atlas-value-bay">
+        <div className="atlas-value-bay cockpit-enter cockpit-enter-d3">
           <p className="atlas-kicker">TOTAL PORTFOLIO VALUE</p>
-          <strong className="atlas-total"><AnimatedNumber value={d.totalValue} currency="SGD" /></strong>
+          {/* Hero total counts up after the bay lands (delay 250ms) — the
+              number resolves as its bay arrives, not before it. */}
+          <strong className="atlas-total"><AnimatedNumber value={d.totalValue} currency="SGD" delay={250} /></strong>
           <div className="atlas-value-stats">
             <div><span>Cost basis</span><b>{valuationComplete && totalCostBasis > 0 ? formatCurrency(totalCostBasis, "SGD") : <Link href="/portfolio#reconcile" className="underline decoration-dotted underline-offset-2">Reconcile now →</Link>}</b>{valuationComplete && costBasisStale && <em className="block type-caption font-normal not-italic text-muted-foreground mt-0.5">Not confirmed via IBKR in {COST_BASIS_STALE_DAYS}+ days — <Link href="/portfolio#reconcile" className="underline decoration-dotted underline-offset-2">reconcile</Link></em>}</div>
             <div><span>Unrealised P&amp;L</span><b className={totalUnrealised !== null && totalUnrealised < 0 ? "down" : "up"}>{totalUnrealised === null ? "—" : `${totalUnrealised >= 0 ? "+" : "−"}${formatCurrency(Math.abs(totalUnrealised), "SGD")}`}</b></div>
@@ -660,18 +674,18 @@ export default async function Dashboard() {
           </div>
         </div>
 
-        <div className="atlas-chart-bay">
+        <div className="atlas-chart-bay cockpit-enter cockpit-enter-d4">
           <div className="atlas-panel-title"><div><span>PERFORMANCE</span><b>Portfolio value history</b></div>{d.valueChange !== null && <strong className={d.valueChange >= 0 ? "up" : "down"}>{d.valueChange >= 0 ? "+" : "−"}{formatCurrency(Math.abs(d.valueChange), "SGD")}</strong>}</div>
           {d.historyPoints.length >= 2 ? <PortfolioHistoryChart data={d.historyPoints} /> : <div className="atlas-empty-chart"><Activity /><span>Performance history will appear after two complete IBKR snapshots.</span></div>}
         </div>
 
-        <Link href="/portfolio" className="atlas-orbit-bay">
+        <Link href="/portfolio" className="atlas-orbit-bay cockpit-enter cockpit-enter-d5">
           <div className="atlas-panel-title"><div><span>POSITION</span><b>Actual versus target</b></div><em>Open portfolio →</em></div>
           <AllocationDonut data={d.donutData} totalValue={d.totalValue} currency="SGD" />
         </Link>
       </div>
 
-      <div className="atlas-flightdeck-foot">
+      <div className="atlas-flightdeck-foot cockpit-enter cockpit-enter-d6">
         <div><span>2045 base case</span><b>{d.base2045 >= 1_000_000 ? `S$${(d.base2045 / 1_000_000).toFixed(1)}M` : `S$${(d.base2045 / 1_000).toFixed(0)}K`}</b></div>
         {/* Cash-flow-adjusted (XIRR) since-inception return — measured, not assumed. Null
             until there's at least one recorded contribution and a positive NAV to solve against. */}

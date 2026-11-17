@@ -138,7 +138,7 @@ export function Sidebar({ open, onClose, isAdmin = false, constitutionId = "atla
         {/* Logo */}
         <div className="flex h-16 items-center justify-between px-4 border-b border-[var(--deck-line, #1d2536)]">
           <div className="flex items-center gap-3">
-            <BrandMark constitutionId={constitutionId} className="h-9 w-9 shrink-0" />
+            <BrandMark constitutionId={constitutionId} className="brand-resolve h-9 w-9 shrink-0" />
             <div>
               <p className="text-sm font-bold tracking-tight leading-none text-[var(--deck-text, #edeff3)]">{brand.name}</p>
               <p className="text-[11px] text-[var(--deck-soft, #8890a3)] mt-0.5 leading-none">{brand.version}</p>

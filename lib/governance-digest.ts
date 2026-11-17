@@ -44,8 +44,8 @@ export async function buildGovernanceDigest(userId:string):Promise<GovernanceDig
  const usdSgdRate=await getCachedUsdSgdRate()
  const usSitedValueUsd=usdSgdRate>0?holdings.filter(h=>isActuallyUsSited(h.ticker)).reduce((s,h)=>s+(h.snapshots[0]?.value??0)/usdSgdRate,0):0
  const refreshed=await refreshedLookThroughData(),lookThrough=computeLookThrough(positions,new Date(),refreshed.updatedAt,refreshed.weights),alignment=evaluateGovernance({positions,bufferPct:0,lookThrough,usSitedValueUsd,totalValueUsd:usdSgdRate>0?totalValue/usdSgdRate:undefined,externalReserveSgd:user.externalReserveSgd??null})
- const latest=holdings.reduce<Date|null>((x,h)=>h.snapshots[0]?.date&&(h.snapshots[0]?.value??0)>0&&(!x||h.snapshots[0].date<x)?h.snapshots[0].date:x,null);const age=latest?Math.floor((Date.now()-latest.getTime())/86400000):null
- const items:DigestItem[]=alignment.checks.filter(c=>c.status!=="ok").map(c=>({severity:c.status==="breach"?"breach":"watch",title:c.label,detail:c.detail}));if(age===null||age>7)items.push({severity:age===null||age>35?"breach":"watch",title:"IBKR data freshness",detail:age===null?"No position snapshot is available.":`Latest snapshot is ${age} days old.`})
+ const oldest=holdings.reduce<Date|null>((x,h)=>h.snapshots[0]?.date&&(h.snapshots[0]?.value??0)>0&&(!x||h.snapshots[0].date<x)?h.snapshots[0].date:x,null);const age=oldest?Math.floor((Date.now()-oldest.getTime())/86400000):null
+ const items:DigestItem[]=alignment.checks.filter(c=>c.status!=="ok").map(c=>({severity:c.status==="breach"?"breach":"watch",title:c.label,detail:c.detail}));if(age===null||age>7)items.push({severity:age===null||age>35?"breach":"watch",title:"IBKR data freshness",detail:age===null?"No position snapshot is available.":`Oldest holding snapshot is ${age} days old.`})
  // Sync-failure watch: IBKR Flex is configured but the last recorded successful sync is older
  // than SYNC_STALE_DAYS (the cron runs daily) — the Flex token has most likely expired.
  {const {token,positionsQuery}=ibkrCredentialsFor("atlas-core")

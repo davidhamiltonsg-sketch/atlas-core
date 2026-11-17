@@ -19,6 +19,8 @@ import {
   fractionalUnits,
   priceDisagreementPct,
   planPriceIsTrustworthy,
+  planSnapshotAgeDays,
+  resolveLatestPrice,
   PLAN_STALE_SNAPSHOT_DAYS,
   PRICE_DISAGREEMENT_LIMIT,
 } from "@/lib/sbr-currency"
@@ -121,5 +123,42 @@ describe("valueConsistentPrice, EUR-aware", () => {
   it("without a currency the old behaviour is unchanged", () => {
     expect(valueConsistentPrice(10, 100, 1000, USD_SGD)).toBe(100)
     expect(valueConsistentPrice(10, 100, 5000, USD_SGD)).toBeCloseTo(500, 5)
+  })
+})
+
+describe("planSnapshotAgeDays — the guard judges the buy ticker, not the freshest holding", () => {
+  const NOW = new Date("2026-11-17T12:00:00+08:00").getTime()
+  const daysAgo = (n: number) => new Date(NOW - n * 86_400_000)
+  it("uses the buy ticker's own snapshot date", () => {
+    const rows = [
+      { ticker: "VWRA", date: daysAgo(1) },
+      { ticker: "DBMFE", date: daysAgo(30) },
+    ]
+    expect(planSnapshotAgeDays(rows, "DBMFE", NOW)).toBe(30)
+    expect(planSnapshotAgeDays(rows, "VWRA", NOW)).toBe(1)
+  })
+  it("returns 999 when the buy ticker has no snapshot date", () => {
+    expect(planSnapshotAgeDays([{ ticker: "VWRA", date: daysAgo(1) }], "DBMFE", NOW)).toBe(999)
+    expect(planSnapshotAgeDays([{ ticker: "DBMFE", date: null }], "DBMFE", NOW)).toBe(999)
+  })
+})
+
+describe("resolveLatestPrice — provenance travels with the price", () => {
+  it("labels a snapshot price with the fund's native currency, never SGD by default", () => {
+    const r = resolveLatestPrice(undefined, 132.76, "DBMFE")
+    expect(r.latestPrice).toBe(132.76)
+    expect(r.latestPriceCurrency).toBe("EUR")
+    expect(r.latestPriceSource).toBe("snapshot")
+    expect(r.latestPriceFxRate).toBeNull()
+  })
+  it("labels a live quote with the live currency and rate", () => {
+    const r = resolveLatestPrice({ price: 188.44, currency: "EUR", fxRate: 1.4194 }, 132.76, "DBMFE")
+    expect(r.latestPrice).toBe(188.44)
+    expect(r.latestPriceCurrency).toBe("EUR")
+    expect(r.latestPriceSource).toBe("live")
+    expect(r.latestPriceFxRate).toBe(1.4194)
+  })
+  it("returns a null currency for an unknown ticker rather than guessing SGD", () => {
+    expect(resolveLatestPrice(undefined, 10, "NOPE").latestPriceCurrency).toBeNull()
   })
 })

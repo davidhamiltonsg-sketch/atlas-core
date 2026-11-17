@@ -17,7 +17,7 @@ import { planWholeSharePurchases, type DcaPrice } from "@/lib/dca-cash-bank"
 import { executionCostReserveSgd } from "@/lib/constants"
 import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { getSbrMarketData } from "@/lib/sbr-market"
-import { planPriceIsTrustworthy, priceDisagreementPct } from "@/lib/sbr-currency"
+import { planPriceIsTrustworthy, priceDisagreementPct, planSnapshotAgeDays, resolveLatestPrice } from "@/lib/sbr-currency"
 import { money, convert } from "@/lib/money"
 import { formatCurrency } from "@/lib/utils"
 import { sgtToday, sgtMonthKey, dealingWindowStatus } from "@/lib/sgt-date"
@@ -68,7 +68,10 @@ export async function computeNextMovePlan(userId: string, constitutionId: string
           rangeLow: f?.rangeLow ?? h.targetPct - h.toleranceBand,
           rangeHigh: f?.rangeHigh ?? h.targetPct + h.toleranceBand,
           hardCap: h.hardCapPct, floor: f?.floor,
-          latestPrice: h.snapshots[0]?.price ?? 0, hi52: 0,
+          // No live quote is fetched here — this price IS the snapshot price, so it
+          // carries snapshot provenance with the fund's native currency (EUR for
+          // DBMFE), never a bare "SGD" label. See lib/sbr-currency.ts.
+          ...resolveLatestPrice(undefined, h.snapshots[0]?.price ?? 0, h.ticker), hi52: 0,
         }
       })
     move = computeSbrNextMove(positions, totalValue)
@@ -173,13 +176,13 @@ export async function computeNextMovePlan(userId: string, constitutionId: string
   let priceDisagreement: number | null = null
   let snapshotAgeDays: number | null = null
   if (isSbr && buyTicker) {
-    const latestSnapshotDate = holdings.reduce<Date | null>((d, h) => {
-      const s = h.snapshots[0]?.date
-      return s && (!d || s > d) ? s : d
-    }, null)
-    snapshotAgeDays = latestSnapshotDate
-      ? Math.floor((Date.now() - new Date(latestSnapshotDate).getTime()) / 86_400_000)
-      : 999
+    // The guard judges the BUY ticker's own snapshot age — the freshest holding's
+    // date (the previous read) let a stale buy-ticker price pass whenever any other
+    // holding had been updated recently.
+    snapshotAgeDays = planSnapshotAgeDays(
+      holdings.map((h) => ({ ticker: h.ticker, date: h.snapshots[0]?.date ?? null })),
+      buyTicker,
+    )
     let marketStale = true
     let liveSgd = 0
     try {

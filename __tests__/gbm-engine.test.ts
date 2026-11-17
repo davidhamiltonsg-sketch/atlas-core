@@ -120,6 +120,54 @@ describe("runMC — correlation matrix repair", () => {
   })
 })
 
+describe("runMC — annual lump: January timing, flat amount (David's rulings, 17 Nov 2026)", () => {
+  // Pins both rulings against runMC's own seeded paths, so a future refactor that
+  // reverts either one fails loudly instead of silently moving the 2045 figure:
+  //   1. Timing = January: the lump lands at the START of the year, before that year's
+  //      monthly compounding, so it earns a full year of growth — matching
+  //      projectPortfolio and the "January lump" name in ATLAS_SPEC. (Before the fix
+  //      it landed after December compounding: a 1-year lump came back worth exactly
+  //      its face value, $20,000, with zero growth.)
+  //   2. Growth = flat: the lump stays $20,000 every year; only the monthly DCA grows
+  //      5%/yr ("20k each year lump sum then 5% each year increase in DCA"). (Before
+  //      the fix runMC grew the lump 5%/yr too, overstating the 2045 figure by ~$386k.)
+  // Method: paired runs with identical seeded draws (runMC reseeds deterministically
+  // on every call), so the median uplift of bonus-vs-no-bonus isolates the lump
+  // stream alone. A35 is the lowest-volatility sleeve (σ 0.08), so the sample median
+  // sits within ~0.2% of the closed-form median drift mu − σ²/2 = 7.44% — bands below
+  // are ±~2%, wide enough for platform float noise, far too tight to admit the old
+  // behaviour (year-end 1y uplift is exactly $20,000; grown 19y uplift is ~$1.16M).
+  const A35: AssetConfig[] = [{ ticker: "A35", weight: 1, mu: [0.0776, 0.0776, 0.0776] }]
+  const medianUplift = (years: number, bonus: number) => {
+    const withBonus = runMC(A35, 5000, 1, 0, years, 0, bonus, 0.05, [], [])
+    const without = runMC(A35, 5000, 1, 0, years, 0, 0, 0.05, [], [])
+    return withBonus.fan[years][3] - without.fan[years][3]
+  }
+
+  it("a 1-year lump earns a full year of growth (January, not year-end)", () => {
+    const uplift = medianUplift(1, 20_000)
+    // Closed form: $20,000 × exp(7.44%) ≈ $21,545. Year-end would be exactly $20,000.
+    expect(uplift).toBeGreaterThan(21_000)
+    expect(uplift).toBeLessThan(22_000)
+  })
+
+  it("a 19-year lump stream is flat, not grown 5%/yr", () => {
+    const uplift = medianUplift(19, 20_000)
+    // Closed form for the flat January stream: ≈ $867,710. The old grown stream
+    // measured ≈ $1,163,415 on this same fixture.
+    expect(uplift).toBeGreaterThan(854_000)
+    expect(uplift).toBeLessThan(884_000)
+    // Two 19-year × 5,000-path simulations: slow under full-suite load (the same
+    // class of timeout the Monte Carlo suite already carries), so allow 15s.
+  }, 15_000)
+
+  it("the monthly DCA still grows 5%/yr (the growth ruling applies to DCA, not the lump)", () => {
+    const grown = runMC(A35, 5000, 1, 0, 5, 1000, 0, 0.05, [], [])
+    const flat = runMC(A35, 5000, 1, 0, 5, 1000, 0, 0, [], [])
+    expect(grown.fan[5][3]).toBeGreaterThan(flat.fan[5][3] + 5_000)
+  })
+})
+
 describe("computeRiskBreakdown", () => {
   it("a single-asset book has no diversification benefit and carries 100% of its own risk", () => {
     const r = computeRiskBreakdown([{ ticker: "VWRA", weight: 1, mu: [0.05, 0.085, 0.12] }])

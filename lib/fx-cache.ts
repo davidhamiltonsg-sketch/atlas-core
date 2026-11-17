@@ -4,14 +4,14 @@
  * This is THE one place the app fetches the USD→SGD rate.
  *
  * Live first, fallback visible — never silent:
- * - Primary live source: Yahoo Finance (query1 → query2), as before. Its
+ * - Primary live source: Finnhub forex (/forex/rates, the keyed provider the
+ *   app already uses for prices). Its endpoint returns no per-quote
+ *   timestamp, so `asOf` there is the fetch time.
+ * - Second live source: Yahoo Finance (query1 → query2), as before. Its
  *   `regularMarketTime` is a real quote time and is used as `asOf`.
- * - Second live source: Finnhub forex (/forex/rates, the keyed provider the
- *   app already uses for prices) — tried only when Yahoo fails. Its endpoint
- *   returns no per-quote timestamp, so `asOf` there is the fetch time.
  * - Third live source: open.er-api.com (free, no key) — tried only when
- *   Yahoo and Finnhub both fail, so a Yahoo outage alone does not flip the
- *   app onto a hardcoded rate.
+ *   Finnhub and Yahoo both fail, so a Finnhub/Yahoo outage alone does not
+ *   flip the app onto a hardcoded rate.
  * - Last resort only: a hardcoded fallback rate (USD/SGD 1.35, EUR/SGD 1.45).
  *   A fallback rate is ALWAYS marked stale, carries the time it was first
  *   used, and is surfaced on the dashboard — NAV computed from it is
@@ -119,7 +119,7 @@ async function fetchFinnhubRate(from: string, to: string): Promise<{ rate: numbe
   }
 }
 
-/** Secondary live source, no key required. Only called when Yahoo fails for a pair. */
+/** Third live source, no key required. Only called when Finnhub and Yahoo both fail for a pair. */
 async function fetchErApiRate(from: string, to: string): Promise<number | null> {
   try {
     const res = await fetch(`https://open.er-api.com/v6/latest/${from}`, {
@@ -167,7 +167,7 @@ function logFallback(pair: string, info: FxRateInfo): void {
   if (age * 3_600_000 >= FALLBACK_ALERT_AFTER_MS) {
     console.warn(
       `[atlas-core] FX fallback in use for >24h: ${pair} = ${info.rate} (hardcoded fallback since ${info.fallbackSince}). ` +
-        "NAV in SGD is indicative, not live. Check Yahoo and er-api.com availability."
+        "NAV in SGD is indicative, not live. Check Finnhub, Yahoo and er-api.com availability."
     )
   } else {
     console.warn(
@@ -177,13 +177,13 @@ function logFallback(pair: string, info: FxRateInfo): void {
 }
 
 async function fetchLiveRateInfo(pair: string, from: string, to: string, fallback: number): Promise<FxRateInfo> {
-  const yahoo = await fetchYahooRate(pair)
-  if (yahoo !== null) {
-    return { rate: yahoo.rate, asOf: yahoo.asOf, source: "yahoo-live", stale: false, fallback: false, fallbackSince: null, fallbackAgeHours: null }
-  }
   const finnhub = await fetchFinnhubRate(from, to)
   if (finnhub !== null) {
     return { rate: finnhub.rate, asOf: finnhub.asOf, source: "finnhub-live", stale: false, fallback: false, fallbackSince: null, fallbackAgeHours: null }
+  }
+  const yahoo = await fetchYahooRate(pair)
+  if (yahoo !== null) {
+    return { rate: yahoo.rate, asOf: yahoo.asOf, source: "yahoo-live", stale: false, fallback: false, fallbackSince: null, fallbackAgeHours: null }
   }
   const erApi = await fetchErApiRate(from, to)
   if (erApi !== null) {

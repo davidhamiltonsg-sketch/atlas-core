@@ -201,9 +201,12 @@ export function judgeAtlasSleeves(
     const hardCapPct = atlasHardCapPct(fund as AtlasFundSpec, phase)
     const soft = atlasSoftBand(fund as AtlasFundSpec, phase)
     // Inclusive, matching evaluateGovernance and evaluateFundLimits: sitting exactly ON a hard
-    // bound is a breach, not a pass.
+    // bound is a breach, not a pass. A zero floor is met at zero (MMLP's hard band opens at
+    // 0.0), while a positive floor is breached at zero — the same rule evaluateFundLimits
+    // applies, so the dashboard and the compliance page can never disagree about an unheld
+    // sleeve again.
     const overCap = hardCapPct !== null && actualPct >= hardCapPct
-    const underFloor = fund.hardFloor !== null && actualPct <= fund.hardFloor && actualPct > 0
+    const underFloor = fund.hardFloor !== null && actualPct <= fund.hardFloor && (actualPct > 0 || fund.hardFloor > 0)
     const isHard = overCap || underFloor
     out.set(fund.ticker, {
       sleeve: fund.ticker,

@@ -19,9 +19,14 @@ look of v2 — is the register the whole app now lives in:
   kicker with a 26px gold rule, a large white serif headline
   ("One book, five vehicles, one number that matters in 2045."), grey-blue
   body copy, and a stats row of serif numbers under hairlines.
-- SBR keeps the same ink register and architecture; only its accent cools
-  (sky `#7cc7e8`, mint second accent), so the two books read as siblings of
-  one document, not two different apps.
+- SBR is its own book in the same register — "Harbour Ink" (Part 2, Nov 2026):
+  harbour-teal ink ground `#04120e`, lagoon teal accent `#2dd4bf`, sky
+  `#7dd3fc` as second accent, teal kickers, italic serif hero headlines, and
+  a route/waymark line in the hero instead of Atlas's gold rule. Gold
+  `#c9a668` stays shared — it is the house gold (crest filigree, seal, the
+  golden home at the road's end). The two books are distinguishable by
+  background tint alone, before any accent is read. See "SBR — Harbour Ink"
+  below.
 
 Two real faces again (serif display + sans body). The v2 single-family rule
 was a reaction to Fraunces/Manrope/IBM Plex Mono reading as inconsistent —
@@ -42,22 +47,22 @@ password, error states — render in ink instead of falling back to light):
 
 | token | Atlas Core | Silicon Brick Road |
 |---|---|---|
-| --deck-bg (page) | #050710 ink | #050710 |
-| --deck-rail | #080b16 | #080b16 |
-| --deck-surface (cards) | #0d111c | #0d111c |
-| --deck-elevated | #131828 | #131828 |
-| --deck-line (hairline) | #1d2536 | #1d2536 |
-| --deck-line-hi | #2c3850 | #2c3850 |
+| --deck-bg (page) | #050710 ink | #04120e harbour ink |
+| --deck-rail | #080b16 | #061712 |
+| --deck-surface (cards) | #0d111c | #0a1e17 |
+| --deck-elevated | #131828 | #0e2a20 |
+| --deck-line (hairline) | #1d2536 | #1b3128 |
+| --deck-line-hi | #2c3850 | #2b4a3c |
 | --deck-text | #edeff3 | #edeff3 |
 | --deck-soft (secondary) | #8890a3 | #8890a3 |
 | --deck-faint (small labels) | #7e879c | #7e879c |
-| --deck-accent | #a897ff lavender | #7cc7e8 sky |
-| --deck-accent-2 | #c9a668 gold | #5fd9c0 mint |
-| --deck-signal (live dot) | #5fd9c0 mint | #5fd9c0 |
+| --deck-accent | #a897ff lavender | #2dd4bf lagoon teal |
+| --deck-accent-2 | #c9a668 gold | #7dd3fc sky |
+| --deck-signal (live dot) | #5fd9c0 mint | #2dd4bf lagoon teal |
 | --deck-positive | #5fd9c0 mint | #5fd9c0 |
 | --deck-negative | #ff8f8f coral | #ff8f8f |
 | --deck-warn | #e0ac6c | #e0ac6c |
-| --deck-gold | #c9a668 | #c9a668 |
+| --deck-gold | #c9a668 | #c9a668 (shared house gold) |
 
 Shadows are dark ambient now:
 `0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65)`.
@@ -152,6 +157,57 @@ itself — the wrapper is a size container and the total is
 (20px at 320px+, ~13px in the narrow bay). Fixed 17 Nov, after the
 follow-up that first noted the spill.
 
+## SBR — "Harbour Ink" (Part 2)
+
+SBR's theme, in the same dark editorial register as Atlas v3 "Constitution
+Ink" (serif display, one type scale, same plate geometry, same shell
+architecture) but unmistakably its own book. The old v3 SBR was Atlas with a
+cooler accent — same ink ground, sky `#7cc7e8` where Atlas had lavender —
+which is why the two books could be confused at a glance. Harbour Ink
+changes the ground itself, not just the accent:
+
+- **Ground:** harbour-teal ink `#04120e` (page), `#061712` (rail),
+  `#0a1e17` (cards), `#0e2a20` (raised), hairline `#1b3128`. Against
+  Atlas's violet ink `#050710` / `#0d111c` / `#1d2536`, the books are
+  distinguishable by background tint alone, before any accent is read.
+- **Accent:** lagoon teal `#2dd4bf` (the road's lit course), second accent
+  sky `#7dd3fc` (the horizon it climbs toward). The HSL semantic layer
+  (`[data-theme="sbr"]` in `app/globals.css`) agrees — `--primary` is the
+  same teal, so a `bg-primary` / `text-info` outside the `.command-shell`
+  overrides renders teal, never the retired azure.
+- **Shared gold:** `--deck-gold` stays `#c9a668` on both books. Gold is the
+  house gold — crest filigree, crown, cradle, the golden home at the road's
+  end, the seal plate, the Universe bridge — so the two books still read as
+  one house, two constitutions. Semantic status (mint positive, coral
+  negative, amber warn) is shared too; only identity colours differ.
+- **Display treatment:** SBR kickers go teal with a teal rule — the head
+  kicker (Atlas: gold) and the value-bay kicker (Atlas: grey) — hero
+  headlines lean italic (Newsreader italic, already loaded in
+  `app/layout.tsx` — the road leans forward), and the hero carries a
+  **route line** (`.sbr-route` in `components/sbr/sbr-dashboard.tsx`): a
+  hairline track with four waymarks, the last one lit as the destination,
+  popping in with the entrance. Atlas's hero carries the gold rule instead.
+  Figures stay upright on both books — an italic tabular figure is a
+  misprint, not a flourish.
+- **Wash and button:** the flightdeck's radial wash is teal/sky under SBR
+  (violet/teal under Atlas), and the primary button is lagoon teal with ink
+  text (≈8:1) instead of gold. The loader (`.premium-loader.is-sbr`) and
+  the seal (`--seal`, lagoon teal) follow the same accent.
+- **Forecast:** the live forecast chart's base series (the book's own
+  expected path) wears the active portfolio's accent via
+  `var(--deck-accent)` — lavender on Atlas, teal on SBR. The other series
+  keep their scenario colours.
+- **Unchanged:** currency and labels (SGD, EUR/SGD line, snapshot-vs-live),
+  the type scale, plate alignment, the PR #132 fixes, and the honesty
+  contract. The SBR crest (brick road, golden home, silicon traces) is
+  unchanged — the theme is the frame around it, not a new mark.
+
+Login stays portfolio-neutral by design (see the login section): the page
+now shows the Atlas Universe mark (two interlocking rings, one gold star)
+instead of the Atlas Core crest, so it reads as the front door to both
+books, not as Atlas Core's login. No portfolio name, mark or email
+placeholder leaks pre-login.
+
 ## Entrance animation — donut + login (follow-up, 17 Nov)
 
 - **Donut** (`components/charts/allocation-donut.tsx` + `.donut-enter` /
@@ -165,7 +221,8 @@ follow-up that first noted the spill.
 - **Login** (`app/login/page.tsx` + `.login-anim` / `.login-d1`–`.login-d4`):
   the same staged reveal — mark/wordmark first, form card second, forgot
   link third, footer last — each rising 12px and fading in over 600ms,
-  staggered 100ms apart.
+  staggered 100ms apart. The mark itself also resolves (`.brand-resolve`,
+  scale 85% → 100%, Part 2), as does the sidebar crest.
 - **Reduced motion**: `prefers-reduced-motion: reduce` disables
   `.donut-enter`, `.donut-centre` and `.login-anim` in CSS, and
   `AnimatedNumber` already renders its final value without counting up.
@@ -174,6 +231,38 @@ follow-up that first noted the spill.
   state (`useSyncExternalStore`, server snapshot false so hydration stays
   consistent) and renders both rings static (`isAnimationActive={false}`). Reduced-motion users
   get the settled end state instantly.
+
+## Entrance animation — cockpit (Part 2)
+
+- **Cockpit** (`app/page.tsx`, `components/sbr/sbr-dashboard.tsx`,
+  `.cockpit-enter` / `.cockpit-enter-d1`–`.cockpit-enter-d8` /
+  `.enter-rule` / `.brand-resolve` in `globals.css`): a proper entrance
+  sequence on first load, not a spinner — toolbar plates land (d1), the
+  kicker rule draws left-to-right while the headline and snapshot line rise
+  (d1–d2), the hero total counts up (`AnimatedNumber` delay 250ms, so the
+  number resolves as its bay lands), value stats, chart and orbit bays rise
+  in turn (d3–d5), foot stats settle (d6). Longest beat ends ≈1.1s after
+  paint; after that the page is fully static and readable — nothing loops,
+  nothing pulses. The compliance hero rides the same classes (text d1, seal
+  plate d2), and the SBR route-line waymarks pop in with it (d3).
+- **Never a gate on data:** the entrance is pure CSS transform/opacity on
+  server-rendered content. The real figures are in the DOM from first paint
+  and animate in place — if data is slow, the skeleton underneath still
+  shows; nothing is held hostage behind a fake loading state, and no JS
+  timer decides when numbers may appear.
+- **Builds on v3, doesn't replace it:** the donut sweep, login reveal and
+  seal ring sweep are untouched, and the cockpit's outer sections still ride
+  the existing `.reveal-stack` stagger — this is the inner choreography
+  inside the flightdeck. Mount-based, like the donut/login entrances: it
+  plays when the cockpit mounts, including on a client-side navigation back
+  to the cockpit.
+- **Reduced motion:** all entrance classes (`.cockpit-enter`,
+  `.enter-rule::before`, `.brand-resolve`, `.sbr-route i`) are listed in the
+  `prefers-reduced-motion` block, and `AnimatedNumber` / `AllocationDonut`
+  honour it on the JS side — reduced-motion users get the settled end state
+  instantly. Covered by `__tests__/sbr-theme.test.ts` (classes present in a
+  reduced-motion block) and `e2e/theme-entrance.spec.ts` (emulated reduced
+  motion: animation `none`, opacity 1 immediately).
 
 ## Screens
 

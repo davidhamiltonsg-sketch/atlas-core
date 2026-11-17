@@ -14,7 +14,7 @@ export interface SbrPosition {
    * as S$132.76 on 16 Nov 2026. Callers that do not set them must treat
    * latestPrice as snapshot-sourced and unconverted.
    */
-  latestPriceCurrency?: string
+  latestPriceCurrency?: string | null
   latestPriceSource?: "live" | "snapshot"
   latestPriceFxRate?: number | null
 }
@@ -175,7 +175,22 @@ export function computeWholeShareBuy(plan:DcaPlan,prices:Record<string,number>,a
     // accrual balance left over from before it was closed — its own leftover carries forward
     // untouched rather than being spent on more of a fund routing is never allowed to buy.
     if(closed.has(a.ticker)){ const carry=accrual[a.ticker]??0; instructions.push({ticker:a.ticker,sharesToBuy:0,lotSize:1,costSgd:0,carryForward:carry,priceSgd:prices[a.ticker]??0}); totalCarried+=carry; continue }
-    const available=Math.max(0,a.amount+(accrual[a.ticker]??0)-commissionRemaining); if(a.amount>0) commissionRemaining=0; const price=prices[a.ticker]??0; const shares=price>0?Math.floor(available/price):0; const cost=shares*price; const carry=available-cost; instructions.push({ticker:a.ticker,sharesToBuy:shares,lotSize:1,costSgd:cost,carryForward:carry,priceSgd:price}); totalDeployed+=cost; totalCarried+=carry
+    // Commission is drawn from this allocation's own cash (amount + accrual) first, and
+    // only what it actually covers is consumed — zeroing the remainder unconditionally
+    // (as this previously did once amount > 0) let a commission larger than the first
+    // allocation silently vanish instead of carrying to the next one, so deployed +
+    // carried came up short of the cash that went in.
+    const gross = Math.max(0, a.amount + (accrual[a.ticker] ?? 0))
+    const deducted = Math.min(commissionRemaining, gross)
+    commissionRemaining -= deducted
+    const available = gross - deducted
+    const price = prices[a.ticker] ?? 0
+    const shares = price > 0 ? Math.floor(available / price) : 0
+    const cost = shares * price
+    const carry = available - cost
+    instructions.push({ ticker: a.ticker, sharesToBuy: shares, lotSize: 1, costSgd: cost, carryForward: carry, priceSgd: price })
+    totalDeployed += cost
+    totalCarried += carry
   }
   return {instructions,totalDeployed,totalCarried,note:totalCarried>0?`SGD ${totalCarried.toFixed(2)} remains in the SBR DCA cash bank for a future whole-share purchase.`:null}
 }

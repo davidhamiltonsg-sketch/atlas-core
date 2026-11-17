@@ -5,6 +5,7 @@ import { getExternalLiquidityVerified } from "@/lib/external-liquidity"
 import { formatCurrency } from "@/lib/utils"
 import { Activity, ChevronRight, TrendingUp } from "lucide-react"
 import { getSbrMarketData } from "@/lib/sbr-market"
+import { resolveLatestPrice } from "@/lib/sbr-currency"
 import { buildPortfolioTimeline } from "@/lib/portfolio-metrics"
 import { SILICON_BRICK_ROAD as SBR } from "@/lib/constitutions"
 import { computeSbrNextMove, computeSbrDca, computeSbrHealth, type SbrPosition } from "@/lib/sbr-engine"
@@ -114,11 +115,10 @@ async function getSbrData(userId: string) {
       // snapshot price is used instead and labelled as such — a snapshot price
       // is in the fund's native currency, so it must never be read as SGD
       // without its currency. Values/weights still come from snapshots only.
-      latestPrice: live?.price ?? h.snapshots[0]?.price ?? 0,
+      // resolveLatestPrice is the single place that rule lives (lib/sbr-currency.ts):
+      // snapshot-sourced → the fund's native currency (EUR for DBMFE), never "SGD".
+      ...resolveLatestPrice(live, h.snapshots[0]?.price ?? 0, h.ticker),
       hi52: live?.hi52 ?? 0,
-      latestPriceCurrency: live?.currency ?? "SGD",
-      latestPriceSource: live ? "live" : "snapshot",
-      latestPriceFxRate: live?.fxRate ?? null,
     }
   })
 
@@ -274,8 +274,11 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
     <Shell title="Your Plan" subtitle="Silicon Brick Road — flexible medium-term growth" userName={name} isAdmin={isAdmin}>
       <section className="atlas-flightdeck mb-5 overflow-hidden border" aria-labelledby="sbr-position-heading">
         <div className="atlas-flightdeck-head">
-          <div>
-            <p className="atlas-kicker">SILICON BRICK ROAD · LIVE PORTFOLIO POSITION</p>
+          {/* Cockpit entrance (Part 2) — same beats as Atlas, SBR's own
+              colours: teal kicker + italic headline (Harbour Ink), and the
+              route line below the FX row instead of Atlas's gold rule. */}
+          <div className="cockpit-enter cockpit-enter-d1">
+            <p className="atlas-kicker enter-rule">SILICON BRICK ROAD · LIVE PORTFOLIO POSITION</p>
             <h2 id="sbr-position-heading">Where we are now.</h2>
             <p>Value, performance, ownership and the next rule-permitted action in one view.</p>
           </div>
@@ -283,7 +286,7 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
               INSIDE .atlas-freshness as a nowrap flex item and ran across the
               hero total at phone width. It now has its own row (.atlas-fx-line)
               under the snapshot line, and the snapshot line wraps on its own. */}
-          <div className="flex min-w-0 max-w-full flex-col items-end gap-2 max-sm:w-full max-sm:items-start">
+          <div className="flex min-w-0 max-w-full flex-col items-end gap-2 max-sm:w-full max-sm:items-start cockpit-enter cockpit-enter-d2">
             <div className="atlas-freshness" aria-label={d.snapshotAgeDays > 3 ? "Portfolio data needs refreshing" : "Portfolio data is current"}>
               <span className={`atlas-freshness-dot ${d.snapshotAgeDays > 3 ? "warn" : ""}`} aria-hidden="true" />
               <span>
@@ -300,7 +303,7 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
                 Values &amp; weights: snapshot{d.latestSnapshotDate ? ` ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""} · Live quotes: {d.marketStale ? "stale" : `as of ${new Date(d.marketAsOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}
               </span>
             </div>
-            <div className="atlas-fx-line" role="note">
+            <div className="atlas-fx-line cockpit-enter cockpit-enter-d2" role="note">
               <span>USD/SGD</span>
               <b>{d.fxInfo.rate.toFixed(4)}</b>
               {d.fxInfo.stale ? (
@@ -319,12 +322,19 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
                 update SEEDS the portfolio: the confirm step creates any holding that doesn't exist yet. */}
             <PortfolioUpdateButton label="Update Values" defaultMode="screenshot" disableIbkr holdings={d.updateHoldings} />
           </div>
+          {/* The road — SBR's own hero motif (Harbour Ink, Part 2): a hairline
+              track with four waymarks, the last one lit as the destination.
+              Wordless and data-free on purpose: it marks the journey, it
+              states no figure. Atlas's hero carries the gold rule instead. */}
+          <div className="sbr-route cockpit-enter cockpit-enter-d3" aria-hidden="true"><i /><i /><i /><i /></div>
         </div>
 
         <div className="atlas-flightdeck-grid">
-          <div className="atlas-value-bay">
+          <div className="atlas-value-bay cockpit-enter cockpit-enter-d3">
             <p className="atlas-kicker">TOTAL PORTFOLIO VALUE</p>
-            <strong className="atlas-total"><AnimatedNumber value={d.totalValue} currency="SGD" /></strong>
+            {/* Hero total counts up after the bay lands (delay 250ms) — the
+                number resolves as its bay arrives, not before it. */}
+            <strong className="atlas-total"><AnimatedNumber value={d.totalValue} currency="SGD" delay={250} /></strong>
             <div className="atlas-value-stats">
               <div><span>Cost basis</span><b>{totalCostBasis!==null?formatCurrency(totalCostBasis,"SGD"):<Link href="/portfolio#cost-basis" className="underline decoration-dotted underline-offset-2">Enter cost basis →</Link>}</b></div>
               <div><span>Unrealised P&amp;L</span><b className={totalUnrealised!==null&&totalUnrealised<0?"down":"up"}>{totalUnrealised===null?"—":`${totalUnrealised>=0?"+":"−"}${formatCurrency(Math.abs(totalUnrealised),"SGD")}`}</b></div>
@@ -332,18 +342,18 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
             </div>
           </div>
 
-          <div className="atlas-chart-bay">
+          <div className="atlas-chart-bay cockpit-enter cockpit-enter-d4">
             <div className="atlas-panel-title"><div><span>PERFORMANCE</span><b>Portfolio value history</b></div>{d.valueChange!==null&&<strong className={d.valueChange>=0?"up":"down"}>{d.valueChange>=0?"+":"−"}{formatCurrency(Math.abs(d.valueChange),"SGD")}</strong>}</div>
             {d.historyPoints.length>=2?<PortfolioHistoryChart data={d.historyPoints}/>:<div className="atlas-empty-chart"><Activity aria-hidden="true"/><span>Performance history will appear after two portfolio updates.</span></div>}
           </div>
 
-          <Link href="/portfolio" className="atlas-orbit-bay" aria-label="Open SBR holdings and activity">
+          <Link href="/portfolio" className="atlas-orbit-bay cockpit-enter cockpit-enter-d5" aria-label="Open SBR holdings and activity">
             <div className="atlas-panel-title"><div><span>POSITION</span><b>Actual versus target</b></div><em>Open portfolio →</em></div>
             <AllocationDonut data={d.donutData} totalValue={d.totalValue} currency="SGD"/>
           </Link>
         </div>
 
-        <div className="atlas-flightdeck-foot">
+        <div className="atlas-flightdeck-foot cockpit-enter cockpit-enter-d6">
           <div><span>Horizon</span><b>Flexible · no end date</b></div>
           {/* Cash-flow-adjusted (XIRR) growth since Dami's first contribution — measured, not
               assumed. "—" until there's at least one recorded contribution to solve against. */}

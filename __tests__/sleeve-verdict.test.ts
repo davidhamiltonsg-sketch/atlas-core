@@ -47,6 +47,17 @@ describe("every governed sleeve is judged, however its rows are named", () => {
     expect(v.isSoft).toBe(false)
   })
 
+  it("flags a sleeve at 0% against a positive floor as a breach", () => {
+    // The other half of the zero-floor rule: a 0% floor is met at 0% (MMLP above), but a
+    // positive floor is breached at 0% — the same rule evaluateFundLimits applies on the
+    // compliance page, so the two surfaces can never disagree about an unheld sleeve again.
+    const v = judgeAtlasSleeves([{ ticker: "VWRA", actualPct: 100 }], on(2026, 9, 1)).get("IBIT")!
+    expect(v.actualPct).toBe(0)
+    expect(v.hardFloorPct).toBe(3)
+    expect(v.underFloor).toBe(true)
+    expect(v.isHard).toBe(true)
+  })
+
   it("judges the semiconductor sleeve through a ticker instrumentIdentity can never emit", () => {
     // SMHLN is a sleeve identifier, not an instrument. The Irish UCITS line resolves to "SMH"
     // by ISIN and by LSE listing; neither path can produce the string "SMHLN".
