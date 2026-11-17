@@ -123,15 +123,15 @@ const lookThrough = (key: "singleCompany" | "digital" | "semiconductor" | "us") 
 // rolling-year redesign budget) — describe machinery that no longer exists. The record of
 // that lineage moves to docs/superseded.md.
 const ATLAS_PRESENTATION: Record<string, { name: string; role: string; color: string }> = {
-  VWRA:  { name: "Vanguard FTSE All-World UCITS ETF (USD) Acc", color: "#7c3aed",
+  VWRA:  { name: "Vanguard FTSE All-World UCITS ETF (USD) Acc", color: "#8aa4ff",
            role: "The broad global equity core — two thirds of the book, and the sleeve every other position is measured against." },
-  SMHLN: { name: "VanEck Semiconductor UCITS ETF (SMH LN)", color: "#c026d3",
+  SMHLN: { name: "VanEck Semiconductor UCITS ETF (SMH LN)", color: "#d68bff",
            role: "A bounded semiconductor tilt. The Irish UCITS line specifically — the NASDAQ fund of the same name is a different security with US estate surface." },
-  VFEA:  { name: "Vanguard FTSE Emerging Markets UCITS ETF", color: "#8b5cf6",
+  VFEA:  { name: "Vanguard FTSE Emerging Markets UCITS ETF", color: "#5fd9c0",
            role: "Dedicated emerging-markets exposure beyond the core's cap-weighted allocation. VFEA (IE00BK5BR733), not the VFEM line the previous book mandated." },
-  MMLP:  { name: "HANetf Alerian Midstream Energy Dividend UCITS ETF", color: "#0d9488",
+  MMLP:  { name: "HANetf Alerian Midstream Energy Dividend UCITS ETF", color: "#e0ac6c",
            role: "Midstream energy infrastructure — the only sleeve in the book that is not equity beta, restored to a 4% target and currently unfunded." },
-  IBIT:  { name: "iShares Bitcoin Trust ETF", color: "#f59e0b",
+  IBIT:  { name: "iShares Bitcoin Trust ETF", color: "#f0c25e",
            role: "The bitcoin sleeve. §5.4 mandates IBIT and only IBIT; a second trust is held alongside it and is a §5.6 divergence to resolve, not an approved alternative." },
 }
 
@@ -208,9 +208,9 @@ export const ATLAS_CORE: Constitution = {
 // range, cap, floor) come from SBR_SPEC.funds, merged in below.
 const SBR_PRESENTATION: Record<string, { name: string; role: string; color: string; note?: string }> = {
   VWRA: { name: "Vanguard FTSE All-World UCITS ETF (Acc)", role: "The simple global core — most of the portfolio", color: "#38bdf8" },
-  EQAC: { name: "Invesco EQQQ Nasdaq-100 UCITS ETF Acc", role: "A small Nasdaq-100 growth tilt", color: "#2563eb" },
+  EQAC: { name: "Invesco EQQQ Nasdaq-100 UCITS ETF Acc", role: "A small Nasdaq-100 growth tilt", color: "#60a5fa" },
   SMH: { name: "VanEck Semiconductor UCITS ETF", role: "A bounded semiconductor satellite", color: "#818cf8" },
-  BTC: { name: "Bitcoin sleeve", role: "A capped asymmetric return sleeve with a 1.93% minimum conviction floor", color: "#f59e0b" },
+  BTC: { name: "Bitcoin sleeve", role: "A capped asymmetric return sleeve with a 1.93% minimum conviction floor", color: "#f0c25e" },
   DBMFE: { name: "iMGP DBi Managed Futures Fund R EUR UCITS ETF", role: "The book's low-correlation ballast — a Luxembourg UCITS managed-futures diversifier with a governed floor", color: "#0891b2" },
   IBKR: { name: "Interactive Brokers Group, Inc. (Class A)", role: "A held single-stock position — the broker's own listed shares; no further contributions", color: "#f97316" },
   A35: { name: "ABF Singapore Bond Index Fund", role: "Held and capped at its actual current weight — no bond ballast wanted, not grown or sold", color: "#64748b" },

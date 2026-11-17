@@ -45,12 +45,12 @@ export function ShellClient({ title, subtitle, userName, isAdmin = false, consti
           canSwitchPortfolio={canSwitchPortfolio}
         />
         <main className="atlas-stage command-stage flex-1 overflow-y-auto px-4 pb-24 pt-5 lg:px-10 lg:pb-12 print:block print:h-auto print:overflow-visible print:p-0 reveal-stack"><div className="mx-auto w-full max-w-[1600px]">{children}</div></main>
-        <nav className="atlas-mobile-nav fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 gap-1 rounded-full border border-[var(--deck-line,#E4E0D8)] bg-white p-1.5 shadow-[0_1px_2px_rgb(20_20_30/.05),0_12px_32px_-16px_rgb(20_20_30/.14)] lg:hidden" aria-label="Primary navigation">
+        <nav className="atlas-mobile-nav fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 gap-1 rounded-full border border-[var(--deck-line, #1d2536)] bg-[var(--deck-surface,#0d111c)] p-1.5 shadow-[0_1px_2px_rgb(20_20_30/.05),0_12px_32px_-16px_rgb(20_20_30/.14)] lg:hidden" aria-label="Primary navigation">
           {mobileLinks.map(({href,label,icon:Icon,active})=><Link key={label} href={href} aria-label={label} aria-current={active?"page":undefined} className={cn(
             "flex min-h-12 flex-col items-center justify-center gap-1 rounded-full px-1 py-1 transition-colors",
             active
-              ? "bg-[color-mix(in_srgb,var(--deck-accent,#453BA8)_10%,#ffffff)] text-[var(--deck-accent,#453BA8)]"
-              : "text-[var(--deck-soft,#5B6068)] hover:text-[var(--deck-text,#17181C)]"
+              ? "bg-[color-mix(in_srgb,var(--deck-accent, #a897ff)_10%,var(--deck-surface))] text-[var(--deck-accent, #a897ff)]"
+              : "text-[var(--deck-soft, #8890a3)] hover:text-[var(--deck-text, #edeff3)]"
           )}><Icon className="h-[18px] w-[18px]" /><span className="text-[9px] font-bold leading-none">{label}</span></Link>)}
         </nav>
       </div>

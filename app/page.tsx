@@ -605,8 +605,14 @@ export default async function Dashboard() {
       </a>
     )}
 
-    {/* ── ATLAS FLIGHT DECK — portfolio first, governance second ─────── */}
-    <section className="atlas-flightdeck mb-6 overflow-hidden rounded-[14px] border border-[var(--deck-accent)]/20">
+    {/* ── ATLAS FLIGHT DECK — portfolio first, governance second ───────
+        v3 "Constitution Ink": ink hero, gold kicker with the constitution's
+        26px gold rule, serif headline and oversized serif total.
+        BUG FIX (17 Nov): the FX line used to sit INSIDE .atlas-freshness as
+        a nowrap flex item beside the snapshot text and ran across the hero
+        total at ~390px. It now has its own full-width row (.atlas-fx-line)
+        under the head, and the snapshot line wraps on its own. */}
+    <section className="atlas-flightdeck mb-6 overflow-hidden rounded-[14px] border border-[var(--deck-line)]/20">
       <div className="atlas-flightdeck-head">
         <div>
           <p className="atlas-kicker">ATLAS CORE · LIVE PORTFOLIO POSITION</p>
@@ -614,16 +620,28 @@ export default async function Dashboard() {
           <p>Performance, ownership and the next constitution-permitted action in one view.</p>
         </div>
         <div className="atlas-freshness">
-          <span className={d.daysSinceUpdate !== null && d.daysSinceUpdate > 3 ? "warn" : "ok"} />
-          {d.daysSinceUpdate === null
-            ? "Awaiting first sync"
-            : `IBKR snapshot · ${d.daysSinceUpdate === 0 ? "today" : `${d.daysSinceUpdate}d old`}${
-                d.latestSnapshotDate ? ` · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""
-              }`}
-              <span className="block text-[11px] opacity-80">
-                USD/SGD {d.fxInfo.rate.toFixed(4)} · {d.fxInfo.stale ? "STALE fallback" : `live (${d.fxInfo.source})`}
-                {d.fxInfo.asOf ? ` · ${new Date(d.fxInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}
-              </span>
+          <span className={`atlas-freshness-dot ${d.daysSinceUpdate !== null && d.daysSinceUpdate > 3 ? "warn" : ""}`} aria-hidden="true" />
+          <span>
+            {d.daysSinceUpdate === null
+              ? "Awaiting first sync"
+              : `IBKR snapshot · ${d.daysSinceUpdate === 0 ? "today" : `${d.daysSinceUpdate}d old`}${
+                  d.latestSnapshotDate ? ` · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""
+                }`}
+          </span>
+        </div>
+        {/* FX rate provenance — its own row, never beside the snapshot text
+            and never over the hero total. A hardcoded fallback rate is never
+            presented as live: when Yahoo + the secondary source are both down,
+            NAV in SGD is indicative. */}
+        <div className="atlas-fx-line" role="note">
+          <span>USD/SGD</span>
+          <b>{d.fxInfo.rate.toFixed(4)}</b>
+          {d.fxInfo.stale ? (
+            <span className="atlas-fx-stale">STALE fallback</span>
+          ) : (
+            <span className="atlas-fx-live">live ({d.fxInfo.source})</span>
+          )}
+          {d.fxInfo.asOf ? <span>· {new Date(d.fxInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span> : null}
         </div>
       </div>
 

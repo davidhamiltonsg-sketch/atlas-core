@@ -139,13 +139,22 @@ export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }
         </div>
       </div>
 
-      {/* Ticker legend */}
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 w-full px-2">
+      {/* Allocation strip (v3) — the whole book at a glance: one segment per
+          sleeve, width = actual %, colour = the constitution's sleeve palette.
+          The donut above keeps the actual-vs-target rings; this adds the
+          proportional read the donut alone never gave. */}
+      <div className="atlas-allocation-strip" role="img" aria-label={`Allocation: ${data.map((d) => `${d.ticker} ${d.actualPct.toFixed(1)}%`).join(", ")}`}>
         {data.map((d) => (
-          <div key={d.ticker} className="flex items-center gap-1.5">
-            <div className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
-            <span className="text-[11px] font-semibold text-foreground">{d.ticker}</span>
-            <span className="text-[11px] text-muted-foreground">{d.actualPct.toFixed(1)}%</span>
+          <i key={d.ticker} style={{ width: `${Math.max(d.actualPct, 0)}%`, backgroundColor: d.color }} title={`${d.ticker} ${d.actualPct.toFixed(1)}%`} />
+        ))}
+      </div>
+      <div className="atlas-allocation-list">
+        {data.map((d) => (
+          <div key={d.ticker}>
+            <i style={{ backgroundColor: d.color }} aria-hidden="true" />
+            <b>{d.ticker}</b>
+            <span>{d.actualPct.toFixed(1)}%</span>
+            <small>target {d.targetPct.toFixed(1)}%</small>
           </div>
         ))}
       </div>

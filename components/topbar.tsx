@@ -18,18 +18,18 @@ interface TopbarProps {
 }
 
 const VERSION_PILL = {
-  cls: "border-[var(--deck-line,#E4E0D8)] bg-[color-mix(in_srgb,var(--deck-accent,#453BA8)_8%,#ffffff)] text-[var(--deck-accent,#453BA8)]",
-  dot: "bg-[var(--deck-accent,#453BA8)]",
+  cls: "border-[var(--deck-line, #1d2536)] bg-[color-mix(in_srgb,var(--deck-accent, #a897ff)_8%,var(--deck-surface))] text-[var(--deck-accent, #a897ff)]",
+  dot: "bg-[var(--deck-accent, #a897ff)]",
 } as const
 
 export function Topbar({ onMenuClick, title, subtitle, userName, constitutionId = "atlas-core", canSwitchPortfolio = false }: TopbarProps) {
   const pillLabel = `v${constitutionId === "silicon-brick-road" ? SILICON_BRICK_ROAD.version : ATLAS_CORE.version}`
   const pathname = usePathname()
   return (
-    <header data-topbar className="atlas-topbar flex h-[72px] shrink-0 items-center gap-4 border-b border-[var(--deck-line,#E4E0D8)] bg-white px-4 lg:px-7">
+    <header data-topbar className="atlas-topbar flex h-[72px] shrink-0 items-center gap-4 border-b border-[var(--deck-line, #1d2536)] bg-[var(--deck-surface,#0d111c)] px-4 lg:px-7">
       <button
         onClick={onMenuClick}
-        className="lg:hidden flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-[var(--deck-soft,#5B6068)] hover:bg-[color-mix(in_srgb,var(--deck-accent,#453BA8)_8%,#ffffff)] hover:text-[var(--deck-text,#17181C)] transition-colors"
+        className="lg:hidden flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-[var(--deck-soft, #8890a3)] hover:bg-[color-mix(in_srgb,var(--deck-accent, #a897ff)_8%,var(--deck-surface))] hover:text-[var(--deck-text, #edeff3)] transition-colors"
         aria-label="Open menu"
       >
         <Menu className="h-4 w-4" />
@@ -37,9 +37,9 @@ export function Topbar({ onMenuClick, title, subtitle, userName, constitutionId 
 
       <div className="flex-1 min-w-0">
         <Breadcrumbs pathname={pathname} constitutionId={constitutionId} />
-        <h1 className="text-xl font-bold leading-tight tracking-tight text-[var(--deck-text,#17181C)] truncate">{title}</h1>
+        <h1 className="text-xl font-bold leading-tight tracking-tight text-[var(--deck-text, #edeff3)] truncate">{title}</h1>
         {subtitle && (
-          <p className="mt-1 text-xs text-[var(--deck-soft,#5B6068)] truncate">{subtitle}</p>
+          <p className="mt-1 text-xs text-[var(--deck-soft, #8890a3)] truncate">{subtitle}</p>
         )}
       </div>
 
@@ -53,7 +53,7 @@ export function Topbar({ onMenuClick, title, subtitle, userName, constitutionId 
               value={constitutionId}
               onChange={(event) => event.currentTarget.form?.requestSubmit()}
               aria-label="Active portfolio"
-              className="h-11 min-h-11 max-w-[132px] rounded-[10px] border border-[var(--deck-line,#E4E0D8)] bg-white px-2 text-[11px] font-semibold text-[var(--deck-text,#17181C)] outline-none focus:border-[var(--deck-accent,#453BA8)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent,#453BA8)_35%,transparent)] sm:max-w-none"
+              className="h-11 min-h-11 max-w-[132px] rounded-[10px] border border-[var(--deck-line, #1d2536)] bg-[var(--deck-surface,#0d111c)] px-2 text-[11px] font-semibold text-[var(--deck-text, #edeff3)] outline-none focus:border-[var(--deck-accent, #a897ff)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent, #a897ff)_35%,transparent)] sm:max-w-none"
             >
               <option value="atlas-core">Atlas Core</option>
               <option value="silicon-brick-road">Silicon Brick Road</option>
@@ -66,7 +66,7 @@ export function Topbar({ onMenuClick, title, subtitle, userName, constitutionId 
         </span>
 
         {userName && (
-          <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-[var(--deck-soft,#5B6068)]">
+          <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-[var(--deck-soft, #8890a3)]">
             <User className="h-3 w-3" />
             <span className="max-w-[100px] truncate">{userName}</span>
           </div>
@@ -75,7 +75,7 @@ export function Topbar({ onMenuClick, title, subtitle, userName, constitutionId 
         <form action={logoutAction}>
           <button
             type="submit"
-            className="flex h-11 w-11 items-center justify-center rounded-[10px] text-[var(--deck-soft,#5B6068)] hover:bg-[color-mix(in_srgb,var(--deck-accent,#453BA8)_8%,#ffffff)] hover:text-[var(--deck-text,#17181C)] transition-colors"
+            className="flex h-11 w-11 items-center justify-center rounded-[10px] text-[var(--deck-soft, #8890a3)] hover:bg-[color-mix(in_srgb,var(--deck-accent, #a897ff)_8%,var(--deck-surface))] hover:text-[var(--deck-text, #edeff3)] transition-colors"
             title="Sign out" aria-label="Sign out"
           >
             <LogOut className="h-3.5 w-3.5" />

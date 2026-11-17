@@ -377,10 +377,15 @@ export default async function CompliancePage() {
                 </Link>
               </div>
             </div>
+            {/* v3 seal plate (see app/globals.css .constitution-seal): the old
+                circle overflowed at phone width — "CANONICAL · CURRENT" was
+                wider than the ring. CANONICAL / CURRENT are now two stacked
+                lines inside a rectangular plate, so nothing can spill. */}
             <div className="constitution-seal">
               <ShieldCheck />
               <b>v{c.version}</b>
-              <span>CANONICAL · CURRENT</span>
+              <span>Canonical</span>
+              <span>Current</span>
               <small>{sbr ? "Owner: Dami" : "Owner: David"}</small>
             </div>
           </section>

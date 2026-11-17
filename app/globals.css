@@ -1,27 +1,30 @@
 @import "tailwindcss";
 
-/* ─── Atlas Core (default) · Light — Violet Aurora ──────────────────────────
-   Brand = vivid mixed purples: violet → purple → fuchsia. The three brand
-   stops (--brand-a/b/c) drive every gradient, glow, aurora and ring in the
-   app, so both portfolios re-skin from one place.                            */
+/* ─── Atlas Core v3 · "Constitution Ink" ──────────────────────────────────────
+   Design v3 (Nov 2026) takes its register from the constitution document itself
+   (public/atlas-core-constitution.html), which David sent as the reference:
+   deep ink #050710, panel #0d111c, hairline #1d2536, text #edeff3, muted
+   #8890a3, lavender accent #a897ff, gold #c9a668, mint #5fd9c0, coral #ff8f8f,
+   Newsreader serif display + Inter sans body. The warm-paper Ledger look of v2
+   is retired; the whole app — shell, login, cockpit, compliance, secondary
+   screens — lives in this one dark editorial register. Behaviour, data logic,
+   snapshot-vs-live labelling and the honesty contract are unchanged; this file
+   is appearance only. Two real faces again (serif display + sans body), because
+   the reference David sent uses exactly those two — the v2 single-family rule
+   was about Fraunces/Manrope/Plex reading as inconsistent, not about serif
+   display itself. Figures stay tabular-nums. */
 :root {
-  /* One typeface, everywhere — deliberately, not by omission. Every other --font-* variable
-     below is an ALIAS of this one, so every rule in this file that names a "different" face
-     (editorial serif, data mono, geist, space-grotesk, jetbrains…) actually renders the same
-     family. That used to be three real typefaces (Fraunces serif display, Manrope sans body,
-     IBM Plex Mono data/labels) — a deliberate editorial system, but one the Principal read as
-     inconsistent rather than considered. Aptos leads because it is Microsoft 365's current
-     default face and is genuinely installed on most Windows/Mac devices already; Manrope is
-     the actual web font this app loads (see the Google Fonts link in app/layout.tsx), so it is
-     what non-Aptos devices render — chosen for reading close to Aptos's own humanist-grotesque
-     shape, not as a mismatched fallback. Numeric alignment that used to lean on IBM Plex Mono
-     being monospaced now leans on font-variant-numeric:tabular-nums instead (see the .font-data
-     / .tabular-nums rule below) — Manrope and Aptos both carry tabular figures. */
-  --font-interface:"Aptos","Manrope","Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;
-  --font-editorial: var(--font-interface);
+  /* Two faces, deliberately: Newsreader (serif display, as in the constitution
+     document) and Inter (sans body/data). Every other --font-* variable below
+     is an alias of one of those two, so no third face can creep back in.
+     The web fonts are loaded in app/layout.tsx; Georgia / system-ui are the
+     offline fallbacks. Numeric alignment leans on font-variant-numeric:
+     tabular-nums (see the .font-data / .tabular-nums rule below). */
+  --font-interface:"Inter","Aptos","Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;
+  --font-editorial:"Newsreader",Georgia,"Times New Roman",serif;
   --font-data-face: var(--font-interface);
   --font-geist-sans: var(--font-interface);
-  --font-fraunces: var(--font-interface);
+  --font-fraunces: var(--font-editorial);
   --font-ibm-plex-mono: var(--font-interface);
   --font-space-grotesk: var(--font-interface);
   --font-inter: var(--font-interface);
@@ -36,32 +39,46 @@
   --type-body: 0.9375rem;
   --type-small: 0.8125rem;
   --type-label: 0.6875rem;
-  --background:         40 20% 96.5%;    /* warm paper #F7F6F3 */
-  --foreground:         240 8% 10%;     /* #17181C */
-  --card:               0   0%  100%;
-  --card-foreground:    240 8% 10%;
-  --muted:              40 17% 93%;     /* #F1EFEA */
-  --muted-foreground:   220 7% 38%;     /* #5B6068 */
-  --border:             40 15% 87%;     /* #E4E0D8 */
-  --accent:             248 48% 96%;    /* faint accent wash */
-  --accent-foreground:  240 8% 10%;
-  --primary:            248 48% 44%;    /* muted indigo #453BA8 */
-  --primary-foreground: 0   0%  100%;
+  --background:         229 56% 4%;     /* ink #050710 */
+  --foreground:         220 14% 94%;    /* #edeff3 */
+  --card:               222 37% 8%;     /* panel #0d111c */
+  --card-foreground:    220 14% 94%;
+  --muted:              222 33% 11%;    /* raised #131828 */
+  --muted-foreground:   221 12% 59%;    /* #8890a3 */
+  --border:             221 30% 16%;    /* #1d2536 */
+  --accent:             248 45% 17%;    /* accent wash #1a1740 */
+  --accent-foreground:  220 14% 94%;
+  --primary:            251 100% 80%;   /* lavender #a897ff */
+  --primary-foreground: 229 56% 4%;     /* ink text on lavender */
 
-  /* Brand stops — Atlas accent family (#453BA8 / #6D5BD0) */
-  --brand-a:            248 48% 44%;
-  --brand-b:            253 56% 59%;
-  --brand-c:            248 48% 44%;
-  --ring:               248 48% 44%;
+  /* Brand stops — Atlas accent family (lavender #a897ff / gold #c9a668) */
+  --brand-a:            251 100% 80%;
+  --brand-b:            251 100% 80%;
+  --brand-c:            251 100% 80%;
+  --ring:               251 100% 80%;
 
-  /* Semantic status palette (consolidated): positive · caution · critical · info */
-  --success:            142 71% 29%;
-  --warning:            38  92% 30%;
-  --danger:             0   84% 38%;
-  --info:               262 83% 45%;
+  /* Semantic status palette (consolidated): positive · caution · critical · info.
+     Mint / amber-gold / coral — the constitution document's own status hues,
+     bright enough for AA text on ink. */
+  --success:            168 62% 61%;    /* mint #5fd9c0 */
+  --warning:            33 65% 65%;     /* #e0ac6c */
+  --danger:             0 100% 78%;     /* coral #ff8f8f */
+  --info:               251 100% 80%;
 
-  --sidebar-bg:         40 20% 95%;
-  --sidebar-border:     40 15% 88%;
+  --sidebar-bg:         229 56% 5%;
+  --sidebar-border:     221 30% 16%;
+
+  /* Deck tokens at :root too, so pages outside .command-shell (login,
+     forgot/reset password, error states) render in the same ink register
+     instead of falling back to the old light values. .command-shell
+     re-declares them per portfolio below; these are the Atlas defaults. */
+  --deck-bg: #050710; --deck-rail: #080b16; --deck-surface: #0d111c;
+  --deck-elevated: #131828; --deck-surface-hi: #131828; --deck-panel: #0d111c;
+  --deck-line: #1d2536; --deck-line-hi: #2c3850;
+  --deck-accent: #a897ff; --deck-accent-2: #c9a668; --deck-signal: #5fd9c0; --deck-gold: #c9a668;
+  --deck-positive: #5fd9c0; --deck-negative: #ff8f8f;
+  --deck-soft: #8890a3; --deck-faint: #7e879c; --deck-text: #edeff3; --deck-warn: #e0ac6c;
+  --deck-shadow: 0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65);
 }
 
 /* ─── Atlas Core · Dark — Violet Obsidian ───────────────────────────────────── */
@@ -222,15 +239,15 @@ body {
 .atlas-shell .card-lux,
 .atlas-shell .card-elevated,
 .atlas-shell main .bg-card {
-  background:#fff!important;
+  background:var(--deck-surface, #0d111c)!important;
   border:1px solid hsl(var(--border))!important;
   border-radius:14px!important;
-  box-shadow:0 1px 2px rgb(20 20 30/.05), 0 12px 32px -16px rgb(20 20 30/.14)!important;
+  box-shadow:0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65)!important;
   backdrop-filter:none;
 }
 .atlas-shell .card-lux:hover,.atlas-shell a.card-elevated:hover {
-  border-color:var(--deck-line-hi, #C9C2B4)!important;
-  box-shadow:0 1px 2px rgb(20 20 30/.05), 0 12px 32px -16px rgb(20 20 30/.14)!important;
+  border-color:var(--deck-line-hi, #2c3850)!important;
+  box-shadow:0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65)!important;
 }
 .atlas-shell main h1,.atlas-shell main h2 { text-wrap:balance; }
 .atlas-shell main h2 { letter-spacing:-.025em; }
@@ -241,26 +258,57 @@ body {
 .atlas-shell button:not([class*="bg-red"]):not([class*="bg-green"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]) { border-color:hsl(var(--border)); }
 .atlas-shell [class*="uppercase"][class*="tracking"] { font-family:var(--font-ibm-plex-mono); }
 
+/* ─── Cockpit flightdeck v3 · "Constitution Ink" ─────────────────────────────
+   The hero is now the constitution document's own hero, applied to live
+   numbers: deep ink panel with a faint violet wash (the document's radial
+   gradients, at app strength), a gold kicker with the document's 26px gold
+   rule, a Newsreader serif headline, and the portfolio total as an oversized
+   serif figure — the document renders its headline stats as serif numbers,
+   so the hero total is serif here too.
+   BUG FIX (17 Nov, photographed at ~390px): the FX line used to live INSIDE
+   .atlas-freshness as a nowrap flex item beside the snapshot text, so at
+   phone width it ran long and printed across the hero total below it. The FX
+   rate now has its own full-width row (.atlas-fx-line, in app/page.tsx),
+   .atlas-freshness wraps, and nothing in the head is nowrap or absolutely
+   positioned over the value bay. The total itself is min-width:0 with
+   overflow-wrap, so it can never be overprinted. */
 .atlas-flightdeck {
-  background: var(--deck-surface, #fff);
-  border: 1px solid var(--deck-line, #E4E0D8);
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 900px 420px at 88% -10%, rgb(58 48 112 / .38) 0%, transparent 58%),
+    radial-gradient(ellipse 700px 360px at 2% 0%, rgb(15 47 46 / .28) 0%, transparent 55%),
+    var(--deck-surface, #0d111c);
+  border: 1px solid var(--deck-line, #1d2536);
   border-radius: 16px;
-  box-shadow: 0 1px 2px rgb(20 20 30/.05), 0 12px 32px -16px rgb(20 20 30/.14);
-  color: var(--deck-text, #17181C);
+  box-shadow: 0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65);
+  color: var(--deck-text, #edeff3);
 }
-.atlas-flightdeck-head { display:flex;justify-content:space-between;gap:24px;align-items:flex-start;padding:25px 28px 20px;border-bottom:1px solid var(--deck-line, #E4E0D8); }
-.atlas-flightdeck-head h2 { margin:5px 0 4px;font:600 clamp(26px,4vw,44px)/1 var(--font-fraunces);letter-spacing:-.035em; }
-.atlas-flightdeck-head p:not(.atlas-kicker) { margin:0;color:var(--deck-soft, #94a3b8);font-size:12px; }
-.atlas-kicker,.atlas-panel-title span,.atlas-value-stats span,.atlas-command-line span,.atlas-flightdeck-foot span { color:var(--deck-soft, #8190a7);font:650 11px/1.3 var(--font-interface, var(--font-ibm-plex-mono));letter-spacing:.04em;text-transform:uppercase; }
-.atlas-freshness { display:flex;align-items:center;gap:8px;color:var(--deck-soft, #94a3b8);font:600 10px var(--font-ibm-plex-mono);white-space:nowrap; }
-.atlas-freshness span { width:7px;height:7px;border-radius:50%;background:var(--deck-signal, #1F7A4D); }
-.atlas-freshness span.warn { background:var(--deck-warn, #8A6100); }
+.atlas-flightdeck-head { display:flex;justify-content:space-between;gap:24px;align-items:flex-start;flex-wrap:wrap;padding:28px 28px 20px;border-bottom:1px solid var(--deck-line, #1d2536); }
+.atlas-flightdeck-head > div:first-child { min-width:0;flex:1 1 auto; }
+.atlas-flightdeck-head .atlas-kicker { display:flex;align-items:center;gap:10px;color:var(--deck-gold, #c9a668); }
+.atlas-flightdeck-head .atlas-kicker::before { content:"";flex:none;width:26px;height:1px;background:var(--deck-gold, #c9a668); }
+.atlas-flightdeck-head h2 { margin:12px 0 8px;font:400 clamp(34px,5vw,58px)/1.05 var(--font-editorial);letter-spacing:-.015em;color:var(--deck-text); }
+.atlas-flightdeck-head p:not(.atlas-kicker) { margin:0;color:var(--deck-soft, #8890a3);font-size:13px;line-height:1.65;max-width:600px; }
+.atlas-kicker,.atlas-panel-title span,.atlas-value-stats span,.atlas-command-line span,.atlas-flightdeck-foot span { color:var(--deck-soft, #8890a3);font:650 11px/1.3 var(--font-interface, var(--font-ibm-plex-mono));letter-spacing:.04em;text-transform:uppercase; }
+/* Snapshot status: wraps, never nowrap, never wider than its container. */
+.atlas-freshness { display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;max-width:100%;color:var(--deck-soft, #8890a3);font:600 11px/1.5 var(--font-interface); }
+.atlas-freshness .atlas-freshness-dot { flex:none;width:7px;height:7px;border-radius:50%;background:var(--deck-signal, #5fd9c0); }
+.atlas-freshness .atlas-freshness-dot.warn { background:var(--deck-warn, #e0ac6c); }
+/* FX provenance — its OWN row, full width, below the head line. Never a flex
+   item beside the snapshot text, never overlaid on the hero figure. */
+.atlas-fx-line { display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0;max-width:100%;margin-top:14px;padding-top:14px;border-top:1px solid var(--deck-line, #1d2536);color:var(--deck-soft, #8890a3);font:600 11px/1.6 var(--font-interface);font-variant-numeric:tabular-nums; }
+/* Direct child of the (row) flightdeck head: takes a whole row of its own. */
+.atlas-flightdeck-head > .atlas-fx-line { flex-basis:100%; }
+.atlas-fx-line b { color:var(--deck-text, #edeff3);font-weight:650; }
+.atlas-fx-line .atlas-fx-live { color:var(--deck-signal, #5fd9c0); }
+.atlas-fx-line .atlas-fx-stale { color:var(--deck-warn, #e0ac6c); }
 
 /* Bitcoin cycle badge — replaces the old hardcoded bg-blue-50/border-emerald-200 Tailwind
    chips, which never picked up Atlas's violet or SBR's cyan identity and looked like a
    default shadcn alert dropped into a premium hero. Same deck-token system as everything
    else in the flightdeck, so the pill reads as part of the instrument, not a stray banner. */
-.cycle-badge { display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border-radius:12px;border:1px solid var(--deck-line);background:var(--deck-surface);box-shadow:0 1px 2px rgba(20,10,40,.04); }
+.cycle-badge { display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border-radius:12px;border:1px solid var(--deck-line);background:var(--deck-surface);box-shadow:0 1px 2px rgba(0,0,0,.4); }
 .cycle-badge .dot { flex-shrink:0;margin-top:5px;width:7px;height:7px;border-radius:50%; }
 .cycle-badge p { margin:0; }
 .cycle-badge p:first-child { font:650 12.5px/1.2 var(--font-interface);color:var(--deck-text);letter-spacing:-.005em; }
@@ -274,35 +322,70 @@ body {
 
 /* Closing Refresh / Update Values — a pill button that matches the deck system instead of
    the generic bordered rectangle every other button in the app used to fall back to. */
-.deck-button-refresh { display:flex;align-items:center;gap:8px;min-height:42px;padding:0 18px;border-radius:999px;border:1px solid var(--deck-line);background:var(--deck-surface);color:var(--deck-text);font:650 12.5px/1 var(--font-interface);letter-spacing:.005em;box-shadow:0 1px 2px rgba(20,10,40,.04);transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease; }
-.deck-button-refresh:hover { border-color:var(--deck-line-hi);box-shadow:0 10px 24px rgba(20,10,40,.10);transform:translateY(-1px); }
+.deck-button-refresh { display:flex;align-items:center;gap:8px;min-height:42px;padding:0 18px;border-radius:999px;border:1px solid var(--deck-line);background:var(--deck-surface);color:var(--deck-text);font:650 12.5px/1 var(--font-interface);letter-spacing:.005em;box-shadow:0 1px 2px rgba(0,0,0,.4);transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease; }
+.deck-button-refresh:hover { border-color:var(--deck-line-hi);box-shadow:0 10px 24px rgba(0,0,0,.55);transform:translateY(-1px); }
 .deck-button-refresh svg { color:var(--deck-accent); }
-.atlas-flightdeck-grid { display:grid;grid-template-columns:minmax(290px,.85fr) minmax(380px,1.35fr) minmax(260px,.65fr);gap:16px;padding:16px;background:var(--deck-rail, #F1EFEA); }
-.atlas-value-bay,.atlas-chart-bay,.atlas-orbit-bay { min-width:0;padding:26px 28px;border-radius:16px;border:1px solid var(--deck-line, #E4E0D8);background:var(--deck-surface, #fff);box-shadow:none; }
+.atlas-flightdeck-grid { display:grid;grid-template-columns:minmax(290px,.85fr) minmax(380px,1.35fr) minmax(260px,.65fr);gap:16px;padding:16px;background:var(--deck-rail, #0a0e1a); }
+.atlas-value-bay,.atlas-chart-bay,.atlas-orbit-bay { min-width:0;padding:26px 28px;border-radius:16px;border:1px solid var(--deck-line, #1d2536);background:var(--deck-surface, #0d111c);box-shadow:none; }
 .atlas-orbit-bay { color:inherit;text-decoration:none;transition:transform .15s ease,box-shadow .15s ease; }
-.atlas-orbit-bay:hover { transform:translateY(-1px);box-shadow:0 1px 2px rgb(20 20 30/.05), 0 12px 32px -16px rgb(20 20 30/.14); }
-.atlas-total { display:block;margin:10px 0 22px;font:700 clamp(34px,4vw,55px)/1 var(--font-geist-sans);letter-spacing:-.055em;font-variant-numeric:tabular-nums; }
-.atlas-value-stats { display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:16px 0;border-block:1px solid var(--deck-line, #E4E0D8); }
-.atlas-value-stats span { display:block;letter-spacing:.08em; }
-.atlas-value-stats b { display:block;margin-top:7px;font:650 12px var(--font-ibm-plex-mono);font-variant-numeric:tabular-nums; }
+.atlas-orbit-bay:hover { transform:translateY(-1px);box-shadow:0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65); }
+/* Oversized serif total, constitution headline-stat register. Own bay, own
+   line, min-width:0 + overflow-wrap — it cannot collide with the FX line. */
+.atlas-total { display:block;min-width:0;margin:10px 0 22px;white-space:nowrap;font:500 clamp(40px,6vw,60px)/1.02 var(--font-editorial);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--deck-text); }
+/* Value stats as the constitution's headline-stats row: serif numbers,
+   hairline top/bottom, faint labels. */
+.atlas-value-stats { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:18px 0;border-block:1px solid var(--deck-line, #1d2536); }
+.atlas-value-stats>div { min-width:0; }
+.atlas-value-stats span { display:block;min-height:2.8em;letter-spacing:.05em;color:var(--deck-faint, #7e879c);font-size:10px;line-height:1.4; }
+.atlas-value-stats b { display:block;margin-top:8px;font:500 17px/1.1 var(--font-editorial);letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--deck-text); }
 /* Tokens, not !important hex — the deck defines --deck-positive/--deck-negative and the
    !important here made its own override at .deck-ledger .up dead code. */
-.up { color:var(--deck-positive,#5ee0ae); }.down { color:var(--deck-negative,#ff7c8e); }
-.atlas-command-line { margin-top:20px;padding:16px;border:1px solid var(--deck-line, #E4E0D8);border-left:2px solid var(--deck-accent, #453BA8);border-radius:10px;background:color-mix(in srgb,var(--deck-accent, #453BA8) 7%,var(--deck-surface, #fff)); }
+.up { color:var(--deck-positive, #5ee0ae); }.down { color:var(--deck-negative, #ff7c8e); }
+.atlas-command-line { margin-top:20px;padding:16px;border:1px solid var(--deck-line, #1d2536);border-left:2px solid var(--deck-accent, #a897ff);border-radius:10px;background:color-mix(in srgb,var(--deck-accent, #a897ff) 7%,var(--deck-surface, #0d111c)); }
 .atlas-command-line b { display:block;margin-top:7px;font:600 17px var(--font-fraunces); }
-.atlas-command-line p { margin:5px 0 0;color:var(--deck-soft, #a7b2c4);font-size:11px;line-height:1.55; }
+.atlas-command-line p { margin:5px 0 0;color:var(--deck-soft, #8890a3);font-size:11px;line-height:1.55; }
 .atlas-panel-title { display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:18px; }
 .atlas-panel-title span,.atlas-panel-title b { display:block; }.atlas-panel-title b { margin-top:6px;font:600 14px var(--font-geist-sans); }
-.atlas-panel-title strong { font:700 11px var(--font-ibm-plex-mono);font-variant-numeric:tabular-nums; }.atlas-panel-title em { color:var(--deck-accent);font:600 10px var(--font-geist-sans);font-style:normal; }
+.atlas-panel-title strong { font:700 11px var(--font-ibm-plex-mono);font-variant-numeric:tabular-nums; }.atlas-panel-title em { color:var(--deck-accent);font:600 10px var(--font-geist-sans);font-style:normal;white-space:nowrap; }
 .atlas-chart-bay .recharts-responsive-container { min-height:250px; }
-.atlas-empty-chart { min-height:250px;display:grid;place-items:center;align-content:center;gap:12px;color:var(--deck-soft, #718096);text-align:center;font-size:11px; }
+.atlas-empty-chart { min-height:250px;display:grid;place-items:center;align-content:center;gap:12px;color:var(--deck-soft, #8890a3);text-align:center;font-size:11px; }
 .atlas-empty-chart svg { width:24px;height:24px;color:var(--deck-accent); }
 .atlas-orbit-bay .recharts-responsive-container { min-height:230px; }
-.atlas-flightdeck-foot { display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--deck-line, #E4E0D8);background:var(--deck-rail, #F1EFEA); }
-.atlas-flightdeck-foot div { padding:16px 28px;border-right:1px solid var(--deck-line, #E4E0D8); }.atlas-flightdeck-foot div:last-child{border-right:0}
-.atlas-flightdeck-foot span { display:block;letter-spacing:.09em; }.atlas-flightdeck-foot b { display:block;margin-top:6px;font:650 12px var(--font-ibm-plex-mono);font-variant-numeric:tabular-nums; }
+.atlas-flightdeck-foot { display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--deck-line, #1d2536);background:var(--deck-rail, #0a0e1a); }
+.atlas-flightdeck-foot div { padding:20px 28px 22px;border-right:1px solid var(--deck-line, #1d2536); }.atlas-flightdeck-foot div:last-child{border-right:0}
+.atlas-flightdeck-foot span { display:block;letter-spacing:.09em;color:var(--deck-faint, #7e879c); }.atlas-flightdeck-foot b { display:block;margin-top:8px;font:500 22px/1.1 var(--font-editorial);letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--deck-text); }
+/* A link inside a stat value (e.g. "Reconcile now →") is an action, not a
+   figure — it keeps body size instead of inheriting the serif stat size. */
+.atlas-value-stats b a { font:600 12px/1.4 var(--font-interface);letter-spacing:0; }
 @media(max-width:1180px){.atlas-flightdeck-grid{grid-template-columns:1fr 1fr}.atlas-orbit-bay{grid-column:1/-1}.atlas-flightdeck-foot{grid-template-columns:1fr 1fr}}
-@media(max-width:720px){.atlas-flightdeck-head{padding:21px;flex-direction:column}.atlas-flightdeck-grid{grid-template-columns:1fr;padding:12px;gap:12px}.atlas-value-bay,.atlas-chart-bay,.atlas-orbit-bay{padding:22px}.atlas-value-stats{grid-template-columns:1fr 1fr}.atlas-flightdeck-foot{grid-template-columns:1fr 1fr}.atlas-flightdeck-foot div{padding:14px 18px}.atlas-total{font-size:36px}}
+@media(max-width:720px){.atlas-flightdeck-head{padding:22px 19px 18px;flex-direction:column}.atlas-allocation-list{grid-template-columns:1fr}.atlas-flightdeck-grid{grid-template-columns:1fr;padding:12px;gap:12px}.atlas-value-bay,.atlas-chart-bay,.atlas-orbit-bay{padding:22px 19px}.atlas-value-stats{grid-template-columns:1fr 1fr}.atlas-flightdeck-foot{grid-template-columns:1fr 1fr}.atlas-flightdeck-foot div{padding:16px 19px 18px}.atlas-total{font-size:clamp(40px,12vw,52px)}}
+
+/* Allocation strip — the distinctive allocation visualisation for v3. The
+   donut stays (actual outer ring vs target inner ring), and beneath it a
+   single segmented bar shows the whole book at a glance: one segment per
+   sleeve, width = actual %, colour = the constitution's own sleeve palette.
+   No new dependency; widths come from the same donutData the donut uses. */
+.atlas-allocation-strip { display:flex;height:10px;width:100%;overflow:hidden;border-radius:99px;background:var(--deck-line);margin:6px 0 14px; }
+.atlas-allocation-strip i { display:block;height:100%;min-width:2px; }
+.atlas-allocation-list { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;width:100%;text-align:left; }
+.atlas-allocation-list div { display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;min-width:0;font-size:11px; }
+.atlas-allocation-list i { flex:none;width:7px;height:7px;border-radius:2px;align-self:center; }
+.atlas-allocation-list b { font:600 11px var(--font-interface);color:var(--deck-text); }
+.atlas-allocation-list span { margin-left:auto;font:500 13px var(--font-editorial);font-variant-numeric:tabular-nums;color:var(--deck-text);white-space:nowrap; }
+.atlas-allocation-list small { color:var(--deck-faint, #7e879c);white-space:nowrap;font-variant-numeric:tabular-nums; }
+
+/* ─── Login v3 — constitution register ──────────────────────────────────────
+   Deep ink with the document's faint violet wash, a gold kicker with the
+   26px gold rule, serif wordmark. The card and inputs use the same deck
+   tokens as the shell, so login can never drift back to light on its own. */
+.login-ink {
+  background:
+    radial-gradient(ellipse 800px 420px at 85% -5%, rgb(58 48 112 / .30) 0%, transparent 55%),
+    radial-gradient(ellipse 600px 320px at 5% 0%, rgb(15 47 46 / .22) 0%, transparent 55%),
+    var(--deck-bg, #050710);
+}
+.login-kicker { display:flex;align-items:center;justify-content:center;gap:10px;color:var(--deck-gold, #c9a668);font:600 11px/1 var(--font-interface);letter-spacing:.14em; }
+.login-kicker::before { content:"";width:26px;height:1px;background:var(--deck-gold, #c9a668); }
 
 /* ─── Scrollbar ───────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -344,12 +427,12 @@ body {
 
 /* ─── Card shadow ─────────────────────────────────────────────────────────── */
 .card-elevated {
-  background: #fff;
+  background: var(--deck-surface, #0d111c);
   border: 1px solid hsl(var(--border));
   border-radius: 14px;
-  box-shadow: 0 1px 2px rgb(20 20 30/.05), 0 12px 32px -16px rgb(20 20 30/.14);
+  box-shadow: 0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65);
 }
-.card-elevated:hover { border-color: var(--deck-line-hi, #C9C2B4); }
+.card-elevated:hover { border-color: var(--deck-line-hi, #2c3850); }
 a.card-elevated:hover, button.card-elevated:hover { transform: translateY(-1px); }
 .dark .card-elevated {
   box-shadow: none;
@@ -369,7 +452,7 @@ a.card-elevated:hover, button.card-elevated:hover { transform: translateY(-1px);
    Universe" read as kin to both houses, not a third unrelated brand. */
 .gradient-text-universe {
   background: none;
-  color: #A8842F;
+  color: #c9a668;
   -webkit-text-fill-color: currentColor;
 }
 
@@ -384,7 +467,7 @@ a.card-elevated:hover, button.card-elevated:hover { transform: translateY(-1px);
 
 /* ─── Glassmorphism — translucent surface with inner top-light ────────────── */
 .glass {
-  background: #fff;
+  background: var(--deck-surface, #0d111c);
   border: 1px solid hsl(var(--border));
   box-shadow: none;
 }
@@ -393,16 +476,16 @@ a.card-elevated:hover, button.card-elevated:hover { transform: translateY(-1px);
    Frosted surface over the aurora, hairline border, top light, and a brand
    tint on hover. Interactive (<a>/<button>) cards also lift.                 */
 .card-lux {
-  background: #fff;
+  background: var(--deck-surface, #0d111c);
   border: 1px solid hsl(var(--border));
   border-radius: 14px;
-  box-shadow: 0 1px 2px rgb(20 20 30/.05), 0 12px 32px -16px rgb(20 20 30/.14);
+  box-shadow: 0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65);
   transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
 }
 .card-lux:hover {
   border-color: hsl(var(--border) / 1);
-  border-color: var(--deck-line-hi, #C9C2B4);
-  box-shadow: 0 1px 2px rgb(20 20 30/.05), 0 12px 32px -16px rgb(20 20 30/.14);
+  border-color: var(--deck-line-hi, #2c3850);
+  box-shadow: 0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65);
 }
 a.card-lux:hover, button.card-lux:hover { transform: translateY(-1px); }
 
@@ -417,21 +500,26 @@ a.card-lux:hover, button.card-lux:hover { transform: translateY(-1px); }
 @keyframes spin-border { to { --spin: 360deg; } }
 .ring-hero {
   border: 1px solid var(--deck-accent, hsl(var(--primary)));
-  background: var(--deck-surface, #fff);
+  background: var(--deck-surface, #0d111c);
   animation: none;
   box-shadow: none;
 }
 
-/* ─── Brand button + bar ──────────────────────────────────────────────────── */
+/* ─── Brand button + bar ────────────────────────────────────────────────────
+   v3: the primary button is constitution gold #c9a668 with ink text — the one
+   gold action in the register, instantly distinct from v2's indigo button,
+   and AA (ink on gold ≈ 7:1). Lavender stays for links, focus rings and
+   active nav. */
 .btn-brand {
-  background: var(--deck-accent, hsl(var(--primary)));
-  color: #fff;
+  background: var(--deck-gold, #c9a668);
+  color: #050710;
+  font-weight: 700;
   border-radius: 10px;
   min-height: 44px;
   box-shadow: none;
   transition: filter 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
-.btn-brand:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+.btn-brand:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
 .btn-brand:active:not(:disabled) { transform: translateY(0); }
 
 .bar-brand {
@@ -545,10 +633,11 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 }
 
 /* ─── Phase 6: Typography utilities ─────────────────────────────────────────
-   font-display  — Fraunces optical serif, used for governance seal numbers,
-                   constitution headings, and any hero metric value.
-   font-data     — IBM Plex Mono, used for portfolio values, health scores,
-                   percentages, citations, and article labels.
+   font-display  — Newsreader serif (v3; was Fraunces), used for governance
+                   seal numbers, constitution headings, and any hero metric value.
+   font-data     — Inter with tabular-nums (v3; was IBM Plex Mono), used for
+                   portfolio values, health scores, percentages, citations,
+                   and article labels.
    These compose with Tailwind's size/weight utilities freely.            */
 
 .font-display {
@@ -582,10 +671,10 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
    --drift: soft drift / amber warning
    These are additive — they do NOT replace existing success/warning/danger.  */
 :root {
-  --seal:  248 48% 44%;   /* muted indigo — matches --primary light */
-  --pass:  142 71% 29%;   /* forest green — matches --success light  */
-  --fire:  0   84% 38%;   /* danger red    — matches --danger light   */
-  --drift: 38  92% 30%;   /* amber         — matches --warning light  */
+  --seal:  38 47% 60%;    /* gold #c9a668 — constitution declaration colour */
+  --pass:  168 62% 61%;   /* mint #5fd9c0 — matches --success v3         */
+  --fire:  0 100% 78%;    /* coral #ff8f8f — matches --danger v3        */
+  --drift: 33 65% 65%;    /* amber-gold #e0ac6c — matches --warning v3  */
 }
 .dark {
   --seal:  258 92% 72%;
@@ -1143,22 +1232,26 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
    previous dark console build, just used as accents on light ground instead of neon
    glow on near-black. --deck-warn is semantic (not identity) — darkened here purely
    for AA-legible text/border contrast on a white surface. */
-/* NOTE (Design v2, A1): the "Command Deck 11" block further down used to re-declare
+/* NOTE (Design v3): the "Command Deck 11" block further down used to re-declare
    these same --deck-* tokens with conflicting violet/cyan values; those duplicate token
-   assignments were deleted, so THIS block is the single source of truth for deck tokens. */
+   assignments were deleted, so THIS block is the single source of truth for deck tokens.
+   v3 values are the constitution document's own palette (see :root). */
 .command-shell[data-theme="atlas-core"] {
-  --deck-bg: #F7F6F3; --deck-rail: #F1EFEA; --deck-surface: #FFFFFF;
-  --deck-elevated: #FDFCFA; --deck-surface-hi: #FDFCFA; --deck-line: #E4E0D8; --deck-line-hi: #C9C2B4;
-  --deck-accent: #453BA8; --deck-accent-2: #6D5BD0; --deck-signal: #1F7A4D; --deck-gold: #A8842F;
-  --deck-positive: #1F7A4D; --deck-negative: #B3261E;
-  --deck-soft: #5B6068; --deck-text: #17181C; --deck-warn: #8A6100;
+  --deck-bg: #050710; --deck-rail: #080b16; --deck-surface: #0d111c;
+  --deck-elevated: #131828; --deck-surface-hi: #131828; --deck-line: #1d2536; --deck-line-hi: #2c3850;
+  --deck-accent: #a897ff; --deck-accent-2: #c9a668; --deck-signal: #5fd9c0; --deck-gold: #c9a668;
+  --deck-positive: #5fd9c0; --deck-negative: #ff8f8f;
+  --deck-soft: #8890a3; --deck-faint: #7e879c; --deck-text: #edeff3; --deck-warn: #e0ac6c;
 }
+/* SBR keeps the same ink register and architecture; only its accent cools —
+   sky #7cc7e8 with mint #5fd9c0 as the second accent — so the two books read
+   as siblings of one document, not two different apps. */
 .command-shell[data-theme="sbr"] {
-  --deck-bg: #F4F7F8; --deck-rail: #EAF1F3; --deck-surface: #FFFFFF;
-  --deck-elevated: #FAFDFE; --deck-surface-hi: #FAFDFE; --deck-line: #DCE6E8; --deck-line-hi: #B7CBD1;
-  --deck-accent: #0F6A8A; --deck-accent-2: #2E8FA8; --deck-signal: #1F7A4D; --deck-gold: #A8842F;
-  --deck-positive: #1F7A4D; --deck-negative: #B3261E;
-  --deck-soft: #54636E; --deck-text: #101C26; --deck-warn: #8A6100;
+  --deck-bg: #050710; --deck-rail: #080b16; --deck-surface: #0d111c;
+  --deck-elevated: #131828; --deck-surface-hi: #131828; --deck-line: #1d2536; --deck-line-hi: #2c3850;
+  --deck-accent: #7cc7e8; --deck-accent-2: #5fd9c0; --deck-signal: #5fd9c0; --deck-gold: #c9a668;
+  --deck-positive: #5fd9c0; --deck-negative: #ff8f8f;
+  --deck-soft: #8890a3; --deck-faint: #7e879c; --deck-text: #edeff3; --deck-warn: #e0ac6c;
 }
 .command-shell {
   background: var(--deck-bg) !important; color: var(--deck-text) !important;
@@ -1223,13 +1316,13 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .command-shell main .bg-card\/50 {
   background: var(--deck-surface) !important; border: 1px solid var(--deck-line) !important;
   border-radius: 14px !important; backdrop-filter: none !important;
-  box-shadow: 0 1px 2px rgb(20 20 30/.05), 0 12px 32px -16px rgb(20 20 30/.14) !important;
+  box-shadow: 0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65) !important;
   transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
 }
 .command-shell .card-lux:hover,.command-shell .card-elevated:hover {
   border-color: var(--deck-line-hi) !important;
   background: var(--deck-surface-hi) !important;
-  box-shadow: 0 1px 2px rgb(20 20 30/.05), 0 12px 32px -16px rgb(20 20 30/.14) !important;
+  box-shadow: 0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65) !important;
 }
 .command-shell a.card-lux:hover,.command-shell a.card-elevated:hover,.command-shell button.card-lux:hover,.command-shell button.card-elevated:hover { transform: translateY(-1px); }
 .command-shell .gradient-text { color: var(--deck-text) !important; background: none !important; -webkit-text-fill-color: currentColor !important; }
@@ -1244,10 +1337,10 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 /* Atlas flight deck: square command bays, no luxury-card remnants. */
 .command-shell .atlas-flightdeck {
   border-radius: 16px !important; border-color: var(--deck-line) !important;
-  background: var(--deck-surface) !important; box-shadow: 0 1px 2px rgb(20 20 30/.05), 0 12px 32px -16px rgb(20 20 30/.14) !important;
+  background: var(--deck-surface) !important; box-shadow: 0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65) !important;
 }
 .command-shell .atlas-flightdeck-head { background: var(--deck-surface); border-color: var(--deck-line); }
-.command-shell .atlas-flightdeck-head h2 { font-family: var(--font-geist-sans),sans-serif; font-size:var(--type-display); letter-spacing: -.055em; }
+.command-shell .atlas-flightdeck-head h2 { font-family: var(--font-editorial),serif; font-size:clamp(34px,5vw,58px); letter-spacing: -.015em; }
 /* The three hero tiles now float as their own cards (matching every other stat tile in the
    deck) instead of sitting flush against the flightdeck's own background, divided only by a
    hairline — the grid becomes a recessed "well" in --deck-rail so a --deck-surface card
@@ -1255,7 +1348,7 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .command-shell .atlas-flightdeck-grid { background: var(--deck-rail) !important; }
 .command-shell .atlas-value-bay,.command-shell .atlas-chart-bay,.command-shell .atlas-orbit-bay {
   border: 1px solid var(--deck-line) !important; background: var(--deck-surface) !important;
-  box-shadow: 0 1px 2px rgb(20 20 30/.05), 0 12px 32px -16px rgb(20 20 30/.14) !important;
+  box-shadow: 0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65) !important;
 }
 .command-shell .atlas-orbit-bay:hover { border-color: var(--deck-line-hi) !important; }
 .command-shell .atlas-chart-bay .recharts-responsive-container { min-height: 260px !important; }
@@ -1349,12 +1442,11 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
   --deck-muted:var(--deck-soft);
   /* --deck-signal/--deck-gold stay exactly as before (identity/decorative — glows, dots,
      chips read fine at any lightness). --deck-positive/--deck-negative are TEXT colours
-     (every "up"/"down" P&L figure in the app) and needed their own AA-legible values once
-     the surface went from near-black to white — the original mint/coral read fine on
-     #050914 but fail contrast on #ffffff. */
-  --deck-positive:#1F7A4D;
-  --deck-negative:#B3261E;
-  --deck-shadow:0 1px 2px rgb(20 20 30/.05), 0 12px 32px -16px rgb(20 20 30/.14);
+     (every "up"/"down" P&L figure in the app): v3 uses the constitution's own
+     mint #5fd9c0 / coral #ff8f8f, AA-legible on ink. */
+  --deck-positive:#5fd9c0;
+  --deck-negative:#ff8f8f;
+  --deck-shadow:0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65);
   font-family:var(--font-interface),sans-serif;
   background:var(--deck-bg);
 }
@@ -1387,8 +1479,8 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .command-shell .atlas-flightdeck::before { display:none; }
 .command-shell .atlas-flightdeck::after { display:none; }
 .command-shell .atlas-flightdeck-head { padding:32px 34px 27px;background:transparent!important; }
-.command-shell .atlas-flightdeck-head h2 { font-family:var(--font-editorial),serif!important;font-weight:520!important;letter-spacing:-.055em!important; }
-.command-shell .atlas-total { font-family:var(--font-interface),sans-serif!important;font-weight:720!important;letter-spacing:-.065em!important;text-shadow:none; }
+.command-shell .atlas-flightdeck-head h2 { font-family:var(--font-editorial),serif!important;font-weight:400!important;letter-spacing:-.015em!important; }
+.command-shell .atlas-total { font-family:var(--font-editorial),serif!important;font-weight:500!important;letter-spacing:-.02em!important;text-shadow:none; }
 .command-shell .atlas-value-bay,.command-shell .atlas-chart-bay,.command-shell .atlas-orbit-bay { padding:32px 34px!important; }
 .command-shell .atlas-command-line { border-radius:10px!important;border:1px solid var(--deck-line)!important;border-left:2px solid var(--deck-accent)!important;background:color-mix(in srgb,var(--deck-accent) 7%,var(--deck-surface))!important;box-shadow:none; }
 .command-shell .atlas-flightdeck-foot { background:color-mix(in srgb,var(--deck-rail) 88%,transparent)!important; }
@@ -1412,12 +1504,11 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .mc-console .mc-live-dot { box-shadow:0 0 0 5px color-mix(in srgb,var(--mc-accent) 10%,transparent); }
 
 /* Cinematic portfolio-aware loader — no placeholder card. */
-/* Same light porcelain register as the rest of the app (app.globals.css's --deck-bg/text
-   values, inlined here since this splash renders standalone, before .command-shell mounts).
-   This used to hardcode the pre-redesign dark navy — a page transition would flash a dark
-   console screen in between two light pages, the most visible seam the redesign could have. */
-.premium-loader { --loader-accent:#453BA8;--loader-accent-2:#6D5BD0;position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;background:#F7F6F3;color:#17181C;font-family:var(--font-interface),sans-serif; }
-.premium-loader.is-sbr { --loader-accent:#0F6A8A;--loader-accent-2:#2E8FA8;background:#F4F7F8;color:#101C26; }
+/* v3 ink register (app.globals.css's --deck-bg/text values, inlined here since
+   this splash renders standalone, before .command-shell mounts). A page
+   transition must never flash a light screen between two ink pages. */
+.premium-loader { --loader-accent:#a897ff;--loader-accent-2:#c9a668;position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;background:#050710;color:#edeff3;font-family:var(--font-interface),sans-serif; }
+.premium-loader.is-sbr { --loader-accent:#7cc7e8;--loader-accent-2:#5fd9c0;background:#050710;color:#edeff3; }
 .loader-atmosphere { display:none; }
 .loader-instrument { position:relative;width:220px;height:220px;display:grid;place-items:center; }
 .loader-crest { width:84px;height:84px;position:relative;z-index:3;animation:none; }
@@ -1432,7 +1523,7 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .loader-copy h1 { margin:10px 0 22px;font:520 clamp(30px,5vw,44px)/1 var(--font-editorial),serif;letter-spacing:-.045em; }
 .loader-progress { height:1px;background:color-mix(in srgb,var(--loader-accent) 12%,transparent);overflow:hidden; }
 .loader-progress span { display:block;width:42%;height:100%;background:var(--loader-accent);animation:none; }
-.loader-states { position:relative;height:24px;margin-top:13px;color:#6b6478;font-size:11px; }
+.loader-states { position:relative;height:24px;margin-top:13px;color:#8890a3;font-size:11px; }
 .loader-states span { position:absolute;inset:0;opacity:0;animation:none; }.loader-states span:first-child{opacity:1}
 @keyframes loader-orbit{to{transform:rotate(360deg)}}@keyframes loader-pulse{0%{transform:scale(.72);opacity:.8}100%{transform:scale(1.5);opacity:0}}@keyframes loader-progress{0%{transform:translateX(-110%)}100%{transform:translateX(330%)}}@keyframes loader-breathe{50%{transform:scale(1.05);opacity:.82}}@keyframes crest-arrive{from{opacity:0;transform:scale(.7) rotate(-8deg)}to{opacity:1;transform:none}}@keyframes loader-state{0%,7%{opacity:0;transform:translateY(5px)}12%,28%{opacity:1;transform:none}34%,100%{opacity:0;transform:translateY(-5px)}}
 
@@ -1471,7 +1562,17 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .governance-deck{display:grid;gap:22px}.governance-deck>section{border:1px solid var(--deck-line);border-radius:14px;background:var(--deck-surface);box-shadow:var(--deck-shadow)}
 .governance-hero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:50px;padding:44px;border-radius:16px!important;border-color:var(--deck-line)!important;border-top:2px solid var(--deck-accent);box-shadow:var(--deck-shadow)!important}.governance-hero::after{display:none}
 .governance-hero>div{position:relative;z-index:1}.governance-hero p,.governance-deck header>p{color:var(--deck-accent);font:600 10px/1 var(--font-data-face),monospace;letter-spacing:.2em}.governance-hero h1{max-width:900px;margin:12px 0 18px;font:520 clamp(34px,5vw,64px)/.98 var(--font-editorial),serif;letter-spacing:-.058em}.governance-hero>div>span{display:block;max-width:860px;color:var(--deck-soft);font-size:14px;line-height:1.75}.governance-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}.governance-actions a,.rule-register>header>a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 15px;border:1px solid color-mix(in srgb,var(--deck-accent) 40%,var(--deck-line));border-radius:10px;color:var(--deck-text);font-size:12px;font-weight:650;background:color-mix(in srgb,var(--deck-accent) 8%,transparent)}.governance-actions svg{width:14px;height:14px;color:var(--deck-accent)}
-.constitution-seal{align-self:center;display:grid!important;place-items:center;width:190px;height:190px;border:1px solid color-mix(in srgb,var(--deck-accent) 42%,var(--deck-line));border-radius:50%;background:var(--deck-surface);box-shadow:inset 0 0 0 12px var(--deck-bg),inset 0 0 0 13px var(--deck-line)}.constitution-seal svg{width:30px;color:var(--deck-accent)}.constitution-seal b{font:520 35px/1 var(--font-editorial);font-variant-numeric:tabular-nums}.constitution-seal span,.constitution-seal small{font:600 8px/1 var(--font-data-face),monospace;letter-spacing:.13em;color:var(--deck-soft)}
+/* ─── Constitution seal v3 — a seal PLATE, not a circle ─────────────────────
+   BUG FIX (17 Nov, photographed at ~390px): "CANONICAL · CURRENT" and
+   "Owner: David" were set inside a 190px circle (132px on mobile) at 8px
+   with .13em tracking — the single-line text was wider than the ring's inner
+   width and spilled over its edge. A circle can never be trusted to contain
+   a line of text at every width, so the seal is now a rectangular plate:
+   double gold border (outer + inset outline), version in large serif, and
+   CANONICAL / CURRENT as two separate stacked lines with Owner below —
+   each line short, wrapping allowed, width min(260px, 100%). Nothing can
+   spill past an edge because there is no curved edge to spill past. */
+.constitution-seal{align-self:center;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:min(260px,100%);min-height:0;padding:26px 20px;border:1px solid color-mix(in srgb,var(--deck-gold) 55%,var(--deck-line));border-radius:14px;background:var(--deck-surface);box-shadow:inset 0 0 0 1px var(--deck-bg),inset 0 0 0 2px color-mix(in srgb,var(--deck-gold) 28%,transparent);text-align:center;overflow-wrap:anywhere}.constitution-seal svg{width:28px;height:28px;color:var(--deck-gold)}.constitution-seal b{font:500 38px/1 var(--font-editorial);font-variant-numeric:tabular-nums;color:var(--deck-text)}.constitution-seal span,.constitution-seal small{display:block;max-width:100%;font:600 10px/1.6 var(--font-interface);letter-spacing:.14em;color:var(--deck-soft);text-transform:uppercase;overflow-wrap:anywhere}.constitution-seal small{letter-spacing:.1em;text-transform:none;color:var(--deck-faint, #7e879c)}
 .governance-hierarchy,.governance-math,.governance-allocation{padding:32px;border-radius:14px!important}.governance-deck header h2{margin:9px 0 7px;font:520 clamp(25px,3vw,38px)/1.08 var(--font-editorial),serif;letter-spacing:-.04em}.governance-deck header>span{color:var(--deck-soft);font-size:13px}.governance-hierarchy ol{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:28px 0 0;padding:0;list-style:none}.governance-hierarchy li{position:relative;min-height:158px;padding:18px;border:1px solid var(--deck-line);border-radius:8px;background:color-mix(in srgb,var(--deck-bg) 55%,transparent)}.governance-hierarchy li>i{color:var(--deck-accent);font:600 11px var(--font-data-face),monospace;font-style:normal}.governance-hierarchy li b,.governance-hierarchy li span{display:block}.governance-hierarchy li b{margin-top:18px;font-size:13px}.governance-hierarchy li span{margin-top:7px;color:var(--deck-soft);font-size:11px;line-height:1.55}.governance-hierarchy li>svg{position:absolute;right:-14px;top:50%;z-index:2;width:16px;transform:rotate(-90deg);color:var(--deck-accent)}
 .math-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:25px}.math-grid article{padding:22px;border:1px solid var(--deck-line);border-radius:8px;background:var(--deck-bg)}.math-grid article>span{color:var(--deck-soft);font:600 9px var(--font-data-face),monospace;letter-spacing:.15em}.math-grid code{display:block;margin:14px 0;color:var(--deck-accent-2);font:500 clamp(15px,2vw,21px) var(--font-data-face);font-variant-numeric:tabular-nums}.math-grid p{color:var(--deck-soft);font-size:12px;line-height:1.65}
 .governance-allocation>div{display:grid;gap:8px;margin-top:25px}.governance-allocation article{display:grid;grid-template-columns:200px 65px minmax(200px,1fr) 230px;align-items:center;gap:18px;padding:16px 18px;border:1px solid var(--deck-line);border-radius:7px;background:var(--deck-bg)}.governance-allocation article>div:first-child b,.governance-allocation article>div:first-child span{display:block}.governance-allocation article>div:first-child b{font:650 13px var(--font-data-face);font-variant-numeric:tabular-nums}.governance-allocation article>div:first-child span,.governance-allocation article small{color:var(--deck-soft);font-size:10px}.governance-allocation strong{font:650 22px var(--font-data-face);font-variant-numeric:tabular-nums}.band-track{position:relative;height:8px;border-radius:99px;background:var(--deck-line)}.band-track i{position:absolute;top:0;height:100%;min-width:4px;border-radius:99px;background:var(--deck-accent);box-shadow:none}.band-track em{position:absolute;top:-4px;width:2px;height:16px;background:var(--deck-text)}
@@ -1500,8 +1601,8 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .amendment-table tbody th{white-space:nowrap;font-weight:650}
 .amendment-table tbody tr:last-child th,.amendment-table tbody tr:last-child td{border-bottom:none}
 .amendment-table td.num{width:1%;white-space:nowrap;text-align:right;font-family:var(--font-data-face),monospace;font-variant-numeric:tabular-nums}
-.amendment-table td[data-dir="up"]{color:var(--deck-positive,#5ee0ae)}
-.amendment-table td[data-dir="down"]{color:var(--deck-negative,#ff7c8e)}
+.amendment-table td[data-dir="up"]{color:var(--deck-positive, #5ee0ae)}
+.amendment-table td[data-dir="down"]{color:var(--deck-negative, #ff7c8e)}
 .amendment-table td[data-dir="flat"]{color:var(--deck-soft)}
 /* Exit criteria are neither met nor unmet — they are standing tests. The chip must not
    borrow the gate palette, which reads as a pass/fail verdict. */
@@ -1513,7 +1614,7 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .amendment-open li{margin-bottom:6px}
 .amendment-pending .rule-subhead{margin-top:26px}
 @media(max-width:720px){.amendment-pending>header{flex-direction:column;align-items:flex-start}}
-@media(max-width:720px){.governance-hero{grid-template-columns:1fr;padding:26px}.constitution-seal{width:150px;height:150px}.governance-hierarchy,.governance-math,.governance-allocation{padding:22px}.governance-hierarchy ol,.math-grid,.review-rhythm{grid-template-columns:1fr}.governance-allocation article{grid-template-columns:1fr}.governance-allocation article small{grid-column:auto}.rule-register>header{align-items:flex-start;flex-direction:column;padding:23px}.rule-register>div{padding:23px}.rule-grid dl div{grid-template-columns:1fr}.review-rhythm article{border-right:0;border-bottom:1px solid var(--deck-line)}.review-rhythm article:last-child{border-bottom:0}}
+@media(max-width:720px){.governance-hero{grid-template-columns:1fr;padding:26px}.constitution-seal{width:100%!important;justify-self:stretch}.governance-hierarchy,.governance-math,.governance-allocation{padding:22px}.governance-hierarchy ol,.math-grid,.review-rhythm{grid-template-columns:1fr}.governance-allocation article{grid-template-columns:1fr}.governance-allocation article small{grid-column:auto}.rule-register>header{align-items:flex-start;flex-direction:column;padding:23px}.rule-register>div{padding:23px}.rule-grid dl div{grid-template-columns:1fr}.review-rhythm article{border-right:0;border-bottom:1px solid var(--deck-line)}.review-rhythm article:last-child{border-bottom:0}}
 
 /* Premium navigation rail: compact floating controls, not a flat site menu. */
 .command-shell .atlas-sidebar{padding:12px 10px 10px!important}.command-shell .atlas-sidebar>div:first-of-type{height:88px!important;padding:0 14px!important;border:0!important}.command-shell .atlas-sidebar .deck-active-portfolio{margin:4px 10px 12px!important;padding:17px 18px!important;border-radius:14px!important;background:var(--deck-surface)!important;box-shadow:var(--deck-shadow)}.command-shell .atlas-sidebar nav{padding:4px 8px!important}.command-shell .atlas-sidebar nav>div{margin-bottom:11px!important}.command-shell .atlas-sidebar nav p{padding:9px 11px 5px!important;font-size:9px!important;letter-spacing:.18em!important}.command-shell .atlas-sidebar nav a{margin:3px 0;min-height:45px!important;padding:10px 12px!important;border:1px solid transparent!important;border-radius:12px!important;font-size:13px!important}.command-shell .atlas-sidebar nav a:hover{border-color:var(--deck-line)!important;background:var(--deck-surface)!important;transform:translateX(2px)}.command-shell .atlas-sidebar nav a[aria-current="page"]{border-color:color-mix(in srgb,var(--deck-accent) 36%,var(--deck-line))!important;border-radius:12px!important;background:color-mix(in srgb,var(--deck-accent) 12%,transparent)!important;box-shadow:inset 2px 0 var(--deck-accent)!important}.command-shell .atlas-sidebar nav a[aria-current="page"]::after{content:"";position:absolute;right:11px;width:5px;height:5px;border-radius:50%;background:var(--deck-accent);box-shadow:none}.command-shell .atlas-sidebar>div:last-child{min-height:58px!important;border:0!important;padding:10px 14px!important;border-radius:12px;background:var(--deck-surface)}
@@ -1561,11 +1662,11 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
   .command-shell .atlas-flightdeck-head>div:first-child>p:last-child{font-size:12px;line-height:1.55}
   .atlas-freshness{white-space:normal;font-size:10px}
   .command-shell .atlas-value-bay,.command-shell .atlas-chart-bay,.command-shell .atlas-orbit-bay{padding:21px 18px!important}
-  .atlas-total{font-size:38px!important;overflow-wrap:anywhere}
+  .atlas-total{font-size:clamp(42px,12vw,52px)!important}
   .atlas-value-stats{grid-template-columns:1fr!important;gap:0}
   .atlas-value-stats>div{display:grid;grid-template-columns:1fr auto;gap:12px;padding:10px 0;border-bottom:1px solid var(--deck-line)}
   .atlas-value-stats>div:last-child{border-bottom:0}
-  .atlas-value-stats b{margin-top:0!important;text-align:right;overflow-wrap:anywhere}
+  .atlas-value-stats b{margin-top:0!important;text-align:right}
   .atlas-command-line{padding:15px!important}
   .atlas-chart-bay .recharts-responsive-container{min-height:220px!important;height:220px!important}
   .atlas-orbit-bay .recharts-responsive-container{min-height:235px!important;height:235px!important}
@@ -1581,7 +1682,11 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
   .governance-hero h1{font-size:38px!important;line-height:.98!important}
   .portfolio-deck-hero dl,.report-hero dl{width:100%}
   .portfolio-deck-hero dl div,.report-hero dl div{padding:13px 0!important}
-  .constitution-seal{width:132px!important;height:132px!important;justify-self:center}
+  .constitution-seal{width:100%!important;justify-self:stretch}
+  /* Stats rows must never sit flush against the bottom nav / browser chrome
+     on mobile — the constitution screenshot itself cut a stats row off, so
+     every deck gets real bottom breathing room here. */
+  .governance-deck,.report-deck,.portfolio-deck,.risk-deck,.forecast-deck{padding-bottom:32px!important}
   .governance-actions{display:grid!important;width:100%}
   .governance-actions a{width:100%;justify-content:center;text-align:center}
   .governance-hierarchy,.governance-math,.governance-allocation{padding:20px 16px!important}

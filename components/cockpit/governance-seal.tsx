@@ -64,7 +64,7 @@ export function GovernanceSeal({ overall, overallLabel, dimensions, constitution
       <div className={cn("relative shrink-0 w-24 h-24", href && "transition-transform duration-300 group-hover:scale-105")}>
         <svg width="96" height="96" viewBox="0 0 104 104" className="-rotate-90">
           <circle cx="52" cy="52" r={r} fill="none" stroke="currentColor"
-            className="text-muted/30" strokeWidth="7" />
+            className="text-muted" strokeWidth="7" />
           <circle cx="52" cy="52" r={r} fill="none"
             className={cn(ringColor, "seal-ring-fill")} strokeWidth="7" strokeLinecap="round"
             strokeDasharray={circ} strokeDashoffset={offset} />

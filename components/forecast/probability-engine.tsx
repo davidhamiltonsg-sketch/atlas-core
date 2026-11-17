@@ -100,8 +100,8 @@ export function ProbabilityEngine({
     currencySymbol: '$',
     milestones: [
       { value: 1e6, label: '$1M', color: '#0F6A8A' },
-      { value: 2e6, label: '$2M', color: '#6D5BD0' },
-      { value: 3e6, label: '$3M', color: '#6D5BD0' },
+      { value: 2e6, label: '$2M', color: '#a897ff' },
+      { value: 3e6, label: '$3M', color: '#a897ff' },
     ],
     xGridStepYears: 5,
     markerYears: [19],

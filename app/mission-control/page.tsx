@@ -53,7 +53,7 @@ const SAMPLE_CONTEXT: PortfolioContext = {
     ticker: f.ticker,
     name: ({ VWRA: "Global equity core", SMHLN: "UCITS semiconductor tilt", VFEA: "Emerging markets tilt", MMLP: "Midstream energy infrastructure", IBIT: "Bitcoin sleeve" } as Record<string, string>)[f.ticker] ?? f.ticker,
     pct: f.target,
-    color: ({ VWRA: "#0F6A8A", SMHLN: "#453BA8", VFEA: "#A8842F", MMLP: "#1F7A4D", IBIT: "#8A6100" } as Record<string, string>)[f.ticker] ?? "#5B6068",
+    color: ({ VWRA: "#8aa4ff", SMHLN: "#d68bff", VFEA: "#5fd9c0", MMLP: "#e0ac6c", IBIT: "#f0c25e" } as Record<string, string>)[f.ticker] ?? "#8890a3",
   })),
 }
 

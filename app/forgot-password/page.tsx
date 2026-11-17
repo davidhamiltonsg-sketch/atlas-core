@@ -23,13 +23,13 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div data-theme="atlas-core" className="min-h-screen flex items-center justify-center bg-[var(--deck-bg,#F7F6F3)] px-4">
+    <div data-theme="atlas-core" className="min-h-screen flex items-center justify-center bg-[var(--deck-bg, #050710)] px-4">
       <div className="w-full max-w-sm">
         {/* Logo — same static universe mark as sign-in; no portfolio badge pre-login */}
         <div className="flex flex-col items-center mb-8">
           <AtlasCoreMark className="mb-4 h-16 w-16" />
-          <h1 className="text-xl font-semibold tracking-tight text-[var(--deck-text,#17181C)]">Forgot password</h1>
-          <p className="text-xs text-[var(--deck-soft,#5B6068)] mt-1">Enter your email to receive a reset link</p>
+          <h1 className="text-xl font-semibold tracking-tight text-[var(--deck-text, #edeff3)]">Forgot password</h1>
+          <p className="text-xs text-[var(--deck-soft, #8890a3)] mt-1">Enter your email to receive a reset link</p>
         </div>
 
         <div className="rounded-[14px] card-lux p-6">
@@ -39,8 +39,8 @@ export default function ForgotPasswordPage() {
                 <CheckCircle2 className="h-6 w-6 text-[#1F7A4D]" />
               </div>
               <div>
-                <p className="text-sm font-semibold text-[var(--deck-text,#17181C)]">Check your email</p>
-                <p className="text-xs text-[var(--deck-soft,#5B6068)] mt-1 leading-relaxed">
+                <p className="text-sm font-semibold text-[var(--deck-text, #edeff3)]">Check your email</p>
+                <p className="text-xs text-[var(--deck-soft, #8890a3)] mt-1 leading-relaxed">
                   If that email is registered, you&apos;ll receive a reset link shortly. It expires in 1 hour.
                 </p>
               </div>
@@ -48,19 +48,19 @@ export default function ForgotPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label htmlFor="email" className="block text-xs font-medium text-[var(--deck-soft,#5B6068)] mb-1.5">Email</label>
+                <label htmlFor="email" className="block text-xs font-medium text-[var(--deck-soft, #8890a3)] mb-1.5">Email</label>
                 <input
                   type="email"
                   name="email"
                   required
                   autoComplete="email"
-                  className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line,#E4E0D8)] bg-white px-3 py-2.5 text-sm text-[var(--deck-text,#17181C)] outline-none transition-colors placeholder:text-[var(--deck-soft,#5B6068)] focus:border-[var(--deck-accent,#453BA8)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent,#453BA8)_35%,transparent)]"
+                  className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line, #1d2536)] bg-[var(--deck-bg, #050710)] px-3 py-2.5 text-sm text-[var(--deck-text, #edeff3)] outline-none transition-colors placeholder:text-[var(--deck-faint, #7e879c)] focus:border-[var(--deck-accent, #a897ff)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent, #a897ff)_35%,transparent)]"
                   placeholder="you@example.com"
                  id="email"/>
               </div>
 
               {error && (
-                <div className="rounded-[10px] border border-[#EFC5C1] border-l-2 border-l-[#B3261E] bg-[#FCECEA] px-3 py-2.5 text-xs text-[#B3261E]">
+                <div className="rounded-[10px] border border-[rgba(255,143,143,.35)] border-l-2 border-l-[#ff8f8f] bg-[rgba(255,143,143,.12)] px-3 py-2.5 text-xs text-[#ff8f8f]">
                   {error}
                 </div>
               )}
@@ -78,7 +78,7 @@ export default function ForgotPasswordPage() {
         </div>
 
         <div className="flex justify-center mt-5">
-          <Link href="/login" className="flex items-center gap-1.5 text-xs text-[var(--deck-soft,#5B6068)] hover:text-[var(--deck-text,#17181C)] transition-colors">
+          <Link href="/login" className="flex items-center gap-1.5 text-xs text-[var(--deck-soft, #8890a3)] hover:text-[var(--deck-text, #edeff3)] transition-colors">
             <ArrowLeft className="h-3 w-3" />
             Back to sign in
           </Link>

@@ -267,17 +267,29 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
             <h2 id="sbr-position-heading">Where we are now.</h2>
             <p>Value, performance, ownership and the next rule-permitted action in one view.</p>
           </div>
-          <div className="flex flex-col items-end gap-2">
+          {/* BUG FIX (17 Nov, same as Atlas cockpit): the FX line used to sit
+              INSIDE .atlas-freshness as a nowrap flex item and ran across the
+              hero total at phone width. It now has its own row (.atlas-fx-line)
+              under the snapshot line, and the snapshot line wraps on its own. */}
+          <div className="flex min-w-0 max-w-full flex-col items-end gap-2 max-sm:w-full max-sm:items-start">
             <div className="atlas-freshness" aria-label={d.snapshotAgeDays > 3 ? "Portfolio data needs refreshing" : "Portfolio data is current"}>
-              <span className={d.snapshotAgeDays > 3 ? "warn" : "ok"} />
-              {d.latestSnapshotDate === null
-                ? "Awaiting first update"
-                : `Last update · ${d.snapshotAgeDays === 0 ? "today" : `${d.snapshotAgeDays}d old`} · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
-              <span className="block text-[11px] opacity-80">
-                USD/SGD {d.fxInfo.rate.toFixed(4)} · {d.fxInfo.stale ? "STALE fallback" : `live (${d.fxInfo.source})`}
-                {d.fxInfo.asOf ? ` · ${new Date(d.fxInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}
-                {d.fxOutOfBand && d.fxDeviation !== null ? ` · ${d.fxDeviation >= 0 ? "+" : ""}${d.fxDeviation.toFixed(1)}% vs 12-month median — outside the ±5% band` : ""}
+              <span className={`atlas-freshness-dot ${d.snapshotAgeDays > 3 ? "warn" : ""}`} aria-hidden="true" />
+              <span>
+                {d.latestSnapshotDate === null
+                  ? "Awaiting first update"
+                  : `Last update · ${d.snapshotAgeDays === 0 ? "today" : `${d.snapshotAgeDays}d old`} · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
               </span>
+            </div>
+            <div className="atlas-fx-line" role="note">
+              <span>USD/SGD</span>
+              <b>{d.fxInfo.rate.toFixed(4)}</b>
+              {d.fxInfo.stale ? (
+                <span className="atlas-fx-stale">STALE fallback</span>
+              ) : (
+                <span className="atlas-fx-live">live ({d.fxInfo.source})</span>
+              )}
+              {d.fxInfo.asOf ? <span>· {new Date(d.fxInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span> : null}
+              {d.fxOutOfBand && d.fxDeviation !== null ? <span>· {d.fxDeviation >= 0 ? "+" : ""}{d.fxDeviation.toFixed(1)}% vs 12-month median — outside the ±5% band</span> : null}
             </div>
             <BitcoinCycleBadge phase={d.btcCyclePhase} scope="silicon-brick-road" />
             {/* SBR has no IBKR account wired to this app — update path is a screenshot upload

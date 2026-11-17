@@ -57,11 +57,11 @@ export const HARD_THRESHOLDS: Record<string, { low?: number; high: number }> =
 // comes from ATLAS_SPEC.funds[].soft, which is read from the ratified document, so there is
 // nothing left here to disagree with it.
 export const POSITION_PROFILE: Record<string, { classification: string; color: string }> = {
-  VWRA:  { classification: "Global Market Core",             color: "#7c3aed" },
-  SMHLN: { classification: "Semiconductor Satellite",        color: "#c026d3" },
-  VFEA:  { classification: "Emerging Markets Tilt",          color: "#8b5cf6" },
-  MMLP:  { classification: "Midstream Energy Infrastructure", color: "#0d9488" },
-  IBIT:  { classification: "Bitcoin — IBIT",                 color: "#f59e0b" },
+  VWRA:  { classification: "Global Market Core",             color: "#8aa4ff" },
+  SMHLN: { classification: "Semiconductor Satellite",        color: "#d68bff" },
+  VFEA:  { classification: "Emerging Markets Tilt",          color: "#5fd9c0" },
+  MMLP:  { classification: "Midstream Energy Infrastructure", color: "#e0ac6c" },
+  IBIT:  { classification: "Bitcoin — IBIT",                 color: "#f0c25e" },
 }
 
 // ─── §4.3 — COMBINED GROWTH-SATELLITE CONCENTRATION RULE ─────────────────────
