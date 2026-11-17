@@ -140,6 +140,91 @@ describe("Cockpit entrance", () => {
   })
 })
 
+describe("SBR harbour-chart background (Part 3)", () => {
+  // David's verdict on Part 2: SBR's background still felt like Atlas's —
+  // a flat #04120e against a flat #050710 is a tint, not a different ground.
+  // Part 3 gives SBR a chart ground (depth gradient + graticule + horizon
+  // glow) while Atlas stays flat document ink. These assertions pin the
+  // difference in kind, not just in hue.
+
+  /** Bodies of every `.command-shell[data-theme="…"] { … }` block. */
+  function themeBlocks(theme: "atlas-core" | "sbr"): string[] {
+    const out: string[] = []
+    const re = new RegExp(
+      `\\.command-shell\\[data-theme="${theme}"\\](?:\\s+\\.[a-z-]+)*\\s*\\{([\\s\\S]*?)\\}`,
+      "g",
+    )
+    for (const m of CSS.matchAll(re)) out.push(m[1])
+    return out
+  }
+
+  it("SBR's shell ground is a chart: depth gradient, graticule, horizon glow", () => {
+    const blocks = themeBlocks("sbr")
+    expect(blocks.length).toBeGreaterThan(0)
+    const ground = blocks.find((b) => b.includes("background-image"))
+    expect(ground, "missing SBR shell background-image rule").toBeDefined()
+    // Depth: shallow teal at the top falling to deep water at the bottom.
+    expect(ground).toContain("linear-gradient(160deg, #0a2e22 0%, #04120e 45%, #020d0a 100%)")
+    // Graticule: a chart grid on both axes.
+    expect(ground).toContain("repeating-linear-gradient(0deg, rgb(45 212 191 / .05) 0 1px, transparent 1px 64px)")
+    expect(ground).toContain("repeating-linear-gradient(90deg, rgb(45 212 191 / .05) 0 1px, transparent 1px 64px)")
+    // Horizon: sky light band fading out 220px down from the top.
+    expect(ground).toContain("rgb(125 211 252 / .09)")
+    // The token is unchanged — the gradient is built on #04120e, not a new ground.
+    expect(ground).toContain("background-color: #04120e")
+  })
+
+  it("Atlas has no chart layer anywhere — its ground stays flat ink", () => {
+    for (const block of themeBlocks("atlas-core")) {
+      expect(block).not.toContain("repeating-linear-gradient")
+      expect(block).not.toContain("repeating-radial-gradient")
+      expect(block).not.toContain("background-image")
+    }
+    expect(CSS).not.toContain('[data-theme="atlas-core"] .atlas-flightdeck')
+  })
+
+  it("SBR's flightdeck is a harbour chart with bathymetric contours", () => {
+    const m = CSS.match(
+      /\.command-shell\[data-theme="sbr"\] \.atlas-flightdeck\s*\{([\s\S]*?)\}/,
+    )
+    expect(m, "missing SBR flightdeck rule").not.toBeNull()
+    // Contours: concentric rings out from the destination corner.
+    expect(m![1]).toContain("repeating-radial-gradient(ellipse 900px 420px at 88% -10%")
+    // The graticule runs through the hero too.
+    expect(m![1]).toContain("repeating-linear-gradient(0deg, rgb(45 212 191 / .04)")
+    // The Part 2 washes survive underneath.
+    expect(m![1]).toContain("rgb(45 212 191 / .16)")
+    expect(m![1]).toContain("rgb(125 211 252 / .10)")
+    // The head must be transparent, or the chart is painted behind an
+    // opaque panel and nobody sees it — which is what happened to the
+    // Part 2 wash.
+    expect(CSS).toContain(
+      '.command-shell[data-theme="sbr"] .atlas-flightdeck-head { background: transparent !important; }',
+    )
+  })
+
+  it("SBR's rail, topbar, well, foot and bays carry the chart; all of it static", () => {
+    for (const sel of [
+      '.command-shell[data-theme="sbr"] .atlas-sidebar',
+      '.command-shell[data-theme="sbr"] .atlas-topbar',
+      '.command-shell[data-theme="sbr"] .atlas-flightdeck-grid',
+      '.command-shell[data-theme="sbr"] .atlas-flightdeck-foot',
+    ]) {
+      expect(CSS, `${sel} missing`).toContain(sel)
+    }
+    // Bays: shallow-water fall + a 1px teal waterline inset on top.
+    expect(CSS).toContain("linear-gradient(180deg, #0d251c 0%, #0a1e17 34%")
+    expect(CSS).toContain("inset 0 1px 0 rgb(45 212 191 / .16)")
+    // Static by construction: background layers only, no animation on any
+    // chart rule, so there is nothing for prefers-reduced-motion to disable.
+    // (The pre-existing `@keyframes chart-enter` is the chart component's
+    // own entrance, not a background treatment — it is untouched here.)
+    for (const block of themeBlocks("sbr")) {
+      expect(block).not.toContain("animation")
+    }
+  })
+})
+
 describe("Login stays portfolio-neutral", () => {
   it("shows the Atlas Universe mark, not a portfolio crest", () => {
     const login = read("app/login/page.tsx")

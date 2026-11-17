@@ -1430,6 +1430,52 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
   background: var(--deck-bg) !important; color: var(--deck-text) !important;
   font-family: var(--font-geist), Inter, ui-sans-serif, system-ui, sans-serif;
 }
+/* SBR — "Harbour Chart" ground (Part 3, Nov 2026). David's verdict on Part 2
+   was that SBR's background still felt like Atlas's — and he was right: a
+   flat #04120e against a flat #050710 is a tint difference, not a different
+   ground. So SBR no longer has a flat ground at all. Atlas stays a flat
+   document ink (#050710, nothing on it); SBR is a harbour chart — a depth
+   gradient, a chart graticule and a horizon glow, all static background
+   layers, no animation, no motion to disable:
+   - depth: shallow teal #0a2e22 at the top-left falling to deep #020d0a at
+     the bottom, so the page visibly lightens toward the horizon and
+     deepens as it falls — Atlas is uniform ink top to bottom.
+   - graticule: a faint 64px chart grid in lagoon teal at 5%, the graph
+     paper a navigator plots a course on. It reads in the gutters, behind
+     the flightdeck and under the rail — the texture is the difference.
+   - horizon: a sky-teal glow band fading out 220px down from the top, the
+     light over the water. Atlas has no top band.
+   --deck-bg stays #04120e (the token, the loader and the computed ground
+   are unchanged); the gradient is built on top of it. Specificity beats
+   the flat .command-shell rule above, so !important is not re-asserted
+   per layer — the background-image layers below are the whole point. */
+.command-shell[data-theme="sbr"] {
+  background-color: #04120e !important;
+  background-image:
+    linear-gradient(180deg, rgb(125 211 252 / .09) 0, rgb(125 211 252 / 0) 220px),
+    repeating-linear-gradient(0deg, rgb(45 212 191 / .05) 0 1px, transparent 1px 64px),
+    repeating-linear-gradient(90deg, rgb(45 212 191 / .05) 0 1px, transparent 1px 64px),
+    linear-gradient(160deg, #0a2e22 0%, #04120e 45%, #020d0a 100%) !important;
+}
+/* The rail is the chart's margin: the same graticule and a depth fall of
+   its own (lighter at the crest, deeper at the foot), plus the horizon glow
+   at its top. Atlas's rail stays flat #080b16. */
+.command-shell[data-theme="sbr"] .atlas-sidebar {
+  background-color: var(--deck-rail) !important;
+  background-image:
+    linear-gradient(180deg, rgb(125 211 252 / .07), rgb(125 211 252 / 0) 160px),
+    repeating-linear-gradient(0deg, rgb(45 212 191 / .05) 0 1px, transparent 1px 64px),
+    repeating-linear-gradient(90deg, rgb(45 212 191 / .05) 0 1px, transparent 1px 64px),
+    linear-gradient(180deg, #0b2a20 0%, #061712 100%) !important;
+}
+/* The topbar is the horizon strip: sky light across its top edge over a
+   shallow-water fall, instead of Atlas's flat surface. */
+.command-shell[data-theme="sbr"] .atlas-topbar {
+  background-color: var(--deck-surface) !important;
+  background-image:
+    linear-gradient(180deg, rgb(125 211 252 / .10), rgb(125 211 252 / 0) 72px),
+    linear-gradient(180deg, #0d2620 0%, #0a1e17 100%) !important;
+}
 .command-shell::before { display: none; }
 .command-shell .atlas-sidebar {
   width: 280px !important; background: var(--deck-rail) !important;
@@ -1559,10 +1605,64 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .command-shell[data-theme="sbr"] .atlas-value-stats b,
 .command-shell[data-theme="sbr"] .atlas-flightdeck-foot b { font-style: normal !important; }
 .command-shell[data-theme="sbr"] .atlas-flightdeck {
+  /* Harbour chart, not a wash (Part 3). The Part 2 wash never showed — the
+     shell's flat !important surface overrode it, and the head's opaque
+     surface would have covered it anyway — so the head is transparent
+     under SBR now (see below), the chart background carries !important,
+     and the chart is painted on the flightdeck itself, behind the whole
+     hero:
+     - bathymetric contours: concentric rings in lagoon teal at 8%,
+       repeating every 124px out from the destination corner (88% -10%),
+       like depth lines on a harbour chart. The road ends at the gold home;
+       the contours say how deep the water is on the way there.
+     - the Part 2 teal/sky washes survive underneath, at the same strength.
+     - the 64px graticule runs through the hero too, so head, bays and
+       foot all sit on the same chart paper.
+     Atlas's flightdeck keeps its flat surface and its hidden violet wash —
+     untouched, exactly as Part 2 left it. The `!important` on this
+     background is load-bearing: the shell's flat
+     `background: var(--deck-surface) !important` would otherwise override
+     it, which is how the Part 2 wash ended up never showing. */
   background:
+    repeating-radial-gradient(ellipse 900px 420px at 88% -10%, transparent 0 62px, rgb(45 212 191 / .08) 62px 63px, transparent 63px 124px),
+    repeating-linear-gradient(0deg, rgb(45 212 191 / .04) 0 1px, transparent 1px 64px),
+    repeating-linear-gradient(90deg, rgb(45 212 191 / .04) 0 1px, transparent 1px 64px),
     radial-gradient(ellipse 900px 420px at 88% -10%, rgb(45 212 191 / .16) 0%, transparent 58%),
     radial-gradient(ellipse 700px 360px at 2% 0%, rgb(125 211 252 / .10) 0%, transparent 55%),
-    var(--deck-surface, #0a1e17);
+    var(--deck-surface, #0a1e17) !important;
+}
+/* The head must be transparent under SBR, or the chart above is painted
+   behind an opaque panel and nobody ever sees it — which is what happened
+   to the Part 2 wash. Atlas's head stays opaque surface. */
+.command-shell[data-theme="sbr"] .atlas-flightdeck-head { background: transparent !important; }
+/* The recessed well the three bays float in is chart paper too: the
+   graticule over the deep rail, so the bays read as panels laid on a chart
+   rather than boxes on ink. */
+.command-shell[data-theme="sbr"] .atlas-flightdeck-grid {
+  background-color: var(--deck-rail) !important;
+  background-image:
+    repeating-linear-gradient(0deg, rgb(45 212 191 / .05) 0 1px, transparent 1px 64px),
+    repeating-linear-gradient(90deg, rgb(45 212 191 / .05) 0 1px, transparent 1px 64px),
+    linear-gradient(180deg, #071f18 0%, #061712 100%) !important;
+}
+/* The foot stats strip carries the graticule as well, so the chart runs
+   the full height of the flightdeck, head to foot. */
+.command-shell[data-theme="sbr"] .atlas-flightdeck-foot {
+  background-color: var(--deck-rail) !important;
+  background-image:
+    repeating-linear-gradient(0deg, rgb(45 212 191 / .045) 0 1px, transparent 1px 64px),
+    repeating-linear-gradient(90deg, rgb(45 212 191 / .045) 0 1px, transparent 1px 64px) !important;
+}
+/* The three bays are layered chart panels: a shallow-water fall down each
+   card (lighter at the top edge, settling to surface) and a 1px waterline
+   of lagoon teal inset along the top — the only bright edge in the book.
+   Geometry is unchanged: same radius, same border, same grid — the
+   waterline is an inset shadow, not a border, so no plate moves. */
+.command-shell[data-theme="sbr"] .atlas-value-bay,
+.command-shell[data-theme="sbr"] .atlas-chart-bay,
+.command-shell[data-theme="sbr"] .atlas-orbit-bay {
+  background: linear-gradient(180deg, #0d251c 0%, #0a1e17 34%, #0a1e17 100%) !important;
+  box-shadow: inset 0 1px 0 rgb(45 212 191 / .16), 0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65) !important;
 }
 .command-shell[data-theme="sbr"] .btn-brand { background: var(--deck-accent, #2dd4bf); color: #04120e; }
 /* The route line — SBR's own hero motif (see .sbr-route below): a hairline

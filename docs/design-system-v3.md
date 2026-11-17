@@ -19,14 +19,17 @@ look of v2 — is the register the whole app now lives in:
   kicker with a 26px gold rule, a large white serif headline
   ("One book, five vehicles, one number that matters in 2045."), grey-blue
   body copy, and a stats row of serif numbers under hairlines.
-- SBR is its own book in the same register — "Harbour Ink" (Part 2, Nov 2026):
-  harbour-teal ink ground `#04120e`, lagoon teal accent `#2dd4bf`, sky
-  `#7dd3fc` as second accent, teal kickers, italic serif hero headlines, and
-  a route/waymark line in the hero instead of Atlas's gold rule. Gold
-  `#c9a668` stays shared — it is the house gold (crest filigree, seal, the
-  golden home at the road's end). The two books are distinguishable by
-  background tint alone, before any accent is read. See "SBR — Harbour Ink"
-  below.
+- SBR is its own book in the same register — "Harbour Ink" (Part 2, Nov 2026),
+  "Harbour Chart" ground (Part 3, Nov 2026): harbour-teal ink ground
+  `#04120e`, lagoon teal accent `#2dd4bf`, sky `#7dd3fc` as second accent,
+  teal kickers, italic serif hero headlines, and a route/waymark line in the
+  hero instead of Atlas's gold rule. Gold `#c9a668` stays shared — it is the
+  house gold (crest filigree, seal, the golden home at the road's end). Part 2
+  made the books distinguishable by background tint; Part 3 makes them
+  distinguishable by background *character* — Atlas is flat document ink,
+  SBR is a harbour chart (depth gradient, chart graticule, horizon glow,
+  bathymetric contours), readable before any accent is read. See
+  "SBR — Harbour Ink" below.
 
 Two real faces again (serif display + sans body). The v2 single-family rule
 was a reaction to Fraunces/Manrope/IBM Plex Mono reading as inconsistent —
@@ -170,6 +173,49 @@ changes the ground itself, not just the accent:
   `#0a1e17` (cards), `#0e2a20` (raised), hairline `#1b3128`. Against
   Atlas's violet ink `#050710` / `#0d111c` / `#1d2536`, the books are
   distinguishable by background tint alone, before any accent is read.
+- **Ground, Part 3 — "Harbour Chart" (Nov 2026).** David's verdict on Part 2
+  was that SBR's background still felt like Atlas's, and he was right: a
+  flat `#04120e` against a flat `#050710` is a tint difference, not a
+  different ground. Part 3 gives SBR a ground with character, while Atlas
+  stays flat document ink — nothing on it, exactly as v3 left it:
+  - **Depth gradient:** the shell ground falls from shallow teal `#0a2e22`
+    at the top-left to deep `#020d0a` at the bottom
+    (`linear-gradient(160deg, #0a2e22 0%, #04120e 45%, #020d0a 100%)`), so
+    the page visibly lightens toward the horizon and deepens as it falls.
+    Atlas is uniform `#050710` top to bottom.
+  - **Graticule:** a faint 64px chart grid in lagoon teal at 5%
+    (`repeating-linear-gradient` on both axes) across the shell ground, the
+    sidebar rail, the flightdeck and its well and foot — the graph paper a
+    navigator plots a course on. It reads in the gutters and behind the
+    panels; it is the texture difference, not a tint.
+  - **Horizon glow:** a sky-teal band fading out 220px down from the top of
+    the shell (160px on the rail, 72px on the topbar) — the light over the
+    water. Atlas has no top band; the topbar is the horizon strip.
+  - **Bathymetric contours:** the flightdeck carries concentric rings in
+    lagoon teal at 8%, repeating every 124px out from the destination
+    corner (`repeating-radial-gradient(ellipse 900px 420px at 88% -10%, …)`),
+    like depth lines on a harbour chart. The Part 2 teal/sky washes survive
+    underneath, at the same strength.
+  - **The head had to go transparent — and the wash needed `!important`.**
+    The Part 2 wash never actually showed, twice over: the shell's flat
+    `background: var(--deck-surface) !important` on `.atlas-flightdeck`
+    overrode it (`!important` beats the higher-specificity SBR rule), and
+    the head's opaque surface would have covered it anyway. Under SBR the
+    head is `background: transparent` and the chart background carries
+    `!important`, so the chart shows through the whole hero. Atlas's head
+    stays opaque surface.
+  - **Layered panels:** the three bays get a shallow-water fall
+    (`#0d251c` → `#0a1e17`) and a 1px lagoon waterline inset along the top
+    (`inset 0 1px 0 rgb(45 212 191 / .16)`) — the only bright edge in the
+    book. Geometry is unchanged: same radius, border and grid; the
+    waterline is an inset shadow, not a border, so no plate moves.
+  - **Static by construction:** every Part 3 layer is a background image —
+    no animation, no keyframes, nothing for `prefers-reduced-motion` to
+    disable. `--deck-bg` stays `#04120e` (token, loader and computed ground
+    unchanged); the chart is built on top of it. Covered by
+    `__tests__/sbr-theme.test.ts` ("SBR harbour-chart background") and
+    `e2e/theme-entrance.spec.ts` (computed `backgroundImage`: SBR paints
+    the chart, Atlas computes `none`).
 - **Accent:** lagoon teal `#2dd4bf` (the road's lit course), second accent
   sky `#7dd3fc` (the horizon it climbs toward). The HSL semantic layer
   (`[data-theme="sbr"]` in `app/globals.css`) agrees — `--primary` is the
@@ -189,10 +235,12 @@ changes the ground itself, not just the accent:
   popping in with the entrance. Atlas's hero carries the gold rule instead.
   Figures stay upright on both books — an italic tabular figure is a
   misprint, not a flourish.
-- **Wash and button:** the flightdeck's radial wash is teal/sky under SBR
-  (violet/teal under Atlas), and the primary button is lagoon teal with ink
-  text (≈8:1) instead of gold. The loader (`.premium-loader.is-sbr`) and
-  the seal (`--seal`, lagoon teal) follow the same accent.
+- **Wash and button:** the flightdeck's ground is the harbour chart under
+  SBR (contours + graticule + teal/sky washes, head transparent so it
+  shows) and flat surface under Atlas, and the primary button is lagoon
+  teal with ink text (≈8:1) instead of gold. The loader
+  (`.premium-loader.is-sbr`) and the seal (`--seal`, lagoon teal) follow
+  the same accent.
 - **Forecast:** the live forecast chart's base series (the book's own
   expected path) wears the active portfolio's accent via
   `var(--deck-accent)` — lavender on Atlas, teal on SBR. The other series
