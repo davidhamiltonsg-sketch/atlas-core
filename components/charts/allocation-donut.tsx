@@ -10,6 +10,7 @@ import {
 import { formatCurrency } from "@/lib/utils"
 import type { Currency } from "@/lib/money"
 import { AnimatedNumber } from "@/components/animated-number"
+import { useSyncExternalStore } from "react"
 
 interface HoldingSlice {
   ticker: string
@@ -36,7 +37,7 @@ function CustomTooltip({ active, payload, currency }: { active?: boolean; payloa
         <div className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
         <span className="font-bold text-foreground">{d.ticker}</span>
       </div>
-      <div className="space-y-0.5 text-[11px] text-muted-foreground">
+      <div className="space-y-0.5 type-caption text-muted-foreground">
         <div className="flex justify-between gap-4">
           <span>Actual</span>
           <span className="font-semibold text-foreground tabular-nums">{d.actualPct.toFixed(1)}%</span>
@@ -55,8 +56,24 @@ function CustomTooltip({ active, payload, currency }: { active?: boolean; payloa
 }
 
 export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }: Props) {
+  // Reduced motion: the ring sweep is JS-driven (Recharts), so the CSS media
+  // query alone cannot stop it. Read it as external store state — server
+  // snapshot false (animations on), client snapshot from matchMedia, with a
+  // change subscription — so a reduced-motion user gets static rings with no
+  // hydration mismatch. The CSS fade/scale/centre animations are disabled by
+  // the media query in globals.css, and AnimatedNumber already honours
+  // reduced motion itself, so the settled end state is what renders.
+  const reducedMotion = useSyncExternalStore(
+    (onChange) => {
+      const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
+      mq.addEventListener("change", onChange)
+      return () => mq.removeEventListener("change", onChange)
+    },
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  )
   return (
-    <div className="flex flex-col items-center gap-0 chart-enter">
+    <div className="flex flex-col items-center gap-0 donut-enter">
       {/* Donut */}
       {/* willChange/translateZ force this onto its own compositor layer — mobile Safari
           sometimes fails to repaint a rapidly-changing SVG <path d> without this hint, so the
@@ -64,7 +81,7 @@ export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }
           correctly on desktop Chrome but can render as an instant jump-to-final-state on an
           iPhone even though the underlying DOM values are genuinely animating the whole time. */}
       <div
-        className="relative w-full transition-transform duration-300 group-hover:scale-[1.03]"
+        className="donut-wrap relative w-full transition-transform duration-300 group-hover:scale-[1.03]"
         style={{ height: 260, willChange: "transform", transform: "translateZ(0)" }}
       >
         <ResponsiveContainer width="100%" height={260}>
@@ -82,9 +99,9 @@ export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }
               paddingAngle={2}
               startAngle={90}
               endAngle={-270}
-              isAnimationActive={true}
-              animationBegin={0}
-              animationDuration={1000}
+              isAnimationActive={!reducedMotion}
+              animationBegin={100}
+              animationDuration={800}
               animationEasing="ease-out"
             >
               {data.map((entry) => (
@@ -104,9 +121,9 @@ export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }
               paddingAngle={2}
               startAngle={90}
               endAngle={-270}
-              isAnimationActive={true}
-              animationBegin={200}
-              animationDuration={1000}
+              isAnimationActive={!reducedMotion}
+              animationBegin={250}
+              animationDuration={800}
               animationEasing="ease-out"
             >
               {data.map((entry) => (
@@ -117,18 +134,18 @@ export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }
           </PieChart>
         </ResponsiveContainer>
 
-        {/* Centre label */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Total</span>
-          <span className="text-xl font-black tabular-nums leading-tight text-foreground">
-            <AnimatedNumber value={totalValue} currency={currency} />
+        {/* Centre label — fades in after the rings have mostly drawn. */}
+        <div className="donut-centre absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+          <span className="type-caption font-medium text-muted-foreground uppercase tracking-wider">Total</span>
+          <span className="donut-centre-total leading-tight">
+            <AnimatedNumber value={totalValue} currency={currency} delay={300} duration={900} />
           </span>
-          <span className="text-[11px] text-muted-foreground mt-0.5">{subLabel ?? `${currency} · Live`}</span>
+          <span className="type-caption text-muted-foreground mt-0.5">{subLabel ?? `${currency} · Live`}</span>
         </div>
       </div>
 
       {/* Ring legend */}
-      <div className="flex items-center gap-4 text-[11px] text-muted-foreground mb-2">
+      <div className="flex items-center gap-4 type-caption text-muted-foreground mb-2">
         <div className="flex items-center gap-1.5">
           <div className="h-2.5 w-2.5 rounded-full bg-foreground/70" />
           <span>Actual (outer)</span>
@@ -139,13 +156,22 @@ export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }
         </div>
       </div>
 
-      {/* Ticker legend */}
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 w-full px-2">
+      {/* Allocation strip (v3) — the whole book at a glance: one segment per
+          sleeve, width = actual %, colour = the constitution's sleeve palette.
+          The donut above keeps the actual-vs-target rings; this adds the
+          proportional read the donut alone never gave. */}
+      <div className="atlas-allocation-strip" role="img" aria-label={`Allocation: ${data.map((d) => `${d.ticker} ${d.actualPct.toFixed(1)}%`).join(", ")}`}>
         {data.map((d) => (
-          <div key={d.ticker} className="flex items-center gap-1.5">
-            <div className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
-            <span className="text-[11px] font-semibold text-foreground">{d.ticker}</span>
-            <span className="text-[11px] text-muted-foreground">{d.actualPct.toFixed(1)}%</span>
+          <i key={d.ticker} style={{ width: `${Math.max(d.actualPct, 0)}%`, backgroundColor: d.color }} title={`${d.ticker} ${d.actualPct.toFixed(1)}%`} />
+        ))}
+      </div>
+      <div className="atlas-allocation-list">
+        {data.map((d) => (
+          <div key={d.ticker}>
+            <i style={{ backgroundColor: d.color }} aria-hidden="true" />
+            <b>{d.ticker}</b>
+            <span>{d.actualPct.toFixed(1)}%</span>
+            <small>target {d.targetPct.toFixed(1)}%</small>
           </div>
         ))}
       </div>

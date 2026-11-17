@@ -42,20 +42,24 @@ function LoginForm() {
   }
 
   return (
-    <div data-theme={meta.theme} className="min-h-screen flex items-center justify-center bg-[var(--deck-bg,#F7F6F3)] px-4">
+    <div data-theme={meta.theme} className="login-ink min-h-screen flex items-center justify-center bg-[var(--deck-bg, #050710)] px-4 py-10">
       <div className="w-full max-w-sm">
-        {/* Logo — static mark; brass universe accent only in the wordmark */}
-        <div className="flex flex-col items-center mb-8">
-          <Mark className="mb-4 h-16 w-16" />
-          <h1 className="gradient-text-universe text-xl font-semibold tracking-tight">{meta.name}</h1>
-          <p className="text-xs text-[var(--deck-soft,#5B6068)] mt-1">{meta.version}</p>
+        {/* Logo — constitution register: gold kicker with the document's gold
+            rule, large serif wordmark, grey-blue subcopy. Portfolio-neutral
+            by design (see the comment on LOGIN_META above): no portfolio
+            name, mark or email placeholder leaks pre-login. */}
+        <div className="login-anim login-d1 flex flex-col items-center mb-8 text-center">
+          <Mark className="mb-5 h-16 w-16" />
+          <p className="login-kicker">OWNER-GOVERNED · PRIVATE</p>
+          <h1 className="type-h1 text-[var(--deck-text, #edeff3)] mt-3">{meta.name}</h1>
+          <p className="type-small leading-relaxed text-[var(--deck-soft, #8890a3)] mt-2 max-w-[280px]">Two constitutions, one discipline. Sign in to open your book.</p>
         </div>
 
         {/* Form */}
-        <div className="rounded-[14px] card-lux p-6">
+        <div className="login-anim login-d2 rounded-[14px] card-lux p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="email" className="block text-xs font-medium text-[var(--deck-soft,#5B6068)] mb-1.5">
+              <label htmlFor="email" className="block type-caption font-medium text-[var(--deck-soft, #8890a3)] mb-1.5">
                 Email
               </label>
               <input
@@ -63,13 +67,13 @@ function LoginForm() {
                 name="email"
                 required
                 autoComplete="email"
-                className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line,#E4E0D8)] bg-white px-3 py-2.5 text-sm text-[var(--deck-text,#17181C)] outline-none transition-colors placeholder:text-[var(--deck-soft,#5B6068)] focus:border-[var(--deck-accent,#453BA8)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent,#453BA8)_35%,transparent)]"
+                className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line, #1d2536)] bg-[var(--deck-bg, #050710)] px-3 py-2.5 text-sm text-[var(--deck-text, #edeff3)] outline-none transition-colors placeholder:text-[var(--deck-faint, #7e879c)] focus:border-[var(--deck-accent, #a897ff)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent, #a897ff)_35%,transparent)]"
                 placeholder={meta.placeholder}
                id="email"/>
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-xs font-medium text-[var(--deck-soft,#5B6068)] mb-1.5">
+              <label htmlFor="password" className="block type-caption font-medium text-[var(--deck-soft, #8890a3)] mb-1.5">
                 Password
               </label>
               <input
@@ -77,13 +81,13 @@ function LoginForm() {
                 name="password"
                 required
                 autoComplete="current-password"
-                className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line,#E4E0D8)] bg-white px-3 py-2.5 text-sm text-[var(--deck-text,#17181C)] outline-none transition-colors placeholder:text-[var(--deck-soft,#5B6068)] focus:border-[var(--deck-accent,#453BA8)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent,#453BA8)_35%,transparent)]"
+                className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line, #1d2536)] bg-[var(--deck-bg, #050710)] px-3 py-2.5 text-sm text-[var(--deck-text, #edeff3)] outline-none transition-colors placeholder:text-[var(--deck-faint, #7e879c)] focus:border-[var(--deck-accent, #a897ff)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent, #a897ff)_35%,transparent)]"
                 placeholder="••••••••"
                id="password"/>
             </div>
 
             {error && (
-              <div className="rounded-[10px] border border-[#EFC5C1] border-l-2 border-l-[#B3261E] bg-[#FCECEA] px-3 py-2.5 text-xs text-[#B3261E]">
+              <div className="rounded-[10px] border border-[rgba(255,143,143,.35)] border-l-2 border-l-[#ff8f8f] bg-[rgba(255,143,143,.12)] px-3 py-2.5 type-caption text-[#ff8f8f]">
                 {error}
               </div>
             )}
@@ -91,7 +95,7 @@ function LoginForm() {
             <button
               type="submit"
               disabled={isPending}
-              className="btn-brand w-full min-h-11 flex items-center justify-center gap-2 rounded-[10px] disabled:opacity-60 text-sm font-semibold py-2.5"
+              className="btn-brand w-full min-h-11 flex items-center justify-center gap-2 rounded-[10px] disabled:opacity-60 type-small font-semibold py-2.5"
             >
               <Lock className="h-3.5 w-3.5" />
               {isPending ? "Signing in…" : "Sign in"}
@@ -99,13 +103,13 @@ function LoginForm() {
           </form>
         </div>
 
-        <div className="flex justify-center mt-5">
-          <Link href="/forgot-password" className="text-xs text-[var(--deck-soft,#5B6068)] hover:text-[var(--deck-text,#17181C)] transition-colors">
+        <div className="login-anim login-d3 flex justify-center mt-5">
+          <Link href="/forgot-password" className="type-caption text-[var(--deck-soft, #8890a3)] hover:text-[var(--deck-text, #edeff3)] transition-colors">
             Forgot password?
           </Link>
         </div>
 
-        <p className="text-center text-[11px] text-[var(--deck-soft,#5B6068)] mt-4">
+        <p className="login-anim login-d4 text-center type-caption leading-relaxed text-[var(--deck-faint, #7e879c)] mt-4">
           {meta.footer}
         </p>
       </div>
@@ -115,7 +119,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[var(--deck-bg,#F7F6F3)]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[var(--deck-bg, #050710)]" />}>
       <LoginForm />
     </Suspense>
   )

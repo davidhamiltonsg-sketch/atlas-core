@@ -207,24 +207,24 @@ function ScenarioChart({ data, currentValue, milestones, inflated, baseRate }: {
       <AreaChart data={chartData} margin={{ top: 12, right: 16, left: 10, bottom: 0 }}>
         <defs>
           <linearGradient id="sgAggressive" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%"  stopColor="#1F7A4D" stopOpacity={0.22} />
-            <stop offset="95%" stopColor="#1F7A4D" stopOpacity={0.01} />
+            <stop offset="5%"  stopColor="#5fd9c0" stopOpacity={0.22} />
+            <stop offset="95%" stopColor="#5fd9c0" stopOpacity={0.01} />
           </linearGradient>
           <linearGradient id="sgBase" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%"  stopColor="#453BA8" stopOpacity={0.30} />
-            <stop offset="95%" stopColor="#453BA8" stopOpacity={0.01} />
+            <stop offset="5%"  stopColor="#a897ff" stopOpacity={0.30} />
+            <stop offset="95%" stopColor="#a897ff" stopOpacity={0.01} />
           </linearGradient>
           <linearGradient id="sgConservative" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%"  stopColor="#6D5BD0" stopOpacity={0.22} />
-            <stop offset="95%" stopColor="#6D5BD0" stopOpacity={0.01} />
+            <stop offset="5%"  stopColor="#a897ff" stopOpacity={0.22} />
+            <stop offset="95%" stopColor="#a897ff" stopOpacity={0.01} />
           </linearGradient>
           <linearGradient id="sgSavings" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%"  stopColor="#5B6068" stopOpacity={0.12} />
-            <stop offset="95%" stopColor="#5B6068" stopOpacity={0.01} />
+            <stop offset="5%"  stopColor="#8890a3" stopOpacity={0.12} />
+            <stop offset="95%" stopColor="#8890a3" stopOpacity={0.01} />
           </linearGradient>
           <linearGradient id="sgVt" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%"  stopColor="#B3261E" stopOpacity={0.12} />
-            <stop offset="95%" stopColor="#B3261E" stopOpacity={0.01} />
+            <stop offset="5%"  stopColor="#ff8f8f" stopOpacity={0.12} />
+            <stop offset="95%" stopColor="#ff8f8f" stopOpacity={0.01} />
           </linearGradient>
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" strokeOpacity={0.4} />
@@ -234,13 +234,13 @@ function ScenarioChart({ data, currentValue, milestones, inflated, baseRate }: {
         <ReferenceLine y={inflated ? currentValue : currentValue} stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" strokeOpacity={0.5} label={{ value: "Today", position: "insideTopLeft", fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
         <ReferenceLine x="2045" stroke="hsl(var(--primary))" strokeDasharray="4 4" strokeOpacity={0.5} label={{ value: "2045", position: "insideTopRight", fontSize: 10, fill: "hsl(var(--primary))" }} />
         {milestones.filter(m => m.value < maxVal).map(m => (
-          <ReferenceLine key={m.label} y={m.value} stroke="#5B6068" strokeDasharray="3 4" strokeOpacity={0.5} label={{ value: m.label, position: "insideTopRight", fontSize: 9, fill: "#5B6068" }} />
+          <ReferenceLine key={m.label} y={m.value} stroke="#8890a3" strokeDasharray="3 4" strokeOpacity={0.5} label={{ value: m.label, position: "insideTopRight", fontSize: 9, fill: "#8890a3" }} />
         ))}
-        <Area type="monotone" dataKey="savings"      name="savings"       stroke="#5B6068" strokeWidth={1.5} strokeDasharray="5 3" fill="url(#sgSavings)"      dot={false} activeDot={{ r: 3 }} animationDuration={1000} />
-        <Area type="monotone" dataKey="conservative" name="conservative"  stroke="#6D5BD0" strokeWidth={2}   fill="url(#sgConservative)" dot={false} activeDot={{ r: 3 }} animationBegin={150} animationDuration={1000} />
-        <Area type="monotone" dataKey="vtBenchmark"  name="vtBenchmark"   stroke="#B3261E" strokeWidth={1.5} strokeDasharray="6 3" fill="url(#sgVt)" dot={false} activeDot={{ r: 3 }} animationBegin={250} animationDuration={1000} />
-        <Area type="monotone" dataKey="base"         name="base"          stroke="#453BA8" strokeWidth={2.5} fill="url(#sgBase)"          dot={false} activeDot={{ r: 4 }} animationBegin={300} animationDuration={1000} />
-        <Area type="monotone" dataKey="aggressive"   name="aggressive"    stroke="#1F7A4D" strokeWidth={2}   fill="url(#sgAggressive)"   dot={false} activeDot={{ r: 3 }} animationBegin={450} animationDuration={1000} />
+        <Area type="monotone" dataKey="savings"      name="savings"       stroke="#8890a3" strokeWidth={1.5} strokeDasharray="5 3" fill="url(#sgSavings)"      dot={false} activeDot={{ r: 3 }} animationDuration={1000} />
+        <Area type="monotone" dataKey="conservative" name="conservative"  stroke="#a897ff" strokeWidth={2}   fill="url(#sgConservative)" dot={false} activeDot={{ r: 3 }} animationBegin={150} animationDuration={1000} />
+        <Area type="monotone" dataKey="vtBenchmark"  name="vtBenchmark"   stroke="#ff8f8f" strokeWidth={1.5} strokeDasharray="6 3" fill="url(#sgVt)" dot={false} activeDot={{ r: 3 }} animationBegin={250} animationDuration={1000} />
+        <Area type="monotone" dataKey="base"         name="base"          stroke="#a897ff" strokeWidth={2.5} fill="url(#sgBase)"          dot={false} activeDot={{ r: 4 }} animationBegin={300} animationDuration={1000} />
+        <Area type="monotone" dataKey="aggressive"   name="aggressive"    stroke="#5fd9c0" strokeWidth={2}   fill="url(#sgAggressive)"   dot={false} activeDot={{ r: 3 }} animationBegin={450} animationDuration={1000} />
       </AreaChart>
     </ResponsiveContainer>
   )
@@ -269,8 +269,8 @@ function ConeChart({ data, currentValue, inflated, baseRate }: {
         <AreaChart data={chartData} margin={{ top: 12, right: 16, left: 10, bottom: 0 }}>
           <defs>
             <linearGradient id="gradCone" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%"  stopColor="#453BA8" stopOpacity={0.20} />
-              <stop offset="95%" stopColor="#453BA8" stopOpacity={0.04} />
+              <stop offset="5%"  stopColor="#a897ff" stopOpacity={0.20} />
+              <stop offset="95%" stopColor="#a897ff" stopOpacity={0.04} />
             </linearGradient>
             <linearGradient id="gradConeFloor" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%"  stopColor="transparent" stopOpacity={0} />
@@ -287,7 +287,7 @@ function ConeChart({ data, currentValue, inflated, baseRate }: {
           <Area type="monotone" dataKey="coneP10"      name="coneP10"      stackId="cone" stroke="none" fill="url(#gradConeFloor)" dot={false} activeDot={false} legendType="none" animationDuration={900} />
           <Area type="monotone" dataKey="coneSpreadVal" name="coneSpreadVal" stackId="cone" stroke="none" fill="url(#gradCone)"      dot={false} activeDot={false} legendType="none" animationDuration={900} />
           {/* Base case line on top */}
-          <Area type="monotone" dataKey="base" name="base" stroke="#453BA8" strokeWidth={2.5} fill="none" dot={false} activeDot={{ r: 4 }} animationBegin={300} animationDuration={900} />
+          <Area type="monotone" dataKey="base" name="base" stroke="#a897ff" strokeWidth={2.5} fill="none" dot={false} activeDot={{ r: 4 }} animationBegin={300} animationDuration={900} />
         </AreaChart>
       </ResponsiveContainer>
       <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-muted-foreground">
@@ -326,16 +326,16 @@ function ContribChart({ data, currentValue, monthlyContribution, baseRate }: {
         <AreaChart data={chartData} margin={{ top: 12, right: 16, left: 10, bottom: 0 }}>
           <defs>
             <linearGradient id="gcHigh" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%"  stopColor="#1F7A4D" stopOpacity={0.22} />
-              <stop offset="95%" stopColor="#1F7A4D" stopOpacity={0.01} />
+              <stop offset="5%"  stopColor="#5fd9c0" stopOpacity={0.22} />
+              <stop offset="95%" stopColor="#5fd9c0" stopOpacity={0.01} />
             </linearGradient>
             <linearGradient id="gcBase" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%"  stopColor="#453BA8" stopOpacity={0.28} />
-              <stop offset="95%" stopColor="#453BA8" stopOpacity={0.01} />
+              <stop offset="5%"  stopColor="#a897ff" stopOpacity={0.28} />
+              <stop offset="95%" stopColor="#a897ff" stopOpacity={0.01} />
             </linearGradient>
             <linearGradient id="gcLow" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%"  stopColor="#8A6100" stopOpacity={0.20} />
-              <stop offset="95%" stopColor="#8A6100" stopOpacity={0.01} />
+              <stop offset="5%"  stopColor="#e0ac6c" stopOpacity={0.20} />
+              <stop offset="95%" stopColor="#e0ac6c" stopOpacity={0.01} />
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" strokeOpacity={0.4} />
@@ -344,9 +344,9 @@ function ContribChart({ data, currentValue, monthlyContribution, baseRate }: {
           <Tooltip content={<ContribTooltip monthlyContribution={monthlyContribution} />} />
           <ReferenceLine y={currentValue} stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" strokeOpacity={0.5} label={{ value: "Today", position: "insideTopLeft", fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
           <ReferenceLine x="2045" stroke="hsl(var(--primary))" strokeDasharray="4 4" strokeOpacity={0.4} label={{ value: "2045", position: "insideTopRight", fontSize: 10, fill: "hsl(var(--primary))" }} />
-          <Area type="monotone" dataKey="contribLow"  name="contribLow"  stroke="#8A6100" strokeWidth={1.5} fill="url(#gcLow)"  dot={false} activeDot={{ r: 3 }} animationDuration={900} />
-          <Area type="monotone" dataKey="base"        name="base"        stroke="#453BA8" strokeWidth={2.5} fill="url(#gcBase)" dot={false} activeDot={{ r: 4 }} animationBegin={150} animationDuration={900} />
-          <Area type="monotone" dataKey="contribHigh" name="contribHigh" stroke="#1F7A4D" strokeWidth={1.5} fill="url(#gcHigh)" dot={false} activeDot={{ r: 3 }} animationBegin={300} animationDuration={900} />
+          <Area type="monotone" dataKey="contribLow"  name="contribLow"  stroke="#e0ac6c" strokeWidth={1.5} fill="url(#gcLow)"  dot={false} activeDot={{ r: 3 }} animationDuration={900} />
+          <Area type="monotone" dataKey="base"        name="base"        stroke="#a897ff" strokeWidth={2.5} fill="url(#gcBase)" dot={false} activeDot={{ r: 4 }} animationBegin={150} animationDuration={900} />
+          <Area type="monotone" dataKey="contribHigh" name="contribHigh" stroke="#5fd9c0" strokeWidth={1.5} fill="url(#gcHigh)" dot={false} activeDot={{ r: 3 }} animationBegin={300} animationDuration={900} />
         </AreaChart>
       </ResponsiveContainer>
       <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-muted-foreground">

@@ -111,7 +111,7 @@ describe("seeded rows carry the sleeve's rule numbers and its own presentation",
     const d = CORE_DEFAULTS["SMH"]
     expect(d).toBeDefined()
     expect(d.targetPct).toBe(8)
-    expect(d.color).toBe("#c026d3")
+    expect(d.color).toBe("#d68bff") // v3 "Constitution Ink": the constitution document's own semiconductor sleeve colour (was #c026d3)
     expect(d.name).toBe("VanEck Semiconductor UCITS ETF")
   })
 

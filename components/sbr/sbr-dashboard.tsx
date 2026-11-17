@@ -279,16 +279,17 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
             <h2 id="sbr-position-heading">Where we are now.</h2>
             <p>Value, performance, ownership and the next rule-permitted action in one view.</p>
           </div>
-          <div className="flex flex-col items-end gap-2">
+          {/* BUG FIX (17 Nov, same as Atlas cockpit): the FX line used to sit
+              INSIDE .atlas-freshness as a nowrap flex item and ran across the
+              hero total at phone width. It now has its own row (.atlas-fx-line)
+              under the snapshot line, and the snapshot line wraps on its own. */}
+          <div className="flex min-w-0 max-w-full flex-col items-end gap-2 max-sm:w-full max-sm:items-start">
             <div className="atlas-freshness" aria-label={d.snapshotAgeDays > 3 ? "Portfolio data needs refreshing" : "Portfolio data is current"}>
-              <span className={d.snapshotAgeDays > 3 ? "warn" : "ok"} />
-              {d.latestSnapshotDate === null
-                ? "Awaiting first update"
-                : `Last update · ${d.snapshotAgeDays === 0 ? "today" : `${d.snapshotAgeDays}d old`} · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
-              <span className="block text-[11px] opacity-80">
-                USD/SGD {d.fxInfo.rate.toFixed(4)} · {d.fxInfo.stale ? "STALE fallback" : `live (${d.fxInfo.source})`}
-                {d.fxInfo.asOf ? ` · ${new Date(d.fxInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}
-                {d.fxOutOfBand && d.fxDeviation !== null ? ` · ${d.fxDeviation >= 0 ? "+" : ""}${d.fxDeviation.toFixed(1)}% vs 12-month median — outside the ±5% band` : ""}
+              <span className={`atlas-freshness-dot ${d.snapshotAgeDays > 3 ? "warn" : ""}`} aria-hidden="true" />
+              <span>
+                {d.latestSnapshotDate === null
+                  ? "Awaiting first update"
+                  : `Last update · ${d.snapshotAgeDays === 0 ? "today" : `${d.snapshotAgeDays}d old`} · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
               </span>
               <span className="block text-[11px] opacity-80">
                 EUR/SGD {d.eurSgdRateInfo.rate.toFixed(4)} · {d.eurSgdRateInfo.stale ? "STALE fallback" : `live (${d.eurSgdRateInfo.source})`}
@@ -298,6 +299,19 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
               <span className="block text-[11px] opacity-80">
                 Values &amp; weights: snapshot{d.latestSnapshotDate ? ` ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""} · Live quotes: {d.marketStale ? "stale" : `as of ${new Date(d.marketAsOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}
               </span>
+            </div>
+            <div className="atlas-fx-line" role="note">
+              <span>USD/SGD</span>
+              <b>{d.fxInfo.rate.toFixed(4)}</b>
+              {d.fxInfo.stale ? (
+                <span className="atlas-fx-stale">STALE fallback</span>
+              ) : (
+                <span className="atlas-fx-live">live ({d.fxInfo.source})</span>
+              )}
+              {d.fxInfo.asOf ? <span>· {new Date(d.fxInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span> : null}
+              {d.fxOutOfBand && d.fxDeviation !== null ? <span>· {d.fxDeviation >= 0 ? "+" : ""}{d.fxDeviation.toFixed(1)}% vs 12-month median — outside the ±5% band</span> : null}
+              <span>· EUR/SGD <b>{d.eurSgdRateInfo.rate.toFixed(4)}</b> {d.eurSgdRateInfo.stale ? "STALE fallback" : `live (${d.eurSgdRateInfo.source})`}{d.eurSgdRateInfo.asOf ? ` · ${new Date(d.eurSgdRateInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""} — DBMFE is EUR-priced; live quotes are converted at this rate before any SGD figure is shown.</span>
+              <span>· Values &amp; weights: snapshot{d.latestSnapshotDate ? ` ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""} · Live quotes: {d.marketStale ? "stale" : `as of ${new Date(d.marketAsOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}</span>
             </div>
             <BitcoinCycleBadge phase={d.btcCyclePhase} scope="silicon-brick-road" />
             {/* SBR has no IBKR account wired to this app — update path is a screenshot upload
@@ -341,10 +355,10 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
           so a stale book has no sync to heal it. >=7 days is a hard warning. */}
       {hasBalance && d.snapshotAgeDays >= 7 && (
         <div className="mb-5 rounded-xl border border-warning/40 bg-warning/[0.06] px-5 py-4" role="alert">
-          <p className="text-sm font-bold text-warning">
+          <p className="type-sub text-warning">
             Portfolio values are {d.snapshotAgeDays} days old — update them to see a current position
           </p>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="type-caption text-muted-foreground mt-0.5">
             Silicon Brick Road has no automatic sync; values only change when you update them
             {d.latestSnapshotDate ? ` (last update ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}).` : "."}
             {" "}Use “Update Values” above — a screenshot or typed values — and the next-move and health figures will refresh.
@@ -353,7 +367,7 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
       )}
       {hasBalance && d.snapshotAgeDays >= 3 && d.snapshotAgeDays < 7 && (
         <div className="mb-5 rounded-xl border border-border bg-card/75 px-5 py-3">
-          <p className="text-xs text-muted-foreground">
+          <p className="type-caption text-muted-foreground">
             Last update was {d.snapshotAgeDays} days ago. Values are still usable, but update them before the dealing window if you plan to act.
           </p>
         </div>
@@ -363,16 +377,16 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
       {hasBalance && d.emeActive && (
         <div className="mb-5 rounded-xl border border-red-500/40 bg-red-500/[0.06] px-5 py-4 space-y-3">
           <div>
-            <p className="text-sm font-bold text-red-400">
+            <p className="type-sub text-red-400">
               Exceptional Market Event — portfolio down {d.drawdownPct !== undefined ? Math.abs(d.drawdownPct).toFixed(0) : "30"}% from peak
             </p>
-            <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+            <p className="type-caption text-muted-foreground mt-0.5 leading-relaxed">
               The EME circuit breaker is active. The monthly contribution still follows the Decision Engine.
               But no discretionary sell is permitted until a committee minute is filed (both parties must agree in writing).
             </p>
           </div>
           {d.emeMinuteFiled
-            ? <p className="text-xs text-green-400 font-semibold">✓ Committee minute on file — circuit breaker satisfied for this period.</p>
+            ? <p className="type-caption text-green-400 font-semibold">✓ Committee minute on file — circuit breaker satisfied for this period.</p>
             : <CommitteeMinuteForm defaultArticle="EME protocol — panic circuit breaker" />
           }
         </div>
@@ -381,10 +395,10 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
       {/* Terminal state — shown when the dealing window is closed (Dami is done for this month) */}
       {hasBalance && !d.windowOpen && d.nextWindowOpens && (
         <div className="mb-5 rounded-xl border border-sky-500/30 bg-sky-500/[0.06] px-5 py-4">
-          <p className="text-sm font-bold text-sky-400">
+          <p className="type-sub text-sky-400">
             You&apos;re done for {d.dealingWindow.contributionDay.toLocaleDateString("en-SG", { month: "long" })}.
           </p>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="type-caption text-muted-foreground mt-0.5">
             The road doesn&apos;t need you until{" "}
             <span className="font-semibold text-foreground">
               {d.nextWindowOpens.toLocaleDateString("en-SG", { day: "numeric", month: "long" })}
@@ -397,11 +411,11 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
       {/* Dealing window open — remind Dami to act before the window closes */}
       {hasBalance && d.windowOpen && (
         <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] px-5 py-4">
-          <p className="text-sm font-bold text-amber-400">
+          <p className="type-sub text-amber-400">
             Buying window is open — act before{" "}
             {d.dealingWindow.closes.toLocaleDateString("en-SG", { day: "numeric", month: "long" })}.
           </p>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="type-caption text-muted-foreground mt-0.5">
             Follow &ldquo;This month&rdquo; below. Once you&apos;ve bought, you&apos;re done until next month.
           </p>
         </div>
@@ -457,10 +471,10 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
               above already shows every current target; this used to repeat the full mix. */}
           <a href={SBR.docPath} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-3 rounded-2xl border border-border bg-card/75 backdrop-blur-md px-5 py-4 card-elevated hover:bg-accent/40 hover:border-sky-500/30 hover:-translate-y-0.5 transition-all">
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold">Flexible medium-term compounding</p>
-              <p className="text-xs text-muted-foreground">Read the full constitution ↗</p>
+              <p className="type-sub">Flexible medium-term compounding</p>
+              <p className="type-caption text-muted-foreground">Read the full constitution ↗</p>
             </div>
-            <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-sky-500 transition-colors shrink-0">Open →</span>
+            <span className="type-caption font-semibold text-muted-foreground/60 group-hover:text-sky-500 transition-colors shrink-0">Open →</span>
           </a>
 
           {isAdmin && !d.emeActive && <section className="atlas-command-band"><div><span>DECISION JOURNAL</span><h2>Record a governed exception</h2><p>Use this only after a rule has triggered a decision. The minute records the authority and audit trail.</p></div><CommitteeMinuteForm /></section>}
@@ -470,11 +484,11 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-sky-400">Flexible growth mode — active</span>
+                  <span className="type-label text-sky-400">Flexible growth mode — active</span>
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">There is no automatic value phase or spending deadline. De-risk only after Dami records a real SGD use, amount and date. Stale look-through data blocks concentration-led trades until refreshed.</p>
+                <p className="type-caption text-muted-foreground leading-relaxed">There is no automatic value phase or spending deadline. De-risk only after Dami records a real SGD use, amount and date. Stale look-through data blocks concentration-led trades until refreshed.</p>
               </div>
-              <a href="/compliance" className="flex items-center gap-1 text-[11px] font-semibold text-sky-400 hover:text-sky-300 shrink-0">
+              <a href="/compliance" className="flex items-center gap-1 type-caption font-semibold text-sky-400 hover:text-sky-300 shrink-0">
                 Read rules <ChevronRight className="h-3 w-3" />
               </a>
             </div>
@@ -486,10 +500,10 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
               <TrendingUp className="h-4 w-4 text-sky-500" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold">Road Report</p>
-              <p className="text-xs text-muted-foreground">Flexible-horizon scenarios · constitution checks · health scorecard</p>
+              <p className="type-sub">Road Report</p>
+              <p className="type-caption text-muted-foreground">Flexible-horizon scenarios · constitution checks · health scorecard</p>
             </div>
-            <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-sky-500 transition-colors shrink-0">Open →</span>
+            <span className="type-caption font-semibold text-muted-foreground/60 group-hover:text-sky-500 transition-colors shrink-0">Open →</span>
           </Link>
 
           {/* 9. Download report */}

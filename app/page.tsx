@@ -528,8 +528,12 @@ export default async function Dashboard() {
   return (
   <Shell title="Cockpit" subtitle={`Atlas Core — Constitution v${ATLAS_CORE.version}`} userName={session.name} isAdmin={session.role === "admin"}>
 
-    {/* Toolbar */}
-    <div className="mb-6 flex flex-wrap items-start gap-2">
+    {/* Toolbar — ONE uniform plate grid (.cockpit-toolbar): the two action
+        buttons and the two status badges are four equal cells (2×2 on
+        phones, 1×4 on desktop), same width, same height, same radius and
+        same baseline. The old flex-wrap row sized each plate to its own
+        content, so the row was ragged and the first button's label clipped. */}
+    <div className="cockpit-toolbar">
       <RefreshPricesButton />
       <PortfolioUpdateButton label="Closing Refresh" defaultMode="ibkr" holdings={d.updateHoldings} />
       <BitcoinCycleBadge phase={d.btcCyclePhase} scope="atlas-core" />
@@ -564,12 +568,12 @@ export default async function Dashboard() {
           : "border-warning/30 border-l-warning bg-warning/[0.07] hover:bg-warning/[0.11]"
       }`}>
         <Activity className={`h-4 w-4 shrink-0 ${d.daysSinceUpdate >= 7 ? "text-danger" : "text-warning"}`} />
-        <p className={`text-xs flex-1 ${d.daysSinceUpdate >= 7 ? "text-danger" : "text-warning"}`}>
+        <p className={`type-caption flex-1 ${d.daysSinceUpdate >= 7 ? "text-danger" : "text-warning"}`}>
           <span className="font-bold">Prices last updated {d.daysSinceUpdate} day{d.daysSinceUpdate !== 1 ? "s" : ""} ago</span>
           {d.latestSnapshotDate && ` · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
           {d.daysSinceUpdate >= 7 ? " — portfolio values may be significantly out of date." : ""}
         </p>
-        <span className={`shrink-0 text-xs font-semibold transition-colors ${d.daysSinceUpdate >= 7 ? "text-danger/70 group-hover:text-danger" : "text-warning/70 group-hover:text-warning"}`}>
+        <span className={`shrink-0 type-caption font-semibold transition-colors ${d.daysSinceUpdate >= 7 ? "text-danger/70 group-hover:text-danger" : "text-warning/70 group-hover:text-warning"}`}>
           Update now →
         </span>
       </a>
@@ -580,7 +584,7 @@ export default async function Dashboard() {
     {d.fxInfo.stale && (
       <div className="mb-6 flex items-center gap-3 rounded-xl border border-l-4 border-warning/30 border-l-warning bg-warning/[0.07] px-5 py-3" role="alert">
         <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
-        <p className="text-xs flex-1 text-warning">
+        <p className="type-caption flex-1 text-warning">
           <span className="font-bold">USD/SGD rate is stale — using fallback {d.fxInfo.rate.toFixed(2)}</span>
           {d.fxInfo.fallbackSince && ` since ${new Date(d.fxInfo.fallbackSince).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
           {d.fxInfo.fallbackAgeHours !== null && d.fxInfo.fallbackAgeHours >= 24 ? " (over 24 hours — check the live sources)." : "."}
@@ -594,19 +598,25 @@ export default async function Dashboard() {
       <a href="/portfolio" className="mb-6 flex items-center gap-4 rounded-xl border border-l-4 border-warning/40 border-l-warning bg-warning/10 px-5 py-3.5 hover:bg-warning/[0.14] transition-colors group">
         <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
         <div className="flex-1">
-          <p className="text-sm font-bold text-warning">
+          <p className="type-sub text-warning">
             {d.outOfScopeTickers.join(", ")} {d.outOfScopeTickers.length > 1 ? "are" : "is"} held but not in your plan
           </p>
-          <p className="text-xs text-warning/80 mt-0.5">
+          <p className="type-caption text-warning/80 mt-0.5">
             Follow the migration: retain IBIT, keep each legacy row and cost basis intact, and use replacement cash only after IBKR confirms settlement.
           </p>
         </div>
-        <span className="shrink-0 text-xs font-semibold text-warning/70 group-hover:text-warning transition-colors">Review →</span>
+        <span className="shrink-0 type-caption font-semibold text-warning/70 group-hover:text-warning transition-colors">Review →</span>
       </a>
     )}
 
-    {/* ── ATLAS FLIGHT DECK — portfolio first, governance second ─────── */}
-    <section className="atlas-flightdeck mb-6 overflow-hidden rounded-[14px] border border-[var(--deck-accent)]/20">
+    {/* ── ATLAS FLIGHT DECK — portfolio first, governance second ───────
+        v3 "Constitution Ink": ink hero, gold kicker with the constitution's
+        26px gold rule, serif headline and oversized serif total.
+        BUG FIX (17 Nov): the FX line used to sit INSIDE .atlas-freshness as
+        a nowrap flex item beside the snapshot text and ran across the hero
+        total at ~390px. It now has its own full-width row (.atlas-fx-line)
+        under the head, and the snapshot line wraps on its own. */}
+    <section className="atlas-flightdeck mb-6 overflow-hidden rounded-[14px] border border-[var(--deck-line)]/20">
       <div className="atlas-flightdeck-head">
         <div>
           <p className="atlas-kicker">ATLAS CORE · LIVE PORTFOLIO POSITION</p>
@@ -614,16 +624,28 @@ export default async function Dashboard() {
           <p>Performance, ownership and the next constitution-permitted action in one view.</p>
         </div>
         <div className="atlas-freshness">
-          <span className={d.daysSinceUpdate !== null && d.daysSinceUpdate > 3 ? "warn" : "ok"} />
-          {d.daysSinceUpdate === null
-            ? "Awaiting first sync"
-            : `IBKR snapshot · ${d.daysSinceUpdate === 0 ? "today" : `${d.daysSinceUpdate}d old`}${
-                d.latestSnapshotDate ? ` · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""
-              }`}
-              <span className="block text-[11px] opacity-80">
-                USD/SGD {d.fxInfo.rate.toFixed(4)} · {d.fxInfo.stale ? "STALE fallback" : `live (${d.fxInfo.source})`}
-                {d.fxInfo.asOf ? ` · ${new Date(d.fxInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}
-              </span>
+          <span className={`atlas-freshness-dot ${d.daysSinceUpdate !== null && d.daysSinceUpdate > 3 ? "warn" : ""}`} aria-hidden="true" />
+          <span>
+            {d.daysSinceUpdate === null
+              ? "Awaiting first sync"
+              : `IBKR snapshot · ${d.daysSinceUpdate === 0 ? "today" : `${d.daysSinceUpdate}d old`}${
+                  d.latestSnapshotDate ? ` · ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""
+                }`}
+          </span>
+        </div>
+        {/* FX rate provenance — its own row, never beside the snapshot text
+            and never over the hero total. A hardcoded fallback rate is never
+            presented as live: when Yahoo + the secondary source are both down,
+            NAV in SGD is indicative. */}
+        <div className="atlas-fx-line" role="note">
+          <span>USD/SGD</span>
+          <b>{d.fxInfo.rate.toFixed(4)}</b>
+          {d.fxInfo.stale ? (
+            <span className="atlas-fx-stale">STALE fallback</span>
+          ) : (
+            <span className="atlas-fx-live">live ({d.fxInfo.source})</span>
+          )}
+          {d.fxInfo.asOf ? <span>· {new Date(d.fxInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span> : null}
         </div>
       </div>
 
@@ -632,7 +654,7 @@ export default async function Dashboard() {
           <p className="atlas-kicker">TOTAL PORTFOLIO VALUE</p>
           <strong className="atlas-total"><AnimatedNumber value={d.totalValue} currency="SGD" /></strong>
           <div className="atlas-value-stats">
-            <div><span>Cost basis</span><b>{valuationComplete && totalCostBasis > 0 ? formatCurrency(totalCostBasis, "SGD") : <Link href="/portfolio#reconcile" className="underline decoration-dotted underline-offset-2">Reconcile now →</Link>}</b>{valuationComplete && costBasisStale && <em className="block text-[11px] font-normal not-italic text-muted-foreground mt-0.5">Not confirmed via IBKR in {COST_BASIS_STALE_DAYS}+ days — <Link href="/portfolio#reconcile" className="underline decoration-dotted underline-offset-2">reconcile</Link></em>}</div>
+            <div><span>Cost basis</span><b>{valuationComplete && totalCostBasis > 0 ? formatCurrency(totalCostBasis, "SGD") : <Link href="/portfolio#reconcile" className="underline decoration-dotted underline-offset-2">Reconcile now →</Link>}</b>{valuationComplete && costBasisStale && <em className="block type-caption font-normal not-italic text-muted-foreground mt-0.5">Not confirmed via IBKR in {COST_BASIS_STALE_DAYS}+ days — <Link href="/portfolio#reconcile" className="underline decoration-dotted underline-offset-2">reconcile</Link></em>}</div>
             <div><span>Unrealised P&amp;L</span><b className={totalUnrealised !== null && totalUnrealised < 0 ? "down" : "up"}>{totalUnrealised === null ? "—" : `${totalUnrealised >= 0 ? "+" : "−"}${formatCurrency(Math.abs(totalUnrealised), "SGD")}`}</b></div>
             <div><span>Unrealised return</span><b className={totalReturnPct !== null && totalReturnPct < 0 ? "down" : "up"}>{totalReturnPct === null ? <Link href="/portfolio#reconcile" className="underline decoration-dotted underline-offset-2">Reconcile now →</Link> : `${totalReturnPct >= 0 ? "+" : ""}${totalReturnPct.toFixed(1)}%`}</b></div>
           </div>
@@ -720,20 +742,20 @@ export default async function Dashboard() {
             <FileBarChart2 className="h-4 w-4 text-[var(--deck-accent)]" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold">What You Own — Full Report</p>
-            <p className="text-xs text-muted-foreground">Look-through · concentration · governance compliance · health scorecard · PDF export</p>
+            <p className="type-sub">What You Own — Full Report</p>
+            <p className="type-caption text-muted-foreground">Look-through · concentration · governance compliance · health scorecard · PDF export</p>
           </div>
-          <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-[var(--deck-accent)] transition-colors shrink-0">Open →</span>
+          <span className="type-caption font-semibold text-muted-foreground/60 group-hover:text-[var(--deck-accent)] transition-colors shrink-0">Open →</span>
         </Link>
 
         {/* ── WHERE WE ARE GOING — shrunk to a one-line teaser now that the ledger above
             already shows every current target; this used to repeat the full target list. ── */}
         <Link href="/forecast" className="group flex items-center gap-3 rounded-[14px] border border-border bg-card/75 px-5 py-4 card-elevated hover:bg-accent/40 hover:border-[var(--deck-accent)]/30 hover:-translate-y-px transition-all">
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold">2045 disciplined accumulation</p>
-            <p className="text-xs text-muted-foreground">See the 2045 base-case projection →</p>
+            <p className="type-sub">2045 disciplined accumulation</p>
+            <p className="type-caption text-muted-foreground">See the 2045 base-case projection →</p>
           </div>
-          <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-[var(--deck-accent)] transition-colors shrink-0">Open forecast →</span>
+          <span className="type-caption font-semibold text-muted-foreground/60 group-hover:text-[var(--deck-accent)] transition-colors shrink-0">Open forecast →</span>
         </Link>
 
       </div>

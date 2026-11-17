@@ -28,21 +28,24 @@ export function RefreshPricesButton() {
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      {/* Same pill type as "Closing Refresh" (.deck-button-refresh) — these two sat side by
+    <>
+      {/* Same plate type as "Closing Refresh" (.deck-button-refresh) — these two sat side by
           side as a solid-filled primary button next to a white outline one, reading as two
-          different kinds of control rather than two peers offering different refresh depths. */}
+          different kinds of control rather than two peers offering different refresh depths.
+          Fragment root (not a wrapper div): inside .cockpit-toolbar this button IS a grid
+          cell, so a wrapper would break the equal-cell sizing; the result toast below is a
+          second grid child that spans the full row (.cockpit-toolbar-note). */}
       <button
         onClick={handleRefresh}
         disabled={isPending}
         className="deck-button-refresh disabled:opacity-50"
       >
         <RefreshCw className={`h-3.5 w-3.5 ${isPending ? "animate-spin" : ""}`} />
-        {isPending ? "Fetching prices…" : "Refresh Live Prices"}
+        <span>{isPending ? "Fetching prices…" : "Refresh Live Prices"}</span>
       </button>
 
       {result && (
-        <div className={`flex items-start gap-2 rounded-lg px-3 py-2 text-xs ${
+        <div className={`cockpit-toolbar-note flex items-start gap-2 rounded-lg px-3 py-2 text-xs ${
           result.success
             ? "bg-success/10 text-success dark:text-success border border-success/20"
             : "bg-danger/10 text-danger dark:text-danger border border-danger/20"
@@ -67,6 +70,6 @@ export function RefreshPricesButton() {
           </div>
         </div>
       )}
-    </div>
+    </>
   )
 }

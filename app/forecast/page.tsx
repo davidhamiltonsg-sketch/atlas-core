@@ -34,8 +34,8 @@ const CONE_VOL_DEFAULT = 0.15 // fallback annual vol for the P10/P90 band when h
 
 const SCENARIO_META = [
   { key: "conservative" as const, label: "Conservative", color: "#6D5BD0" },
-  { key: "base" as const,         label: "Base Case",    color: "#453BA8" },
-  { key: "aggressive" as const,   label: "Aggressive",   color: "#1F7A4D" },
+  { key: "base" as const,         label: "Base Case",    color: "#a897ff" },
+  { key: "aggressive" as const,   label: "Aggressive",   color: "#5fd9c0" },
 ]
 
 const horizons = [10, 15, 19]

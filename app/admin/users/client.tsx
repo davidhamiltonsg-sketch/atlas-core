@@ -85,25 +85,25 @@ export function AdminUsersClient({ users: initialUsers, currentUserId }: AdminUs
     <div className="space-y-5">
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div className="rounded-[14px] border border-[var(--deck-line,#E4E0D8)] bg-white p-4">
-          <p className="text-xs text-[var(--deck-soft,#5B6068)]">Total Users</p>
-          <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--deck-text,#17181C)]">{users.length}</p>
+        <div className="rounded-[14px] border border-[var(--deck-line, #1d2536)] bg-[var(--deck-surface,#0d111c)] p-4">
+          <p className="text-xs text-[var(--deck-soft, #8890a3)]">Total Users</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--deck-text, #edeff3)]">{users.length}</p>
         </div>
-        <div className="rounded-[14px] border border-[var(--deck-line,#E4E0D8)] bg-white p-4">
-          <p className="text-xs text-[var(--deck-soft,#5B6068)]">Admin Users</p>
-          <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--deck-text,#17181C)]">{users.filter((u) => u.role === "admin").length}</p>
+        <div className="rounded-[14px] border border-[var(--deck-line, #1d2536)] bg-[var(--deck-surface,#0d111c)] p-4">
+          <p className="text-xs text-[var(--deck-soft, #8890a3)]">Admin Users</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--deck-text, #edeff3)]">{users.filter((u) => u.role === "admin").length}</p>
         </div>
-        <div className="rounded-[14px] border border-[var(--deck-line,#E4E0D8)] bg-white p-4">
-          <p className="text-xs text-[var(--deck-soft,#5B6068)]">Standard Users</p>
-          <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--deck-text,#17181C)]">{users.filter((u) => u.role !== "admin").length}</p>
+        <div className="rounded-[14px] border border-[var(--deck-line, #1d2536)] bg-[var(--deck-surface,#0d111c)] p-4">
+          <p className="text-xs text-[var(--deck-soft, #8890a3)]">Standard Users</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--deck-text, #edeff3)]">{users.filter((u) => u.role !== "admin").length}</p>
         </div>
       </div>
 
       {/* User list */}
       <div className="rounded-[14px] card-lux overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--deck-line,#E4E0D8)]">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--deck-line, #1d2536)]">
           <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-[var(--deck-soft,#5B6068)]" />
+            <Users className="h-4 w-4 text-[var(--deck-soft, #8890a3)]" />
             <h2 className="text-sm font-semibold">Users</h2>
           </div>
           <button
@@ -117,44 +117,44 @@ export function AdminUsersClient({ users: initialUsers, currentUserId }: AdminUs
 
         {/* Create form */}
         {showForm && (
-          <form onSubmit={handleCreate} className="p-5 border-b border-[var(--deck-line,#E4E0D8)] bg-[color-mix(in_srgb,var(--deck-accent,#453BA8)_5%,#ffffff)]">
+          <form onSubmit={handleCreate} className="p-5 border-b border-[var(--deck-line, #1d2536)] bg-[color-mix(in_srgb,var(--deck-accent, #a897ff)_5%,var(--deck-surface))]">
             <p className="text-xs font-semibold mb-4">Create New User</p>
             <div className="grid sm:grid-cols-2 gap-3 mb-3">
               <div>
-                <label htmlFor="name" className="block text-[11px] font-medium text-[var(--deck-soft,#5B6068)] mb-1">Full Name</label>
+                <label htmlFor="name" className="block text-[11px] font-medium text-[var(--deck-soft, #8890a3)] mb-1">Full Name</label>
                 <input
                   name="name"
                   required
-                  className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line,#E4E0D8)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--deck-accent,#453BA8)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent,#453BA8)_35%,transparent)] transition-colors"
+                  className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line, #1d2536)] bg-[var(--deck-surface,#0d111c)] px-3 py-2 text-sm outline-none focus:border-[var(--deck-accent, #a897ff)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent, #a897ff)_35%,transparent)] transition-colors"
                   placeholder="Jane Smith"
                  id="name"/>
               </div>
               <div>
-                <label htmlFor="email" className="block text-[11px] font-medium text-[var(--deck-soft,#5B6068)] mb-1">Email</label>
+                <label htmlFor="email" className="block text-[11px] font-medium text-[var(--deck-soft, #8890a3)] mb-1">Email</label>
                 <input
                   name="email"
                   type="email"
                   required
-                  className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line,#E4E0D8)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--deck-accent,#453BA8)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent,#453BA8)_35%,transparent)] transition-colors"
+                  className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line, #1d2536)] bg-[var(--deck-surface,#0d111c)] px-3 py-2 text-sm outline-none focus:border-[var(--deck-accent, #a897ff)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent, #a897ff)_35%,transparent)] transition-colors"
                   placeholder="jane@example.com"
                  id="email"/>
               </div>
               <div>
-                <label htmlFor="password" className="block text-[11px] font-medium text-[var(--deck-soft,#5B6068)] mb-1">Password</label>
+                <label htmlFor="password" className="block text-[11px] font-medium text-[var(--deck-soft, #8890a3)] mb-1">Password</label>
                 <input
                   name="password"
                   type="password"
                   required
                   minLength={8}
-                  className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line,#E4E0D8)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--deck-accent,#453BA8)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent,#453BA8)_35%,transparent)] transition-colors"
+                  className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line, #1d2536)] bg-[var(--deck-surface,#0d111c)] px-3 py-2 text-sm outline-none focus:border-[var(--deck-accent, #a897ff)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent, #a897ff)_35%,transparent)] transition-colors"
                   placeholder="Min. 8 characters"
                  id="password"/>
               </div>
               <div>
-                <label htmlFor="role" className="block text-[11px] font-medium text-[var(--deck-soft,#5B6068)] mb-1">Role</label>
+                <label htmlFor="role" className="block text-[11px] font-medium text-[var(--deck-soft, #8890a3)] mb-1">Role</label>
                 <select
                   name="role"
-                  className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line,#E4E0D8)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--deck-accent,#453BA8)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent,#453BA8)_35%,transparent)] transition-colors"
+                  className="w-full min-h-11 rounded-[10px] border border-[var(--deck-line, #1d2536)] bg-[var(--deck-surface,#0d111c)] px-3 py-2 text-sm outline-none focus:border-[var(--deck-accent, #a897ff)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--deck-accent, #a897ff)_35%,transparent)] transition-colors"
                  id="role">
                   <option value="user">Standard User</option>
                   <option value="admin">Admin</option>
@@ -181,7 +181,7 @@ export function AdminUsersClient({ users: initialUsers, currentUserId }: AdminUs
               <button
                 type="button"
                 onClick={() => { setShowForm(false); setFormError(null) }}
-                className="text-xs text-[var(--deck-soft,#5B6068)] hover:text-[var(--deck-text,#17181C)] transition-colors"
+                className="text-xs text-[var(--deck-soft, #8890a3)] hover:text-[var(--deck-text, #edeff3)] transition-colors"
               >
                 Cancel
               </button>
@@ -190,34 +190,34 @@ export function AdminUsersClient({ users: initialUsers, currentUserId }: AdminUs
         )}
 
         {/* User rows */}
-        <div className="divide-y divide-[var(--deck-line,#E4E0D8)]">
+        <div className="divide-y divide-[var(--deck-line, #1d2536)]">
           {users.map((u) => (
-            <div key={u.id} className="flex items-center justify-between px-5 py-4 hover:bg-[color-mix(in_srgb,var(--deck-accent,#453BA8)_4%,#ffffff)] transition-colors">
+            <div key={u.id} className="flex items-center justify-between px-5 py-4 hover:bg-[color-mix(in_srgb,var(--deck-accent, #a897ff)_4%,var(--deck-surface))] transition-colors">
               <div className="flex items-center gap-3 min-w-0">
-                <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${u.role === "admin" ? "bg-[color-mix(in_srgb,var(--deck-accent,#453BA8)_10%,#ffffff)]" : "bg-[var(--deck-rail,#F1EFEA)]"}`}>
+                <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${u.role === "admin" ? "bg-[color-mix(in_srgb,var(--deck-accent, #a897ff)_10%,var(--deck-surface))]" : "bg-[var(--deck-rail, #0a0e1a)]"}`}>
                   {u.role === "admin"
-                    ? <ShieldCheck className="h-4 w-4 text-[var(--deck-accent,#453BA8)]" />
-                    : <User className="h-4 w-4 text-[var(--deck-soft,#5B6068)]" />
+                    ? <ShieldCheck className="h-4 w-4 text-[var(--deck-accent, #a897ff)]" />
+                    : <User className="h-4 w-4 text-[var(--deck-soft, #8890a3)]" />
                   }
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-medium truncate">{u.name}</p>
                     {u.id === currentUserId && (
-                      <span className="text-[11px] bg-[color-mix(in_srgb,var(--deck-accent,#453BA8)_10%,#ffffff)] text-[var(--deck-accent,#453BA8)] px-1.5 py-0.5 rounded-full font-medium">you</span>
+                      <span className="text-[11px] bg-[color-mix(in_srgb,var(--deck-accent, #a897ff)_10%,var(--deck-surface))] text-[var(--deck-accent, #a897ff)] px-1.5 py-0.5 rounded-full font-medium">you</span>
                     )}
                   </div>
-                  <p className="text-xs text-[var(--deck-soft,#5B6068)] truncate">{u.email}</p>
+                  <p className="text-xs text-[var(--deck-soft, #8890a3)] truncate">{u.email}</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-4 shrink-0 ml-4">
                 <div className="hidden sm:block text-right">
                   <p className="text-xs font-medium capitalize">{u.role}</p>
-                  <p className="text-[11px] text-[var(--deck-soft,#5B6068)]">{u.holdingCount} holdings</p>
+                  <p className="text-[11px] text-[var(--deck-soft, #8890a3)]">{u.holdingCount} holdings</p>
                 </div>
                 <div className="hidden sm:block text-right">
-                  <p className="text-[11px] text-[var(--deck-soft,#5B6068)]">
+                  <p className="text-[11px] text-[var(--deck-soft, #8890a3)]">
                     {new Date(u.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                   </p>
                 </div>
@@ -225,7 +225,7 @@ export function AdminUsersClient({ users: initialUsers, currentUserId }: AdminUs
                   <button
                     onClick={() => handleDelete(u.id)}
                     disabled={deletingId === u.id}
-                    className="flex h-11 w-11 items-center justify-center rounded-[10px] text-[var(--deck-soft,#5B6068)] hover:text-[#B3261E] hover:bg-[#FCECEA] transition-colors disabled:opacity-50"
+                    className="flex h-11 w-11 items-center justify-center rounded-[10px] text-[var(--deck-soft, #8890a3)] hover:text-[#B3261E] hover:bg-[#FCECEA] transition-colors disabled:opacity-50"
                     title="Delete user"
                   >
                     {deletingId === u.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
@@ -237,18 +237,18 @@ export function AdminUsersClient({ users: initialUsers, currentUserId }: AdminUs
         </div>
       </div>
 
-      <div className="rounded-[14px] border border-[var(--deck-line,#E4E0D8)] bg-white p-4">
-        <p className="text-xs text-[var(--deck-soft,#5B6068)] leading-relaxed">
-          <span className="font-semibold text-[var(--deck-text,#17181C)]">New users</span> are created with the same portfolio structure (ETF holdings) as the admin account, with zero positions. Each user independently updates their own portfolio values and has isolated data. Admin users can access this management page.
+      <div className="rounded-[14px] border border-[var(--deck-line, #1d2536)] bg-[var(--deck-surface,#0d111c)] p-4">
+        <p className="text-xs text-[var(--deck-soft, #8890a3)] leading-relaxed">
+          <span className="font-semibold text-[var(--deck-text, #edeff3)]">New users</span> are created with the same portfolio structure (ETF holdings) as the admin account, with zero positions. Each user independently updates their own portfolio values and has isolated data. Admin users can access this management page.
         </p>
       </div>
 
       {/* SBR re-provision */}
-      <div className="rounded-[14px] border border-[var(--deck-line,#E4E0D8)] bg-white p-4 flex items-start justify-between gap-4">
+      <div className="rounded-[14px] border border-[var(--deck-line, #1d2536)] bg-[var(--deck-surface,#0d111c)] p-4 flex items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold mb-0.5">Silicon Brick Road — Re-provision Dami</p>
-          <p className="text-xs text-[var(--deck-soft,#5B6068)] leading-relaxed">
-            Preserves Dami&apos;s existing holdings and editable contribution settings, ensures VWRA / EQAC / SMH / Bitcoin / DBMFE are configured, and refreshes the password from the <code className="text-[11px] bg-[var(--deck-rail,#F1EFEA)] px-1 py-0.5 rounded">dami_key</code> environment variable.
+          <p className="text-xs text-[var(--deck-soft, #8890a3)] leading-relaxed">
+            Preserves Dami&apos;s existing holdings and editable contribution settings, ensures VWRA / EQAC / SMH / Bitcoin / DBMFE are configured, and refreshes the password from the <code className="text-[11px] bg-[var(--deck-rail, #0a0e1a)] px-1 py-0.5 rounded">dami_key</code> environment variable.
           </p>
           {provisionMsg && (
             <p className={`mt-2 text-xs font-medium ${provisionState === "ok" ? "text-[#1F7A4D]" : "text-[#B3261E]"}`}>
@@ -259,7 +259,7 @@ export function AdminUsersClient({ users: initialUsers, currentUserId }: AdminUs
         <button
           onClick={handleProvisionSbr}
           disabled={provisionState === "pending" || provisionState === "ok"}
-          className="shrink-0 flex min-h-11 items-center gap-1.5 rounded-[10px] border border-[var(--deck-line,#E4E0D8)] bg-white hover:border-[var(--deck-accent,#453BA8)] hover:text-[var(--deck-accent,#453BA8)] text-[var(--deck-soft,#5B6068)] px-3 text-xs font-semibold transition-colors disabled:opacity-50"
+          className="shrink-0 flex min-h-11 items-center gap-1.5 rounded-[10px] border border-[var(--deck-line, #1d2536)] bg-[var(--deck-surface,#0d111c)] hover:border-[var(--deck-accent, #a897ff)] hover:text-[var(--deck-accent, #a897ff)] text-[var(--deck-soft, #8890a3)] px-3 text-xs font-semibold transition-colors disabled:opacity-50"
         >
           {provisionState === "pending" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : provisionState === "ok" ? <Check className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}
           {provisionState === "ok" ? "Done" : "Re-provision SBR"}

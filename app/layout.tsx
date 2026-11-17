@@ -27,27 +27,27 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full" suppressHydrationWarning>
       <head>
-        <meta name="theme-color" content="#dfaf4b" />
+        <meta name="theme-color" content="#050710" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        {/* One typeface app-wide (see app/globals.css's --font-interface) — Manrope is the
-            real web font behind it; Aptos leads the CSS stack for devices that already have
-            it installed, and Manrope is what everyone else actually renders. Loaded as a
-            variable-weight range (200..800), not a fixed list, because the deck's type scale
-            uses in-between weights (520, 650, 680, 720…) that a handful of static cuts would
-            otherwise snap to the nearest neighbour. Fraunces and IBM Plex Mono are no longer
-            used anywhere in the app now that every --font-* alias resolves to --font-interface. */}
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap" />
+        {/* v3 "Constitution Ink" (see app/globals.css): Newsreader serif display
+            + Inter sans body — exactly the two faces the constitution document
+            itself uses (public/atlas-core-constitution.html). Loaded as variable
+            ranges where the face supports them, because the deck's type scale
+            uses in-between weights (400/500/600/700) that static cuts would
+            snap to the nearest neighbour. */}
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,400..500&family=Inter:wght@400..700&display=swap" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       </head>
       <body className="h-full">
-        {/* The command deck's --deck-* tokens now define a real light (porcelain/premium)
-            palette — see app/globals.css. Light is the deliberate default: an "iOS private
-            bank" register reads as airy and light, not as a dark console. Forced (not just
-            default) for the same reason dark was forced before: there is still only one
-            considered palette, and the toggle stays out of the sidebar until a dark palette
-            gets the same design attention. */}
+        {/* The command deck's --deck-* tokens now define a real ink palette —
+            see app/globals.css (v3 "Constitution Ink"). Light is NOT the
+            default any more: the whole app is the constitution document's
+            dark register. Forced "light" here only means "no .dark variant":
+            the :root palette itself is ink, so there is still one considered
+            palette and the toggle stays out of the sidebar until a second
+            palette gets the same design attention. */}
         <ThemeProvider
           attribute="class"
           defaultTheme="light"

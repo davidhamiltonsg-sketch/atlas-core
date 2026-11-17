@@ -74,7 +74,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               key={t.id}
               role="status"
               className={cn(
-                "pointer-events-auto rounded-[14px] border border-border bg-white px-4 py-3 text-foreground shadow-[0_1px_2px_rgb(20_20_30/.05),0_12px_32px_-16px_rgb(20_20_30/.14)] flex gap-3 items-start",
+                "pointer-events-auto rounded-[14px] border border-border bg-[var(--deck-surface,#0d111c)] px-4 py-3 text-foreground shadow-[0_1px_2px_rgb(20_20_30/.05),0_12px_32px_-16px_rgb(20_20_30/.14)] flex gap-3 items-start",
                 "motion-safe:animate-in motion-safe:slide-in-from-bottom-2 motion-safe:fade-in duration-200",
                 TOAST_STYLES[t.type]
               )}

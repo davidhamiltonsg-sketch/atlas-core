@@ -27,7 +27,7 @@ export function Input({
       <input
         id={inputId}
         className={cn(
-          "w-full rounded-[10px] border border-border bg-white px-3 py-2.5 text-sm min-h-11",
+          "w-full rounded-[10px] border border-border bg-[var(--deck-surface,#0d111c)] px-3 py-2.5 text-sm min-h-11",
           "placeholder:text-muted-foreground",
           "focus:outline-none focus:ring-2 focus:ring-primary/35 focus:border-primary",
           "disabled:opacity-50 disabled:cursor-not-allowed",
@@ -72,7 +72,7 @@ export function Textarea({
       <textarea
         id={textareaId}
         className={cn(
-          "w-full rounded-[10px] border border-border bg-white px-3 py-2.5 text-sm min-h-11",
+          "w-full rounded-[10px] border border-border bg-[var(--deck-surface,#0d111c)] px-3 py-2.5 text-sm min-h-11",
           "placeholder:text-muted-foreground",
           "focus:outline-none focus:ring-2 focus:ring-primary/35 focus:border-primary",
           "disabled:opacity-50 disabled:cursor-not-allowed",

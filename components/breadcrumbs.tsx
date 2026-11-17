@@ -41,10 +41,10 @@ export function Breadcrumbs({ pathname }: BreadcrumbsProps) {
   segments.push({ href: pathname, label })
 
   return (
-    <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[11px] text-[var(--deck-soft,#5B6068)] mb-1 min-w-0">
+    <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[11px] text-[var(--deck-soft, #8890a3)] mb-1 min-w-0">
       <Link
         href="/"
-        className="flex items-center gap-1 shrink-0 hover:text-[var(--deck-accent,#453BA8)] transition-colors"
+        className="flex items-center gap-1 shrink-0 hover:text-[var(--deck-accent, #a897ff)] transition-colors"
         aria-label="Portfolio overview"
       >
         <Home className="h-3 w-3" />
@@ -53,8 +53,8 @@ export function Breadcrumbs({ pathname }: BreadcrumbsProps) {
         <span key={seg.href} className="flex items-center gap-1.5 min-w-0">
           <ChevronRight className="h-3 w-3 shrink-0 opacity-50" />
           {i === segments.length - 1
-            ? <span className="truncate font-medium text-[var(--deck-text,#17181C)]">{seg.label}</span>
-            : <Link href={seg.href} className="truncate hover:text-[var(--deck-accent,#453BA8)] transition-colors">{seg.label}</Link>
+            ? <span className="truncate font-medium text-[var(--deck-text, #edeff3)]">{seg.label}</span>
+            : <Link href={seg.href} className="truncate hover:text-[var(--deck-accent, #a897ff)] transition-colors">{seg.label}</Link>
           }
         </span>
       ))}

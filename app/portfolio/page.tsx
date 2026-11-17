@@ -720,10 +720,10 @@ export default async function Portfolio() {
         <div className="mt-5 space-y-2.5 border-t border-border pt-4">
           {displaySlots.map((h) => {
             const driftColor = h.isHard
-              ? "#B3261E"                                 // red-500 — hard breach always red
+              ? "#ff8f8f"                                 // red-500 — hard breach always red
               : h.isSoft
-              ? (h.drift < 0 ? "#8A6100" : "#B3261E")   // yellow-400 / orange-500
-              : "#1F7A4D"                                 // green-500
+              ? (h.drift < 0 ? "#e0ac6c" : "#ff8f8f")   // yellow-400 / orange-500
+              : "#5fd9c0"                                 // green-500
             return (
               <div key={h.ticker}>
                 <div className="flex items-center justify-between mb-1">
