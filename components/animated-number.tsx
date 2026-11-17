@@ -3,7 +3,16 @@
 import { useEffect, useRef } from "react"
 import { formatMoney, type Currency } from "@/lib/money"
 
-// Count-up display for hero metrics. The server renders the FINAL formatted
+// Count-up easing, as a pure function so it is unit-testable. Progress is
+// clamped to [0, 1]: a rAF timestamp can arrive a few ms BEFORE the
+// performance.now() captured when the delay timer fired (frame timestamps snap
+// to frame start), which used to make the first tick render a small NEGATIVE
+// total ("-S$838", caught in a mid-animation screenshot) before climbing.
+// Clamping keeps the count-up on [0, value] for every frame.
+export function countUpEased(elapsedMs: number, durationMs: number): number {
+  const p = Math.min(1, Math.max(0, elapsedMs / durationMs))
+  return 1 - Math.pow(1 - p, 3)
+}
 // value (correct without JS, no layout shift); after hydration the number
 // rolls up from zero with an ease-out curve by writing textContent directly —
 // no state, no re-renders. Honours prefers-reduced-motion by not animating.
@@ -58,10 +67,8 @@ export function AnimatedNumber({
       if (cancelled) return
       const start = performance.now()
       const tick = (t: number) => {
-        const p = Math.min(1, (t - start) / duration)
-        const eased = 1 - Math.pow(1 - p, 3)
-        el.textContent = fmt(value * eased, currency, decimals, suffix)
-        if (p < 1) raf = requestAnimationFrame(tick)
+        el.textContent = fmt(value * countUpEased(t - start, duration), currency, decimals, suffix)
+        if (t - start < duration) raf = requestAnimationFrame(tick)
       }
       raf = requestAnimationFrame(tick)
     }, delay)

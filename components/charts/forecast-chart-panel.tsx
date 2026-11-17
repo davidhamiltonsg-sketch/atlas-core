@@ -210,9 +210,19 @@ function ScenarioChart({ data, currentValue, milestones, inflated, baseRate }: {
             <stop offset="5%"  stopColor="#5fd9c0" stopOpacity={0.22} />
             <stop offset="95%" stopColor="#5fd9c0" stopOpacity={0.01} />
           </linearGradient>
+          {/* Base case is the book's own expected path, so it wears the active
+              portfolio's accent (lavender on Atlas, lagoon teal on SBR) via
+              --deck-accent, not a hardcoded hex. The other series keep their
+              scenario colours (mint aggressive, lavender conservative, grey
+              savings, coral benchmark). stopColor/stroke accept the var() —
+              verified live in Playwright on Atlas (computed stop-color and
+              curve stroke both resolve to lavender rgb(168,151,255)); the
+              panel never renders under SBR (SBR's forecast is its own table
+              page), so the teal resolution is proven by the same var, not
+              by a live SBR chart — see the PR. */}
           <linearGradient id="sgBase" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%"  stopColor="#a897ff" stopOpacity={0.30} />
-            <stop offset="95%" stopColor="#a897ff" stopOpacity={0.01} />
+            <stop offset="5%"  stopColor="var(--deck-accent)" stopOpacity={0.30} />
+            <stop offset="95%" stopColor="var(--deck-accent)" stopOpacity={0.01} />
           </linearGradient>
           <linearGradient id="sgConservative" x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%"  stopColor="#a897ff" stopOpacity={0.22} />
@@ -239,7 +249,7 @@ function ScenarioChart({ data, currentValue, milestones, inflated, baseRate }: {
         <Area type="monotone" dataKey="savings"      name="savings"       stroke="#8890a3" strokeWidth={1.5} strokeDasharray="5 3" fill="url(#sgSavings)"      dot={false} activeDot={{ r: 3 }} animationDuration={1000} />
         <Area type="monotone" dataKey="conservative" name="conservative"  stroke="#a897ff" strokeWidth={2}   fill="url(#sgConservative)" dot={false} activeDot={{ r: 3 }} animationBegin={150} animationDuration={1000} />
         <Area type="monotone" dataKey="vtBenchmark"  name="vtBenchmark"   stroke="#ff8f8f" strokeWidth={1.5} strokeDasharray="6 3" fill="url(#sgVt)" dot={false} activeDot={{ r: 3 }} animationBegin={250} animationDuration={1000} />
-        <Area type="monotone" dataKey="base"         name="base"          stroke="#a897ff" strokeWidth={2.5} fill="url(#sgBase)"          dot={false} activeDot={{ r: 4 }} animationBegin={300} animationDuration={1000} />
+        <Area type="monotone" dataKey="base"         name="base"          stroke="var(--deck-accent)" strokeWidth={2.5} fill="url(#sgBase)"          dot={false} activeDot={{ r: 4 }} animationBegin={300} animationDuration={1000} />
         <Area type="monotone" dataKey="aggressive"   name="aggressive"    stroke="#5fd9c0" strokeWidth={2}   fill="url(#sgAggressive)"   dot={false} activeDot={{ r: 3 }} animationBegin={450} animationDuration={1000} />
       </AreaChart>
     </ResponsiveContainer>

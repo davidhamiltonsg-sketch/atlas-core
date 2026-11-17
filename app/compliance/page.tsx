@@ -368,7 +368,7 @@ export default async function CompliancePage() {
         {/* ── CONSTITUTION RULES ─────────────────────────────────────── */}
         <div className="governance-deck">
           <section className="governance-hero">
-            <div>
+            <div className="cockpit-enter cockpit-enter-d1">
               <p>THE CONTROLLING MANDATE</p>
               <h1>{sbr ? "A simple plan strong enough to survive difficult markets." : "A portfolio governed by mathematics, evidence and restraint."}</h1>
               <span>{c.objective}</span>
@@ -383,7 +383,7 @@ export default async function CompliancePage() {
                 circle overflowed at phone width — "CANONICAL · CURRENT" was
                 wider than the ring. CANONICAL / CURRENT are now two stacked
                 lines inside a rectangular plate, so nothing can spill. */}
-            <div className="constitution-seal">
+            <div className="constitution-seal cockpit-enter cockpit-enter-d2">
               <ShieldCheck />
               <b>v{c.version}</b>
               <span>Canonical</span>

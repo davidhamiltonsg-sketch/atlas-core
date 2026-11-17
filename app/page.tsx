@@ -541,7 +541,7 @@ export default async function Dashboard() {
         phones, 1×4 on desktop), same width, same height, same radius and
         same baseline. The old flex-wrap row sized each plate to its own
         content, so the row was ragged and the first button's label clipped. */}
-    <div className="cockpit-toolbar">
+    <div className="cockpit-toolbar cockpit-enter cockpit-enter-d1">
       <RefreshPricesButton />
       <PortfolioUpdateButton label="Closing Refresh" defaultMode="ibkr" holdings={d.updateHoldings} />
       <BitcoinCycleBadge phase={d.btcCyclePhase} scope="atlas-core" />
@@ -626,12 +626,16 @@ export default async function Dashboard() {
         under the head, and the snapshot line wraps on its own. */}
     <section className="atlas-flightdeck mb-6 overflow-hidden rounded-[14px] border border-[var(--deck-line)]/20">
       <div className="atlas-flightdeck-head">
-        <div>
-          <p className="atlas-kicker">ATLAS CORE · LIVE PORTFOLIO POSITION</p>
+        {/* Cockpit entrance (Part 2): kicker rule draws + head rises first,
+            snapshot line follows, FX line after it — see .cockpit-enter in
+            app/globals.css. Pure CSS on server-rendered content: no data
+            is gated behind the animation. */}
+        <div className="cockpit-enter cockpit-enter-d1">
+          <p className="atlas-kicker enter-rule">ATLAS CORE · LIVE PORTFOLIO POSITION</p>
           <h2>Where we are now.</h2>
           <p>Performance, ownership and the next constitution-permitted action in one view.</p>
         </div>
-        <div className="atlas-freshness">
+        <div className="atlas-freshness cockpit-enter cockpit-enter-d2">
           <span className={`atlas-freshness-dot ${d.daysSinceUpdate !== null && d.daysSinceUpdate > 3 ? "warn" : ""}`} aria-hidden="true" />
           <span>
             {d.daysSinceUpdate === null
@@ -645,7 +649,7 @@ export default async function Dashboard() {
             and never over the hero total. A hardcoded fallback rate is never
             presented as live: when Finnhub, Yahoo and er-api are all down,
             NAV in SGD is indicative. */}
-        <div className="atlas-fx-line" role="note">
+        <div className="atlas-fx-line cockpit-enter cockpit-enter-d2" role="note">
           <span>USD/SGD</span>
           <b>{d.fxInfo.rate.toFixed(4)}</b>
           {d.fxInfo.stale ? (
@@ -658,9 +662,11 @@ export default async function Dashboard() {
       </div>
 
       <div className="atlas-flightdeck-grid">
-        <div className="atlas-value-bay">
+        <div className="atlas-value-bay cockpit-enter cockpit-enter-d3">
           <p className="atlas-kicker">TOTAL PORTFOLIO VALUE</p>
-          <strong className="atlas-total"><AnimatedNumber value={d.totalValue} currency="SGD" /></strong>
+          {/* Hero total counts up after the bay lands (delay 250ms) — the
+              number resolves as its bay arrives, not before it. */}
+          <strong className="atlas-total"><AnimatedNumber value={d.totalValue} currency="SGD" delay={250} /></strong>
           <div className="atlas-value-stats">
             <div><span>Cost basis</span><b>{valuationComplete && totalCostBasis > 0 ? formatCurrency(totalCostBasis, "SGD") : <Link href="/portfolio#reconcile" className="underline decoration-dotted underline-offset-2">Reconcile now →</Link>}</b>{valuationComplete && costBasisStale && <em className="block type-caption font-normal not-italic text-muted-foreground mt-0.5">Not confirmed via IBKR in {COST_BASIS_STALE_DAYS}+ days — <Link href="/portfolio#reconcile" className="underline decoration-dotted underline-offset-2">reconcile</Link></em>}</div>
             <div><span>Unrealised P&amp;L</span><b className={totalUnrealised !== null && totalUnrealised < 0 ? "down" : "up"}>{totalUnrealised === null ? "—" : `${totalUnrealised >= 0 ? "+" : "−"}${formatCurrency(Math.abs(totalUnrealised), "SGD")}`}</b></div>
@@ -668,18 +674,18 @@ export default async function Dashboard() {
           </div>
         </div>
 
-        <div className="atlas-chart-bay">
+        <div className="atlas-chart-bay cockpit-enter cockpit-enter-d4">
           <div className="atlas-panel-title"><div><span>PERFORMANCE</span><b>Portfolio value history</b></div>{d.valueChange !== null && <strong className={d.valueChange >= 0 ? "up" : "down"}>{d.valueChange >= 0 ? "+" : "−"}{formatCurrency(Math.abs(d.valueChange), "SGD")}</strong>}</div>
           {d.historyPoints.length >= 2 ? <PortfolioHistoryChart data={d.historyPoints} /> : <div className="atlas-empty-chart"><Activity /><span>Performance history will appear after two complete IBKR snapshots.</span></div>}
         </div>
 
-        <Link href="/portfolio" className="atlas-orbit-bay">
+        <Link href="/portfolio" className="atlas-orbit-bay cockpit-enter cockpit-enter-d5">
           <div className="atlas-panel-title"><div><span>POSITION</span><b>Actual versus target</b></div><em>Open portfolio →</em></div>
           <AllocationDonut data={d.donutData} totalValue={d.totalValue} currency="SGD" />
         </Link>
       </div>
 
-      <div className="atlas-flightdeck-foot">
+      <div className="atlas-flightdeck-foot cockpit-enter cockpit-enter-d6">
         <div><span>2045 base case</span><b>{d.base2045 >= 1_000_000 ? `S$${(d.base2045 / 1_000_000).toFixed(1)}M` : `S$${(d.base2045 / 1_000).toFixed(0)}K`}</b></div>
         {/* Cash-flow-adjusted (XIRR) since-inception return — measured, not assumed. Null
             until there's at least one recorded contribution and a positive NAV to solve against. */}

@@ -3,7 +3,7 @@
 import { Suspense, useState, useTransition } from "react"
 import Link from "next/link"
 import { loginAction } from "./actions"
-import { AtlasCoreMark } from "@/components/brand/brand-mark"
+import { AtlasUniverseMark } from "@/components/brand/brand-mark"
 import { Lock } from "lucide-react"
 
 // Login-first routing: the sign-in page is deliberately portfolio-neutral.
@@ -11,8 +11,11 @@ import { Lock } from "lucide-react"
 // authentication, from the signed-in identity (lib/constitutions.ts
 // constitutionIdForEmail + lib/active-portfolio.ts homePortfolioId). Showing a
 // portfolio name, mark or email placeholder here would leak, pre-login, which
-// portfolio a visitor is expected to reach. The portfolio mark is therefore
-// only shown once the user is known (see lib/session.ts setPortfolioHint).
+// portfolio a visitor is expected to reach. The mark shown is therefore the
+// ATLAS UNIVERSE mark — the meta-brand (two interlocking rings, one gold
+// star): it belongs to neither book, so the page reads as the front door to
+// both, not as Atlas Core's login. Part 2 swapped the Atlas Core crest for
+// the Universe crest for exactly that reason; the page stays neutral.
 const LOGIN_META = {
   theme: "atlas-core",
   name: "Atlas Universe",
@@ -26,7 +29,7 @@ function LoginForm() {
   // used to select the login page's branding pre-authentication; that leaked
   // the target portfolio. The authenticated identity decides the portfolio.
   const meta = LOGIN_META
-  const Mark = AtlasCoreMark
+  const Mark = AtlasUniverseMark
 
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -49,7 +52,7 @@ function LoginForm() {
             by design (see the comment on LOGIN_META above): no portfolio
             name, mark or email placeholder leaks pre-login. */}
         <div className="login-anim login-d1 flex flex-col items-center mb-8 text-center">
-          <Mark className="mb-5 h-16 w-16" />
+          <Mark className="brand-resolve mb-5 h-16 w-16" />
           <p className="login-kicker">OWNER-GOVERNED · PRIVATE</p>
           <h1 className="type-h1 text-[var(--deck-text, #edeff3)] mt-3">{meta.name}</h1>
           <p className="type-small leading-relaxed text-[var(--deck-soft, #8890a3)] mt-2 max-w-[280px]">Two constitutions, one discipline. Sign in to open your book.</p>
