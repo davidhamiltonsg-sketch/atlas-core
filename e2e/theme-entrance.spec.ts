@@ -29,6 +29,9 @@ async function shellTokens(page: Page) {
       accent: cs.getPropertyValue("--deck-accent").trim(),
       bg: cs.getPropertyValue("--deck-bg").trim(),
       surface: cs.getPropertyValue("--deck-surface").trim(),
+      // Part 3 — the harbour chart is painted background layers, not a token.
+      backgroundImage: cs.backgroundImage,
+      backgroundColor: cs.backgroundColor,
     }
   })
 }
@@ -46,6 +49,29 @@ for (const user of [ATLAS, SBR]) {
       } else {
         expect(tokens?.accent).toBe("#2dd4bf")
         expect(tokens?.bg).toBe("#04120e")
+      }
+    })
+
+    test("background character: SBR paints the harbour chart, Atlas stays flat ink", async ({ page }) => {
+      await login(page, user)
+      await expect(page.locator(".command-shell")).toBeVisible()
+      const tokens = await shellTokens(page)
+      if (user.theme === "atlas-core") {
+        // Flat document ink: no background layers at all.
+        expect(tokens?.backgroundImage).toBe("none")
+      } else {
+        // Harbour chart: depth gradient + graticule + horizon glow, painted
+        // as background layers on the #04120e token ground.
+        expect(tokens?.backgroundImage).toContain("repeating-linear-gradient")
+        expect(tokens?.backgroundImage).toContain("linear-gradient")
+        expect(tokens?.backgroundColor).toBe("rgb(4, 18, 14)")
+        // The flightdeck behind the hero carries the bathymetric contours.
+        const deck = await page.evaluate(() => {
+          const el = document.querySelector(".atlas-flightdeck") as HTMLElement | null
+          return el ? getComputedStyle(el).backgroundImage : null
+        })
+        expect(deck).toContain("repeating-radial-gradient")
+        expect(deck).toContain("repeating-linear-gradient")
       }
     })
 
