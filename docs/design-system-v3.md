@@ -156,9 +156,13 @@ the largest size that fits the longest realistic total in the hole.
   link third, footer last — each rising 12px and fading in over 600ms,
   staggered 100ms apart.
 - **Reduced motion**: `prefers-reduced-motion: reduce` disables
-  `.donut-enter`, `.donut-centre` and `.login-anim` (and the Recharts
-  sweep is skipped by the same media query path) — reduced-motion users
-  get the static end state instantly.
+  `.donut-enter`, `.donut-centre` and `.login-anim` in CSS, and
+  `AnimatedNumber` already renders its final value without counting up.
+  The ring sweep is JS-driven (Recharts), so the CSS query alone cannot
+  stop it — `allocation-donut.tsx` reads reduced motion as external store
+  state (`useSyncExternalStore`, server snapshot false so hydration stays
+  consistent) and renders both rings static (`isAnimationActive={false}`). Reduced-motion users
+  get the settled end state instantly.
 
 ## Screens
 

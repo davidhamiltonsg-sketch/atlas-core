@@ -10,6 +10,7 @@ import {
 import { formatCurrency } from "@/lib/utils"
 import type { Currency } from "@/lib/money"
 import { AnimatedNumber } from "@/components/animated-number"
+import { useSyncExternalStore } from "react"
 
 interface HoldingSlice {
   ticker: string
@@ -55,6 +56,22 @@ function CustomTooltip({ active, payload, currency }: { active?: boolean; payloa
 }
 
 export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }: Props) {
+  // Reduced motion: the ring sweep is JS-driven (Recharts), so the CSS media
+  // query alone cannot stop it. Read it as external store state — server
+  // snapshot false (animations on), client snapshot from matchMedia, with a
+  // change subscription — so a reduced-motion user gets static rings with no
+  // hydration mismatch. The CSS fade/scale/centre animations are disabled by
+  // the media query in globals.css, and AnimatedNumber already honours
+  // reduced motion itself, so the settled end state is what renders.
+  const reducedMotion = useSyncExternalStore(
+    (onChange) => {
+      const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
+      mq.addEventListener("change", onChange)
+      return () => mq.removeEventListener("change", onChange)
+    },
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  )
   return (
     <div className="flex flex-col items-center gap-0 donut-enter">
       {/* Donut */}
@@ -82,7 +99,7 @@ export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }
               paddingAngle={2}
               startAngle={90}
               endAngle={-270}
-              isAnimationActive={true}
+              isAnimationActive={!reducedMotion}
               animationBegin={100}
               animationDuration={800}
               animationEasing="ease-out"
@@ -104,7 +121,7 @@ export function AllocationDonut({ data, totalValue, currency = "SGD", subLabel }
               paddingAngle={2}
               startAngle={90}
               endAngle={-270}
-              isAnimationActive={true}
+              isAnimationActive={!reducedMotion}
               animationBegin={250}
               animationDuration={800}
               animationEasing="ease-out"
