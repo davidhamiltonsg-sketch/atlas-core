@@ -417,7 +417,21 @@ export function runMC(
 
     for (let yr = 0; yr < years; yr++) {
       const annualDca = monthlyDca * Math.pow(1 + contributionGrowth, yr)
-      const bonus = annualBonus * Math.pow(1 + contributionGrowth, yr)
+      // The annual lump is a FLAT January boost — constitution §III / ATLAS_SPEC
+      // ("USD 20,000 January lump") and David's rulings of 17 Nov 2026: it lands at
+      // the START of the year, before that year's monthly compounding, so it earns a
+      // full year of growth, exactly like projectPortfolio's January lump. It is NOT
+      // grown by contributionGrowth — only the monthly DCA grows 5%/yr ("20k each year
+      // lump sum then 5% each year increase in DCA"). Growing it, as runMC previously
+      // did, overstated the 2045 figure by ~$386k; landing it at year-end instead
+      // understated it by ~$91k on the grown stream.
+      const bonus = annualBonus
+      if (bonus !== 0) {
+        for (let i = 0; i < nA; i++) pos[i] += w[i] * bonus
+        pval = pos.reduce((s, v) => s + v, 0)
+        // A contribution can only lift the peak, never deepen a drawdown.
+        if (pval > peak) peak = pval
+      }
       for (let mo = 0; mo < 12; mo++) {
         const z = corrZ(L, nA)
         // Blend this month's per-asset return factors by each asset's CURRENT (pre-
@@ -436,10 +450,6 @@ export function runMC(
         if (pval > peak) peak = pval
         const dd = (peak - pval) / peak; if (dd > mdd) mdd = dd
       }
-      for (let i = 0; i < nA; i++) pos[i] += w[i] * bonus
-      pval = pos.reduce((s, v) => s + v, 0)
-      if (pval > peak) peak = pval
-      const dd2 = (peak - pval) / peak; if (dd2 > mdd) mdd = dd2
       yearVals[yr + 1][p] = pval
       for (let mi = 0; mi < milestoneValues.length; mi++) {
         if (hy[p * milestoneValues.length + mi] === 999 && pval >= milestoneValues[mi]) hy[p * milestoneValues.length + mi] = yr + 1
