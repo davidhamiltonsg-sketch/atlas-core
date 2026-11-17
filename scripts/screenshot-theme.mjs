@@ -1,4 +1,4 @@
-// PR screenshots for the SBR identity work (Part 3 "Harbour Chart").
+// PR screenshots for the SBR identity work (Part 4 "Aqua Ground").
 //
 // Referenced by e2e/theme-entrance.spec.ts, which asserts behaviour and stays
 // fast — this script takes the pictures. Assumes the app is already built and

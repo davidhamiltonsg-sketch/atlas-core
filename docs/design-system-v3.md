@@ -20,15 +20,19 @@ look of v2 — is the register the whole app now lives in:
   ("One book, five vehicles, one number that matters in 2045."), grey-blue
   body copy, and a stats row of serif numbers under hairlines.
 - SBR is its own book in the same register — "Harbour Ink" (Part 2, Nov 2026),
-  "Harbour Chart" ground (Part 3, Nov 2026): harbour-teal ink ground
-  `#04120e`, lagoon teal accent `#2dd4bf`, sky `#7dd3fc` as second accent,
+  "Harbour Chart" ground (Part 3, Nov 2026), "Aqua Ground" (Part 4, Nov 2026):
+  harbour-teal ink ground `#04120e` in Parts 2–3, then inverted in Part 4 to
+  light aqua teal fading into white — aqua `#a9e2d4` at the top to white at
+  the bottom, deep-teal accent `#0f766e`, sky `#0284c7` as second accent,
   teal kickers, italic serif hero headlines, and a route/waymark line in the
   hero instead of Atlas's gold rule. Gold `#c9a668` stays shared — it is the
   house gold (crest filigree, seal, the golden home at the road's end). Part 2
   made the books distinguishable by background tint; Part 3 makes them
   distinguishable by background *character* — Atlas is flat document ink,
   SBR is a harbour chart (depth gradient, chart graticule, horizon glow,
-  bathymetric contours), readable before any accent is read. See
+  bathymetric contours), readable before any accent is read; Part 4 keeps the
+  chart character but inverts the book to light, because the dark chart read
+  murky — aqua teal fading into white, white cards, dark teal-ink text. See
   "SBR — Harbour Ink" below.
 
 Two real faces again (serif display + sans body). The v2 single-family rule
@@ -48,27 +52,33 @@ in the `.command-shell[data-theme]` blocks; the same Atlas values are also
 declared at `:root` so pages outside the shell — login, forgot/reset
 password, error states — render in ink instead of falling back to light):
 
-| token | Atlas Core | Silicon Brick Road |
+| token | Atlas Core | Silicon Brick Road (Part 4, Aqua Ground) |
 |---|---|---|
-| --deck-bg (page) | #050710 ink | #04120e harbour ink |
-| --deck-rail | #080b16 | #061712 |
-| --deck-surface (cards) | #0d111c | #0a1e17 |
-| --deck-elevated | #131828 | #0e2a20 |
-| --deck-line (hairline) | #1d2536 | #1b3128 |
-| --deck-line-hi | #2c3850 | #2b4a3c |
-| --deck-text | #edeff3 | #edeff3 |
-| --deck-soft (secondary) | #8890a3 | #8890a3 |
-| --deck-faint (small labels) | #7e879c | #7e879c |
-| --deck-accent | #a897ff lavender | #2dd4bf lagoon teal |
-| --deck-accent-2 | #c9a668 gold | #7dd3fc sky |
-| --deck-signal (live dot) | #5fd9c0 mint | #2dd4bf lagoon teal |
-| --deck-positive | #5fd9c0 mint | #5fd9c0 |
-| --deck-negative | #ff8f8f coral | #ff8f8f |
-| --deck-warn | #e0ac6c | #e0ac6c |
+| --deck-bg (page) | #050710 ink | #dff3ec pale aqua |
+| --deck-rail | #080b16 | #c8ece1 |
+| --deck-surface (cards) | #0d111c | #ffffff |
+| --deck-elevated | #131828 | #f4fbf8 |
+| --deck-line (hairline) | #1d2536 | #c3e2d6 |
+| --deck-line-hi | #2c3850 | #93cfba |
+| --deck-text | #edeff3 | #0b2b23 deep teal ink |
+| --deck-soft (secondary) | #8890a3 | #4e7267 |
+| --deck-faint (small labels) | #7e879c | #6d8a7f |
+| --deck-accent | #a897ff lavender | #0f766e deep teal |
+| --deck-accent-2 | #c9a668 gold | #0284c7 sky |
+| --deck-signal (live dot) | #5fd9c0 mint | #0d9488 |
+| --deck-positive | #5fd9c0 mint | #0f766e |
+| --deck-negative | #ff8f8f coral | #dc2626 |
+| --deck-warn | #e0ac6c | #b45309 |
 | --deck-gold | #c9a668 | #c9a668 (shared house gold) |
 
+(Parts 2–3 SBR was dark harbour ink: bg `#04120e`, rail `#061712`,
+surface `#0a1e17`, accent lagoon `#2dd4bf`, sky `#7dd3fc`, text `#edeff3`.
+Part 4 inverts it — see "Ground, Part 4" below.)
+
 Shadows are dark ambient now:
-`0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65)`.
+`0 1px 2px rgb(0 0 0/.45), 0 16px 40px -18px rgb(0 0 0/.65)` — except under
+SBR, where `--deck-shadow` is a soft teal-tinted shadow
+(`0 1px 2px rgb(11 43 35 / .07), 0 16px 40px -18px rgb(11 43 35 / .16)`).
 Primary button (`.btn-brand`) is constitution gold `#c9a668` with ink text
 (≈7:1) — the one gold action in the register, instantly distinct from v2's
 indigo button. Lavender stays for links, focus rings and active nav.
@@ -160,14 +170,16 @@ itself — the wrapper is a size container and the total is
 (20px at 320px+, ~13px in the narrow bay). Fixed 17 Nov, after the
 follow-up that first noted the spill.
 
-## SBR — "Harbour Ink" (Part 2)
+## SBR — "Harbour Ink" (Part 2) → "Aqua Ground" (Part 4)
 
-SBR's theme, in the same dark editorial register as Atlas v3 "Constitution
+SBR's theme, in the same editorial register as Atlas v3 "Constitution
 Ink" (serif display, one type scale, same plate geometry, same shell
 architecture) but unmistakably its own book. The old v3 SBR was Atlas with a
 cooler accent — same ink ground, sky `#7cc7e8` where Atlas had lavender —
 which is why the two books could be confused at a glance. Harbour Ink
-changes the ground itself, not just the accent:
+(Part 2) changed the ground itself, not just the accent — and Part 4
+inverts it to light (see "Ground, Part 4" below), so SBR is now the bright
+book against Atlas's dark one:
 
 - **Ground:** harbour-teal ink `#04120e` (page), `#061712` (rail),
   `#0a1e17` (cards), `#0e2a20` (raised), hairline `#1b3128`. Against
@@ -216,16 +228,77 @@ changes the ground itself, not just the accent:
     `__tests__/sbr-theme.test.ts` ("SBR harbour-chart background") and
     `e2e/theme-entrance.spec.ts` (computed `backgroundImage`: SBR paints
     the chart, Atlas computes `none`).
-- **Accent:** lagoon teal `#2dd4bf` (the road's lit course), second accent
-  sky `#7dd3fc` (the horizon it climbs toward). The HSL semantic layer
+- **Ground, Part 4 — "Aqua Ground" (Nov 2026).** David's verdict on Part 3
+  was that the dark harbour chart "reads poo sick" — murky, sickly
+  green-brown. He was right: near-black teal with bright-teal lines is a
+  swamp at a glance. Part 4 inverts the book to light aqua fading into
+  white, while Atlas stays flat document ink — nothing on it, exactly as
+  v3 left it:
+  - **Aqua fall:** the shell ground falls from clear aqua `#a9e2d4` at the
+    top through pale aqua `#d3f1e8` / `#f2fbf7` to white `#ffffff` at the
+    bottom (`linear-gradient(180deg, #a9e2d4 0%, #d3f1e8 34%, #f2fbf7 68%,
+    #ffffff 100%)`). The page visibly lightens as it falls. Atlas is
+    uniform `#050710` top to bottom.
+  - **Graticule, light:** the same faint 64px chart grid, now in deep teal
+    at 7% (`repeating-linear-gradient` on both axes) across the shell
+    ground, the sidebar rail, the flightdeck and its well and foot. At
+    light values it stays clean — pale lines on pale aqua, never muddy.
+  - **Horizon glow:** an aqua band fading out 220px down from the top of
+    the shell (160px on the rail, 72px on the topbar) — the light over the
+    water. Atlas has no top band; the topbar is the horizon strip.
+  - **Bathymetric contours, light:** the flightdeck keeps the concentric
+    rings in the same geometry (every 124px out from the destination
+    corner), now in deep teal at 10% on white — chart paper, not depth
+    lines in dark water. The Part 2 teal/sky washes survive underneath at
+    half strength, as pale aqua/sky tints.
+  - **A light ground means light tokens too.** A white ground with the old
+    dark-book tokens would be unreadable (near-white text on white), so
+    Part 4 flips the whole SBR token set in `app/globals.css`: ground
+    `#dff3ec`, rail `#c8ece1`, cards white `#ffffff`, hairline `#c3e2d6`,
+    text dark teal ink `#0b2b23`, secondary text muted teal-grey `#4e7267`.
+    Accent deepens from lagoon `#2dd4bf` to `#0f766e` (second accent sky
+    `#7dd3fc` → `#0284c7`) so kickers, links and buttons stay AA-legible
+    as text on white; the old lagoon survives only as a pale wash tint,
+    never as text. Status text deepens with it (positive `#0f766e`,
+    negative `#dc2626`, warn `#b45309`). The HSL semantic layer
+    (`[data-theme="sbr"]`) flips the same way — pale-aqua background,
+    deep-teal-ink foreground, white cards, `--primary` `175 84% 26%`.
+  - **Layered panels, light:** the three bays are white cards settling
+    into pale aqua (`#ffffff` → `#f4fbf8`) with a 1px deep-teal waterline
+    inset along the top (`inset 0 1px 0 rgb(13 148 136 / .25)`). Geometry
+    is unchanged: same radius, border and grid; the waterline is an inset
+    shadow, not a border, so no plate moves.
+  - **Shadows soften:** the generic `--deck-shadow` is black ink — right
+    on Atlas, dirt on white — so SBR overrides it with a teal-tinted
+    shadow at a fraction of the weight
+    (`0 1px 2px rgb(11 43 35 / .07), 0 16px 40px -18px rgb(11 43 35 / .16)`).
+  - **Light tints that would wash out are deepened under SBR:** status
+    lines written in `text-red-400` / `text-green-400` / `text-amber-400`
+    (and `text-sky-300` hovers) take dark legible equivalents in
+    `app/globals.css`, scoped to `[data-theme="sbr"]` — Atlas keeps the
+    light tints, which read on ink.
+  - **Static by construction:** every Part 4 layer is a background image —
+    no animation, no keyframes, nothing for `prefers-reduced-motion` to
+    disable. `--deck-bg` is `#dff3ec` now (token, loader and computed
+    ground are the light aqua); the gradient is built on top of it. The
+    loader (`.premium-loader.is-sbr`) follows: aqua-to-white, dark text.
+    Covered by `__tests__/sbr-theme.test.ts` ("SBR aqua ground") and
+    `e2e/theme-entrance.spec.ts` (computed `backgroundImage`: SBR paints
+    the aqua chart, Atlas computes `none`).
+- **Accent:** deep teal `#0f766e` (the road's lit course), second accent
+  sky `#0284c7` (the horizon it climbs toward). The HSL semantic layer
   (`[data-theme="sbr"]` in `app/globals.css`) agrees — `--primary` is the
   same teal, so a `bg-primary` / `text-info` outside the `.command-shell`
-  overrides renders teal, never the retired azure.
+  overrides renders teal, never the retired azure. (Parts 2–3 the accent
+  was lagoon `#2dd4bf` with sky `#7dd3fc` — text on ink. On white it
+  washed out, so Part 4 deepened it.)
 - **Shared gold:** `--deck-gold` stays `#c9a668` on both books. Gold is the
   house gold — crest filigree, crown, cradle, the golden home at the road's
   end, the seal plate, the Universe bridge — so the two books still read as
-  one house, two constitutions. Semantic status (mint positive, coral
-  negative, amber warn) is shared too; only identity colours differ.
+  one house, two constitutions. Semantic status is no longer shared: the
+  dark book's mint/coral/amber text colours wash out on white, so SBR
+  deepens them (positive `#0f766e`, negative `#dc2626`, warn `#b45309`).
+  Only identity colours and gold differ otherwise.
 - **Display treatment:** SBR kickers go teal with a teal rule — the head
   kicker (Atlas: gold) and the value-bay kicker (Atlas: grey) — hero
   headlines lean italic (Newsreader italic, already loaded in
@@ -235,12 +308,12 @@ changes the ground itself, not just the accent:
   popping in with the entrance. Atlas's hero carries the gold rule instead.
   Figures stay upright on both books — an italic tabular figure is a
   misprint, not a flourish.
-- **Wash and button:** the flightdeck's ground is the harbour chart under
-  SBR (contours + graticule + teal/sky washes, head transparent so it
-  shows) and flat surface under Atlas, and the primary button is lagoon
-  teal with ink text (≈8:1) instead of gold. The loader
-  (`.premium-loader.is-sbr`) and the seal (`--seal`, lagoon teal) follow
-  the same accent.
+- **Wash and button:** the flightdeck's ground is the aqua chart under
+  SBR (contours + graticule + teal/sky washes on white, head transparent so
+  it shows) and flat surface under Atlas, and the primary button is deep
+  teal with white text (≈5.9:1) instead of gold. The loader
+  (`.premium-loader.is-sbr`) follows the aqua ground; the seal (`--seal`,
+  mid teal) is unchanged from Part 2 — it reads on white too.
 - **Forecast:** the live forecast chart's base series (the book's own
   expected path) wears the active portfolio's accent via
   `var(--deck-accent)` — lavender on Atlas, teal on SBR. The other series
