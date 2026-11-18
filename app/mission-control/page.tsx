@@ -11,7 +11,8 @@ import { applyEconomicSleeves } from "@/lib/next-best-move"
 import { evaluateGovernance } from "@/lib/governance-status"
 import { computeLookThrough, worstLookThroughBreach, worstLookThroughApproach, largestContributor } from "@/lib/look-through"
 import { refreshedLookThroughData } from "@/lib/look-through-data"
-import { blendedGrowthRates, projectPortfolio } from "@/lib/forecast"
+import { blendedGrowthRates, planFlowsToSgd, projectPortfolio } from "@/lib/forecast"
+import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { sbrBlendedGrowthRate } from "@/lib/sbr-forecast"
 import { SBR_SPEC, ATLAS_SPEC } from "@/lib/portfolio-spec"
@@ -184,7 +185,7 @@ function resultT(steps: number[]): number {
 
 async function loadAgentFindings(userId: string): Promise<Record<string, AgentFinding> | null> {
   try {
-    const [user, holdings, trades, activeRules, totalRules] = await Promise.all([
+    const [user, holdings, trades, activeRules, totalRules, usdSgdRate] = await Promise.all([
       db.user.findUnique({ where: { id: userId } }),
       db.holding.findMany({
         where: { userId },
@@ -193,6 +194,7 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
       db.trade.findMany({ where: { userId }, orderBy: { date: "asc" } }),
       db.governanceRule.count({ where: { active: true } }),
       db.governanceRule.count(),
+      getCachedUsdSgdRate(),
     ])
 
     if (holdings.length === 0) return null
@@ -307,7 +309,11 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
     // RSU vest inflows (sell-on-vest SOP) ride along as planned contributions — same
     // maths as the cockpit tile and the Forecast page, so all three surfaces agree.
     const vestExtras = await vestExtraContributionsForUser(userId)
-    const base2045 = projectPortfolio(totalValue, monthlyContribution, annualLumpSum, rates.base, yearsTo2045, contributionGrowthRate, vestExtras)
+    // Projection inputs are SGD (lib/forecast.ts contract): convert the USD plan flows
+    // at the live rate — passing the raw USD amounts understated every future
+    // contribution by the USD/SGD rate.
+    const planFlows = planFlowsToSgd(monthlyContribution, annualLumpSum, vestExtras, usdSgdRate)
+    const base2045 = projectPortfolio(totalValue, planFlows.monthlySgd, planFlows.annualLumpSgd, rates.base, yearsTo2045, contributionGrowthRate, planFlows.extrasSgd)
 
     // Volatility
     const timeline = buildPortfolioTimeline(

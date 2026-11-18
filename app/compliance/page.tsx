@@ -13,7 +13,7 @@ import { thesisHealthChecklists } from "@/lib/thesis-health"
 import { economicSleeveTicker, type SleeveScope } from "@/lib/instrument-identity"
 import { ThresholdGauge, type ThresholdGaugeRow } from "@/components/governance/threshold-gauge"
 import { GovernanceComplianceDashboard } from "@/components/dashboard/governance-compliance-dashboard"
-import { blendedGrowthRates, projectPortfolio, yearsToHorizon } from "@/lib/forecast"
+import { blendedGrowthRates, planFlowsToSgd, projectPortfolio, yearsToHorizon } from "@/lib/forecast"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { formatCurrency } from "@/lib/utils"
 import { buildPortfolioTimeline, annualisedVolatility, maxDrawdown, currentDrawdown } from "@/lib/portfolio-metrics"
@@ -238,7 +238,14 @@ export default async function CompliancePage() {
   // become a 19-year projection to 2046 on 2027-01-01). Same helper as the forecast
   // and cockpit pages (lib/forecast.ts: yearsToHorizon).
   const vestExtras = await vestExtraContributionsForUser(active.owner.id)
-  const base2045 = projectPortfolio(totalValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, rates.base, yearsToHorizon(2045), CONTRIBUTION_GROWTH_RATE, vestExtras)
+  // Projection inputs are SGD (lib/forecast.ts contract). Atlas's plan is USD, so
+  // convert once at the live rate — the same 5-minute cached rate the governance
+  // check above already fetched, so this is not a second live call; SBR's plan is
+  // SGD-native (lib/sbr-forecast.ts), so its amounts pass through unchanged.
+  const planFlows = sbr
+    ? { monthlySgd: MONTHLY_CONTRIBUTION, annualLumpSgd: ANNUAL_LUMP_SUM, extrasSgd: vestExtras }
+    : planFlowsToSgd(MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, vestExtras, await getCachedUsdSgdRate())
+  const base2045 = projectPortfolio(totalValue, planFlows.monthlySgd, planFlows.annualLumpSgd, rates.base, yearsToHorizon(2045), CONTRIBUTION_GROWTH_RATE, planFlows.extrasSgd)
 
   function fmtM(v: number) {
     if (v >= 1_000_000) return `S$${(v / 1_000_000).toFixed(2)}M`
@@ -337,7 +344,7 @@ export default async function CompliancePage() {
               status: MONTHLY_CONTRIBUTION > 0 ? "pass" : "warning",
               description: sbr
                 ? `Monthly: S$${MONTHLY_CONTRIBUTION.toLocaleString()}`
-                : `Monthly: S$${MONTHLY_CONTRIBUTION.toLocaleString()} + Annual: S$${ANNUAL_LUMP_SUM.toLocaleString()}`,
+                : `Monthly: S$${Math.round(planFlows.monthlySgd).toLocaleString()} + Annual: S$${Math.round(planFlows.annualLumpSgd).toLocaleString()}`,
               nextAction: "Review contribution plan annually in Settings",
             },
             {

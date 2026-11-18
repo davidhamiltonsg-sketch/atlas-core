@@ -34,7 +34,7 @@ import { PortfolioUpdateButton } from "@/components/portfolio-update-button"
 import { CORE_DEFAULTS } from "@/lib/core-holdings"
 import { SbrDashboard } from "@/components/sbr/sbr-dashboard"
 import { AnimatedNumber } from "@/components/animated-number"
-import { blendedGrowthRates, projectPortfolio } from "@/lib/forecast"
+import { blendedGrowthRates, planFlowsToSgd, projectPortfolio } from "@/lib/forecast"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { openPositionValuation, COST_BASIS_STALE_DAYS } from "@/lib/valuation"
@@ -256,6 +256,8 @@ async function getDashboardData(userId: string) {
   const health = computePortfolioHealth({ hardBreaches, softBreaches, maxDrift, companyHardBreaches, sectorHardBreaches, activeRules, totalRules, snapshotAgeDays })
 
   // Owner plan settings are USD (Art. III: US$3,000/month + US$20,000 January; reporting is SGD).
+  // The raw USD values stay as-is for the DCA routing below, which displays in USD —
+  // only the projection inputs are converted, once, here.
   const monthlyContribution = user?.monthlyContribution ?? DEFAULT_MONTHLY
   const annualLumpSum = user?.annualLumpSum ?? DEFAULT_ANNUAL_LUMP_SUM
   const contributionGrowthRate = user?.contributionGrowthRate ?? DEFAULT_GROWTH_RATE
@@ -273,7 +275,11 @@ async function getDashboardData(userId: string) {
   // currency (USD after tax), same units as the monthly plan and January boost. The
   // award itself never enters NAV, targets or look-through.
   const vestExtras = await vestExtraContributionsForUser(userId)
-  const base2045 = projectPortfolio(totalValue, monthlyContribution, annualLumpSum, rates.base, yearsTo2045, contributionGrowthRate, vestExtras)
+  // Projection inputs are SGD (lib/forecast.ts contract): convert the USD plan flows
+  // at the live rate already fetched above — passing the raw USD amounts understated
+  // every future contribution by the USD/SGD rate.
+  const planFlows = planFlowsToSgd(monthlyContribution, annualLumpSum, vestExtras, usdSgdRate)
+  const base2045 = projectPortfolio(totalValue, planFlows.monthlySgd, planFlows.annualLumpSgd, rates.base, yearsTo2045, contributionGrowthRate, planFlows.extrasSgd)
 
   const startOfYear = new Date(new Date().getFullYear(), 0, 1)
   const dayOfYear = Math.floor((Date.now() - startOfYear.getTime()) / 86_400_000)
@@ -284,9 +290,9 @@ async function getDashboardData(userId: string) {
   const startOfYearValue = soySnaps.reduce((s, snap) => s + (snap?.value ?? 0), 0)
   let targetNow: number | null = null
   if (startOfYearValue > 0 && monthsElapsed > 0) {
-    let v = startOfYearValue + annualLumpSum
+    let v = startOfYearValue + planFlows.annualLumpSgd
     const mRate = rates.base / 12
-    for (let m = 0; m < monthsElapsed; m++) v = v * (1 + mRate) + monthlyContribution
+    for (let m = 0; m < monthsElapsed; m++) v = v * (1 + mRate) + planFlows.monthlySgd
     targetNow = v
   }
   const onTrackPct = targetNow && targetNow > 0 ? (totalValue / targetNow) * 100 : null

@@ -369,6 +369,16 @@ function corrZ(L: number[][], n: number): number[] {
 
 const DD_THRESHOLDS = [0.20, 0.30, 0.40, 0.50]
 
+/**
+ * Monte Carlo (GBM) projection.
+ *
+ * Currency: SGD throughout, same contract as projectPortfolio (lib/forecast.ts) —
+ * startValue is the SGD reporting NAV and monthlyDca / annualBonus are SGD amounts.
+ * The owner's plan settings are USD, so call sites convert them with planFlowsToSgd
+ * before they reach this function; the in-page sliders are labelled SGD for the
+ * same reason. Passing the raw USD plan understates every future contribution by
+ * the USD/SGD rate.
+ */
 export function runMC(
   assets: AssetConfig[], nPaths: number, scenarioIdx: number, startValue: number,
   years: number, monthlyDca: number, annualBonus: number, contributionGrowth: number,

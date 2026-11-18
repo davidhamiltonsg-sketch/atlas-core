@@ -362,15 +362,15 @@ function ContribChart({ data, currentValue, monthlyContribution, baseRate }: {
       <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-muted-foreground">
         <div className="flex items-center gap-2">
           <div className="h-0.5 w-6 rounded bg-success" />
-          <span>+20% contributions (${Math.round(monthlyContribution * 1.2).toLocaleString()}/mo)</span>
+          <span>+20% contributions (S${Math.round(monthlyContribution * 1.2).toLocaleString()}/mo)</span>
         </div>
         <div className="flex items-center gap-2">
           <div className="h-0.5 w-6 rounded bg-[var(--deck-accent)]" />
-          <span>Current (${monthlyContribution.toLocaleString()}/mo)</span>
+          <span>Current (S${monthlyContribution.toLocaleString()}/mo)</span>
         </div>
         <div className="flex items-center gap-2">
           <div className="h-0.5 w-6 rounded bg-warning" />
-          <span>−20% (${Math.round(monthlyContribution * 0.8).toLocaleString()}/mo)</span>
+          <span>−20% (S${Math.round(monthlyContribution * 0.8).toLocaleString()}/mo)</span>
         </div>
         <div className="flex items-center gap-1.5 ml-auto text-[11px]">
           All at {(baseRate*100).toFixed(1)}% p.a. CAGR

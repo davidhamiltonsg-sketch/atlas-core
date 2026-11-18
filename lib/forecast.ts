@@ -13,6 +13,7 @@
 
 import { ATLAS_SPEC, type ReturnAssumption } from "@/lib/portfolio-spec"
 import { economicSleeveTicker } from "@/lib/instrument-identity"
+import { convert, money } from "@/lib/money"
 
 export type { ReturnAssumption }
 export type AssetReturnAssumption = ReturnAssumption
@@ -92,12 +93,57 @@ export function blendedGrowthRates(allocPct: Record<string, number>, riskFreeRat
   }
 }
 
-/** One-off planned inflow at a specific month offset from now, in the same PLAN
- *  currency as monthlyContribution/annualLumpSum (Atlas: USD). Used for RSU vests
- *  under the sell-on-vest → contribute SOP; never a holding, only a cash inflow. */
+/** One-off planned inflow at a specific month offset from now, in the PROJECTION
+ *  currency (SGD — see the contract on projectPortfolio). Used for RSU vests
+ *  under the sell-on-vest → contribute SOP; never a holding, only a cash inflow.
+ *  The vest pipeline itself is USD after tax (lib/external-awards.ts); call sites
+ *  convert it with planFlowsToSgd before it reaches this type. */
 export interface ExtraContribution {
   monthsFromNow: number
   amount: number
+}
+
+/**
+ * Currency contract — projectPortfolio takes SGD throughout: currentValue is the
+ * SGD reporting NAV, and monthlyContribution / annualLumpSum / extraContributions
+ * are SGD amounts. The owner's plan settings are USD (Art. III: US$3,000/month +
+ * US$20,000 January; reporting is SGD), so a bare USD plan amount must NEVER be
+ * passed here — that silently understated every future contribution by the USD/SGD
+ * rate (~29% at 1.2888) and the 2045 figure with it. Convert at the call-site
+ * boundary with planFlowsToSgd, which is the single place the conversion happens.
+ */
+export interface PlanFlowsSgd {
+  /** Monthly DCA, converted to SGD at the live USD/SGD rate. */
+  monthlySgd: number
+  /** Annual January lump sum, converted to SGD at the live USD/SGD rate. */
+  annualLumpSgd: number
+  /** One-off inflows (RSU vests), each converted to SGD at the same rate. */
+  extrasSgd: ExtraContribution[]
+}
+
+/**
+ * Convert the USD-denominated plan flows to SGD at the live USD/SGD rate, using
+ * the app's ONE reporting boundary (lib/money.ts convert) — the same conversion
+ * the Contribution Ledger already applies to the same plan amounts. Call sites
+ * pass the result straight into projectPortfolio / runMC, so no caller can
+ * silently pass USD again. Throws on a non-positive or non-finite rate rather
+ * than returning USD amounts disguised as SGD.
+ */
+export function planFlowsToSgd(
+  monthlyUsd: number,
+  annualLumpUsd: number,
+  extrasUsd: ExtraContribution[],
+  usdSgdRate: number,
+): PlanFlowsSgd {
+  if (!Number.isFinite(usdSgdRate) || usdSgdRate <= 0) {
+    throw new RangeError("planFlowsToSgd requires a positive, finite USD/SGD rate")
+  }
+  const toSgd = (usd: number) => convert(money(usd, "USD"), "SGD", usdSgdRate).amount
+  return {
+    monthlySgd: toSgd(monthlyUsd),
+    annualLumpSgd: toSgd(annualLumpUsd),
+    extrasSgd: extrasUsd.map((e) => ({ monthsFromNow: e.monthsFromNow, amount: toSgd(e.amount) })),
+  }
 }
 
 /**
@@ -105,6 +151,9 @@ export interface ExtraContribution {
  * (growing at contributionGrowthRate p.a.) + an annual lump sum, compounded at annualRate.
  * Optional extraContributions land in their scheduled month; months beyond the horizon
  * are ignored (the money hasn't arrived inside the projected window).
+ *
+ * Currency: SGD throughout (see the contract above) — currentValue is the SGD NAV
+ * and every flow is SGD. Pass planFlowsToSgd's output, never the raw USD plan.
  */
 export function projectPortfolio(
   currentValue: number,
