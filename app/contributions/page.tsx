@@ -9,6 +9,7 @@ import { formatCurrency } from "@/lib/utils"
 import { money, convert } from "@/lib/money"
 import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { sgtToday, sgtMonthKey, sgtYear } from "@/lib/sgt-date"
+import { resolveContributionSeries } from "@/lib/contribution-ledger"
 import { ibkrCredentialsFor } from "@/lib/ibkr-config"
 import { PiggyBank, Wallet, CalendarClock, Info, AlertTriangle } from "lucide-react"
 import { ManualEntryPanel } from "@/components/contributions/manual-entry"
@@ -55,16 +56,26 @@ async function getContributionData(userId: string, constitutionId: string) {
   const usdSgdRate = isSbr ? 1 : await getCachedUsdSgdRate()
   const planToSgd = (amount: number) => (isSbr ? amount : convert(money(amount, "USD"), "SGD", usdSgdRate).amount)
 
+  // The ledger's ONE series (lib/contribution-ledger.ts): cash deposits are the
+  // authoritative contributions; trade-proxy records (+BUY / -SELL) are only the
+  // fallback for a book with no cash records at all. Summing both blindly is what
+  // put the Atlas tiles at S$315,674 this year / S$595,042 all time against a
+  // S$148,068 book — the same dollars counted once as a deposit and again as the
+  // buys they funded. The monthly rows, the year total and the all-time total
+  // all come from this one resolved series, so they can no longer disagree.
+  const resolved = resolveContributionSeries(records)
+  const series = resolved.series
+
   // Sum recorded contributions per Singapore calendar month (DB timestamps are UTC — a
   // deposit at 07:00 SGT on the 1st must not be bucketed into the previous month).
   const byMonth = new Map<string, number>()
-  for (const r of records) byMonth.set(sgtMonthKey(r.date), (byMonth.get(sgtMonthKey(r.date)) ?? 0) + r.amount)
+  for (const r of series) byMonth.set(sgtMonthKey(r.date), (byMonth.get(sgtMonthKey(r.date)) ?? 0) + r.amount)
 
   // Build a continuous month range from the first recorded contribution to the current month.
   const now = sgtToday()
   const rows: ContributionMonthRow[] = []
-  if (records.length > 0) {
-    const firstKey = sgtMonthKey(records[0].date)
+  if (series.length > 0) {
+    const firstKey = sgtMonthKey(series[0].date)
     let y = Number(firstKey.slice(0, 4))
     let m = Number(firstKey.slice(5)) - 1
     const endY = now.y
@@ -89,14 +100,17 @@ async function getContributionData(userId: string, constitutionId: string) {
     rows.reverse() // newest first
   }
 
-  const totalContributed = records.reduce((s, r) => s + r.amount, 0)
-  const thisYear = records.filter((r) => sgtYear(r.date) === now.y).reduce((s, r) => s + r.amount, 0)
+  const totalContributed = series.reduce((s, r) => s + r.amount, 0)
+  const thisYear = series.filter((r) => sgtYear(r.date) === now.y).reduce((s, r) => s + r.amount, 0)
 
   return {
     rows: rows.slice(0, MAX_MONTH_ROWS),
     truncated: rows.length > MAX_MONTH_ROWS,
     totalContributed,
     thisYear,
+    ledgerBasis: resolved.basis,
+    excludedProxyTotal: resolved.excludedProxyTotal,
+    duplicatesRemoved: resolved.duplicatesRemoved,
     isSbr,
     planMonthly,
     planMonthlySgd: planToSgd(planMonthly),
@@ -230,6 +244,15 @@ export default async function ContributionsPage() {
             <p className="text-[11px] text-muted-foreground">
               {d.truncated ? `Showing the most recent ${MAX_MONTH_ROWS} months. ` : ""}
               {!isSbr && `Planned amounts are the US$ plan converted at today's rate (${d.usdSgdRate.toFixed(4)}); amounts added are the SGD-settled figures from the broker.`}
+              {d.ledgerBasis === "cash" && d.excludedProxyTotal !== 0 && (
+                <> Counted from cash deposits only — {formatCurrency(d.excludedProxyTotal, "SGD")} of trade-linked entries excluded; they record purchases, not new money.</>
+              )}
+              {d.ledgerBasis === "cash" && d.duplicatesRemoved > 0 && (
+                <> {d.duplicatesRemoved} duplicate {d.duplicatesRemoved === 1 ? "deposit" : "deposits"} (same day and amount, recorded twice) counted once.</>
+              )}
+              {d.ledgerBasis === "trade-proxy" && (
+                <> No cash deposits on record — totals are net purchases minus sales from the trade log.</>
+              )}
             </p>
           </>
         ) : (

@@ -39,6 +39,14 @@ export function sgtYear(date: Date): number {
   return sgtParts(date).y
 }
 
+/** "YYYY-MM-DD" bucket of a DB timestamp, judged on the Singapore calendar — the
+    identity used when checking whether the same deposit was recorded twice (see
+    lib/contribution-ledger.ts). */
+export function sgtDayKey(date: Date): string {
+  const { y, m, d } = sgtParts(date)
+  return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`
+}
+
 export interface DealingWindowStatus {
   isOpen: boolean
   /** Days until this month's window opens; null when open or already past. */
