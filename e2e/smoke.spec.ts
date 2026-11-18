@@ -6,7 +6,7 @@ import { test, expect, type Page } from "@playwright/test"
 // page even when IBKR isn't configured (CI has no Flex credentials — a graceful "not
 // configured" state is the correct, and only testable, outcome here).
 
-const ATLAS = { email: "admin@atlas.local", password: process.env.CI_ATLAS_PASSWORD ?? "ci-smoke-test-password", portfolio: "atlas-core" }
+const ATLAS = { email: "davidhamiltonsg@gmail.com", password: process.env.CI_ATLAS_PASSWORD ?? "ci-smoke-test-password", portfolio: "atlas-core" }
 const SBR = { email: "dutszm@gmail.com", password: process.env.CI_SBR_PASSWORD ?? "ci-smoke-test-password", portfolio: "silicon-brick-road" }
 
 async function login(page: Page, user: typeof ATLAS) {

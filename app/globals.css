@@ -1430,7 +1430,8 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
      filigree, the crown, the cradle, the golden home at the road's end, and
      the seal — so the two books still read as one house, two constitutions.
    - kickers go deep teal under SBR (see the overrides below), headlines
-     lean italic (Newsreader italic is loaded in app/layout.tsx), and the
+     are upright Newsreader (Part 5 removed the Part 4 italics — the road no
+     longer leans; hierarchy is weight, size and colour only), and the
      hero carries a route/waymark line instead of Atlas's gold rule.
    - text is dark teal ink #0b2b23 on white (AA), secondary text muted
      teal-grey #4e7267; status text is deepened too (positive #0f766e,
@@ -1603,24 +1604,37 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .command-shell tr { border-color: var(--deck-line) !important; }
 .command-shell tbody tr:hover { background: color-mix(in srgb,var(--deck-accent) 5%,transparent) !important; }
 
-/* SBR "Aqua Ground" — display treatment (Part 4). Architecture, type scale and
-   plate geometry are shared; these overrides are what make SBR unmistakable:
-   deep-teal kickers + teal rule (Atlas: gold), italic serif hero headlines (the
-   road leans forward; Newsreader italic is loaded in app/layout.tsx),
-   a pale aqua chart on the flightdeck instead of Atlas's violet wash, and a
-   deep-teal primary button (white text on #0f766e ≈ 5.9:1). Figures stay upright —
-   an italic tabular figure is a misprint, not a flourish — so .atlas-total
-   and the value-stat figures are explicitly not italic. */
+/* SBR "Aqua Ground" — display treatment (Part 4, revised Part 5). Architecture,
+   type scale and plate geometry are shared; these overrides are what make SBR
+   unmistakable: deep-teal kickers + teal rule (Atlas: gold), upright serif hero
+   headlines (Part 5: David asked for no italics on SBR — the road no longer
+   leans; hierarchy comes from weight, size and colour only), a pale aqua chart
+   on the flightdeck instead of Atlas's violet wash, and a deep-teal primary
+   button (white text on #0f766e ≈ 5.9:1). Figures stay upright — an italic
+   tabular figure is a misprint, not a flourish — so .atlas-total and the
+   value-stat figures are explicitly not italic. */
 .command-shell[data-theme="sbr"] .atlas-flightdeck-head .atlas-kicker,
 .command-shell[data-theme="sbr"] .atlas-value-bay .atlas-kicker,
 .command-shell[data-theme="sbr"] .governance-hero > div > p,
 .command-shell[data-theme="sbr"] .portfolio-deck-hero p,
 .command-shell[data-theme="sbr"] .report-hero > div > p { color: var(--deck-accent) !important; }
 .command-shell[data-theme="sbr"] .atlas-flightdeck-head .atlas-kicker::before { background: var(--deck-accent) !important; }
+/* Part 5 — no italics anywhere on SBR. The hero rule below used to set these
+   headlines italic (Part 4: "the road leans forward"); David's brief for this
+   pass removes every italic from the book, so they are explicitly upright.
+   The guard after it catches everything else that could lean — <em> and <i>
+   markers (route waymarks, band-track ticks, donut strips, the sidebar dot),
+   Tailwind `italic` notes in shared components — without touching Atlas,
+   which keeps whatever italics it has. The <i> markers carry no text, so the
+   guard changes nothing visible on them; it makes the "no italics" claim
+   literally true in computed style, not just to the eye. */
 .command-shell[data-theme="sbr"] .atlas-flightdeck-head h2,
 .command-shell[data-theme="sbr"] .governance-hero h1,
 .command-shell[data-theme="sbr"] .portfolio-deck-hero h1,
-.command-shell[data-theme="sbr"] .report-hero h1 { font-style: italic !important; }
+.command-shell[data-theme="sbr"] .report-hero h1 { font-style: normal !important; }
+.command-shell[data-theme="sbr"] em,
+.command-shell[data-theme="sbr"] i,
+.command-shell[data-theme="sbr"] .italic { font-style: normal !important; }
 .command-shell[data-theme="sbr"] .atlas-total,
 .command-shell[data-theme="sbr"] .atlas-value-stats b,
 .command-shell[data-theme="sbr"] .atlas-flightdeck-foot b { font-style: normal !important; }
@@ -1691,6 +1705,26 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
 .sbr-route i:nth-child(2) { animation-delay: .38s; }
 .sbr-route i:nth-child(3) { animation-delay: .46s; }
 .sbr-route i:nth-child(4) { animation-delay: .54s; }
+
+/* ─── Part 5 — SBR declutter (Nov 2026) ────────────────────────────────────
+   David's brief: "Remove the clutter on sbr, move the design and don't use
+   italics." The aqua identity stays — same ground, same accent, same route
+   line — but the book gets quieter. Each rule below is scoped to
+   [data-theme="sbr"], so Atlas never sees it:
+   - the cycle badge stops being a floating plate in the hero. It is a status
+     line (dot + two lines of text), not a card competing with Update Values,
+     so under SBR it loses its border, background and shadow and sits flat.
+   - the forecast deck's first child is a plate wrapped around three stat
+     tiles — a plate inside a plate. Under SBR the outer plate goes away and
+     the tiles sit directly on the aqua ground, one level instead of two.
+   - `text-danger` is the light coral from the dark book; on white it reads
+     as pale pink, which is how the compliance stale-data banner ended up
+     nearly unreadable. Under SBR it deepens to a dark red (the pale
+     bg/border tints stay — only the text deepens). Part 4 already deepened
+     .text-red-400 the same way; this finishes the job for .text-danger. */
+.command-shell[data-theme="sbr"] .cycle-badge { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; min-height: 0 !important; }
+.command-shell[data-theme="sbr"] .forecast-deck > div:first-child { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+.command-shell[data-theme="sbr"] .text-danger { color: #b91c1c !important; }
 
 /* SBR inherits architecture; teal is identity, not a second visual system. */
 .command-shell[data-theme="sbr"] .ring-hero { border-color: color-mix(in srgb,var(--deck-accent) 52%,var(--deck-line)) !important; }

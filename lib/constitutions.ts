@@ -72,9 +72,15 @@ export interface Constitution {
 
 // Which constitution a user owns. Email-based so no schema migration is needed; add
 // entries here as the Atlas Universe grows.
+//
+// History: the Atlas login was admin@atlas.local until 18 Nov 2026, when David
+// retired it as redundant — the Atlas login is davidhamiltonsg@gmail.com, and
+// dutszm@gmail.com stays SBR. The old address is gone from this map (and from
+// the seeds, fixtures and scripts); the two dated one-off SQL scripts under
+// scripts/ still name it, because they already ran against the old address
+// and rewriting run history would be wrong.
 const CONSTITUTION_BY_EMAIL: Record<string, ConstitutionId> = {
   "dutszm@gmail.com": "silicon-brick-road",
-  "admin@atlas.local": "atlas-core",
   "davidhamiltonsg@gmail.com": "atlas-core",
 }
 
@@ -84,7 +90,7 @@ export const REGISTERED_CONSTITUTION_EMAILS = Object.keys(CONSTITUTION_BY_EMAIL)
 
 // Accounts allowed to view every portfolio, not just their own. Atlas Core stays their
 // home portfolio; the topbar switcher lets them read SBR without owning it.
-const CROSS_VIEW_EMAILS = new Set(["admin@atlas.local", "davidhamiltonsg@gmail.com"])
+const CROSS_VIEW_EMAILS = new Set(["davidhamiltonsg@gmail.com"])
 
 export function canViewAllPortfolios(email: string | undefined | null, role?: string): boolean {
   if (role === "admin") return true

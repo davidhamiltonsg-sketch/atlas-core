@@ -213,19 +213,12 @@ async function SbrForecast({ userId, userName, isAdmin }: { userId: string; user
         </div>
       </div>
 
-      {/* Compliance status — link to dedicated compliance page */}
-      <Link href="/compliance" className="group flex items-start gap-4 rounded-xl border border-success/30 bg-success/5 dark:bg-success/[0.07] px-5 py-4 mb-6 hover:border-success/50 hover:bg-success/10 transition-colors">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-success/20 shrink-0 mt-0.5">
-          <ShieldCheck className="h-4 w-4 text-success dark:text-success" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-foreground">Compliance & Watch Status</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Contribution pace: S${d.monthly.toLocaleString()}/month · Growth: {(d.growthRates.base * 100).toFixed(1)}% p.a. · Watch/Pause tiers active</p>
-        </div>
-        <span className="text-xs font-semibold text-muted-foreground/60 group-hover:text-success dark:group-hover:text-success transition-colors shrink-0">View full status →</span>
-      </Link>
-
-      <RebalancingGuide portfolio="silicon-brick-road" />
+      {/* Part 5 — the compliance link plate and the rebalancing guide are
+          gone from the SBR forecast. The plate restated the two tiles above
+          it (S$1,000/month, 8.4% p.a.) and the sidebar already links to
+          Compliance; the guide belongs on the contributions page, not on a
+          page of growth ranges. The Atlas forecast keeps both (see below) —
+          this removal is SBR-only. */}
 
       {/* SBR Probability Engine */}
       <SbrProbabilityEngine

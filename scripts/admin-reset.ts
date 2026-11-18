@@ -1,11 +1,16 @@
 /**
  * Out-of-band password reset, for an account whose email cannot receive mail.
  *
- * The seeded owner account is admin@atlas.local. `.local` is a reserved mDNS TLD, so it is
- * not routable mail and Resend will never deliver to it — but /forgot-password returns
- * success regardless (deliberately, to block email enumeration), so the reset looks like it
- * worked while nothing arrives. The token is created either way; this script reads it back
- * out of the database instead of out of an inbox.
+ * History: the seeded owner account used to be admin@atlas.local. `.local` is
+ * a reserved mDNS TLD, so it was not routable mail and Resend could never
+ * deliver to it — but /forgot-password returns success regardless
+ * (deliberately, to block email enumeration), so the reset looked like it
+ * worked while nothing arrived. The token was created either way; this script
+ * read it back out of the database instead of out of an inbox. On 18 Nov 2026
+ * David retired that address: the Atlas login is davidhamiltonsg@gmail.com,
+ * a real mailbox, so /forgot-password now reaches an inbox and this script is
+ * a fallback for a lost inbox, not the only path. It still reads the token
+ * back out of the database.
  *
  *   npx tsx scripts/admin-reset.ts                          # mint a reset link
  *   npx tsx scripts/admin-reset.ts --user other@example.com # for a different account
@@ -36,7 +41,7 @@ const flag = (name: string): string | undefined => {
   return i === -1 ? undefined : args[i + 1]
 }
 
-const email = (flag("user") ?? "admin@atlas.local").trim().toLowerCase()
+const email = (flag("user") ?? "davidhamiltonsg@gmail.com").trim().toLowerCase()
 const newEmail = flag("set-email")?.trim().toLowerCase()
 const setPassword = args.includes("--set-password")
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
@@ -88,7 +93,7 @@ async function main() {
     await prisma.user.update({ where: { id: user.id }, data: { email: newEmail, updatedAt: new Date() } })
     console.log(`Email changed to ${newEmail} — /forgot-password now reaches a real inbox.`)
     console.log("Log in with the new address from here on.")
-    console.log("Note: scripts/ci-seed.ts still seeds admin@atlas.local for the Playwright suite; that is a separate CI database and is unaffected.")
+    console.log("Note: scripts/ci-seed.ts still seeds davidhamiltonsg@gmail.com for the Playwright suite; that is a separate CI database and is unaffected.")
   }
 
   if (setPassword) {
