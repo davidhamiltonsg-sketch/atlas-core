@@ -5,6 +5,7 @@ import { buildSbrDigest } from "@/lib/sbr-digest"
 import { constitutionIdForEmail } from "@/lib/constitutions"
 import { authorizeCron } from "@/lib/cron-auth"
 import { refreshEtfLookThrough } from "@/lib/look-through-refresh"
+import { ensureRuntimeSchema } from "@/lib/db-schema-guard"
 import { buildFreshnessAlerts } from "@/lib/freshness-alerts"
 import {
   sendGovernanceDigestEmail,
@@ -29,6 +30,11 @@ export async function GET(req: Request) {
   const authError = authorizeCron(req)
   if (authError) return authError
 
+  // The refresh upserts LookThroughRefreshAttempt rows; make sure the table
+  // exists on Turso before the first run after deploy (the schema guard is
+  // the safety net until the migration is applied by hand).
+  await ensureRuntimeSchema()
+
   // Live look-through refresh BEFORE the digests, so today's §4 concentration
   // estimates are computed from the funds' current compositions, not last
   // quarter's fact sheets. Failure is non-fatal: the digests fall back to the
@@ -37,6 +43,7 @@ export async function GET(req: Request) {
   try {
     lookThrough = await refreshEtfLookThrough()
   } catch (e) {
+    console.error("[cron/daily] look-through refresh threw", e)
     lookThrough = { error: e instanceof Error ? e.message : "look-through refresh failed" }
   }
 

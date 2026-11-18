@@ -269,6 +269,19 @@ model EtfLookThrough {
   createdAt      DateTime @default(now())
 }
 
+model LookThroughRefreshAttempt {
+  id            String   @id @default(cuid())
+  ticker        String   @unique
+  source        String
+  lastAttemptAt DateTime
+  lastOutcome   String
+  lastError     String?
+  lastSuccessAt DateTime?
+  dataAsOf      String?
+  updatedAt     DateTime @updatedAt
+  createdAt     DateTime @default(now())
+}
+
 model WatchlistItem {
   id        String   @id @default(cuid())
   userId    String

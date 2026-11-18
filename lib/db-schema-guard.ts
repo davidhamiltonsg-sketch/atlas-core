@@ -54,16 +54,36 @@ const FX_RATE_EVENT_DDL = `CREATE TABLE IF NOT EXISTS "FxRateEvent" (
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 )`
 
+// LookThroughRefreshAttempt (lib/look-through-refresh.ts): same pattern —
+// created here so a Turso database where the migration has not yet been
+// applied by hand still records attempts on the first post-deploy cron run,
+// and a missing table can never take the Compliance page down (the reader in
+// lib/look-through-data.ts is never-throw). The migration file remains the
+// versioned record.
+const LOOK_THROUGH_REFRESH_ATTEMPT_DDL = `CREATE TABLE IF NOT EXISTS "LookThroughRefreshAttempt" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "ticker" TEXT NOT NULL UNIQUE,
+  "source" TEXT NOT NULL,
+  "lastAttemptAt" DATETIME NOT NULL,
+  "lastOutcome" TEXT NOT NULL,
+  "lastError" TEXT,
+  "lastSuccessAt" DATETIME,
+  "dataAsOf" TEXT,
+  "updatedAt" DATETIME NOT NULL,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+)`
+
 async function apply(): Promise<void> {
   try {
     await db.$executeRawUnsafe(FX_RATE_EVENT_DDL)
     await db.$executeRawUnsafe(
       `CREATE INDEX IF NOT EXISTS "FxRateEvent_pair_createdAt_idx" ON "FxRateEvent" ("pair", "createdAt")`
     )
+    await db.$executeRawUnsafe(LOOK_THROUGH_REFRESH_ATTEMPT_DDL)
   } catch (error) {
     // Never take a page down for the guard itself; fx-history readers are
     // never-throw and degrade to "no history" when the table is absent.
-    console.warn("[schema-guard] FxRateEvent table check failed", error)
+    console.warn("[schema-guard] runtime table check failed", error)
   }
   let allSettled = true
   for (const { table, column, definition, migration } of GUARDED_COLUMNS) {
