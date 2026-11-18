@@ -81,7 +81,7 @@ async function main() {
   const passwordHash = await bcrypt.hash("atlas2025", 12)
   const admin = await prisma.user.create({
     data: {
-      email: "admin@atlas.local",
+      email: "davidhamiltonsg@gmail.com",
       name: "Portfolio Owner",
       passwordHash,
       role: "admin",
@@ -90,7 +90,7 @@ async function main() {
       contributionGrowthRate: 0.05,
     },
   })
-  console.log(`  ✓ Admin user: admin@atlas.local`)
+  console.log(`  ✓ Admin user: davidhamiltonsg@gmail.com`)
 
   // Create holdings for admin
   for (const h of holdings) {
@@ -130,7 +130,7 @@ async function main() {
 
   console.log("Done.")
   console.log("")
-  console.log("  Login: admin@atlas.local / atlas2025")
+  console.log("  Login: davidhamiltonsg@gmail.com / atlas2025")
 }
 
 main()

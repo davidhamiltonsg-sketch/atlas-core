@@ -162,8 +162,12 @@ export default async function ContributionsPage() {
     >
       <div className="space-y-6">
 
-        {/* Rebalancing strategy guide */}
-        <RebalancingGuide portfolio={isSbr ? "silicon-brick-road" : "atlas-core"} />
+        {/* Rebalancing strategy guide — Atlas keeps it at the top. On SBR it
+            moves to the bottom (Part 5): this page is a money-in ledger, and
+            a three-step "How to Rebalance" card plus a Pro-tip box above the
+            figures pushes the ledger itself below the fold. The guide still
+            renders for SBR, after the cash-bank history. */}
+        {!isSbr && <RebalancingGuide portfolio="atlas-core" />}
 
         {/* Activity feed not connected — the reason this page would otherwise stay empty.
             SBR permanently has no IBKR activity feed wired to this app (see
@@ -172,6 +176,12 @@ export default async function ContributionsPage() {
             at Flex env vars Dami can't set and never will need to. */}
         {!activityConfigured && (
           isSbr ? (
+            // Part 5 — in the empty state this plate is hidden: the "No
+            // contributions recorded yet" plate below already says to add a
+            // deposit via manual entry, so the two stacked info boxes said
+            // the same thing. Once records exist, this plate returns — it
+            // explains *why* tracking is manual, which the ledger does not.
+            d.hasRecords && (
             <div className="rounded-xl border border-border bg-card p-5 flex gap-3">
               <Info className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
               <div>
@@ -182,6 +192,7 @@ export default async function ContributionsPage() {
                 </p>
               </div>
             </div>
+            )
           ) : (
             <div className="rounded-xl border border-l-4 border-warning/40 border-l-warning bg-warning/10 p-5 flex gap-3">
               <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
@@ -281,6 +292,10 @@ export default async function ContributionsPage() {
         {/* Cash-bank carry-forward history */}
         <CashBankHistory entries={d.bankEntries} bankLabel={`${bankLabel} — recent movements`} />
         <p className="text-[11px] text-muted-foreground">{bankHint}</p>
+
+        {/* SBR only, Part 5 — the rebalancing guide lives here now, below the
+            ledger, instead of above it (see the top of this page). */}
+        {isSbr && <RebalancingGuide portfolio="silicon-brick-road" />}
       </div>
     </Shell>
   )

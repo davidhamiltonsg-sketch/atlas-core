@@ -95,10 +95,22 @@ describe("SBR theme — Aqua Ground", () => {
     expect(m![1]).not.toContain("202 95%")
   })
 
-  it("SBR has its own display treatment: teal kicker, italic hero, route line", () => {
+  it("SBR has its own display treatment: teal kicker, upright hero, route line", () => {
     expect(CSS).toContain(".command-shell[data-theme=\"sbr\"] .atlas-flightdeck-head .atlas-kicker")
     expect(CSS).toContain(".sbr-route")
-    expect(CSS).toContain("font-style: italic !important")
+    // Part 5 — David asked for no italics on SBR. The Part 4 hero rule set
+    // these headlines italic ("the road leans forward"); they are now
+    // explicitly upright, and the blanket guard below catches every other
+    // italic that could reach an SBR screen (<em> markers, Tailwind `italic`
+    // notes in shared components). Hierarchy is weight, size and colour only.
+    expect(CSS).not.toContain("font-style: italic")
+    expect(CSS).not.toContain("font-style:italic")
+    expect(CSS).toContain(
+      '.command-shell[data-theme="sbr"] .report-hero h1 { font-style: normal !important; }',
+    )
+    expect(CSS).toContain(
+      '.command-shell[data-theme="sbr"] em,\n.command-shell[data-theme="sbr"] i,\n.command-shell[data-theme="sbr"] .italic { font-style: normal !important; }',
+    )
     // Figures stay upright — an italic tabular figure is a misprint.
     expect(CSS).toContain(".command-shell[data-theme=\"sbr\"] .atlas-total")
     expect(CSS).toMatch(/\.command-shell\[data-theme="sbr"\] \.atlas-total,[\s\S]*?font-style: normal !important/)
@@ -266,6 +278,100 @@ describe("SBR aqua ground (Part 4)", () => {
     expect(CSS).toContain('.command-shell[data-theme="sbr"] .text-red-400 { color: #dc2626 !important; }')
     expect(CSS).toContain('.command-shell[data-theme="sbr"] .text-green-400 { color: #15803d !important; }')
     expect(CSS).toContain('.command-shell[data-theme="sbr"] .text-amber-400 { color: #b45309 !important; }')
+    // Part 5 — .text-danger is the same story: the light coral from the dark
+    // book read as pale pink on white, which left the compliance stale-data
+    // banner nearly unreadable. Only the text deepens; the pale bg/border
+    // tints stay.
+    expect(CSS).toContain('.command-shell[data-theme="sbr"] .text-danger { color: #b91c1c !important; }')
+  })
+})
+
+describe("SBR declutter (Part 5)", () => {
+  // David's brief: "Remove the clutter on sbr, move the design and don't use
+  // italics." The aqua identity is untouched — same ground, accent, route
+  // line, contours and graticule (pinned above) — but each fact is stated
+  // once, each screen leads with one thing, and nothing leans. These
+  // assertions pin the removals so a later pass can't quietly re-add them.
+
+  it("the hero states each FX fact once — no EUR/SGD repeat in the FX line", () => {
+    const sbr = read("components/sbr/sbr-dashboard.tsx")
+    // The freshness block above keeps EUR/SGD + the DBMFE sentence + the
+    // snapshot/live provenance; the FX line below it keeps USD/SGD only.
+    // (The freshness block's own "Values & weights" line has no leading
+    // bullet; the FX line's copy did — that bullet is what this pins.)
+    expect(sbr).toContain("atlas-fx-line")
+    expect(sbr).not.toContain("EUR/SGD <b>{d.eurSgdRateInfo")
+    expect(sbr).not.toContain("· Values &amp; weights")
+    expect(sbr).toContain("Values &amp; weights: snapshot")
+    expect(sbr).toContain("USD/SGD")
+  })
+
+  it("the cockpit no longer stacks the window banner over the next-move card", () => {
+    const sbr = read("components/sbr/sbr-dashboard.tsx")
+    expect(sbr).not.toContain("Buying window is open")
+    // The terminal "you're done" state stays — nothing else states it — and
+    // the next-move card still carries the window chip.
+    expect(sbr).toContain("You&apos;re done for")
+    expect(sbr).toContain("NextMovePreviewCard")
+  })
+
+  it("the cockpit's restated link plates are gone; the report actions stay", () => {
+    const sbr = read("components/sbr/sbr-dashboard.tsx")
+    expect(sbr).not.toContain("Flexible medium-term compounding")
+    expect(sbr).not.toContain("Read the full constitution")
+    expect(sbr).not.toContain("Flexible growth mode")
+    expect(sbr).not.toContain("There is no automatic value phase")
+    // The Decision Journal is a tool, not a teaser — it stays.
+    expect(sbr).toContain("DECISION JOURNAL")
+    expect(sbr).toContain("Road Report")
+    expect(sbr).toContain("DownloadReportCard")
+  })
+
+  it("the cycle badge is a flat status line under SBR, not a floating plate", () => {
+    expect(CSS).toContain(
+      '.command-shell[data-theme="sbr"] .cycle-badge { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; min-height: 0 !important; }',
+    )
+  })
+
+  it("the forecast tiles sit directly on the ground — no plate inside a plate", () => {
+    expect(CSS).toContain(
+      '.command-shell[data-theme="sbr"] .forecast-deck > div:first-child { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }',
+    )
+  })
+
+  it("the SBR forecast drops the restated compliance plate and the off-topic guide", () => {
+    const forecast = read("app/forecast/page.tsx")
+    expect(forecast).not.toContain("Compliance & Watch Status")
+    expect(forecast).not.toContain('<RebalancingGuide portfolio="silicon-brick-road" />')
+    // Atlas keeps both — the removal is SBR-only.
+    expect(forecast).toContain('<RebalancingGuide portfolio="atlas-core" />')
+  })
+
+  it("the SBR contributions page leads with the money, not the manual", () => {
+    const page = read("app/contributions/page.tsx")
+    // Atlas still renders the guide at the top; SBR renders it after the
+    // cash-bank history at the bottom, so the page leads with the money.
+    expect(page).toContain("{!isSbr && <RebalancingGuide portfolio=\"atlas-core\" />}")
+    expect(page).toContain("{isSbr && <RebalancingGuide portfolio=\"silicon-brick-road\" />}")
+    expect(page.indexOf("{isSbr && <RebalancingGuide")).toBeGreaterThan(
+      page.indexOf("CashBankHistory entries"),
+    )
+    expect(page.indexOf("{!isSbr && <RebalancingGuide")).toBeLessThan(
+      page.indexOf("Added this year"),
+    )
+  })
+
+  it("no SBR screen renders an italic — source-level check on SBR-owned files", () => {
+    // The CSS guard is pinned above; this catches a source italic that the
+    // guard would only paper over. The decision-ladder note lost its
+    // `italic` class in Part 5; the shared components it sits beside
+    // (execution-plan, update-portfolio-modal) keep theirs for Atlas and
+    // are neutralised on SBR screens by the guard alone.
+    const ladder = read("components/next-move/sbr-decision-ladder-card.tsx")
+    expect(ladder).not.toContain("italic")
+    const dash = read("components/sbr/sbr-dashboard.tsx")
+    expect(dash).not.toMatch(/font-style:\s*italic/)
+    expect(dash).not.toContain(" italic ")
   })
 })
 

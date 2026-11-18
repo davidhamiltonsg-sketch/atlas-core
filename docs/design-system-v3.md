@@ -20,20 +20,22 @@ look of v2 — is the register the whole app now lives in:
   ("One book, five vehicles, one number that matters in 2045."), grey-blue
   body copy, and a stats row of serif numbers under hairlines.
 - SBR is its own book in the same register — "Harbour Ink" (Part 2, Nov 2026),
-  "Harbour Chart" ground (Part 3, Nov 2026), "Aqua Ground" (Part 4, Nov 2026):
-  harbour-teal ink ground `#04120e` in Parts 2–3, then inverted in Part 4 to
-  light aqua teal fading into white — aqua `#a9e2d4` at the top to white at
-  the bottom, deep-teal accent `#0f766e`, sky `#0284c7` as second accent,
-  teal kickers, italic serif hero headlines, and a route/waymark line in the
-  hero instead of Atlas's gold rule. Gold `#c9a668` stays shared — it is the
-  house gold (crest filigree, seal, the golden home at the road's end). Part 2
-  made the books distinguishable by background tint; Part 3 makes them
+  "Harbour Chart" ground (Part 3, Nov 2026), "Aqua Ground" (Part 4, Nov 2026),
+  "Declutter" (Part 5, Nov 2026): harbour-teal ink ground `#04120e` in
+  Parts 2–3, then inverted in Part 4 to light aqua teal fading into white —
+  aqua `#a9e2d4` at the top to white at the bottom, deep-teal accent
+  `#0f766e`, sky `#0284c7` as second accent, teal kickers, upright serif hero
+  headlines (Part 5 removed the Part 4 italics), and a route/waymark line in
+  the hero instead of Atlas's gold rule. Gold `#c9a668` stays shared — it is
+  the house gold (crest filigree, seal, the golden home at the road's end).
+  Part 2 made the books distinguishable by background tint; Part 3 makes them
   distinguishable by background *character* — Atlas is flat document ink,
   SBR is a harbour chart (depth gradient, chart graticule, horizon glow,
   bathymetric contours), readable before any accent is read; Part 4 keeps the
   chart character but inverts the book to light, because the dark chart read
-  murky — aqua teal fading into white, white cards, dark teal-ink text. See
-  "SBR — Harbour Ink" below.
+  murky — aqua teal fading into white, white cards, dark teal-ink text. Part 5
+  keeps the aqua identity and removes the clutter — each fact stated once,
+  each screen leading with one thing. See "SBR — Harbour Ink" below.
 
 Two real faces again (serif display + sans body). The v2 single-family rule
 was a reaction to Fraunces/Manrope/IBM Plex Mono reading as inconsistent —
@@ -301,13 +303,13 @@ book against Atlas's dark one:
   Only identity colours and gold differ otherwise.
 - **Display treatment:** SBR kickers go teal with a teal rule — the head
   kicker (Atlas: gold) and the value-bay kicker (Atlas: grey) — hero
-  headlines lean italic (Newsreader italic, already loaded in
-  `app/layout.tsx` — the road leans forward), and the hero carries a
-  **route line** (`.sbr-route` in `components/sbr/sbr-dashboard.tsx`): a
-  hairline track with four waymarks, the last one lit as the destination,
-  popping in with the entrance. Atlas's hero carries the gold rule instead.
-  Figures stay upright on both books — an italic tabular figure is a
-  misprint, not a flourish.
+  headlines are upright Newsreader (Part 5 removed the Part 4 italics — the
+  road no longer leans; hierarchy is weight, size and colour only), and the
+  hero carries a **route line** (`.sbr-route` in
+  `components/sbr/sbr-dashboard.tsx`): a hairline track with four waymarks,
+  the last one lit as the destination, popping in with the entrance. Atlas's
+  hero carries the gold rule instead. Figures stay upright on both books —
+  an italic tabular figure is a misprint, not a flourish.
 - **Wash and button:** the flightdeck's ground is the aqua chart under
   SBR (contours + graticule + teal/sky washes on white, head transparent so
   it shows) and flat surface under Atlas, and the primary button is deep
@@ -322,6 +324,82 @@ book against Atlas's dark one:
   the type scale, plate alignment, the PR #132 fixes, and the honesty
   contract. The SBR crest (brick road, golden home, silicon traces) is
   unchanged — the theme is the frame around it, not a new mark.
+- **Ground, Part 5 — "Declutter" (Nov 2026).** David's brief: "Remove the
+  clutter on sbr, move the design and don't use italics." Part 5 is a design
+  move, not a rebrand: the aqua identity is untouched — same ground, accent,
+  route line, contours and graticule — but the book gets quieter. Each fact
+  is stated once, each screen leads with one thing, and nothing leans:
+  - **No italics anywhere on SBR.** The Part 4 hero rule set the cockpit,
+    governance, portfolio and report hero headlines italic; Part 5 makes
+    them explicitly upright (`font-style: normal !important`, same selector
+    list, `app/globals.css`), and adds a blanket SBR-scoped guard
+    (`.command-shell[data-theme="sbr"] em, … i, … .italic
+    { font-style: normal !important; }`) that neutralises every other italic
+    that could reach an SBR screen — the `<em>` band-track markers on
+    Compliance, the bare `<i>` markers (route waymarks, donut strips, the
+    sidebar dot — all text-free, so the guard changes nothing visible on
+    them, but makes the claim literally true in computed style), the Tailwind
+    `italic` notes in shared components
+    (`components/dashboard/execution-plan.tsx`, the import modals). Those
+    shared components keep their source italics for Atlas; the guard only
+    applies under the SBR theme. The one SBR-owned source italic — the
+    decision-ladder note in
+    `components/next-move/sbr-decision-ladder-card.tsx` — lost its `italic`
+    class as well. Email HTML (`lib/email.ts`) still uses italics; it is
+    not a screen, and it is out of scope. The Newsreader italic axis is
+    still loaded in `app/layout.tsx` (shared with Atlas) — harmless, and
+    removing it would touch Atlas's font stack, so it stays.
+  - **Cockpit hero, one statement per fact.** The freshness block and the
+    FX line underneath it repeated each other almost verbatim (EUR/SGD
+    rate, the DBMFE sentence, the values/weights provenance line). The FX
+    line now carries USD/SGD only; EUR/SGD + DBMFE + provenance live once,
+    in the freshness block (`components/sbr/sbr-dashboard.tsx`). The hero
+    subline ("Value, performance, ownership…") is cut — the page shows all
+    of that — and the kicker shortens from "SILICON BRICK ROAD · LIVE
+    PORTFOLIO POSITION" to "LIVE PORTFOLIO POSITION": the book name already
+    sits in the topbar and the rail. The cycle badge (`.cycle-badge`) stops
+    being a floating bordered plate beside Update Values; under SBR it is a
+    flat status line (dot + text, no border/background/shadow), so the hero
+    has one plate — the button — instead of two.
+  - **Cockpit banners and plates, deduplicated.** The amber "Buying window
+    is open" banner restated the WHAT'S NEXT card's own "WINDOW OPEN ·
+    Closes 30 Nov" chip directly below it, so it is removed; the terminal
+    "you're done" state, the EME banner and the snapshot-age warnings stay,
+    because nothing else states them. The constitution teaser plate and the
+    "Flexible growth mode" plate are removed — both restated what the rail
+    and the compliance page already carry — while the Decision Journal
+    (a tool, not a teaser), the Road Report and the PDF download stay. The
+    cockpit now ends on the two things only it can do.
+  - **Contributions leads with the money.** The "How to Rebalance" guide
+    sat above the figures on a money-in ledger page; for SBR it moves below
+    the cash-bank history (`app/contributions/page.tsx` — Atlas keeps it at
+    the top). In the empty state the "no broker connection" info plate is
+    hidden, because the "No contributions recorded yet" plate below it
+    already says to add a deposit via manual entry; once records exist the
+    plate returns — it explains *why* tracking is manual.
+  - **Forecast loses its restatements.** The "Compliance & Watch Status"
+    link plate restated the two tiles above it (S$1,000/month, 8.4% p.a.)
+    and the sidebar already links to Compliance, so it is removed from the
+    SBR forecast, as is the rebalancing guide (off-topic on a page of
+    growth ranges; it stays on contributions). Atlas keeps both. The
+    forecast deck's first child was a plate wrapped around three stat
+    tiles — a plate inside a plate — so under SBR the outer plate goes away
+    (`.forecast-deck > div:first-child` flattened in `app/globals.css`)
+    and the tiles sit directly on the aqua ground.
+  - **Compliance, legibility only.** The stale look-through banner's
+    `text-danger` was the light coral from the dark book — pale pink on
+    white, nearly unreadable. Under SBR it deepens to `#b91c1c` (pale
+    bg/border tints stay), finishing the job Part 4 started on
+    `.text-red-400` / `.text-green-400` / `.text-amber-400`. No structural
+    change: the compliance dashboard header is shared with Atlas, so its
+    restated overall-status line is deliberately left alone.
+  - **Deliberately left unchanged:** the 390px first-paint overlap (hero
+    total half-hidden behind the fixed mobile bottom nav until scrolled) is
+    a pre-existing layout bug, not clutter — out of scope for this pass.
+    The holdings ledger, the governance seal, the donut legend, the
+    probability engine and the rule register are data, not decoration, and
+    stay as they are. Covered by `__tests__/sbr-theme.test.ts` (new "SBR
+    declutter (Part 5)" block) and the before/after screenshots in the PR.
 
 Login stays portfolio-neutral by design (see the login section): the page
 now shows the Atlas Universe mark (two interlocking rings, one gold star)

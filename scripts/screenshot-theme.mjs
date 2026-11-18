@@ -32,7 +32,7 @@ const USERS = [
   {
     book: "atlas",
     theme: "atlas-core",
-    email: "admin@atlas.local",
+    email: "davidhamiltonsg@gmail.com",
     password: process.env.CI_ATLAS_PASSWORD ?? "ci-smoke-test-password",
   },
   {

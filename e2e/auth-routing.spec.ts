@@ -5,12 +5,12 @@ import { test, expect, type Page } from "@playwright/test"
 // must never break: an unauthenticated visitor sees nothing but the login
 // page, and the login — not the URL — decides which portfolio opens.
 //
-// Users are the CI seeds (scripts/ci-seed.ts): admin@atlas.local is the
+// Users are the CI seeds (scripts/ci-seed.ts): davidhamiltonsg@gmail.com is the
 // Atlas Core admin, dutszm@gmail.com is the Silicon Brick Road owner.
 // Passwords come from CI_ATLAS_PASSWORD / CI_SBR_PASSWORD in CI; the
 // defaults below are the local smoke-test passwords only.
 
-const ATLAS = { email: "admin@atlas.local", password: process.env.CI_ATLAS_PASSWORD ?? "ci-smoke-test-password" }
+const ATLAS = { email: "davidhamiltonsg@gmail.com", password: process.env.CI_ATLAS_PASSWORD ?? "ci-smoke-test-password" }
 const SBR = { email: "dutszm@gmail.com", password: process.env.CI_SBR_PASSWORD ?? "ci-smoke-test-password" }
 
 async function login(page: Page, user: typeof ATLAS) {

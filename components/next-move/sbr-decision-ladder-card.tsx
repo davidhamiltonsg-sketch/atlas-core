@@ -72,7 +72,7 @@ export function SbrDecisionLadderCard({ steps, statuses, severity, reason, const
                 <p className={`text-xs font-medium ${status === "not_reached" ? "text-muted-foreground/50" : ""}`}>{step.title}</p>
                 <p className="text-[11px] text-muted-foreground truncate">{isActive ? reason : step.detail}</p>
                 {status === "not_evaluated" && (
-                  <p className="text-[11px] text-muted-foreground/60 italic mt-0.5">Not checked by this month&apos;s routing — reviewed separately on Compliance.</p>
+                  <p className="text-[11px] text-muted-foreground/60 mt-0.5">Not checked by this month&apos;s routing — reviewed separately on Compliance.</p>
                 )}
               </div>
               <span className={`shrink-0 text-[11px] tabular-nums ${stepStatusColor[status]}`}>

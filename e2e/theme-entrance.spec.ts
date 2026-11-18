@@ -8,7 +8,7 @@ import { test, expect, type Page } from "@playwright/test"
 // by scripts/screenshot-theme.mjs (same logins, same viewports), not here —
 // this spec asserts behaviour, so it stays fast and deterministic in CI.
 
-const ATLAS = { email: "admin@atlas.local", password: process.env.CI_ATLAS_PASSWORD ?? "ci-smoke-test-password", theme: "atlas-core" }
+const ATLAS = { email: "davidhamiltonsg@gmail.com", password: process.env.CI_ATLAS_PASSWORD ?? "ci-smoke-test-password", theme: "atlas-core" }
 const SBR = { email: "dutszm@gmail.com", password: process.env.CI_SBR_PASSWORD ?? "ci-smoke-test-password", theme: "sbr" }
 
 async function login(page: Page, user: typeof ATLAS) {

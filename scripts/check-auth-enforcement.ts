@@ -62,7 +62,7 @@ const e2e = existsSync(join(root, "e2e/auth-routing.spec.ts")) ? read("e2e/auth-
 ok("E2E spec covers unauthenticated / redirecting to /login",
   e2e.includes('page.goto("/")') && e2e.includes("/login"))
 ok("E2E spec covers David login opening Atlas Core",
-  e2e.includes("admin@atlas.local") && e2e.includes("Atlas Core"))
+  e2e.includes("davidhamiltonsg@gmail.com") && e2e.includes("Atlas Core"))
 ok("E2E spec covers Dami login opening SBR",
   e2e.includes("dutszm@gmail.com") && e2e.includes("Silicon Brick Road"))
 ok("E2E spec covers the SBR owner not being able to switch to Atlas",

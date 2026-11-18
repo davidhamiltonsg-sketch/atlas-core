@@ -16,7 +16,7 @@ const url = process.env.DATABASE_URL
 if (!url) throw new Error("DATABASE_URL is not set")
 const prisma = new PrismaClient({ adapter: new PrismaLibSql({ url }) })
 
-const ATLAS_EMAIL = "admin@atlas.local"
+const ATLAS_EMAIL = "davidhamiltonsg@gmail.com"
 const ATLAS_PASSWORD = process.env.CI_ATLAS_PASSWORD ?? "ci-smoke-test-password"
 
 async function seedAtlas() {

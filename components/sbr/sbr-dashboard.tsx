@@ -3,7 +3,7 @@ import { Shell } from "@/components/shell"
 import { db } from "@/lib/db"
 import { getExternalLiquidityVerified } from "@/lib/external-liquidity"
 import { formatCurrency } from "@/lib/utils"
-import { Activity, ChevronRight, TrendingUp } from "lucide-react"
+import { Activity, TrendingUp } from "lucide-react"
 import { getSbrMarketData } from "@/lib/sbr-market"
 import { resolveLatestPrice } from "@/lib/sbr-currency"
 import { buildPortfolioTimeline } from "@/lib/portfolio-metrics"
@@ -281,13 +281,15 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
     <Shell title="Your Plan" subtitle="Silicon Brick Road — flexible medium-term growth" userName={name} isAdmin={isAdmin}>
       <section className="atlas-flightdeck mb-5 overflow-hidden border" aria-labelledby="sbr-position-heading">
         <div className="atlas-flightdeck-head">
-          {/* Cockpit entrance (Part 2) — same beats as Atlas, SBR's own
-              colours: teal kicker + italic headline (Harbour Ink), and the
-              route line below the FX row instead of Atlas's gold rule. */}
+          {/* Cockpit entrance (Part 2, revised Part 5) — same beats as Atlas,
+              SBR's own colours: teal kicker + upright headline (Part 5
+              removed the Part 4 italics), and the route line below the FX row
+              instead of Atlas's gold rule. The kicker is short on purpose:
+              the book name already sits in the topbar and the rail, so the
+              hero leads with the position, not the label. */}
           <div className="cockpit-enter cockpit-enter-d1">
-            <p className="atlas-kicker enter-rule">SILICON BRICK ROAD · LIVE PORTFOLIO POSITION</p>
+            <p className="atlas-kicker enter-rule">LIVE PORTFOLIO POSITION</p>
             <h2 id="sbr-position-heading">Where we are now.</h2>
-            <p>Value, performance, ownership and the next rule-permitted action in one view.</p>
           </div>
           {/* BUG FIX (17 Nov, same as Atlas cockpit): the FX line used to sit
               INSIDE .atlas-freshness as a nowrap flex item and ran across the
@@ -310,6 +312,12 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
                 Values &amp; weights: snapshot{d.latestSnapshotDate ? ` ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""} · Live quotes: {d.marketStale ? "stale" : `as of ${new Date(d.marketAsOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}
               </span>
             </div>
+            {/* Part 5 — the FX line carries USD/SGD only. It used to repeat
+                the EUR/SGD rate, the DBMFE sentence and the values/weights
+                line verbatim from the freshness block directly above it, so
+                every fact in the hero was stated twice. Each fact is now
+                stated once: EUR/SGD + DBMFE + snapshot/live provenance live
+                in .atlas-freshness above; USD/SGD lives here. */}
             <div className="atlas-fx-line cockpit-enter cockpit-enter-d2" role="note">
               <span>USD/SGD</span>
               <b>{d.fxInfo.rate.toFixed(4)}</b>
@@ -320,8 +328,6 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
               )}
               {d.fxInfo.asOf ? <span>· {new Date(d.fxInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span> : null}
               {d.fxOutOfBand && d.fxDeviation !== null ? <span>· {d.fxDeviation >= 0 ? "+" : ""}{d.fxDeviation.toFixed(1)}% vs 12-month median — outside the ±5% band</span> : null}
-              <span>· EUR/SGD <b>{d.eurSgdRateInfo.rate.toFixed(4)}</b> {d.eurSgdRateInfo.stale ? "STALE fallback" : `live (${d.eurSgdRateInfo.source})`}{d.eurSgdRateInfo.asOf ? ` · ${new Date(d.eurSgdRateInfo.asOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""} — DBMFE is EUR-priced; live quotes are converted at this rate before any SGD figure is shown.</span>
-              <span>· Values &amp; weights: snapshot{d.latestSnapshotDate ? ` ${new Date(d.latestSnapshotDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""} · Live quotes: {d.marketStale ? "stale" : `as of ${new Date(d.marketAsOf).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}</span>
             </div>
             <BitcoinCycleBadge phase={d.btcCyclePhase} scope="silicon-brick-road" />
             {/* SBR has no IBKR account wired to this app — update path is a screenshot upload
@@ -431,18 +437,11 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
         </div>
       )}
 
-      {/* Dealing window open — remind Dami to act before the window closes */}
-      {hasBalance && d.windowOpen && (
-        <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] px-5 py-4">
-          <p className="type-sub text-amber-400">
-            Buying window is open — act before{" "}
-            {d.dealingWindow.closes.toLocaleDateString("en-SG", { day: "numeric", month: "long" })}.
-          </p>
-          <p className="type-caption text-muted-foreground mt-0.5">
-            Follow &ldquo;This month&rdquo; below. Once you&apos;ve bought, you&apos;re done until next month.
-          </p>
-        </div>
-      )}
+      {/* Dealing window open — Part 5 removed this banner: it restated the
+          WHAT'S NEXT card's own "WINDOW OPEN · Closes 30 Nov" chip directly
+          below, so the same date and the same instruction appeared twice in
+          a row. The card carries the window state; the "you're done" terminal
+          state below stays, because nothing else states it. */}
 
       <div className="grid gap-5">
         <div className="space-y-5 min-w-0 reveal-stack">
@@ -490,34 +489,18 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
             hrefLabel="View full status →"
           />
 
-          {/* WHERE WE ARE GOING — shrunk to a one-line teaser now that the holdings table
-              above already shows every current target; this used to repeat the full mix. */}
-          <a href={SBR.docPath} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-3 rounded-2xl border border-border bg-card/75 backdrop-blur-md px-5 py-4 card-elevated hover:bg-accent/40 hover:border-sky-500/30 hover:-translate-y-0.5 transition-all">
-            <div className="flex-1 min-w-0">
-              <p className="type-sub">Flexible medium-term compounding</p>
-              <p className="type-caption text-muted-foreground">Read the full constitution ↗</p>
-            </div>
-            <span className="type-caption font-semibold text-muted-foreground/60 group-hover:text-sky-500 transition-colors shrink-0">Open →</span>
-          </a>
-
+          {/* Part 5 — the constitution teaser plate and the flexible-horizon
+              mode card are gone from the cockpit. Both restated what the rail
+              (book name + version, Compliance & status) and the compliance
+              page already carry: the constitution link and the
+              no-fixed-end-date rule. The cockpit now ends on the two things
+              only it can do — the Road Report and the PDF download — instead
+              of three "read more" plates in a row. The flexible-horizon rule
+              itself still lives on Compliance ("Read rules"), where it is
+              governed. */}
           {isAdmin && !d.emeActive && <section className="atlas-command-band"><div><span>DECISION JOURNAL</span><h2>Record a governed exception</h2><p>Use this only after a rule has triggered a decision. The minute records the authority and audit trail.</p></div><CommitteeMinuteForm /></section>}
 
-          {/* 7. Flexible-horizon mode */}
-          <div className="rounded-xl border border-sky-500/30 bg-sky-500/[0.04] p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="type-label text-sky-400">Flexible growth mode — active</span>
-                </div>
-                <p className="type-caption text-muted-foreground leading-relaxed">There is no automatic value phase or spending deadline. De-risk only after Dami records a real SGD use, amount and date. Stale look-through data blocks concentration-led trades until refreshed.</p>
-              </div>
-              <a href="/compliance" className="flex items-center gap-1 type-caption font-semibold text-sky-400 hover:text-sky-300 shrink-0">
-                Read rules <ChevronRight className="h-3 w-3" />
-              </a>
-            </div>
-          </div>
-
-          {/* 8. Road Report — full analysis page */}
+          {/* Road Report — full analysis page */}
           <Link href="/reports" className="group flex items-center gap-3 rounded-2xl border border-border bg-card/75 backdrop-blur-md px-5 py-4 card-elevated hover:bg-accent/40 hover:border-sky-500/30 hover:-translate-y-0.5 transition-all">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10 shrink-0">
               <TrendingUp className="h-4 w-4 text-sky-500" />
@@ -529,7 +512,7 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
             <span className="type-caption font-semibold text-muted-foreground/60 group-hover:text-sky-500 transition-colors shrink-0">Open →</span>
           </Link>
 
-          {/* 9. Download report */}
+          {/* Download report */}
           {hasBalance && <DownloadReportCard endpoint="/api/reports/sbr" accent="sky" title="Download Your Plan Report" subtitle="A premium PDF — what's happening, what's changed, what's owned, and what to do next." />}
 
         </div>
