@@ -33,6 +33,19 @@ export type SbrBranch =
   | { tag: "underweight"; fund: SbrPosition }
   | { tag: "standard"; fund: SbrPosition }
 
+/**
+ * PERFORMANCE card figure — the TRUE return, not the snapshot-to-snapshot change.
+ *
+ * When cost basis is known for every positive holding, totalUnrealised (portfolio value
+ * minus cost basis) is the return that matters — it is what the owner actually gained or
+ * lost against what they paid in. Only while cost basis is still missing does the card
+ * fall back to valueChange (latest total minus previous total), so it never goes blank.
+ * `??` is deliberate: a true return of exactly 0 is a real answer, not a missing one.
+ */
+export function resolvePerformanceFigure(totalUnrealised: number | null, valueChange: number | null): number | null {
+  return totalUnrealised ?? valueChange
+}
+
 // Article II Bitcoin sleeve halving-cycle overlay — every one of the four public entry points
 // below (sbrRoute, computeSbrNextMove, computeSbrDca, computeSbrHealth) patches ONCE at its
 // own boundary and threads the SAME patched array into both route()'s breach detection and

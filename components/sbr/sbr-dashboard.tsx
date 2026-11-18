@@ -8,7 +8,7 @@ import { getSbrMarketData } from "@/lib/sbr-market"
 import { resolveLatestPrice } from "@/lib/sbr-currency"
 import { buildPortfolioTimeline } from "@/lib/portfolio-metrics"
 import { SILICON_BRICK_ROAD as SBR } from "@/lib/constitutions"
-import { computeSbrNextMove, computeSbrDca, computeSbrHealth, type SbrPosition } from "@/lib/sbr-engine"
+import { computeSbrNextMove, computeSbrDca, computeSbrHealth, resolvePerformanceFigure, type SbrPosition } from "@/lib/sbr-engine"
 import { sbrBlendedGrowthRate } from "@/lib/sbr-forecast"
 import { DownloadReportCard } from "@/components/reports/download-report-card"
 import { HoldingsTable, type HoldingRow } from "@/components/dashboard/holdings-table"
@@ -262,6 +262,11 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
   const totalUnrealised=valuationComplete?positiveRows.reduce((sum,row)=>sum+(row.unrealisedSgd??0),0):null
   const totalCostBasis=valuationComplete?positiveRows.reduce((sum,row)=>sum+row.value-(row.unrealisedSgd??0),0):null
   const totalReturnPct=totalUnrealised!==null&&totalCostBasis!==null&&totalCostBasis>0?(totalUnrealised/totalCostBasis)*100:null
+  // PERFORMANCE shows the TRUE return (total unrealised P&L) once cost basis is known
+  // for every positive holding; until then it falls back to the snapshot-to-snapshot
+  // change, so the card never goes blank. The chart itself is unchanged — it still
+  // plots the value history.
+  const performanceFigure = resolvePerformanceFigure(totalUnrealised, d.valueChange)
 
   // Convert SBR health dimensions to SealDimension format (weighted points). Weights mirror
   // computeSbrHealth's actual overall formula exactly (lib/sbr-engine.ts) — governance .25,
@@ -356,7 +361,7 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
           </div>
 
           <div className="atlas-chart-bay cockpit-enter cockpit-enter-d4">
-            <div className="atlas-panel-title"><div><span>PERFORMANCE</span><b>Portfolio value history</b></div>{d.valueChange!==null&&<strong className={d.valueChange>=0?"up":"down"}>{d.valueChange>=0?"+":"−"}{formatCurrency(Math.abs(d.valueChange),"SGD")}</strong>}</div>
+            <div className="atlas-panel-title"><div><span>PERFORMANCE</span><b>Portfolio value history</b></div>{performanceFigure!==null&&<strong className={performanceFigure>=0?"up":"down"}>{performanceFigure>=0?"+":"−"}{formatCurrency(Math.abs(performanceFigure),"SGD")}</strong>}</div>
             {d.historyPoints.length>=2?<PortfolioHistoryChart data={d.historyPoints}/>:<div className="atlas-empty-chart"><Activity aria-hidden="true"/><span>Performance history will appear after two portfolio updates.</span></div>}
           </div>
 

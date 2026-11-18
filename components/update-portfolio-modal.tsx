@@ -27,6 +27,12 @@ interface ExtractedRow {
   // never assumed. The server converts through this; treating value as already-SGD when the
   // account's own base currency is USD was the bug that made Atlas show a raw USD figure.
   currency?: string
+  // Total cost basis as shown in the statement's cost-basis column, in the SAME currency
+  // as "value" (a positions table shows both in the position's own trading currency).
+  // Optional: omitted when the column isn't visible or fully legible. Shown in the preview
+  // so the owner confirms it before it is saved; absent leaves any existing cost basis
+  // untouched on the server.
+  costBasis?: number
 }
 
 interface IBKRPosition {
@@ -320,7 +326,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
     // server now flags those instead of this client silently dropping them (see actions.ts).
     const rows = extractedRows
       .filter((r) => r.ticker && r.ticker.trim())
-      .map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value, currency: r.currency }))
+      .map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value, currency: r.currency, costBasis: r.costBasis }))
 
     startTransition(async () => {
       const result = await applyExtractedHoldings(rows)
@@ -343,7 +349,7 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
     startTransition(async () => {
       if (writable.length > 0) {
         await applyExtractedHoldings(
-          writable.map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value, currency: r.currency })),
+          writable.map((r) => ({ ticker: r.ticker, units: r.units, price: r.price, value: r.value, currency: r.currency, costBasis: r.costBasis })),
           { confirmed: true },
         )
       }
@@ -920,6 +926,10 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                     {extractedRows.map((row) => {
                       const matched = holdings.find((h) => h.ticker === row.ticker)
                       const offScope = !isInScope(row.ticker)
+                      // Cost basis shares the row's currency (same trading-currency column
+                      // as value), so it takes the same label — never "S$" for a figure that
+                      // hasn't been converted yet.
+                      const currencyLabel = row.currency && row.currency.trim().toUpperCase() !== "SGD" ? `${row.currency.trim().toUpperCase()} ` : "S$"
                       return (
                         <div key={row.ticker} className={`flex items-center justify-between rounded-lg px-3 py-2 border ${matched ? "bg-success dark:bg-success/10 border-success dark:border-success/20" : "bg-[var(--deck-accent)] dark:bg-[var(--deck-accent)]/[0.08] border-[var(--deck-accent)] dark:border-[var(--deck-accent)]/20"}`}>
                           <div className="flex items-center gap-2">
@@ -935,10 +945,15 @@ export function UpdatePortfolioModal({ holdings, onClose, defaultMode = "choose"
                                 whose IBKR base currency isn't SGD had its raw total shown as if it
                                 already were. */}
                             <span className="text-xs font-semibold">
-                              {row.currency && row.currency.trim().toUpperCase() !== "SGD" ? `${row.currency.trim().toUpperCase()} ` : "S$"}
+                              {currencyLabel}
                               {row.value.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </span>
                             <span className="text-[11px] text-muted-foreground ml-2">{row.units} × {row.price && row.price > 0 ? row.price : row.units > 0 ? (row.value / row.units).toFixed(2) : "—"} (fund ccy)</span>
+                            {row.costBasis != null && row.costBasis > 0 && (
+                              <div className="text-[11px] text-muted-foreground">
+                                Cost basis {currencyLabel}{row.costBasis.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </div>
+                            )}
                           </div>
                         </div>
                       )

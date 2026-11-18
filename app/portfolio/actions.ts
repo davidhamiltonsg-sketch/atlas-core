@@ -17,6 +17,7 @@ import { GOVERNANCE_UNIVERSE } from "@/lib/approved-alternatives"
 import { valueConsistentPrice } from "@/lib/unit-price"
 import { findDuplicateGroups } from "@/lib/holding-duplicates"
 import { getCachedUsdSgdRate, getCachedEurSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
+import { foldDuplicateExtractedRows, resolveScreenshotCostBasis, isCostBasisPlausible, type ExtractedRowInput } from "@/lib/screenshot-import"
 import { recordSyncAttempt } from "@/lib/sync-status"
 import { canSyncWithIbkr, getTimeUntilNextIbkrSync, formatTimeRemaining, recordIbkrSync } from "@/lib/ibkr-rate-limiter"
 
@@ -113,18 +114,6 @@ const TOTAL_DELTA_LIMIT = 3  // flag an import that moves the portfolio total >3
 // if the rest of the book is large — this catches it at the row itself instead.
 const VALUE_CONSISTENCY_LIMIT = 3
 
-// price is OPTIONAL, value is not: the vision extractor's own prompt calls value "the
-// authoritative field" (an OCR-read account-value column, in the account's OWN base
-// currency) and price a secondary, derivable figure — a model that omits price for a row
-// should not lose the row.
-// currency is OPTIONAL too, but only for backward compatibility with older extraction
-// payloads — the current prompt always asks for it. When absent, value is assumed to
-// already be SGD (the pre-existing behavior, correct for an SGD-base account like SBR's).
-// It must NOT be assumed for every account: an account whose IBKR base currency is USD
-// (Atlas's, typically) shows a USD total in that same "value" column, and treating it as
-// SGD without conversion is exactly the bug this field exists to prevent — the app was
-// storing (and displaying) the raw USD figure as if it were SGD.
-export interface ExtractedRowInput { ticker: string; units: number; price?: number; value: number; currency?: string }
 export interface NeedsConfirmationRow extends ExtractedRowInput {
   reason: string
   // Only set for rows held by the portfolio-total guard: the holding's current DB value,
@@ -136,30 +125,6 @@ export interface NeedsConfirmationRow extends ExtractedRowInput {
   // which confirmed:true DOES apply. The UI must not offer "Import anyway" for these rows,
   // or a resend result silently no-ops behind a "saved" message.
   unreadable?: boolean
-}
-
-/** Combine same-ticker rows from one extraction batch into one, summing units/value so a
- * duplicate read never silently overwrites the position it duplicated (see the call site's
- * comment for why this exists). Rows in different currencies can't be summed without an FX
- * conversion this helper has no rate for, so it keeps the larger-value row instead of guessing. */
-function foldDuplicateExtractedRows(rows: ExtractedRowInput[]): ExtractedRowInput[] {
-  const byTicker = new Map<string, ExtractedRowInput>()
-  for (const r of rows) {
-    const sym = r.ticker?.trim().toUpperCase()
-    if (!sym) continue
-    const prior = byTicker.get(sym)
-    if (!prior) { byTicker.set(sym, { ...r, ticker: sym }); continue }
-    const priorCurrency = prior.currency?.trim().toUpperCase()
-    const thisCurrency = r.currency?.trim().toUpperCase()
-    if (priorCurrency && thisCurrency && priorCurrency !== thisCurrency) {
-      if (r.value > prior.value) byTicker.set(sym, { ...r, ticker: sym })
-      continue
-    }
-    const units = prior.units + r.units
-    const value = prior.value + r.value
-    byTicker.set(sym, { ticker: sym, units, value, price: units > 0 ? value / units : undefined, currency: prior.currency ?? r.currency })
-  }
-  return [...byTicker.values()]
 }
 
 export async function applyExtractedHoldings(
@@ -279,9 +244,29 @@ export async function applyExtractedHoldings(
       const impliedValue = convertToSgd(r.units * r.price, currency, usdSgdRate, eurSgdRate)
       if (impliedValue > 0 && (newValue > impliedValue * VALUE_CONSISTENCY_LIMIT || newValue < impliedValue / VALUE_CONSISTENCY_LIMIT)) {
         needsConfirmation.push({
-          ticker: sym, units: r.units, price: r.price, value: r.value, currency: r.currency,
+          ticker: sym, units: r.units, price: r.price, value: r.value, currency: r.currency, costBasis: r.costBasis,
           currentValue: held?.snapshots[0]?.value ?? null,
           reason: `${sym}'s value (S$${Math.round(newValue).toLocaleString("en-SG")}) doesn't match its own units × price (S$${Math.round(impliedValue).toLocaleString("en-SG")} implied) — one of the two was likely misread. Verify against your brokerage or enter manually.`,
+        })
+        continue
+      }
+    }
+
+    // Cost-basis sanity, against the statement's own figures: the row's value is the
+    // reference the extractor already proved it can read (it passed its own consistency
+    // check above), so a cost basis wildly out of line with it is almost certainly a
+    // misread column — P&L or daily change read in place of cost basis — or a digit
+    // error, not a real position. Same rule as every other guard here: flag it for
+    // confirmation, never silently write it and never silently drop it. A row with no
+    // readable cost basis skips this entirely (the resolver returns null) and carries
+    // any existing cost basis forward untouched.
+    if (!confirmed) {
+      const basisSgd = resolveScreenshotCostBasis(r.costBasis, currency, newValue, usdSgdRate, eurSgdRate)?.costBasis
+      if (basisSgd != null && !isCostBasisPlausible(basisSgd, newValue)) {
+        needsConfirmation.push({
+          ticker: sym, units: r.units, price: r.price, value: r.value, currency: r.currency, costBasis: r.costBasis,
+          currentValue: held?.snapshots[0]?.value ?? null,
+          reason: `${sym}'s cost basis (S$${Math.round(basisSgd).toLocaleString("en-SG")}) doesn't line up with its own value (S$${Math.round(newValue).toLocaleString("en-SG")}) — the cost-basis column was likely misread, or another column read in its place. Verify against your brokerage before confirming.`,
         })
         continue
       }
@@ -322,7 +307,7 @@ export async function applyExtractedHoldings(
       for (const c of candidates) {
         const oldValue = byTicker.get(c.sym)?.snapshots[0]?.value ?? null
         needsConfirmation.push({
-          ticker: c.sym, units: c.units, price: c.price, value: c.value,
+          ticker: c.sym, units: c.units, price: c.price, value: c.value, currency: c.currency, costBasis: c.costBasis,
           currentValue: oldValue,
           reason: oldValue !== null
             ? `Was S$${Math.round(oldValue).toLocaleString("en-SG")}, now S$${Math.round(c.newValue).toLocaleString("en-SG")}.`
@@ -359,7 +344,17 @@ export async function applyExtractedHoldings(
     // column directly; prefer it when present and sane (already folded into newValue).
     // Value is authoritative SGD; a misread OCR price (e.g. an SGD-converted column)
     // must not be stored as-is next to it — see lib/unit-price.ts.
-    await upsertSnapshotToday(holding.id, { units: c.units, price: valueConsistentPrice(c.units, c.price ?? 0, c.newValue, usdSgdRate, { currency: c.currency, eurSgdRate }), value: c.newValue })
+    // Cost basis rides on the same resolved currency as value (c.currency is the
+    // post-override, post-cross-check currency — the spec override and SGD cross-check
+    // above already applied before the candidate was pushed). When the row carried no
+    // readable cost basis the resolver returns null and the spread adds NO cost-basis
+    // keys at all — upsertSnapshotToday then carries any existing cost basis forward
+    // instead of nulling it. Never pass an explicit null here: "costBasis" in data
+    // would defeat that rule.
+    await upsertSnapshotToday(holding.id, {
+      units: c.units, price: valueConsistentPrice(c.units, c.price ?? 0, c.newValue, usdSgdRate, { currency: c.currency, eurSgdRate }), value: c.newValue,
+      ...(resolveScreenshotCostBasis(c.costBasis, c.currency, c.newValue, usdSgdRate, eurSgdRate) ?? {}),
+    })
     updated++
   }
 
@@ -1069,13 +1064,14 @@ For each holding visible, return a JSON array with objects containing:
 - value: the position's total value AS SHOWN in the screenshot, when there genuinely IS a distinct market-value column and you can read every digit of it clearly and confidently — read it directly, do not compute it in that case. IMPORTANT: a brokerage app's positions TABLE usually shows every column (market value, cost basis, P&L) in the position's own TRADING currency, the SAME currency as "price" — it does NOT auto-convert to the account's base currency there, even though the account SUMMARY screen elsewhere does. Only treat "value" as base-currency-converted if you can see actual evidence of that on THIS screenshot (a currency column/header/toggle showing a different currency than price's, or per-unit figures that don't match "price" at all).
   - If there is NO separate value/market-value column visible at all (some views show only units and a live/last price, e.g. "Position" and "Last Price" columns with no "Value" column), or the value figure for THIS SPECIFIC row is cut off, overlapping another element, obscured by a highlight/badge, or otherwise not fully legible — even though nearby rows' value columns ARE legible — do not guess a number for it. In that situation only, compute value as units × price (same trading currency as price, so currency below still matches price's currency) rather than inventing or estimating a figure from an unclear or missing column. Getting one row's value wildly wrong is worse than consistently deriving it from the two numbers you can actually read clearly.
   - Never silently substitute a different visible number (a daily change, a percentage, cost basis, P&L) for value just because the true value column is unclear — either read it directly (fully legible) or compute units × price, nothing else. (number)
+- costBasis: the position's total cost basis AS SHOWN in the statement's cost-basis column, in the SAME currency as "value" (a positions table shows both in the position's own trading currency). Read it only when the column is genuinely visible and every digit is fully legible — the same legibility rule as "value": if the column is missing, cut off, overlapping another element, obscured, or otherwise not fully legible for THIS row, omit the field entirely rather than guessing. Never substitute another visible number (unrealised P&L, daily change, market value) for cost basis. If the cost-basis column is visibly in a different currency than the value column, omit the field rather than report a figure whose currency you cannot express. (number, optional)
 - currency: the 3-letter code of the currency "value" is actually denominated in (string). Base this on what you can SEE, not on an assumption:
   - If "value" is just units × price in the same currency as "price" (the ordinary case for a positions table with no visible conversion), set currency to THAT trading currency (e.g. "USD"), never "SGD" by default.
   - Only set currency to something other than price's trading currency when the screenshot shows explicit evidence of conversion (a labeled base-currency column, a currency toggle, or an account-summary total in a different, labeled currency).
   - If you truly cannot tell, say so by matching currency to price's trading currency rather than guessing "SGD" — guessing SGD when the true currency is something else silently corrupts every downstream number, not just this one.
 
 Only include ETF/stock holdings, not cash. Return ONLY a valid JSON array, no explanation.
-Example (a USD-denominated position, value not converted to any base currency): [{"ticker":"VWRA","units":428,"price":142.52,"value":61038.56,"currency":"USD"}]`,
+Example (a USD-denominated position, value not converted to any base currency): [{"ticker":"VWRA","units":428,"price":142.52,"value":61038.56,"currency":"USD","costBasis":58400.00}]`,
             },
           ],
         },
