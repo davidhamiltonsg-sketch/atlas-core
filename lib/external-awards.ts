@@ -88,8 +88,9 @@ export async function getAwardPipeline(userId: string, now = new Date()): Promis
   return { award, priceUsd, priceIsLive: live !== null, vests: upcomingVests(award, priceUsd, now) }
 }
 
-/** Vest inflows in PLAN currency (USD after tax) for projectPortfolio's
- *  extraContributions input — same units as the US$ monthly plan and January boost. */
+/** Vest inflows in PLAN currency (USD after tax) — the same units as the US$ monthly
+ *  plan and January boost. Call sites convert them with planFlowsToSgd (lib/forecast.ts)
+ *  before they reach projectPortfolio, whose inputs are SGD throughout. */
 export async function vestExtraContributionsForUser(
   userId: string,
   now = new Date(),

@@ -10,7 +10,8 @@ import { buildPortfolioTimeline, annualisedVolatility } from "@/lib/portfolio-me
 import { getCashBalanceSgd } from "@/lib/holdings-sync"
 import { totalNav } from "@/lib/portfolio-value"
 import { constitutionIdForEmail, SILICON_BRICK_ROAD as SBR } from "@/lib/constitutions"
-import { ASSET_EXPECTED_RETURNS, FORECAST_BENCHMARKS_AS_OF, blendedGrowthRates, projectPortfolio, toReal, coneProjection, effectiveMonthlyRate, yearsToHorizon } from "@/lib/forecast"
+import { ASSET_EXPECTED_RETURNS, FORECAST_BENCHMARKS_AS_OF, blendedGrowthRates, planFlowsToSgd, projectPortfolio, toReal, coneProjection, effectiveMonthlyRate, yearsToHorizon } from "@/lib/forecast"
+import { getCachedUsdSgdRate } from "@/lib/fx-cache"
 import { vestExtraContributionsForUser } from "@/lib/external-awards"
 import { sbrBlendedGrowthRate } from "@/lib/sbr-forecast"
 import { SBR_SPEC, ATLAS_SPEC } from "@/lib/portfolio-spec"
@@ -251,22 +252,29 @@ export default async function Forecast() {
     return <SbrForecast userId={active.owner.id} userName={session.name} isAdmin={session.role === "admin"} />
   }
 
-  const [forecast, user] = await Promise.all([
+  const [forecast, user, usdSgdRate] = await Promise.all([
     getForecastData(active.owner.id),
     db.user.findUnique({ where: { id: active.owner.id } }),
+    getCachedUsdSgdRate(),
   ])
   const { currentValue, allocMap, coneVol, volIsReal, lastUpdated, govAlignment } = forecast
   const banner = complianceBanner(govAlignment)
 
-  const MONTHLY_CONTRIBUTION = user?.monthlyContribution ?? 3000
-  const ANNUAL_LUMP_SUM = user?.annualLumpSum ?? 20000
+  // Owner plan settings are USD (Art. III); the forecast is reported in SGD, so the
+  // plan flows are converted once, here, at the live rate — the chart, the scenario
+  // lines and the Monte Carlo engine all take the SGD values below. The USD originals
+  // are kept only for the Assumptions panel, which states both.
+  const MONTHLY_CONTRIBUTION_USD = user?.monthlyContribution ?? 3000
+  const ANNUAL_LUMP_SUM_USD = user?.annualLumpSum ?? 20000
   const CONTRIBUTION_GROWTH_RATE = user?.contributionGrowthRate ?? 0.05
   const RISK_FREE_RATE = user?.riskFreeRate ?? 0.04
 
   // Outside-Atlas RSU vests as planned contributions (sell-on-vest SOP) — after-tax,
-  // plan-currency amounts at their scheduled month. Applied to EVERY scenario line:
+  // plan-currency (USD) amounts at their scheduled month. Applied to EVERY scenario line:
   // vests are cash inflows like the January boost, independent of the growth scenario.
   const vestExtras = await vestExtraContributionsForUser(active.owner.id)
+  const { monthlySgd: MONTHLY_CONTRIBUTION, annualLumpSgd: ANNUAL_LUMP_SUM, extrasSgd: vestExtrasSgd } =
+    planFlowsToSgd(MONTHLY_CONTRIBUTION_USD, ANNUAL_LUMP_SUM_USD, vestExtras, usdSgdRate)
 
   // Growth-rate assumptions blended from the portfolio's ACTUAL current holdings (not the
   // target weights) — a portfolio that has drifted toward more BTC/EQQQ sees that reflected
@@ -286,15 +294,15 @@ export default async function Forecast() {
   const remainingYears = yearsToHorizon(2045, startYear)
   for (let yr = 0; yr <= remainingYears; yr++) {
     const year = startYear + yr
-    const conservative = yr === 0 ? currentValue : projectPortfolio(currentValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, rates.conservative, yr, CONTRIBUTION_GROWTH_RATE, vestExtras)
-    const base         = yr === 0 ? currentValue : projectPortfolio(currentValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, rates.base, yr, CONTRIBUTION_GROWTH_RATE, vestExtras)
-    const aggressive   = yr === 0 ? currentValue : projectPortfolio(currentValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, rates.aggressive, yr, CONTRIBUTION_GROWTH_RATE, vestExtras)
-    const savings      = yr === 0 ? currentValue : projectPortfolio(currentValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, RISK_FREE_RATE, yr, CONTRIBUTION_GROWTH_RATE, vestExtras)
-    const vtBenchmark  = yr === 0 ? currentValue : projectPortfolio(currentValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, GLOBAL_BENCHMARK_RATE, yr, CONTRIBUTION_GROWTH_RATE, vestExtras)
+    const conservative = yr === 0 ? currentValue : projectPortfolio(currentValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, rates.conservative, yr, CONTRIBUTION_GROWTH_RATE, vestExtrasSgd)
+    const base         = yr === 0 ? currentValue : projectPortfolio(currentValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, rates.base, yr, CONTRIBUTION_GROWTH_RATE, vestExtrasSgd)
+    const aggressive   = yr === 0 ? currentValue : projectPortfolio(currentValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, rates.aggressive, yr, CONTRIBUTION_GROWTH_RATE, vestExtrasSgd)
+    const savings      = yr === 0 ? currentValue : projectPortfolio(currentValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, RISK_FREE_RATE, yr, CONTRIBUTION_GROWTH_RATE, vestExtrasSgd)
+    const vtBenchmark  = yr === 0 ? currentValue : projectPortfolio(currentValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, GLOBAL_BENCHMARK_RATE, yr, CONTRIBUTION_GROWTH_RATE, vestExtrasSgd)
     const coneP10      = coneProjection(base, yr, -1.28, coneVol)
     const coneP90      = coneProjection(base, yr,  1.28, coneVol)
-    const contribLow   = yr === 0 ? currentValue : projectPortfolio(currentValue, MONTHLY_CONTRIBUTION * 0.8, ANNUAL_LUMP_SUM, rates.base, yr, CONTRIBUTION_GROWTH_RATE, vestExtras)
-    const contribHigh  = yr === 0 ? currentValue : projectPortfolio(currentValue, MONTHLY_CONTRIBUTION * 1.2, ANNUAL_LUMP_SUM, rates.base, yr, CONTRIBUTION_GROWTH_RATE, vestExtras)
+    const contribLow   = yr === 0 ? currentValue : projectPortfolio(currentValue, MONTHLY_CONTRIBUTION * 0.8, ANNUAL_LUMP_SUM, rates.base, yr, CONTRIBUTION_GROWTH_RATE, vestExtrasSgd)
+    const contribHigh  = yr === 0 ? currentValue : projectPortfolio(currentValue, MONTHLY_CONTRIBUTION * 1.2, ANNUAL_LUMP_SUM, rates.base, yr, CONTRIBUTION_GROWTH_RATE, vestExtrasSgd)
     chartData.push({
       year,
       label: String(year),
@@ -322,13 +330,13 @@ export default async function Forecast() {
     ...scenario,
     values: horizons.map((years) => ({
       years,
-      projected: projectPortfolio(currentValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, scenario.rate, years, CONTRIBUTION_GROWTH_RATE, vestExtras),
+      projected: projectPortfolio(currentValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, scenario.rate, years, CONTRIBUTION_GROWTH_RATE, vestExtrasSgd),
     })),
   }))
 
   const savingsValues = horizons.map((years) => ({
     years,
-    projected: projectPortfolio(currentValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, RISK_FREE_RATE, years, CONTRIBUTION_GROWTH_RATE, vestExtras),
+    projected: projectPortfolio(currentValue, MONTHLY_CONTRIBUTION, ANNUAL_LUMP_SUM, RISK_FREE_RATE, years, CONTRIBUTION_GROWTH_RATE, vestExtrasSgd),
   }))
 
   const maxProjected = projections[2].values[2].projected
@@ -451,11 +459,13 @@ export default async function Forecast() {
         </div>
       </div>
 
-      {/* Assumptions */}
+      {/* Assumptions — the plan is USD (Art. III); the figures the chart and the
+          Monte Carlo engine actually use are the SGD conversions at the live rate,
+          shown here alongside the plan so the two are never confused again. */}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: "Monthly Contribution", value: `S$${MONTHLY_CONTRIBUTION.toLocaleString()}`, sub: "SGD/month" },
-          { label: "Annual Lump Sum",       value: `S$${ANNUAL_LUMP_SUM.toLocaleString()}`, sub: "SGD/year" },
+          { label: "Monthly Contribution", value: formatCurrency(MONTHLY_CONTRIBUTION_USD, "USD"), sub: `≈ ${formatCurrency(MONTHLY_CONTRIBUTION, "SGD")}/month at ${usdSgdRate.toFixed(4)}` },
+          { label: "Annual Lump Sum",       value: formatCurrency(ANNUAL_LUMP_SUM_USD, "USD"), sub: `≈ ${formatCurrency(ANNUAL_LUMP_SUM, "SGD")}/year at ${usdSgdRate.toFixed(4)}` },
           { label: "Contribution Growth",   value: `${(CONTRIBUTION_GROWTH_RATE * 100).toFixed(0)}% p.a.`, sub: "Annual increase" },
           { label: "Base Growth Rate",      value: `${(rates.base * 100).toFixed(1)}% p.a.`, sub: `From your holdings mix, as of ${BENCHMARKS_AS_OF}` },
           { label: "Horizon",               value: "2045", sub: "19 years remaining" },
