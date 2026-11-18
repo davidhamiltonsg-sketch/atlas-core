@@ -19,6 +19,8 @@
  */
 import { db } from "@/lib/db"
 import { checkFxFallbackAlert, type FxPair } from "@/lib/fx-history"
+import { refreshedLookThroughData } from "@/lib/look-through-data"
+import { GOVERNED_REFRESH_TICKERS } from "@/lib/look-through-refresh"
 import type { DigestItem } from "@/lib/governance-status"
 
 const SBR_STALE_DAYS = 7
@@ -69,6 +71,28 @@ export async function buildSbrFreshnessAlerts(userId: string): Promise<DigestIte
   }]
 }
 
+/** Look-through refresh failures for the governed live tickers (Atlas only;
+ *  SBR's engine does not consume EtfLookThrough rows). A ticker with no
+ *  attempt row at all raises nothing — the cron has not run yet, which is
+ *  not a failure. A failed attempt is a breach: the §4 concentration checks
+ *  are still running on the July 2026 fact-sheet baselines. */
+export async function buildLookThroughAlerts(): Promise<DigestItem[]> {
+  try {
+    const { attempts } = await refreshedLookThroughData()
+    return GOVERNED_REFRESH_TICKERS.filter((t) => attempts[t]?.lastOutcome === "failure").map((ticker) => {
+      const a = attempts[ticker]!
+      return {
+        severity: "breach" as const,
+        title: `Fund composition refresh failed — ${ticker}`,
+        detail: `The daily look-through refresh for ${ticker} failed${a.lastAttemptAt ? ` (last tried ${a.lastAttemptAt.toISOString().slice(0, 10)})` : ""}${a.lastError ? `: ${a.lastError}` : ""}. Concentration checks for this fund are still using fact-sheet weights from July 2026.`,
+      }
+    })
+  } catch {
+    // Alerting must never break the cron that carries it.
+    return []
+  }
+}
+
 /** All freshness alerts for one user/portfolio, for the daily digest. */
 export async function buildFreshnessAlerts(
   userId: string,
@@ -78,5 +102,5 @@ export async function buildFreshnessAlerts(
   if (portfolioId === "silicon-brick-road") {
     return [...fx, ...(await buildSbrFreshnessAlerts(userId))]
   }
-  return fx
+  return [...fx, ...(await buildLookThroughAlerts())]
 }

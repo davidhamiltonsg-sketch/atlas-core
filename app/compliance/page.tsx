@@ -171,7 +171,7 @@ export default async function CompliancePage() {
   // Both computeLookThrough and computeSbrLookThrough already work out how old the underlying
   // fund-composition data is (ageDays/freshness) — previously computed every render and then
   // discarded, so this page never told a viewer how current its own §4 caps were.
-  let ltFreshness: { ageDays: number; freshness: "fresh" | "review" | "stale"; neverRefreshedTickers: string[] } | null = null
+  let ltFreshness: { ageDays: number; freshness: "fresh" | "review" | "stale"; neverRefreshedTickers: string[]; neverAttemptedTickers: string[]; failedRefreshTickers: { ticker: string; lastAttemptAt: Date; lastError: string | null }[] } | null = null
   if (sbr) {
     const sbrPositions: SbrPosition[] = c.funds.map(f => {
       const h = holdings.find(x => x.ticker === f.ticker)
@@ -191,7 +191,7 @@ export default async function CompliancePage() {
     ])
     concentrationPct = worstConc.pct / 100
     concentrationCaps = { soft: worstConc.soft, hard: worstConc.hard }
-    ltFreshness = { ageDays: sbrLt.ageDays, freshness: sbrLt.freshness, neverRefreshedTickers: [] }
+    ltFreshness = { ageDays: sbrLt.ageDays, freshness: sbrLt.freshness, neverRefreshedTickers: [], neverAttemptedTickers: [], failedRefreshTickers: [] }
   } else {
     const positions = applyEconomicSleeves(holdings.map(h => {
       const value = h.snapshots[0]?.value ?? 0
@@ -202,7 +202,25 @@ export default async function CompliancePage() {
     }), scope)
     const refreshedLt = await refreshedLookThroughData()
     const lookThrough = computeLookThrough(positions, new Date(), refreshedLt.updatedAt, refreshedLt.weights)
-    ltFreshness = { ageDays: lookThrough.ageDays, freshness: lookThrough.freshness, neverRefreshedTickers: lookThrough.neverRefreshedTickers }
+    // Split "never refreshed" into never-attempted vs failed-attempt, from the
+    // per-ticker attempt rows the refresh records (lib/look-through-refresh.ts).
+    // A failed attempt is a live problem to show, not the same as "never ran".
+    const failedRefreshTickers = lookThrough.neverRefreshedTickers
+      .map((ticker) => {
+        const attempt = refreshedLt.attempts[ticker]
+        return attempt && attempt.lastOutcome === "failure"
+          ? { ticker, lastAttemptAt: attempt.lastAttemptAt, lastError: attempt.lastError }
+          : null
+      })
+      .filter((x): x is { ticker: string; lastAttemptAt: Date; lastError: string | null } => x !== null)
+    const failedSet = new Set(failedRefreshTickers.map((f) => f.ticker))
+    ltFreshness = {
+      ageDays: lookThrough.ageDays,
+      freshness: lookThrough.freshness,
+      neverRefreshedTickers: lookThrough.neverRefreshedTickers,
+      neverAttemptedTickers: lookThrough.neverRefreshedTickers.filter((t) => !failedSet.has(t)),
+      failedRefreshTickers,
+    }
     // Supply the US-situs values so Article VII's estate checks materialise here too —
     // this is the page that now renders the check list.
     const usdSgdRateForGov = await getCachedUsdSgdRate()
@@ -274,7 +292,15 @@ export default async function CompliancePage() {
           >
             {ltFreshness.neverRefreshedTickers.length > 0 ? (
               <span className="font-medium">
-                Fund composition data has never been refreshed for {ltFreshness.neverRefreshedTickers.join(", ")} — wait for this to update before acting on any concentration warning below
+                {ltFreshness.neverAttemptedTickers.length > 0 && (
+                  <>Fund composition data has never been refreshed for {ltFreshness.neverAttemptedTickers.join(", ")} — </>
+                )}
+                {ltFreshness.failedRefreshTickers.map((f) => (
+                  <span key={f.ticker}>
+                    Fund composition refresh failed for {f.ticker} (last tried {f.lastAttemptAt.toISOString().slice(0, 10)}{f.lastError ? `: ${f.lastError}` : ""}) —{" "}
+                  </span>
+                ))}
+                wait for this to update before acting on any concentration warning below
               </span>
             ) : (
               <>
