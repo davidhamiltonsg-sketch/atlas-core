@@ -10,6 +10,7 @@ import { portfolioOwner } from "@/lib/active-portfolio"
 import { ibkrCredentialsFor } from "@/lib/ibkr-config"
 import { getCachedUsdSgdRate, getCachedEurSgdRate, convertToSgd, isConvertibleToSgd, sgdRateFor } from "@/lib/fx-cache"
 import { canSyncWithIbkr } from "@/lib/ibkr-rate-limiter"
+import { sgtDayKey } from "@/lib/sgt-date"
 import {
   parseFlexDate, naturalKey, executionNaturalKey,
   selectExecutionsToImport, selectStaleDuplicateTrades, type ExistingTradeRow,
@@ -612,7 +613,28 @@ export async function importIbkrActivityForUser(
   dividends: FlexDividend[] = [],
   ledgerEntries: FlexLedgerEntry[] = [],
 ): Promise<ActivityImportResult> {
-  const hasAuthoritativeCash = ledgerEntries.some((e) => e.category === "DEPOSIT" || e.category === "WITHDRAWAL")
+  // The cash-vs-proxy decision is per USER HISTORY, not per batch. The old gate
+  // asked only whether THIS report contained a cash row, so whenever cash and
+  // non-cash imports interleaved — a cash report one month, a trades-only report
+  // the next — the same dollars were recorded twice: once as a deposit and again
+  // as the buys they funded. That interleaving is what inflated the Atlas ledger
+  // to S$595,042 all-time against a S$148,068 book. Once any cash contribution
+  // exists for the user, trade-proxy records are never created again.
+  // (SGT day, amount) keys of the cash already on record — the Flex import must
+  // not create a second contribution for a deposit the backfill already recorded
+  // (the backfill script guards this in one direction only; see the ledger loop).
+  const existingContributions = await db.contributionRecord.findMany({
+    where: { userId },
+    select: { date: true, amount: true, note: true },
+  })
+  const existingCashKeys = new Set(
+    existingContributions
+      .filter((c) => !(c.note ?? "").includes("[trade:"))
+      .map((c) => `${sgtDayKey(c.date)}|${c.amount}`),
+  )
+  const hasAuthoritativeCash =
+    ledgerEntries.some((e) => e.category === "DEPOSIT" || e.category === "WITHDRAWAL") ||
+    existingCashKeys.size > 0
   const holdings = await db.holding.findMany({ where: { userId }, select: { id: true, ticker: true } })
   const holdingMap = new Map(holdings.map((h) => [h.ticker.toUpperCase(), h.id]))
 
@@ -768,17 +790,27 @@ export async function importIbkrActivityForUser(
     ledgerImported++
     if (entry.category === "DEPOSIT" || entry.category === "WITHDRAWAL") {
       const signed = entry.category === "WITHDRAWAL" ? -Math.abs(amountBase ?? entry.amount) : Math.abs(amountBase ?? entry.amount)
-      await db.contributionRecord.create({
-        data: {
-          userId, amount: signed, date: parseFlexDate(entry.date),
-          note: `[ibkr-cash:${entry.externalId}] ${entry.description || entry.category}`,
-        },
-      })
-      contributionsImported++
+      const entryDate = parseFlexDate(entry.date)
+      // Same deposit, second source: the backfill records a deposit by (date,
+      // amount) and the Flex import must not create it again — otherwise the
+      // deposit counts twice in the cash series. The bank movement below still
+      // goes through: recordDcaBankMovement dedupes on externalId, so the bank
+      // is credited once either way.
+      const cashKey = `${sgtDayKey(entryDate)}|${signed}`
+      if (!existingCashKeys.has(cashKey)) {
+        await db.contributionRecord.create({
+          data: {
+            userId, amount: signed, date: entryDate,
+            note: `[ibkr-cash:${entry.externalId}] ${entry.description || entry.category}`,
+          },
+        })
+        existingCashKeys.add(cashKey)
+        contributionsImported++
+      }
       bankMovements.push({
         userId, constitutionId, currency: "SGD", type: "CONTRIBUTION", amount: signed,
         externalId: `ibkr-cash:${entry.externalId}`, description: entry.description || entry.category,
-        date: parseFlexDate(entry.date),
+        date: entryDate,
       })
     }
   }
@@ -806,7 +838,7 @@ export async function importIbkrActivityForUser(
   // then heal any BUY trades that never got a linked contribution — so the trade log and the
   // Contributions page are both correct after an import, not just going forward.
   await cleanupForexTrades(userId)
-  if (!hasAuthoritativeCash) await backfillContributionsFromTrades(userId)
+  if (!hasAuthoritativeCash) await backfillContributionsFromTrades(userId, ALLOWED)
   return { trades, dividends: divs, ledger: ledgerImported, contributions: contributionsImported, tickers: [...affected] }
 }
 
@@ -830,16 +862,22 @@ export async function cleanupForexTrades(userId: string): Promise<number> {
 }
 
 /**
- * Ensure every governed BUY or SELL trade has a linked ContributionRecord — positive for a
+ * Ensure every in-scope BUY or SELL trade has a linked ContributionRecord — positive for a
  * BUY, negative for a SELL, so net BUY-minus-SELL is what the Contributions page totals,
  * not gross BUY value (which would double-count every rebalance as new cash). Idempotent: a
  * contribution is keyed to its trade by a [trade:<id>] note, so this only creates the ones
  * that are missing. Fixes the "contributions only show in the trade log" case for trades
- * imported before the auto-link, and skips forex / non-core rows so buffer-currency noise
- * never becomes a contribution. Returns the number of contributions created.
+ * imported before the auto-link, and skips forex rows so buffer-currency noise never
+ * becomes a contribution. Returns the number of contributions created.
+ *
+ * `allowedTickers` must be the SAME in-scope set the import loop uses (governed ∪
+ * holdings). It used to be CORE-only while the loop covered governed ∪ holdings, so a
+ * rebalance's sells of non-CORE holdings (VWO/QQQM in September 2026) never got
+ * offsetting −records while its CORE buys did — inflating the proxy net by the
+ * un-offset sales. Callers that don't pass it keep the old CORE default.
  */
-export async function backfillContributionsFromTrades(userId: string): Promise<number> {
-  const CORE = new Set<string>(CORE_TICKERS)
+export async function backfillContributionsFromTrades(userId: string, allowedTickers?: Set<string>): Promise<number> {
+  const CORE = allowedTickers ?? new Set<string>(CORE_TICKERS)
   const trades = await db.trade.findMany({ where: { userId, type: { in: ["BUY", "SELL"] } }, select: { id: true, ticker: true, type: true, units: true, price: true, amount: true, date: true } })
   const existing = await db.contributionRecord.findMany({ where: { userId, note: { contains: "[trade:" } }, select: { note: true } })
   const linked = new Set(

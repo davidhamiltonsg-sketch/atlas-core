@@ -19,7 +19,8 @@ import { economicSleeveTicker } from "@/lib/instrument-identity"
 import { foldDuplicateHoldings } from "@/lib/holding-duplicates"
 import { getCashBalanceSgd } from "@/lib/holdings-sync"
 import { totalNav } from "@/lib/portfolio-value"
-import { computeSinceInceptionReturn } from "@/lib/since-inception-return"
+import { computeSinceInceptionReturn, computeSinceInceptionTotalReturn } from "@/lib/since-inception-return"
+import { resolveContributionSeries, hasTransferInSales } from "@/lib/contribution-ledger"
 import { getCachedHkdSgdRate, getCachedAudSgdRate, convertRetirementToSgd } from "@/lib/retirement-fx"
 import { computeLadder } from "@/lib/ladder"
 import { getLiveMarketPositions } from "@/lib/finnhub"
@@ -134,7 +135,16 @@ async function getDashboardData(userId: string) {
 
   // Money-weighted (XIRR) since-inception return — what actually happened, separate from the
   // forward-looking growth-rate assumption below. See lib/since-inception-return.ts.
-  const sinceInceptionReturn = computeSinceInceptionReturn(contributionRecords, totalValue, new Date())
+  // The flow series is RESOLVED first (lib/contribution-ledger.ts): the raw table mixes
+  // cash deposits with trade-proxy records, and annualising that mix is what produced the
+  // live −86.5%/yr. A sale of units never bought also means the series is missing
+  // transfer-in inflows (ACAT), so the rate is withheld rather than shown overstated.
+  const resolvedContributions = resolveContributionSeries(contributionRecords)
+  const flowsIncomplete = hasTransferInSales(trades)
+  const sinceInceptionReturn = computeSinceInceptionReturn(resolvedContributions.series, totalValue, new Date(), { incompleteFlows: flowsIncomplete })
+  const sinceInceptionTotal = sinceInceptionReturn == null
+    ? computeSinceInceptionTotalReturn(resolvedContributions.series, totalValue, { incompleteFlows: flowsIncomplete })
+    : null
 
   // Combined net worth: Atlas Core NAV plus the manually-entered retirement accounts (Sun Life
   // HK MPF, Australian Retirement Trust super — see app/retirement/page.tsx). NOT an Atlas/SBR
@@ -475,6 +485,8 @@ async function getDashboardData(userId: string) {
     cashBankBalance: cashBank?.balance ?? 0,
     btcCyclePhase,
     sinceInceptionReturn,
+    sinceInceptionTotal,
+    sinceInceptionIncomplete: flowsIncomplete,
     retirementSgd,
     combinedNetWorthSgd,
     hasRetirementAccounts: retirementAccounts.length > 0,
@@ -687,15 +699,25 @@ export default async function Dashboard() {
 
       <div className="atlas-flightdeck-foot cockpit-enter cockpit-enter-d6">
         <div><span>2045 base case</span><b>{d.base2045 >= 1_000_000 ? `S$${(d.base2045 / 1_000_000).toFixed(1)}M` : `S$${(d.base2045 / 1_000).toFixed(0)}K`}</b></div>
-        {/* Cash-flow-adjusted (XIRR) since-inception return — measured, not assumed. Null
-            until there's at least one recorded contribution and a positive NAV to solve against. */}
-        <div><span>Since inception</span><b>{d.sinceInceptionReturn == null ? "—" : `${d.sinceInceptionReturn >= 0 ? "+" : ""}${(d.sinceInceptionReturn * 100).toFixed(1)}%/yr`}</b></div>
+        {/* Cash-flow-adjusted (XIRR) since-inception return — measured, not assumed.
+            Annualised only once the flows span a year; under a year the honest figure is
+            the total return, so the tile shows that (no "/yr"). "—" when the flow series
+            is known incomplete (transfer-in sales with no recorded buys) or there is
+            nothing to solve against. */}
+        <div><span>Since inception</span><b>{d.sinceInceptionReturn != null
+          ? `${d.sinceInceptionReturn >= 0 ? "+" : ""}${(d.sinceInceptionReturn * 100).toFixed(1)}%/yr`
+          : d.sinceInceptionTotal != null
+            ? `${d.sinceInceptionTotal >= 0 ? "+" : ""}${(d.sinceInceptionTotal * 100).toFixed(1)}% total`
+            : "—"}</b></div>
         {/* Atlas NAV + retirement accounts (HK MPF, AU super) — NOT an Atlas/SBR merge, those
             stay isolated. Only shown once a retirement account is actually recorded. */}
         {d.hasRetirementAccounts && (
           <div><span>Combined net worth</span><b>{formatCurrency(d.combinedNetWorthSgd, "SGD")}</b></div>
         )}
       </div>
+      {d.sinceInceptionIncomplete && (
+        <p className="cockpit-enter cockpit-enter-d6 text-xs text-muted-foreground mt-2">Since-inception return withheld: the trade log shows sales of units that were never bought, so some holdings arrived by transfer and the contribution history is incomplete. Record the transfer-ins and the rate will compute.</p>
+      )}
     </section>
 
     <div className="grid gap-6">

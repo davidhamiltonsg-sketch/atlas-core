@@ -32,7 +32,8 @@ import { NextMovePreviewCard } from "@/components/next-move/next-move-preview-ca
 import { LogExecutionButton } from "@/components/next-move/log-execution-button"
 import { getCashBalanceSgd } from "@/lib/holdings-sync"
 import { totalNav } from "@/lib/portfolio-value"
-import { computeSinceInceptionReturn } from "@/lib/since-inception-return"
+import { computeSinceInceptionReturn, computeSinceInceptionTotalReturn } from "@/lib/since-inception-return"
+import { resolveContributionSeries } from "@/lib/contribution-ledger"
 
 const SBR_FUND_TICKERS = SBR.funds.map(f => f.ticker)
 
@@ -92,7 +93,13 @@ async function getSbrData(userId: string) {
   const totalValue = totalNav(holdings.reduce((s, h) => s + (h.snapshots[0]?.value ?? 0), 0), brokerCashSgd)
   // Growth since Dami's first contribution, cash-flow-adjusted (XIRR) — what actually
   // happened, not a forward-looking growth assumption. See lib/since-inception-return.ts.
-  const growthSinceStart = computeSinceInceptionReturn(contributionRecords, totalValue, new Date())
+  // Resolved first (lib/contribution-ledger.ts): SBR's records are manual-entry only, so
+  // the cash basis is a no-op here — but the same one-year annualisation rule applies.
+  const resolvedContributions = resolveContributionSeries(contributionRecords)
+  const growthSinceStart = computeSinceInceptionReturn(resolvedContributions.series, totalValue, new Date())
+  const growthSinceStartTotal = growthSinceStart == null
+    ? computeSinceInceptionTotalReturn(resolvedContributions.series, totalValue)
+    : null
 
   const priceMap = market.positions
   const positions: SbrPosition[] = holdingsSorted.filter(h=>SBR_FUND_TICKERS.includes(h.ticker)).map((h) => {
@@ -235,7 +242,7 @@ async function getSbrData(userId: string) {
     eurSgdRateInfo, eurSgdRate: market.eurSgdRate.rate,
     dealingWindow, windowOpen, nextWindowOpens,
     emeActive, emeMinuteFiled, drawdownPct,
-    accrualMap, cashBankBalance: cashBank?.balance ?? 0, monthlyContribution, growthSinceStart,
+    accrualMap, cashBankBalance: cashBank?.balance ?? 0, monthlyContribution, growthSinceStart, growthSinceStartTotal,
     // For the Update Values modal — lets the owner type values in or upload a screenshot
     // (SBR has no IBKR account wired to this app, see lib/ibkr-config.ts) or seed the
     // portfolio the first time: the confirm step creates missing holdings.
@@ -356,8 +363,14 @@ export async function SbrDashboard({ userId, name, isAdmin, canMutateOwner }: { 
         <div className="atlas-flightdeck-foot cockpit-enter cockpit-enter-d6">
           <div><span>Horizon</span><b>Flexible · no end date</b></div>
           {/* Cash-flow-adjusted (XIRR) growth since Dami's first contribution — measured, not
-              assumed. "—" until there's at least one recorded contribution to solve against. */}
-          <div><span>Growth since you started</span><b>{d.growthSinceStart == null ? "—" : `${d.growthSinceStart >= 0 ? "+" : ""}${(d.growthSinceStart * 100).toFixed(1)}%/yr`}</b></div>
+              assumed. Annualised only once the flows span a year; under a year the tile shows
+              the total return instead (no "/yr"). "—" until there's at least one recorded
+              contribution to solve against. */}
+          <div><span>Growth since you started</span><b>{d.growthSinceStart != null
+            ? `${d.growthSinceStart >= 0 ? "+" : ""}${(d.growthSinceStart * 100).toFixed(1)}%/yr`
+            : d.growthSinceStartTotal != null
+              ? `${d.growthSinceStartTotal >= 0 ? "+" : ""}${(d.growthSinceStartTotal * 100).toFixed(1)}% total`
+              : "—"}</b></div>
         </div>
       </section>
 

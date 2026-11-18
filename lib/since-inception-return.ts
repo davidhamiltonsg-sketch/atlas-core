@@ -25,6 +25,28 @@ export interface ContributionCashFlow {
   amount: number
 }
 
+export interface SinceInceptionOptions {
+  /**
+   * True when the flow series is known to omit external inflows — e.g. the
+   * trade log shows sales of units that were never bought (see
+   * lib/contribution-ledger.ts's hasTransferInSales). An XIRR from an
+   * incomplete series is not a return, it is a measurement of the missing
+   * data: for Atlas, the cash deposits alone give +123.9%/yr only because
+   * ~S$49,559 of ACAT transfer-ins are invisible as inflows. Withheld
+   * (null) rather than shown wrong.
+   */
+  incompleteFlows?: boolean
+}
+
+/**
+ * A per-year rate is only a measurement once the flows span at least a year.
+ * Annualising a shorter window extrapolates it — the live Atlas tile read
+ * −86.5%/yr because the (inflated) flow series annualised a −75.1% total
+ * over a ~0.69-year money-weighted window. Below this span the annualised
+ * rate is withheld and callers should show the total return instead.
+ */
+export const MIN_ANNUALISATION_SPAN_DAYS = 365
+
 /** One flow in XIRR's OWN sign convention (investor's pocket): negative = paid in, positive = received. */
 interface XirrFlow {
   date: Date
@@ -96,22 +118,54 @@ function solveXirr(flows: XirrFlow[]): number | null {
 /**
  * Since-inception money-weighted return (XIRR), as a decimal annual rate (0.184 = 18.4%/yr).
  *
- * `contributions` should be every ContributionRecord for the book, oldest first (order doesn't
- * actually matter to the maths, but callers already fetch it that way). `currentValueSgd` is
- * today's NAV (SGD) — the same figure the dashboard/portfolio pages already compute, cash
- * included (see lib/holdings-sync.ts's getCashBalanceSgd). Returns null when there isn't enough
- * data to define a rate: fewer than one contribution, a zero/negative current value, or a cash
- * flow pattern XIRR genuinely cannot solve (e.g. every contribution exactly offset already).
+ * `contributions` should be the RESOLVED series from lib/contribution-ledger.ts
+ * (cash-preferred, cross-provenance deduped), oldest first — the raw
+ * ContributionRecord table mixes cash deposits with trade-proxy records and
+ * annualising that mix is what produced the live −86.5%/yr. `currentValueSgd`
+ * is today's NAV (SGD) — the same figure the dashboard/portfolio pages already
+ * compute, cash included (see lib/holdings-sync.ts's getCashBalanceSgd).
+ *
+ * Returns null when there isn't enough data to define a rate: fewer than one
+ * contribution, a zero/negative current value, a cash flow pattern XIRR
+ * genuinely cannot solve (e.g. every contribution exactly offset already),
+ * a flow span under MIN_ANNUALISATION_SPAN_DAYS (a "/yr" rate from a shorter
+ * window is an extrapolation — see computeSinceInceptionTotalReturn for the
+ * honest figure there), or opts.incompleteFlows (known-missing inflows).
  */
 export function computeSinceInceptionReturn(
   contributions: ContributionCashFlow[],
   currentValueSgd: number,
   asOf: Date,
+  opts?: SinceInceptionOptions,
 ): number | null {
+  if (opts?.incompleteFlows) return null
   if (contributions.length === 0 || !(currentValueSgd > 0)) return null
+  const earliest = Math.min(...contributions.map((c) => c.date.getTime()))
+  if ((asOf.getTime() - earliest) / DAY_MS < MIN_ANNUALISATION_SPAN_DAYS) return null
   // Sign-flip to XIRR's convention (see file header): a deposit is money leaving the investor's
   // pocket (negative); the liquidation value at the end is money returned to them (positive).
   const flows: XirrFlow[] = contributions.map((c) => ({ date: c.date, amount: -c.amount }))
   flows.push({ date: asOf, amount: currentValueSgd })
   return solveXirr(flows)
+}
+
+/**
+ * Since-inception TOTAL return (not annualised), as a decimal
+ * (0.192 = +19.2% over the whole span): today's value versus net external
+ * cash in. Timing-independent, so it is the honest figure for a flow span
+ * under a year — and the fallback the cockpit shows while the annualised
+ * rate is withheld. Null on the same grounds as computeSinceInceptionReturn
+ * except the span: no contributions, non-positive net cash in, a
+ * zero/negative current value, or opts.incompleteFlows.
+ */
+export function computeSinceInceptionTotalReturn(
+  contributions: ContributionCashFlow[],
+  currentValueSgd: number,
+  opts?: SinceInceptionOptions,
+): number | null {
+  if (opts?.incompleteFlows) return null
+  if (contributions.length === 0 || !(currentValueSgd > 0)) return null
+  const netIn = contributions.reduce((s, c) => s + c.amount, 0)
+  if (!(netIn > 0)) return null
+  return currentValueSgd / netIn - 1
 }
