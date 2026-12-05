@@ -167,3 +167,55 @@ describe("§5.6 provisional and contribution eligibility", () => {
     expect(verdicts.get("VWRA")!.isSoft).toBe(true)
   })
 })
+
+describe("the soft band every surface reads is the ratified asymmetric one", () => {
+  // The live book on 5 December 2026, after a 44% fall in IBIT's price: the sleeve sits at
+  // 5.24% against an 8% target. §5.2's band is 5–10 (−3/+2), so it is INSIDE the band. The
+  // Holding row's `toleranceBand` column is a single symmetric number (2 → 6–10), and three
+  // surfaces — Mission Control's drift counter, its Drift Monitor agent, and the Position
+  // Ledger's sleeve summary — re-judged the sleeve with that column and reported "1 drift"
+  // while the cockpit and the compliance page (reading this verdict) said in band. All five
+  // surfaces now read this verdict; these pin the band it carries.
+  const DECEMBER = [
+    { ticker: "VWRA", actualPct: 68.5 },
+    { ticker: "VFEA", actualPct: 14.2 },
+    { ticker: "SMH", actualPct: 7.6 },
+    { ticker: "IBIT", actualPct: 5.24 },
+    { ticker: "MMLP", actualPct: 4.4 },
+  ]
+
+  it("holds IBIT at 5.24% inside its band — 2.8pp under target is not drift", () => {
+    const v = judgeAtlasSleeves(DECEMBER, on(2026, 12, 5)).get("IBIT")!
+    expect(v.soft.low).toBe(5)
+    expect(v.actualPct - v.targetPct).toBeLessThan(-2) // outside a symmetric ±2 band
+    expect(v.isSoft).toBe(false)
+    expect(v.isHard).toBe(false)
+  })
+
+  it("reports no drift anywhere on that book", () => {
+    const drifted = [...judgeAtlasSleeves(DECEMBER, on(2026, 12, 5)).values()].filter((v) => v.isHard || v.isSoft)
+    expect(drifted.map((v) => v.sleeve)).toEqual([])
+  })
+
+  it("flags IBIT the moment it crosses the ratified 5% soft low", () => {
+    const book = DECEMBER.map((r) => (r.ticker === "IBIT" ? { ...r, actualPct: 4.9 } : r.ticker === "VWRA" ? { ...r, actualPct: 68.84 } : r))
+    const v = judgeAtlasSleeves(book, on(2026, 12, 5)).get("IBIT")!
+    expect(v.isSoft).toBe(true)
+    expect(v.isHard).toBe(false) // still above the 3% floor
+  })
+
+  it("keeps the asymmetric low edge for VFEA and MMLP too", () => {
+    // VFEA 11.5 is inside 11–16 but outside a symmetric ±2 (12–16); MMLP 5.5 is inside 3–6
+    // but outside its row's ±1 (3–5). Same defect, same fix.
+    const book = [
+      { ticker: "VWRA", actualPct: 70.4 },
+      { ticker: "VFEA", actualPct: 11.5 },
+      { ticker: "SMH", actualPct: 7.6 },
+      { ticker: "IBIT", actualPct: 5.0 },
+      { ticker: "MMLP", actualPct: 5.5 },
+    ]
+    const verdicts = judgeAtlasSleeves(book, on(2026, 12, 5))
+    expect(verdicts.get("VFEA")!.isSoft).toBe(false)
+    expect(verdicts.get("MMLP")!.isSoft).toBe(false)
+  })
+})

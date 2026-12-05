@@ -21,12 +21,18 @@ const MS_PER_MONTH = 30.44 * 24 * 60 * 60 * 1000
 // Manually-maintained reference prices — same category of tradeoff as FX_REFERENCE_USDSGD
 // elsewhere in this codebase. The app has no live BTC price-history ingestion, so the bear
 // tier (a real drawdown check, not just elapsed time) is computed from these two figures
-// instead of a per-request price feed. Sourced from live IBKR BTC/USD daily price history
-// pulled in-session; refresh both together whenever BTC confirms a new post-halving cycle
-// high or the gap to today's price grows stale.
+// instead of a per-request price feed. Refresh both together whenever BTC confirms a new
+// post-halving cycle high or the gap to today's price grows stale.
+//
+// 2026-12-05 refresh: the spot reference had sat at the 24 July figure ($64,164, a 49.3%
+// drawdown) through a further ~33% fall in BTC — one point shy of the bear trigger while the
+// live book's IBIT line was down 44% from its September high. A manually-maintained reference
+// that is never refreshed is a disguised static cap, which is exactly what the overlay exists
+// to prevent. Cycle high is the October 2025 peak (IBKR BTC/USD daily history); spot is the
+// BTCUSD quote on the refresh date (FMP).
 export const BTC_POST_HALVING_CYCLE_HIGH_USD = 126_529
-export const BTC_SPOT_REFERENCE_USD = 64_164
-export const BTC_CYCLE_REFERENCE_AS_OF = "2026-07-24"
+export const BTC_SPOT_REFERENCE_USD = 42_643
+export const BTC_CYCLE_REFERENCE_AS_OF = "2026-12-05"
 
 /** SBR's caps, set under v10.6 and unchanged through the v1.0 reset. Deliberately NOT derived from Atlas's. */
 export const SBR_BITCOIN_CYCLE_HARD_CAP: Record<BitcoinCyclePhase, number> = {
@@ -59,7 +65,14 @@ export function btcDrawdownFromCycleHighPct(): number {
 export function getBitcoinCyclePhase(currentDate: Date = new Date()): BitcoinCyclePhase {
   // Bear/risk-off overrides the time-based phase on a real >=50% drawdown — the more
   // conservative (lower) cap always wins on disagreement (Article II).
-  if (btcDrawdownFromCycleHighPct() <= -50) return "bear"
+  //
+  // The drawdown is a reading taken ON BTC_CYCLE_REFERENCE_AS_OF, so it can only speak for
+  // that date and later. Applying it to an earlier `currentDate` would back-date today's bear
+  // signal onto a month when BTC was still near its high — which is how the first refresh
+  // that actually crossed -50% would have rewritten every historical phase lookup (and every
+  // test pinned to one) to "bear". Dates before the reading fall through to the time-based
+  // ladder, which is all the information the app has about them.
+  if (currentDate.getTime() >= new Date(BTC_CYCLE_REFERENCE_AS_OF).getTime() && btcDrawdownFromCycleHighPct() <= -50) return "bear"
   const months = monthsSinceHalving(currentDate)
   if (months >= 12 && months < 24) return "post-halving-bull"
   return "normal"

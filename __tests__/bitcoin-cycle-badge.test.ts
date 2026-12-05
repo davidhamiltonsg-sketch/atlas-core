@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest"
-import { getBitcoinCyclePhase, getBitcoinSleeveHardCap, btcDrawdownFromCycleHighPct } from "@/lib/bitcoin-cycle"
+import {
+  getBitcoinCyclePhase, getBitcoinSleeveHardCap, btcDrawdownFromCycleHighPct,
+  BTC_CYCLE_REFERENCE_AS_OF, BTC_SPOT_REFERENCE_USD, BTC_POST_HALVING_CYCLE_HIGH_USD,
+} from "@/lib/bitcoin-cycle"
 
 describe("Bitcoin Cycle Badge", () => {
   describe("getBitcoinCyclePhase", () => {
@@ -51,6 +54,43 @@ describe("Bitcoin Cycle Badge", () => {
   describe("btcDrawdownFromCycleHighPct", () => {
     it("returns a negative percentage when the reference spot is below the reference cycle high", () => {
       expect(btcDrawdownFromCycleHighPct()).toBeLessThan(0)
+    })
+
+    it("is the plain drawdown of the spot reference from the cycle high", () => {
+      const expected = (BTC_SPOT_REFERENCE_USD - BTC_POST_HALVING_CYCLE_HIGH_USD) / BTC_POST_HALVING_CYCLE_HIGH_USD * 100
+      expect(btcDrawdownFromCycleHighPct()).toBeCloseTo(expected, 10)
+    })
+  })
+
+  describe("the bear override is a dated reading, not a retroactive one", () => {
+    // The reference spot is a price observed ON BTC_CYCLE_REFERENCE_AS_OF. It says nothing about
+    // earlier dates — BTC was near its cycle high through 2025 — so a refresh that crosses the
+    // −50% line must not rewrite every historical phase lookup to "bear". Before this gate, the
+    // first such refresh would have failed the three date-pinned tests above for a reason that
+    // had nothing to do with those dates.
+    const asOf = new Date(BTC_CYCLE_REFERENCE_AS_OF)
+    const dayBefore = new Date(asOf.getTime() - 86_400_000)
+
+    it("applies on and after the reference date when the drawdown is past −50%", () => {
+      if (btcDrawdownFromCycleHighPct() > -50) return // reference refreshed into a non-bear reading
+      expect(getBitcoinCyclePhase(asOf)).toBe("bear")
+      expect(getBitcoinCyclePhase(new Date(asOf.getTime() + 30 * 86_400_000))).toBe("bear")
+      // The more conservative cap wins (Art. II): Atlas 8, SBR 6.
+      expect(getBitcoinSleeveHardCap("atlas-core", asOf)).toBe(8)
+      expect(getBitcoinSleeveHardCap("silicon-brick-road", asOf)).toBe(6)
+    })
+
+    it("never back-dates the signal onto a date before the reading was taken", () => {
+      expect(getBitcoinCyclePhase(dayBefore)).not.toBe("bear")
+    })
+
+    it("reads the 5 December 2026 refresh as a live bear signal", () => {
+      // BTC $42,643 against a $126,529 cycle high is −66%. The previous reference ($64,164,
+      // −49.3%, set 24 July) had been one point shy of the trigger through a further one-third
+      // fall — the IBIT line on the live book was down 44% while the app still read "normal".
+      expect(BTC_CYCLE_REFERENCE_AS_OF >= "2026-12-05").toBe(true)
+      expect(btcDrawdownFromCycleHighPct()).toBeLessThanOrEqual(-50)
+      expect(getBitcoinCyclePhase(new Date("2026-12-05T12:00:00Z"))).toBe("bear")
     })
   })
 })

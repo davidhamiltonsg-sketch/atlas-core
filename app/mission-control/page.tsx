@@ -123,7 +123,15 @@ async function loadPortfolioContext(active?: { constitutionId: "atlas-core" | "s
     // Atlas scope here rewrote SBR's BTC target from its own 5% to Atlas's 8%, and the drift
     // count below then measured a book SBR's constitution does not describe.
     const sleeveAdjusted = applyEconomicSleeves(withPct.map(r => ({ ...r, actualPct: r.pct })), constitution.id)
-    const driftAlerts = sleeveAdjusted.filter(r => r.targetPct > 0 && Math.abs(r.actualPct - r.targetPct) > r.toleranceBand).length
+    // Atlas is judged by the ratified soft band of each SLEEVE (lib/atlas-sleeves.ts), the
+    // same verdict the cockpit and the compliance page use. The per-row `toleranceBand` column
+    // this replaces is a single symmetric number, and three of the five v1.2 bands are
+    // asymmetric (IBIT −3/+2, VFEA −3/+2, MMLP −1/+2) — so IBIT at 5.2% read "1 drift" here
+    // while every other page, correctly, showed it inside its 5–10% band. One book, one band.
+    // SBR has no sleeve model; its per-row tolerance comparison is unchanged.
+    const driftAlerts = isSbr
+      ? sleeveAdjusted.filter(r => r.targetPct > 0 && Math.abs(r.actualPct - r.targetPct) > r.toleranceBand).length
+      : [...judgeAtlasSleeves(sleeveAdjusted).values()].filter(v => v.isHard || v.isSoft).length
 
     // One row per governed SLEEVE, not per raw ticker held. A §5.6 stand-in (VWO for VFEA,
     // held SMH for SMHLN, BTC/GBTC for IBIT) is a different instrument from its sleeve's
@@ -426,40 +434,56 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
       }
     }
 
-    // 3. Drift Monitor — position drift analysis
+    // 3. Drift Monitor — sleeve drift against the ratified soft bands
     {
       const steps: Array<{ level: Level; msg: string }> = []
-      steps.push({ level: "info", msg: `Sampling live weights vs target model · ${positions.filter(p => p.targetPct > 0).length} tracked positions` })
+      // Judged per SLEEVE from the same verdicts the health score above was built from —
+      // never from the per-row `toleranceBand` column. That column is one symmetric number,
+      // and §5.2's bands are asymmetric for three of the five sleeves, so the row-based check
+      // this replaces flagged IBIT at 5.2% (band 5–10%) as drift while the cockpit and the
+      // compliance page — reading the ratified band — did not. The sweep then wrote
+      // "rebalance queued" into the audit trail for a sleeve that was inside its band.
+      const judged = [...sleeveVerdicts.values()].filter(v => v.actualPct > 0 || v.isHard)
+      steps.push({ level: "info", msg: `Sampling live sleeve weights vs the ratified §5.2 bands · ${judged.length} governed sleeves` })
 
-      const drifted = positions
-        .filter(p => p.targetPct > 0 && Math.abs(p.actualPct - p.targetPct) > p.toleranceBand)
+      const drifted = judged
+        .filter(v => v.isHard || v.isSoft)
         .sort((a, b) => Math.abs(b.actualPct - b.targetPct) - Math.abs(a.actualPct - a.targetPct))
 
-      for (const p of drifted.slice(0, 3)) {
-        const drift = p.actualPct - p.targetPct
+      for (const v of drifted.slice(0, 3)) {
+        const drift = v.actualPct - v.targetPct
         const dir = drift > 0 ? "overweight" : "underweight"
+        const band = v.isHard
+          ? `outside hard band ${v.hardFloorPct ?? 0}–${v.hardCapPct ?? "∞"}%`
+          : `outside soft band ${v.soft.low}–${v.soft.high}%`
         steps.push({
-          level: "warn",
-          msg: `${p.name} (${p.ticker}) ${p.actualPct.toFixed(1)}% vs target ${p.targetPct.toFixed(1)}% · ${dir} ${Math.abs(drift).toFixed(1)}pp`,
+          level: v.isHard ? "err" : "warn",
+          msg: `${v.sleeve} ${v.actualPct.toFixed(1)}% vs target ${v.targetPct.toFixed(1)}% · ${dir} ${Math.abs(drift).toFixed(1)}pp · ${band}`,
         })
       }
 
-      const inBand = positions.filter(p => p.targetPct > 0).length - drifted.length
+      const inBand = judged.length - drifted.length
       if (inBand > 0) {
-        steps.push({ level: "ok", msg: `${inBand} position${inBand > 1 ? "s" : ""} within tolerance band` })
+        steps.push({ level: "ok", msg: `${inBand} sleeve${inBand > 1 ? "s" : ""} within soft band` })
       }
 
       if (maxDrift > 0) {
-        steps.push({ level: "data", msg: `Max drift: ${maxDrift.toFixed(1)}pp` })
+        steps.push({ level: "data", msg: `Max drift from target: ${maxDrift.toFixed(1)}pp` })
       }
 
       const ts = spacedTimings(steps.length)
       const driftSummary = drifted.length > 0
-        ? drifted.slice(0, 3).map(p => {
-            const drift = p.actualPct - p.targetPct
-            return `${p.ticker} ${drift > 0 ? "+" : ""}${drift.toFixed(1)}pp`
+        ? drifted.slice(0, 3).map(v => {
+            const drift = v.actualPct - v.targetPct
+            return `${v.sleeve} ${drift > 0 ? "+" : ""}${drift.toFixed(1)}pp`
           }).join(", ")
         : null
+      // The constitution's response to drift is contribution-first routing (§7.1) — the next
+      // contribution goes to the furthest-underweight eligible sleeve — never a sell-side
+      // rebalance, and nothing this console runs queues anything: its only write is the sweep
+      // audit row. So the result line states what the decision ladder actually instructs,
+      // instead of promising a "rebalance queued" that no component performs.
+      const routing = ladder.ticker ? `next cash routes to ${ladder.ticker}` : ladder.headline
       findings.drift = {
         script: steps.map((s, i) => ({ t: ts[i], level: s.level, msg: s.msg })),
         result: {
@@ -468,8 +492,8 @@ async function loadAgentFindings(userId: string): Promise<Record<string, AgentFi
             t: resultT(ts),
             level: drifted.length > 0 ? "warn" : "ok",
             msg: drifted.length > 0
-              ? `${drifted.length} outside band (${driftSummary}) — rebalance queued`
-              : "All positions within tolerance — no rebalance needed",
+              ? `${drifted.length} outside band (${driftSummary}) — ${routing}`
+              : `All sleeves within their soft bands — ${routing}`,
           },
         },
       }

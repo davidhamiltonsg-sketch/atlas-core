@@ -30,7 +30,12 @@ describe("evaluateGovernance — hard-cap boundary", () => {
   })
 
   it("still passes comfortably inside the cap", () => {
-    const result = evaluateGovernance({ positions: positions({}), bufferPct: 0, lookThrough: EMPTY_LT })
+    // IBIT is held at 6, not at its 8 target: §5.3's bear_risk_off cap IS 8, so under a live
+    // bear signal a bitcoin sleeve exactly on target sits exactly on its (inclusive) hard cap.
+    // That is the ratified document's own arithmetic, not a fixture defect — but it means
+    // "every sleeve on target" is only a clean book in the two non-bear phases, and this test
+    // is about the OTHER sleeves' caps, so it must not depend on which phase today is in.
+    const result = evaluateGovernance({ positions: positions({ IBIT: 6, VWRA: 68 }), bufferPct: 0, lookThrough: EMPTY_LT })
     const drift = result.checks.find(c => c.id === "drift")
     expect(drift?.status).toBe("ok")
   })
@@ -38,7 +43,9 @@ describe("evaluateGovernance — hard-cap boundary", () => {
 
 describe("evaluateGovernance — Bitcoin sleeve threshold", () => {
   // v1.2 §5.3: target 8, soft band 5–10 (ASYMMETRIC — not 8 ± something), cycle caps 12/10/8.
-  // The live phase is "normal", so the hard cap is 10 and the soft top is 10 unclamped.
+  // 10% is at or above the cap in EVERY phase (12 only applies in the post-halving bull window,
+  // which closed April 2026), so this boundary holds whichever phase the reference prices in
+  // lib/bitcoin-cycle.ts currently resolve to.
   it("breaches exactly at the live hard cap", () => {
     const result = evaluateGovernance({ positions: positions({ IBIT: 10, VWRA: 64 }), bufferPct: 0, lookThrough: EMPTY_LT })
     expect(result.checks.find(c => c.id === "bitcoin")?.status).toBe("breach")
@@ -60,8 +67,21 @@ describe("evaluateGovernance — Bitcoin sleeve threshold", () => {
   })
 
   it("is ok within the healthy band", () => {
-    const result = evaluateGovernance({ positions: positions({}), bufferPct: 0, lookThrough: EMPTY_LT })
+    // 6% is inside the soft band in every phase: 5–10 unclamped, 5–8 once the bear cap clamps
+    // the top (§5.3). The target itself (8) is NOT a safe fixture here — it equals the bear cap.
+    const result = evaluateGovernance({ positions: positions({ IBIT: 6, VWRA: 68 }), bufferPct: 0, lookThrough: EMPTY_LT })
     expect(result.checks.find(c => c.id === "bitcoin")?.status).toBe("ok")
+  })
+
+  it("stays ok just inside the asymmetric soft low — the live December 2026 book", () => {
+    // IBIT at 5.24% after a 44% fall in the trust's price. The ratified band is 5–10, so this
+    // is inside it. Mission Control and the Position Ledger used to re-judge the same sleeve
+    // with the Holding row's symmetric toleranceBand (2 → 6–10) and reported "1 drift" while
+    // this check, the cockpit and the compliance page said in band. Pinned here so the band
+    // every surface reads is the ratified one.
+    const result = evaluateGovernance({ positions: positions({ IBIT: 5.24, VWRA: 68.76 }), bufferPct: 0, lookThrough: EMPTY_LT })
+    expect(result.checks.find(c => c.id === "bitcoin")?.status).toBe("ok")
+    expect(result.checks.find(c => c.id === "drift")?.status).toBe("ok")
   })
 })
 
