@@ -250,8 +250,17 @@ export default async function Portfolio() {
       const head = g.members.find((h) => h.ticker === sleeveMandateTicker(g.key)) ?? g.members[0]
       const actualPct = g.members.reduce((s, h) => s + h.actualPct, 0)
       const drift = hasBalance ? actualPct - g.target : 0
-      const withinBand = !hasBalance || Math.abs(drift) <= head.toleranceBand
       const isHard = g.members.some((h) => h.isHard)
+      // Atlas: the soft verdict is already on every member row, judged by judgeAtlasSleeves
+      // against the ratified §5.2 band of the SLEEVE (asymmetric for IBIT, VFEA and MMLP).
+      // The `head.toleranceBand` comparison this replaces re-judged the same sleeve with the
+      // row's single symmetric number, so this summary flagged IBIT at 5.2% (band 5–10%) as a
+      // soft drift while the row itself, the cockpit and the compliance page said it was in
+      // band. SBR has no sleeve model, so its tolerance-band comparison is unchanged.
+      const isSoft = isSbr
+        ? !isHard && hasBalance && Math.abs(drift) > head.toleranceBand
+        : !isHard && g.members.some((h) => h.isSoft)
+      const withinBand = !hasBalance || (!isHard && !isSoft)
       return {
         ...head,
         // A single-member sleeve keeps the fund's own name — "MMLP sleeve" tells the owner less
@@ -263,7 +272,7 @@ export default async function Portfolio() {
         drift,
         withinBand,
         isHard,
-        isSoft: !isHard && hasBalance && !withinBand,
+        isSoft,
       }
     }),
     ...legacyRows,

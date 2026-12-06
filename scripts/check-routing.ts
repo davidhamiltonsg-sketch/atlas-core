@@ -13,6 +13,7 @@
 import { computeNextBestMove, computeMarketAwareDca, type PositionInput } from "../lib/next-best-move"
 import { ATLAS_SPEC } from "../lib/portfolio-spec"
 import { ACCUMULATION_PAIRS } from "../lib/constants"
+import { getBitcoinSleeveHardCap } from "../lib/bitcoin-cycle"
 import { economicSleeveTicker } from "../lib/instrument-identity"
 
 let failures = 0
@@ -38,13 +39,21 @@ const pos = (ticker: string, actualPct: number, targetPct: number, hardCapPct: n
  * MMLP is included at its 4% target — v1.2 RESTORES the sleeve v11.1 had retired — and the
  * second bitcoin trust (ticker BTC) sits at zero unless a test funds it.
  *
+ * THE BITCOIN SLEEVE SITS AT 6, NOT AT ITS 8 TARGET. §5.3's bear_risk_off hard cap is 8 — the
+ * same number as the target — and the engine re-resolves the cap from the live halving-cycle
+ * phase (withDynamicBtcCap) regardless of the 10 written on the row. So a fixture holding IBIT
+ * exactly at target is a hard breach ("Pause IBIT") whenever the reference prices in
+ * lib/bitcoin-cycle.ts read as a bear, which they did from the 5 December 2026 refresh on.
+ * Every check below is about routing, not about the bitcoin cap, so the default book must be
+ * clean in all three phases; 6 is inside the 5–8 clamped band and the 5–10 unclamped one.
+ *
  * Note what §5.6 does to every assertion below: while the held book diverges from the
  * mandated one, contributions reach only VWRA and IBIT. SMHLN and VFEA appear here so the
  * weights are real, but they are never destinations, and a check that expected them to be
  * would be testing the fixture rather than the constitution.
  */
 function book(over: Partial<Record<string, number>> = {}): PositionInput[] {
-  const a = { VWRA: 66, SMHLN: 8, VFEA: 14, IBIT: 8, BTC: 0, MMLP: 4, ...over }
+  const a = { VWRA: 68, SMHLN: 8, VFEA: 14, IBIT: 6, BTC: 0, MMLP: 4, ...over }
   const rows: PositionInput[] = [
     pos("VWRA", a.VWRA!, 66, 75),
     pos("SMHLN", a.SMHLN!, 8, 12),
@@ -66,12 +75,13 @@ console.log("Held rows outside the target set must not freeze routing")
   // The v1.2 shape of the same hazard: three sleeves are held through §5.6 stand-ins that
   // §5.1 does not name. If those read as legacy migration items, the legacy branch returns
   // early with no destination and every contribution freezes on the first run after deploy.
+  // Bitcoin sleeve at 6 (4 + 2), not 8 — see book() for why 8 is a breach in a bear phase.
   const standIns = [
-    pos("VWRA", 62, 66, 75),
+    pos("VWRA", 64, 66, 75),
     pos("SMH.US", 8, 8, 12),
     pos("VWO", 14, 14, 18),
-    pos("BTC", 5, 8, 10),
-    pos("IBIT", 3, 0, 10),
+    pos("BTC", 4, 8, 10),
+    pos("IBIT", 2, 0, 10),
   ]
   const standInMove = computeNextBestMove(standIns, 3000)
   ok("a book held entirely through §5.6 stand-ins still yields a destination",
@@ -108,7 +118,7 @@ console.log("\nAccumulation pairs route to the accumulating line")
 {
   // The core must stay fundable. It is one of only two eligible sleeves under §5.6, so if it
   // were unreachable the app would have almost nowhere to route.
-  const m = computeNextBestMove(book({ VWRA: 60, SMHLN: 9, VFEA: 16, MMLP: 7, IBIT: 8 }), 3000)
+  const m = computeNextBestMove(book({ VWRA: 62, SMHLN: 9, VFEA: 16, MMLP: 7, IBIT: 6 }), 3000)
   ok("the core is fundable when it is the furthest below target", m.ticker === "VWRA",
     `got ${m.ticker} / ${m.action}`)
 }
@@ -126,7 +136,7 @@ console.log("\nHard floors and caps behave as the constitution states")
   // too little of it, was the outcome §5.6 existed to prevent. §5.6 resolved in v1.3 (the
   // Principal confirmed the mandated vehicles are held), so every sleeve is eligible again and
   // a floor breach now takes contribution priority exactly like any other sleeve.
-  const m = computeNextBestMove(book({ SMHLN: 3, VWRA: 71 }), 3000)
+  const m = computeNextBestMove(book({ SMHLN: 3, VWRA: 73 }), 3000)
   ok("a floored sleeve is funded now that §5.6 is resolved", m.ticker === "SMHLN", `got ${m.ticker}`)
   ok("and is reported as a floor breach", /hard floor/.test(m.what), m.what)
 }
@@ -152,15 +162,19 @@ console.log("\nHard floors and caps behave as the constitution states")
   eq("a sleeve breach names a row that actually holds the position", m.ticker, "IBIT")
 }
 {
-  // Pre-trade: a contribution must not itself vault a sleeve through its ceiling. IBIT at
-  // 9.6% of a 100k book is inside its 10% cap; a 3,000 contribution would take it to 12.0%.
+  // Pre-trade: a contribution must not itself vault a sleeve through its ceiling. IBIT sits
+  // 0.4pp inside the LIVE cap (9.6 against 10 in a normal phase, 7.6 against 8 in a bear) on a
+  // 100k book; a 3,000 contribution adds ~2.5pp and takes it through. Derived from the live cap
+  // because the engine ignores the 10 on the row and re-resolves it from the cycle phase.
+  const liveCap = getBitcoinSleeveHardCap("atlas-core")
+  const ibitNearCap = liveCap - 0.4
   const nearCap = [
-    pos("VWRA", 66, 66, 75),
+    pos("VWRA", 76 - liveCap, 66, 75),
     pos("SMHLN", 8, 8, 12),
     pos("VFEA", 14, 14, 18),
     pos("MMLP", 2.4, 4, 8),
     pos("BTC", 0, 8, 10),
-    pos("IBIT", 9.6, 0, 10),
+    pos("IBIT", ibitNearCap, 0, 10),
   ]
   const m = computeNextBestMove(nearCap, 3000)
   ok("a contribution cannot vault a sleeve through its hard cap", m.ticker !== "IBIT",
