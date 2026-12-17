@@ -12,6 +12,11 @@ function getResend(): Resend {
 const FROM = process.env.EMAIL_FROM ?? "Atlas Core <onboarding@resend.dev>"
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
 
+// Names and tickers are user input: escape before placing them in email HTML.
+function esc(value: string): string {
+  return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+}
+
 export function emailConfigured(): boolean {
   return !!process.env.RESEND_API_KEY
 }
@@ -44,8 +49,8 @@ export async function sendGovernanceDigestEmail(
       <tr>
         <td style="padding:12px 0;border-bottom:1px solid #eee;">
           <span style="display:inline-block;font-size:10px;font-weight:700;color:${s.color};background:${s.bg};border-radius:6px;padding:3px 8px;text-transform:uppercase;letter-spacing:0.5px;">${s.label}</span>
-          <div style="font-size:14px;font-weight:600;color:#1a1a2e;margin-top:6px;">${i.title}</div>
-          <div style="font-size:13px;color:#6b6b8a;line-height:1.5;margin-top:2px;">${i.detail}</div>
+          <div style="font-size:14px;font-weight:600;color:#1a1a2e;margin-top:6px;">${esc(i.title)}</div>
+          <div style="font-size:13px;color:#6b6b8a;line-height:1.5;margin-top:2px;">${esc(i.detail)}</div>
         </td>
       </tr>`
   }).join("")
@@ -68,7 +73,7 @@ export async function sendGovernanceDigestEmail(
         </tr></table>
       </td></tr>
       <tr><td style="padding:28px 32px;">
-        <p style="margin:0 0 16px;font-size:14px;color:#6b6b8a;line-height:1.6;">Hi ${toName}, here's what your rules flagged today:</p>
+        <p style="margin:0 0 16px;font-size:14px;color:#6b6b8a;line-height:1.6;">Hi ${esc(toName)}, here's what your rules flagged today:</p>
         <table width="100%" cellpadding="0" cellspacing="0">${rows}</table>
         <table cellpadding="0" cellspacing="0" style="margin-top:24px;"><tr>
           <td style="background:#7c3aed;border-radius:10px;">
@@ -113,8 +118,8 @@ export async function sendSbrDigestEmail(
       <tr>
         <td style="padding:12px 0;border-bottom:1px solid #eee;">
           <span style="display:inline-block;font-size:10px;font-weight:700;color:${s.color};background:${s.bg};border-radius:6px;padding:3px 8px;text-transform:uppercase;letter-spacing:0.5px;">${s.label}</span>
-          <div style="font-size:14px;font-weight:600;color:#1a1a2e;margin-top:6px;">${i.title}</div>
-          <div style="font-size:13px;color:#6b6b8a;line-height:1.5;margin-top:2px;">${i.detail}</div>
+          <div style="font-size:14px;font-weight:600;color:#1a1a2e;margin-top:6px;">${esc(i.title)}</div>
+          <div style="font-size:13px;color:#6b6b8a;line-height:1.5;margin-top:2px;">${esc(i.detail)}</div>
         </td>
       </tr>`
   }).join("")
@@ -140,12 +145,12 @@ export async function sendSbrDigestEmail(
       </td></tr>
       <tr><td style="padding:20px 32px;background:#f0f9ff;border-bottom:1px solid #e0f2fe;">
         <div style="font-size:11px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">This month's move</div>
-        <div style="font-size:16px;font-weight:700;color:${moveColor};">${nextMove.action}</div>
-        <div style="font-size:13px;color:#475569;margin-top:4px;line-height:1.5;">${nextMove.what}</div>
-        <div style="font-size:12px;color:#64748b;margin-top:4px;font-style:italic;">${nextMove.when}</div>
+        <div style="font-size:16px;font-weight:700;color:${moveColor};">${esc(nextMove.action)}</div>
+        <div style="font-size:13px;color:#475569;margin-top:4px;line-height:1.5;">${esc(nextMove.what)}</div>
+        <div style="font-size:12px;color:#64748b;margin-top:4px;font-style:italic;">${esc(nextMove.when)}</div>
       </td></tr>
       <tr><td style="padding:28px 32px;">
-        <p style="margin:0 0 16px;font-size:14px;color:#6b6b8a;line-height:1.6;">Hi ${toName}, here's what your rules flagged:</p>
+        <p style="margin:0 0 16px;font-size:14px;color:#6b6b8a;line-height:1.6;">Hi ${esc(toName)}, here's what your rules flagged:</p>
         <table width="100%" cellpadding="0" cellspacing="0">${rows}</table>
         <table cellpadding="0" cellspacing="0" style="margin-top:24px;"><tr>
           <td style="background:#0284c7;border-radius:10px;">
@@ -201,8 +206,8 @@ export async function sendMonthlyReminderEmail(
 
   // Intro driven by the real window dates — never a hardcoded "tomorrow" claim.
   const intro = dealingWindow
-    ? `Hi ${toName} — your dealing window runs ${dealingWindow.opens} to ${dealingWindow.closes} this month. Here's what the rules say to do:`
-    : `Hi ${toName} — here's what the rules say to do this month:`
+    ? `Hi ${esc(toName)} — your dealing window runs ${dealingWindow.opens} to ${dealingWindow.closes} this month. Here's what the rules say to do:`
+    : `Hi ${esc(toName)} — here's what the rules say to do this month:`
   const footerLine = dealingWindow
     ? `Monthly reminder — sent ahead of the ${dealingWindow.opens} dealing-window open. Discipline over prediction.`
     : "Monthly reminder — your plan's one action for the month. Discipline over prediction."
@@ -229,9 +234,9 @@ export async function sendMonthlyReminderEmail(
         <table width="100%" cellpadding="0" cellspacing="0" style="background:${accentBg};border-radius:12px;padding:20px;">
           <tr><td>
             <div style="font-size:11px;font-weight:700;color:${primaryColor};text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">This month</div>
-            <div style="font-size:18px;font-weight:700;color:${severityColor};margin-bottom:8px;">${nextMove.action}</div>
-            <div style="font-size:14px;color:#374151;line-height:1.6;margin-bottom:8px;">${nextMove.what}</div>
-            <div style="font-size:13px;color:#6b6b8a;font-style:italic;">${nextMove.why}</div>
+            <div style="font-size:18px;font-weight:700;color:${severityColor};margin-bottom:8px;">${esc(nextMove.action)}</div>
+            <div style="font-size:14px;color:#374151;line-height:1.6;margin-bottom:8px;">${esc(nextMove.what)}</div>
+            <div style="font-size:13px;color:#6b6b8a;font-style:italic;">${esc(nextMove.why)}</div>
           </td></tr>
           ${windowRow}
         </table>
@@ -274,8 +279,8 @@ export async function sendFreshnessAlertEmail(
   const primaryColor = isAtlas ? "#7c3aed" : "#0284c7"
   const rows = items.map((i) => `
       <tr><td style="padding:12px 0;border-bottom:1px solid #eee;">
-        <div style="font-size:14px;font-weight:600;color:#1a1a2e;">${i.title}</div>
-        <div style="font-size:13px;color:#6b6b8a;line-height:1.5;margin-top:2px;">${i.detail}</div>
+        <div style="font-size:14px;font-weight:600;color:#1a1a2e;">${esc(i.title)}</div>
+        <div style="font-size:13px;color:#6b6b8a;line-height:1.5;margin-top:2px;">${esc(i.detail)}</div>
       </td></tr>`).join("")
 
   const { error } = await getResend().emails.send({
@@ -288,7 +293,7 @@ export async function sendFreshnessAlertEmail(
   <table width="100%" cellpadding="0" cellspacing="0" style="padding:40px 20px;"><tr><td align="center">
     <table width="100%" style="max-width:520px;background:#ffffff;border-radius:16px;border:1px solid #e2e2ee;overflow:hidden;">
       <tr><td style="padding:28px 32px;">
-        <p style="margin:0 0 16px;font-size:14px;color:#6b6b8a;line-height:1.6;">Hi ${toName}, this is a weekly freshness check — something in ${portfolioName} needs attention:</p>
+        <p style="margin:0 0 16px;font-size:14px;color:#6b6b8a;line-height:1.6;">Hi ${esc(toName)}, this is a weekly freshness check — something in ${portfolioName} needs attention:</p>
         <table width="100%" cellpadding="0" cellspacing="0">${rows}</table>
         <table cellpadding="0" cellspacing="0" style="margin-top:24px;"><tr>
           <td style="background:${primaryColor};border-radius:10px;">
@@ -335,7 +340,7 @@ export async function sendCrashProtocolEmail(
       </td></tr>
       <tr><td style="padding:28px 32px;">
         <div style="font-size:24px;font-weight:800;color:#dc2626;margin-bottom:8px;">Portfolio −${Math.abs(drawdownPct).toFixed(0)}% from ATH</div>
-        <p style="margin:0 0 20px;font-size:14px;color:#374151;line-height:1.6;">Hi ${toName}, the portfolio has fallen more than 25% from its all-time high. Your pre-committed rules override any in-the-moment impulse.</p>
+        <p style="margin:0 0 20px;font-size:14px;color:#374151;line-height:1.6;">Hi ${esc(toName)}, the portfolio has fallen more than 25% from its all-time high. Your pre-committed rules override any in-the-moment impulse.</p>
         <table width="100%" cellpadding="0" cellspacing="0" style="background:#fff1f2;border-radius:12px;padding:20px;margin-bottom:20px;">
           <tr><td>
             <div style="font-size:11px;font-weight:700;color:#dc2626;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;">What to do — in order</div>
@@ -412,7 +417,7 @@ export async function sendAnnualAuditEmail(
       </td></tr>
       <tr><td style="padding:28px 32px;">
         <h2 style="margin:0 0 8px;font-size:18px;font-weight:700;color:#1a1a2e;">Happy New Year — annual review due</h2>
-        <p style="margin:0 0 20px;font-size:14px;color:#6b6b8a;line-height:1.6;">Hi ${toName}, it's time for the annual constitution audit. This is your most important maintenance task — it prevents the plan from drifting away from reality as your circumstances change.</p>
+        <p style="margin:0 0 20px;font-size:14px;color:#6b6b8a;line-height:1.6;">Hi ${esc(toName)}, it's time for the annual constitution audit. This is your most important maintenance task — it prevents the plan from drifting away from reality as your circumstances change.</p>
         <div style="font-size:13px;font-weight:700;color:#1a1a2e;margin-bottom:10px;">Review checklist:</div>
         <ul style="margin:0 0 20px;padding-left:20px;font-size:13px;color:#374151;line-height:1.9;">${atlasChecklist}
           <li>Read through the full constitution document — confirm every rule still represents your intent.</li>
@@ -491,7 +496,7 @@ export async function sendPasswordResetEmail(
           <tr>
             <td style="padding:32px;">
               <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:#1a1a2e;">Reset your password</h1>
-              <p style="margin:0 0 24px;font-size:14px;color:#6b6b8a;line-height:1.6;">Hi ${toName}, we received a request to reset your Atlas Core password. Click the button below to choose a new password.</p>
+              <p style="margin:0 0 24px;font-size:14px;color:#6b6b8a;line-height:1.6;">Hi ${esc(toName)}, we received a request to reset your Atlas Core password. Click the button below to choose a new password.</p>
               <table cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
                 <tr>
                   <td style="background:#7c3aed;border-radius:10px;">
@@ -506,7 +511,7 @@ export async function sendPasswordResetEmail(
           <!-- Footer -->
           <tr>
             <td style="padding:16px 32px;border-top:1px solid #e2e2ee;background:#f9f9fc;">
-              <p style="margin:0;font-size:11px;color:#9999b3;">Atlas Core is a private investment dashboard. This email was sent to ${toEmail}.</p>
+              <p style="margin:0;font-size:11px;color:#9999b3;">Atlas Core is a private investment dashboard. This email was sent to ${esc(toEmail)}.</p>
             </td>
           </tr>
         </table>

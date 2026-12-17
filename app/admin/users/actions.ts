@@ -16,7 +16,7 @@ export async function createUserAction(formData: FormData) {
   const email = (formData.get("email") as string)?.trim().toLowerCase()
   const name = (formData.get("name") as string)?.trim()
   const password = formData.get("password") as string
-  const role = (formData.get("role") as string) ?? "user"
+  const role = formData.get("role") === "admin" ? "admin" : "user"
 
   if (!email || !name || !password) {
     return { error: "All fields are required." }

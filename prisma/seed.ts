@@ -62,6 +62,12 @@ const prisma = new PrismaClient({ adapter })
 async function main() {
   console.log("Seeding Atlas Core v11.0...")
 
+  // Checked before anything is deleted. Never ship a default password.
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD
+  if (!adminPassword || adminPassword.length < 14) {
+    throw new Error("Set SEED_ADMIN_PASSWORD (at least 14 characters) before seeding.")
+  }
+
   // Clear all data
   await prisma.snapshot.deleteMany()
   await prisma.dividend.deleteMany()
@@ -78,7 +84,7 @@ async function main() {
   await prisma.user.deleteMany()
 
   // Create admin user
-  const passwordHash = await bcrypt.hash("atlas2025", 12)
+  const passwordHash = await bcrypt.hash(adminPassword, 12)
   const admin = await prisma.user.create({
     data: {
       email: "davidhamiltonsg@gmail.com",
@@ -130,7 +136,7 @@ async function main() {
 
   console.log("Done.")
   console.log("")
-  console.log("  Login: davidhamiltonsg@gmail.com / atlas2025")
+  console.log("  Login: davidhamiltonsg@gmail.com / your SEED_ADMIN_PASSWORD")
 }
 
 main()

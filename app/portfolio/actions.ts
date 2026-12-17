@@ -620,7 +620,8 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
 
   // Yahoo Finance API — map governed tickers to their exchange-qualified symbols.
   const yfSymbols = holdings.map(h => YF_TICKER_MAP[h.ticker] ?? h.ticker)
-  const symbols = yfSymbols.join(",")
+  // Tickers are user input: encode each so it cannot add query parameters or path segments.
+  const symbols = yfSymbols.map(encodeURIComponent).join(",")
 
   const priceMap: Record<string, number> = {}
   // Populated only by the per-ticker v8/finance/chart fallback below, whose response carries
@@ -657,7 +658,7 @@ async function refreshLivePricesImpl(opts: { withIbkr?: boolean; reconcile?: boo
       for (const host of YF_HOSTS) {
         try {
           const r = await fetch(
-            `https://${host}/v8/finance/chart/${yfTicker}?interval=1d&range=1d`,
+            `https://${host}/v8/finance/chart/${encodeURIComponent(yfTicker)}?interval=1d&range=1d`,
             { headers: { "User-Agent": "Mozilla/5.0" }, cache: "no-store" }
           )
           if (r.ok) {

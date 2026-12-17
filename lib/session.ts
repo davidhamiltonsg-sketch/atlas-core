@@ -1,5 +1,14 @@
+import { createHash } from "node:crypto"
 import { SignJWT, jwtVerify } from "jose"
 import { cookies } from "next/headers"
+import { db } from "@/lib/db"
+import { isBlockedEmail } from "@/lib/access"
+
+// Ties a token to the password it was issued under: changing or resetting the
+// password (or deleting the user) revokes every outstanding session.
+function passwordStamp(passwordHash: string): string {
+  return createHash("sha256").update(passwordHash).digest("base64url").slice(0, 22)
+}
 
 function getSecret(): Uint8Array {
   const rawSecret = process.env.SESSION_SECRET ?? (process.env.NODE_ENV === "production" ? "" : "atlas-core-local-development-only")
@@ -21,12 +30,15 @@ export interface SessionPayload {
 }
 
 export async function createSession(payload: SessionPayload) {
-  const token = await new SignJWT(payload as unknown as Record<string, unknown>)
+  // Scoped select: must not depend on the live database's migration state (see login action).
+  const user = await db.user.findUnique({ where: { id: payload.userId }, select: { passwordHash: true } })
+  if (!user) throw new Error("[atlas-core] Cannot create a session for an unknown user.")
+
+  const token = await new SignJWT({ ...payload, pwd: passwordStamp(user.passwordHash) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${EXPIRES_IN}s`)
     .sign(getSecret())
-
 
   const cookieStore = await cookies()
   cookieStore.set(COOKIE, token, {
@@ -43,8 +55,15 @@ export async function getSession(): Promise<SessionPayload | null> {
     const cookieStore = await cookies()
     const token = cookieStore.get(COOKIE)?.value
     if (!token) return null
-    const { payload } = await jwtVerify(token, getSecret())
-    return payload as unknown as SessionPayload
+    const { payload } = await jwtVerify(token, getSecret(), { algorithms: ["HS256"] })
+    if (typeof payload.userId !== "string") return null
+    // Identity and role come from the database, so demotions, deletions and blocks apply at once.
+    const user = await db.user.findUnique({
+      where: { id: payload.userId },
+      select: { id: true, email: true, name: true, role: true, passwordHash: true },
+    })
+    if (!user || isBlockedEmail(user.email) || payload.pwd !== passwordStamp(user.passwordHash)) return null
+    return { userId: user.id, email: user.email, name: user.name, role: user.role }
   } catch {
     return null
   }
