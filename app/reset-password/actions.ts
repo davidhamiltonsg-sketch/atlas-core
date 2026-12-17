@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs"
 import { db } from "@/lib/db"
 import { createSession } from "@/lib/session"
 import { isBlockedEmail } from "@/lib/access"
-import { hashResetToken } from "@/lib/reset-token"
+import { hashResetToken, RESET_TOKEN_PREFIX } from "@/lib/reset-token"
 
 export async function resetPasswordAction(formData: FormData) {
   const token = formData.get("token") as string
@@ -16,7 +16,11 @@ export async function resetPasswordAction(formData: FormData) {
   if (!password || password.length < 8) return { error: "Password must be at least 8 characters." }
   if (password !== confirm) return { error: "Passwords do not match." }
 
-  const record = await db.passwordResetToken.findUnique({ where: { token: hashResetToken(token) }, include: { user: true } })
+  // Tokens are stored hashed. Also accept a raw match so links issued by the previous release
+  // (plaintext rows in the shared database) keep working for their one-hour lifetime.
+  const record =
+    (await db.passwordResetToken.findUnique({ where: { token: hashResetToken(token) }, include: { user: true } })) ??
+    (token.startsWith(RESET_TOKEN_PREFIX) ? null : await db.passwordResetToken.findUnique({ where: { token }, include: { user: true } }))
 
   if (!record || isBlockedEmail(record.user.email)) return { error: "Invalid or already-used reset link." }
   if (record.expiresAt < new Date()) {
