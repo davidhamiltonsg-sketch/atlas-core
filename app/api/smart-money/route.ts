@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { fetchSmartMoneyFeed } from '@/lib/smart-money'
 import { getSession } from '@/lib/session'
 
-export const revalidate = 14400 // 4 hours
-
 export async function GET(req: NextRequest) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -22,7 +20,8 @@ export async function GET(req: NextRequest) {
       apiKey: process.env.FINNHUB_API_KEY,
     })
     return NextResponse.json(data, {
-      headers: { 'Cache-Control': 'public, s-maxage=14400, stale-while-revalidate=3600' },
+      // Signed-in content: a shared cache must never serve it to anonymous callers.
+      headers: { 'Cache-Control': 'private, max-age=3600' },
     })
   } catch (err) {
     return NextResponse.json(

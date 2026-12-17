@@ -18,11 +18,11 @@ export async function GET() {
   // Anonymous callers (uptime monitors) get a minimal liveness response only —
   // no config or user-count disclosure.
   const session = await getSession()
-  if (!session) {
+  if (session?.role !== "admin") {
     return NextResponse.json({ ok: dbOk }, { status: dbOk ? 200 : 503 })
   }
 
-  // Authenticated: full diagnostics (env-var presence, never values).
+  // Admin: full diagnostics (env-var presence, never values).
   const { db } = await import("@/lib/db")
   return NextResponse.json({
     ok: dbOk,

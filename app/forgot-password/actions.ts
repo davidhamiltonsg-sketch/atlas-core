@@ -4,6 +4,8 @@ import crypto from "crypto"
 import { headers } from "next/headers"
 import { db } from "@/lib/db"
 import { sendPasswordResetEmail } from "@/lib/email"
+import { isBlockedEmail } from "@/lib/access"
+import { hashResetToken } from "@/lib/reset-token"
 
 // ── Simple in-memory rate limiter ────────────────────────────────────────────
 // Same tradeoff as app/login/actions.ts: per-instance, resets after WINDOW_MS.
@@ -45,7 +47,7 @@ export async function forgotPasswordAction(formData: FormData) {
   const user = await db.user.findUnique({ where: { email }, select: { id: true, email: true, name: true } })
 
   // Always return success to avoid email enumeration
-  if (!user) return { success: true }
+  if (!user || isBlockedEmail(user.email)) return { success: true }
 
   // Delete any existing tokens for this user
   await db.passwordResetToken.deleteMany({ where: { userId: user.id } })
@@ -54,8 +56,9 @@ export async function forgotPasswordAction(formData: FormData) {
   const token = crypto.randomBytes(32).toString("hex")
   const expiresAt = new Date(Date.now() + 60 * 60 * 1000)
 
+  // Only the digest is stored, so a database leak does not hand out usable reset links.
   await db.passwordResetToken.create({
-    data: { userId: user.id, token, expiresAt },
+    data: { userId: user.id, token: hashResetToken(token), expiresAt },
   })
 
   try {

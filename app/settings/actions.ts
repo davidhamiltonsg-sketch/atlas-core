@@ -7,6 +7,13 @@ import { ensureRuntimeSchema } from "@/lib/db-schema-guard"
 import { getSession, createSession } from "@/lib/session"
 import { activePortfolioContext } from "@/lib/active-portfolio"
 import { assertCanMutateOwner } from "@/lib/mutation-auth"
+import { canViewAllPortfolios, constitutionIdForEmail } from "@/lib/constitutions"
+import { SBR_OWNER_EMAIL } from "@/lib/active-portfolio"
+
+function isReservedEmail(email: string): boolean {
+  const e = email.trim().toLowerCase()
+  return e === SBR_OWNER_EMAIL.trim().toLowerCase() || canViewAllPortfolios(e) || constitutionIdForEmail(e) !== "atlas-core"
+}
 
 export async function updateProfileAction(formData: FormData) {
   const session = await getSession()
@@ -19,6 +26,10 @@ export async function updateProfileAction(formData: FormData) {
 
   // Check email not taken by another user
   if (email !== session.email) {
+    // These addresses select a portfolio or grant cross-portfolio viewing, so they can't be claimed or released here.
+    if (session.role !== "admin" && (isReservedEmail(email) || isReservedEmail(session.email))) {
+      return { error: "This email address can't be changed from Settings." }
+    }
     const existing = await db.user.findUnique({ where: { email }, select: { id: true } })
     if (existing) return { error: "That email is already in use." }
   }
@@ -90,6 +101,8 @@ export async function changePasswordAction(formData: FormData) {
 
   const passwordHash = await bcrypt.hash(newPwd, 12)
   await db.user.update({ where: { id: user.id }, data: { passwordHash, updatedAt: new Date() } })
+  // The change revokes every existing session; keep this one signed in.
+  await createSession({ userId: session.userId, email: session.email, name: session.name, role: session.role })
 
   return { success: true }
 }

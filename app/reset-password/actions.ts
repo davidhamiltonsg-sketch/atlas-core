@@ -4,6 +4,8 @@ import { redirect } from "next/navigation"
 import bcrypt from "bcryptjs"
 import { db } from "@/lib/db"
 import { createSession } from "@/lib/session"
+import { isBlockedEmail } from "@/lib/access"
+import { hashResetToken } from "@/lib/reset-token"
 
 export async function resetPasswordAction(formData: FormData) {
   const token = formData.get("token") as string
@@ -14,9 +16,9 @@ export async function resetPasswordAction(formData: FormData) {
   if (!password || password.length < 8) return { error: "Password must be at least 8 characters." }
   if (password !== confirm) return { error: "Passwords do not match." }
 
-  const record = await db.passwordResetToken.findUnique({ where: { token }, include: { user: true } })
+  const record = await db.passwordResetToken.findUnique({ where: { token: hashResetToken(token) }, include: { user: true } })
 
-  if (!record) return { error: "Invalid or already-used reset link." }
+  if (!record || isBlockedEmail(record.user.email)) return { error: "Invalid or already-used reset link." }
   if (record.expiresAt < new Date()) {
     await db.passwordResetToken.delete({ where: { id: record.id } })
     return { error: "This reset link has expired. Please request a new one." }
@@ -24,12 +26,14 @@ export async function resetPasswordAction(formData: FormData) {
 
   const passwordHash = await bcrypt.hash(password, 12)
 
+  // Consume the token first so two concurrent requests cannot both use it.
+  const consumed = await db.passwordResetToken.deleteMany({ where: { id: record.id } })
+  if (consumed.count !== 1) return { error: "Invalid or already-used reset link." }
+
   await db.user.update({
     where: { id: record.userId },
     data: { passwordHash, updatedAt: new Date() },
   })
-
-  await db.passwordResetToken.delete({ where: { id: record.id } })
 
   // Log them in immediately after reset
   await createSession({
