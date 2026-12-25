@@ -1,3 +1,4 @@
+import { draftVersion } from "@/lib/atlas-shadow"
 import { screenshotMode } from "@/lib/ibkr-config"
 import Link from "next/link"
 import { ATLAS_CORE } from "@/lib/constitutions"
@@ -561,7 +562,7 @@ export default async function Dashboard() {
         same baseline. The old flex-wrap row sized each plate to its own
         content, so the row was ragged and the first button's label clipped. */}
     <div className="cockpit-toolbar cockpit-enter cockpit-enter-d1">
-      {screenshotMode ? <a className="deck-button-refresh" href="/portfolio#shadow">v2.2 · Shadow</a> : <RefreshPricesButton />}
+      {screenshotMode ? <a className="deck-button-refresh" href="/portfolio#shadow">v{draftVersion} · Shadow</a> : <RefreshPricesButton />}
       <PortfolioUpdateButton label={screenshotMode ? "Upload screenshot" : "Closing Refresh"} disableIbkr={screenshotMode} defaultMode={screenshotMode ? "screenshot" : "ibkr"} holdings={d.updateHoldings} />
       <BitcoinCycleBadge phase={d.btcCyclePhase} scope="atlas-core" />
       {/* Same card type as the cycle badge beside it (.cycle-badge) — this used to be either a

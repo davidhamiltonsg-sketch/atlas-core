@@ -308,7 +308,7 @@ export default async function Portfolio() {
       <dl><div><dt>Portfolio value</dt><dd>{formatCurrency(totalValue,"SGD")}</dd></div><div><dt>Target sleeves</dt><dd>{targetSleeveCount}</dd></div><div><dt>Governance</dt><dd className={hardBreaches ? "down" : "up"}>{hardBreaches ? `${hardBreaches} review` : "Clear"}</dd></div></dl>
     </section>
 
-    {!isSbr && <AtlasShadow />}
+    {!isSbr && <AtlasShadow governing={getConstitution(active.constitutionId).version} />}
     {/* Toolbar */}
     <div className="flex items-center gap-2 flex-wrap mb-4">
       {(isSbr || !screenshotMode) && <AutoRefresh intervalHours={24} />}
