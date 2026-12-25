@@ -1,5 +1,6 @@
 "use client"
 
+import { PaperHoldings } from "./paper-holdings"
 import { ShadowTransition } from "./shadow-transition"
 import type { ShadowBook } from "@/lib/shadow-transition"
 import { useState } from "react"
@@ -47,7 +48,11 @@ export function AtlasShadow({ governing, book }: { governing: string; book: Shad
         v{draftVersion} · Shadow mode{" "}
         <span className="text-xs text-muted-foreground"> / Pending approval · v{governing} governs</span>
       </summary>
-      <ShadowTransition key={JSON.stringify(book)} book={book} />
+      <PaperHoldings />
+      <details className="mt-5 border-t border-border pt-4">
+        <summary className="cursor-pointer">Recalculate a hypothetical switch from today’s live book</summary>
+        <ShadowTransition key={JSON.stringify(book)} book={book} />
+      </details>
       <h2 className="mt-6 border-t border-border pt-5 font-semibold">Separate contribution scenario · USD</h2>
       <p className="my-3 text-sm">
         Compare a screenshot with both target sets. This preview clears when you leave. To save holdings, use
