@@ -150,7 +150,7 @@ async function getPortfolioData(userId: string, governedTickers: string[], scope
     .filter((h) => h.value > 0 || (h.latestSnapshot?.units ?? 0) > 0 || h.targetPct > 0)
 
   return {
-    holdings: rows, totalValue, hasBalance, sleeveActual,
+    holdings: rows, brokerCashSgd, totalValue, hasBalance, sleeveActual,
     duplicates: duplicateGroups.map((g) => ({
       ticker: g.ticker,
       rows: g.close.length + 1,
@@ -169,7 +169,7 @@ export default async function Portfolio() {
   const constitutionFunds = getConstitution(active.constitutionId).funds
   const targetSleeveCount = constitutionFunds.length
   const canCorrect = session.role === "admin" || session.userId === active.owner.id
-  const { holdings, totalValue, hasBalance, sleeveActual, duplicates, identityWarnings } = await getPortfolioData(active.owner.id, constitutionFunds.map((f) => f.ticker), active.constitutionId)
+  const { holdings, brokerCashSgd, totalValue, hasBalance, sleeveActual, duplicates, identityWarnings } = await getPortfolioData(active.owner.id, constitutionFunds.map((f) => f.ticker), active.constitutionId)
   const syncStatus = await getSyncStatus(active.owner.id)
   // The cron route (app/api/cron/sync-holdings/route.ts) writes ONE combined ok/reason from
   // Atlas's own IBKR sync onto every owner's SyncStatus row, SBR's included — SBR's own sync
@@ -184,6 +184,7 @@ export default async function Portfolio() {
   // such pipeline.
   const awardPipeline = isSbr ? null : await getAwardPipeline(active.owner.id)
   const usdSgdRate = await getCachedUsdSgdRate()
+  const asOf = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Singapore" })
   // eslint-disable-next-line react-hooks/purity -- server-rendered at request time, see daysSinceUpdate above
   const nextVestDays = awardPipeline?.vests.length ? Math.max(0, Math.ceil((awardPipeline.vests[0].date.getTime() - Date.now()) / 86_400_000)) : null
   const awardCard: AwardCardData | null = awardPipeline
@@ -308,7 +309,12 @@ export default async function Portfolio() {
       <dl><div><dt>Portfolio value</dt><dd>{formatCurrency(totalValue,"SGD")}</dd></div><div><dt>Target sleeves</dt><dd>{targetSleeveCount}</dd></div><div><dt>Governance</dt><dd className={hardBreaches ? "down" : "up"}>{hardBreaches ? `${hardBreaches} review` : "Clear"}</dd></div></dl>
     </section>
 
-    {!isSbr && <AtlasShadow governing={getConstitution(active.constitutionId).version} />}
+    {!isSbr && <AtlasShadow governing={getConstitution(active.constitutionId).version} book={{
+      cash: brokerCashSgd, fx: usdSgdRate, today: asOf.format(new Date()),
+      positions: holdings.filter(h=>h.value!==0 || h.latestSnapshot?.units).map(h=>({
+        ticker:h.ticker, isin:h.isin, exchange:h.exchange, value:h.value, date:h.latestSnapshot?asOf.format(h.latestSnapshot.date):"Unknown",
+      })),
+    }} />}
     {/* Toolbar */}
     <div className="flex items-center gap-2 flex-wrap mb-4">
       {(isSbr || !screenshotMode) && <AutoRefresh intervalHours={24} />}

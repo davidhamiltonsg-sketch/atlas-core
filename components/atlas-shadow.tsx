@@ -1,5 +1,7 @@
 "use client"
 
+import { ShadowTransition } from "./shadow-transition"
+import type { ShadowBook } from "@/lib/shadow-transition"
 import { useState } from "react"
 import { extractFromScreenshot } from "@/app/portfolio/actions"
 import { downscaleScreenshot } from "@/lib/client/downscale"
@@ -10,7 +12,7 @@ const usd = (cents: number) => money.format(cents / 100)
 const input = "rounded-md border border-border bg-background p-2 w-full min-w-0"
 const button = "rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
 
-export function AtlasShadow({ governing }: { governing: string }) {
+export function AtlasShadow({ governing, book }: { governing: string; book: ShadowBook }) {
   const [rows, setRows] = useState<Entry[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -45,6 +47,8 @@ export function AtlasShadow({ governing }: { governing: string }) {
         v{draftVersion} · Shadow mode{" "}
         <span className="text-xs text-muted-foreground"> / Pending approval · v{governing} governs</span>
       </summary>
+      <ShadowTransition key={JSON.stringify(book)} book={book} />
+      <h2 className="mt-6 border-t border-border pt-5 font-semibold">Separate contribution scenario · USD</h2>
       <p className="my-3 text-sm">
         Compare a screenshot with both target sets. This preview clears when you leave. To save holdings, use
         Upload Screenshot under Update Your Portfolio.
