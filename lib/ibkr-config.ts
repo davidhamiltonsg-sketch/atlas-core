@@ -32,8 +32,10 @@ export interface IbkrCredentials {
 // to keep SBR entirely on the manual path without touching any of them
 // individually. If SBR's own IBKR integration is set up properly in the
 // future, this is the one place to change.
+export const screenshotMode = process.env.ATLAS_ENABLE_FLEX !== "true"
+
 export function ibkrCredentialsFor(constitutionId: ConstitutionId): IbkrCredentials {
-  if (constitutionId === "silicon-brick-road") return {}
+  if (screenshotMode || constitutionId === "silicon-brick-road") return {}
   return {
     token:          process.env.IBKR_FLEX_TOKEN,
     positionsQuery: process.env.IBKR_FLEX_QUERY_ID,

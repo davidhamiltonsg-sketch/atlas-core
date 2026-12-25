@@ -1,3 +1,5 @@
+import { AtlasShadow } from "@/components/atlas-shadow"
+import { screenshotMode } from "@/lib/ibkr-config"
 import { Shell } from "@/components/shell"
 import { db } from "@/lib/db"
 import { formatCurrency } from "@/lib/utils"
@@ -174,7 +176,7 @@ export default async function Portfolio() {
   // is always a no-op there (lib/holdings-sync.ts), so a genuine Atlas IBKR failure would
   // otherwise surface as a misleading "sync failed" banner on Dami's SBR page. Never show it
   // for SBR, which has no IBKR sync of its own to report on.
-  const syncStatusLabel = !isSbr && syncStatus ? formatSyncStatus(syncStatus) : null
+  const syncStatusLabel = !screenshotMode && !isSbr && syncStatus ? formatSyncStatus(syncStatus) : null
 
   // Outside-Atlas employer award pipeline — never part of NAV/targets/drift, but it
   // should still be visible somewhere holdings live rather than only on the dashboard.
@@ -302,13 +304,14 @@ export default async function Portfolio() {
     <Shell title="Position Ledger" subtitle={`${isSbr ? "Silicon Brick Road" : "Atlas Core"} · ownership, basis and governed bands`} userName={session.name} isAdmin={session.role === "admin"} constitutionId={active.constitutionId}>
     <div className="portfolio-deck">
     <section className="portfolio-deck-hero">
-      <div><p>LIVE POSITION LEDGER</p><h1>{hasBalance ? "What you own, without the noise." : "Your governed portfolio is ready."}</h1><span>{hasBalance ? "Target holdings lead. Historic and migrating instruments remain in the audit trail without crowding today’s portfolio." : `The target architecture is in place. Your first confirmed ${isSbr ? "portfolio update" : "IBKR snapshot"} will activate performance, basis and drift controls.`}</span></div>
+      <div><p>POSITION LEDGER</p><h1>{hasBalance ? "What you own, without the noise." : "Your governed portfolio is ready."}</h1><span>{hasBalance ? "Target holdings lead. Historic and migrating instruments remain in the audit trail without crowding today’s portfolio." : `The target architecture is in place. Your first confirmed ${isSbr || screenshotMode ? "portfolio update" : "IBKR snapshot"} will activate performance, basis and drift controls.`}</span></div>
       <dl><div><dt>Portfolio value</dt><dd>{formatCurrency(totalValue,"SGD")}</dd></div><div><dt>Target sleeves</dt><dd>{targetSleeveCount}</dd></div><div><dt>Governance</dt><dd className={hardBreaches ? "down" : "up"}>{hardBreaches ? `${hardBreaches} review` : "Clear"}</dd></div></dl>
     </section>
 
+    {!isSbr && <AtlasShadow />}
     {/* Toolbar */}
     <div className="flex items-center gap-2 flex-wrap mb-4">
-      <AutoRefresh intervalHours={24} />
+      {(isSbr || !screenshotMode) && <AutoRefresh intervalHours={24} />}
       <DriftNotifications alerts={[
         ...displaySlots.filter(h => h.isHard).map(h => ({
           ticker: h.ticker,
@@ -403,7 +406,7 @@ export default async function Portfolio() {
         {/* KPI row */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {(hasBalance ? [
-            { label: "Total Value", value: formatCurrency(totalValue, "SGD"), sub: isSbr ? "SGD" : "SGD · IBKR", accent: "" },
+            { label: "Total Value", value: formatCurrency(totalValue, "SGD"), sub: isSbr ? "SGD" : screenshotMode ? "SGD · saved values" : "SGD · IBKR", accent: "" },
             { label: "Holdings", value: String(holdings.length), sub: "Active positions", accent: "" },
             { label: "Within Tolerance", value: `${withinCount}/${displaySlots.length}`, sub: "Sleeves in band", accent: withinCount === displaySlots.length ? "text-success" : "text-warning" },
             { label: "Hard Breaches", value: String(hardBreaches), sub: hardBreaches === 0 ? "None — all clear" : "Immediate review", accent: hardBreaches > 0 ? "text-danger" : "text-success" },
@@ -434,10 +437,10 @@ export default async function Portfolio() {
             </div>
             <p className="text-xs text-muted-foreground">Keep your holdings current — choose how you&apos;d like to enter new prices</p>
           </div>
-          <div className={`grid sm:grid-cols-2 ${isSbr ? "" : "lg:grid-cols-3"} gap-px bg-border`}>
+          <div className={`grid sm:grid-cols-2 ${isSbr || screenshotMode ? "" : "lg:grid-cols-3"} gap-px bg-border`}>
             {/* IBKR closing refresh — Atlas only. SBR has no IBKR account wired to this app;
                 it updates from manual entry or an uploaded screenshot (see lib/ibkr-config.ts). */}
-            {!isSbr && (
+            {!isSbr && !screenshotMode && (
               <div className="px-5 py-4 flex items-start gap-3 bg-card">
                 <div className="shrink-0 h-8 w-8 rounded-lg bg-[var(--deck-accent)]/10 flex items-center justify-center mt-0.5">
                   <span className="text-sm">🔄</span>
@@ -473,7 +476,7 @@ export default async function Portfolio() {
                 <PortfolioUpdateButton
                   defaultMode="manual"
                   label="Open Manual Entry"
-                  disableIbkr={isSbr}
+                  disableIbkr={isSbr || screenshotMode}
                   holdings={holdings.map((h) => ({
                     id: h.id,
                     ticker: h.ticker,
@@ -496,7 +499,7 @@ export default async function Portfolio() {
                 <PortfolioUpdateButton
                   defaultMode="screenshot"
                   label="Upload Screenshot"
-                  disableIbkr={isSbr}
+                  disableIbkr={isSbr || screenshotMode}
                   holdings={holdings.map((h) => ({
                     id: h.id,
                     ticker: h.ticker,
@@ -510,7 +513,7 @@ export default async function Portfolio() {
 
             {/* Live prices panel — spans the full row on its own beneath the columns above,
                 matching the reconciliation panel's full-width treatment. */}
-            <div className={`sm:col-span-2 ${isSbr ? "" : "lg:col-span-3"} px-5 py-4 flex items-start gap-3 bg-card`}>
+            <div className={`sm:col-span-2 ${isSbr || screenshotMode ? "" : "lg:col-span-3"} px-5 py-4 flex items-start gap-3 bg-card`}>
               <div className="shrink-0 h-8 w-8 rounded-lg bg-success/10 flex items-center justify-center mt-0.5">
                 <span className="text-sm">📡</span>
               </div>
@@ -530,7 +533,7 @@ export default async function Portfolio() {
             {/* Reconciliation panel — Atlas only, since it works by re-checking IBKR's own
                 activity feed (see reconcileCostBasisImpl), which SBR has none of. SBR's
                 equivalent fallback is the manual cost-basis panel below (id="cost-basis"). */}
-            {!isSbr && (
+            {!isSbr && !screenshotMode && (
               <div id="reconcile" className="sm:col-span-2 lg:col-span-3 px-5 py-4 flex items-start gap-4 bg-card scroll-mt-24">
                 <div className="shrink-0 h-8 w-8 rounded-lg bg-warning/10 flex items-center justify-center mt-0.5">
                   <span className="text-sm">🧮</span>

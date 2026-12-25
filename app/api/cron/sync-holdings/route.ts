@@ -1,3 +1,4 @@
+import { screenshotMode } from "@/lib/ibkr-config"
 import { NextResponse } from "next/server"
 import { revalidatePath } from "next/cache"
 import { syncIbkrSnapshotsAllUsers, syncIbkrActivityAllUsers } from "@/lib/holdings-sync"
@@ -31,6 +32,7 @@ export const dynamic = "force-dynamic"
 export async function GET(req: Request) {
   const authError = authorizeCron(req)
   if (authError) return authError
+  if (screenshotMode) return NextResponse.json({ ran: false, reason: "screenshot-mode" })
 
   // 1) Refresh position snapshots (units/value). 2) Import any new trades + contributions +
   // dividends so monthly activity is captured automatically instead of only on a manual import.
