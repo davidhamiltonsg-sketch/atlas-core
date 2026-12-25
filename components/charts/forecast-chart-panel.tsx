@@ -398,14 +398,14 @@ export function ForecastChartPanel({ data, currentValue, milestones = [], monthl
   return (
     <div>
       {/* Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-6">
+      <div className="flex flex-wrap flex-col sm:flex-row sm:items-center gap-3 mb-6">
         {/* View tabs */}
-        <div className="flex rounded-lg border border-border bg-muted/40 p-0.5 gap-0.5">
+        <div className="flex flex-wrap rounded-lg border border-border bg-muted/40 p-0.5 gap-0.5">
           {VIEWS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               onClick={() => setView(id)}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all ${
+              className={`flex flex-1 justify-center min-h-11 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all ${
                 view === id
                   ? "bg-card text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"

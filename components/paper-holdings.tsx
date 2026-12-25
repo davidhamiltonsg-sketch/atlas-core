@@ -7,6 +7,17 @@ import { sleeves } from "@/lib/atlas-shadow"
 const usd = (x: number) => x.toLocaleString("en-US", { style: "currency", currency: "USD" })
 const pct = (x: number) => x.toFixed(2) + "%"
 export function PaperHoldings() {
+  const columns = [
+    "Fund",
+    "Opening",
+    "Units",
+    "USD price",
+    "Price date",
+    "Value",
+    "Return",
+    "Weight",
+    "Target",
+  ]
   const [book, setBook] = useState<Paper>()
   const [quotes, setQuotes] = useState<Quotes>({})
   const [notice, setNotice] = useState("")
@@ -75,22 +86,13 @@ export function PaperHoldings() {
           </div>
           <div className="overflow-x-auto">
             <table
+              data-responsive="holdings"
               aria-label="Tracked paper holdings"
               className="w-full text-right text-xs whitespace-nowrap tabular-nums"
             >
               <thead>
                 <tr>
-                  {[
-                    "Fund",
-                    "Opening",
-                    "Units",
-                    "USD price",
-                    "Price date",
-                    "Value",
-                    "Return",
-                    "Weight",
-                    "Target",
-                  ].map((h) => (
+                  {columns.map((h) => (
                     <th key={h} className="p-2">
                       {h}
                     </th>
@@ -111,7 +113,7 @@ export function PaperHoldings() {
                       end ? pct((r.value / end.value) * 100) : "—",
                       r.target + "%",
                     ].map((val, i) => (
-                      <td className="p-2" key={i}>
+                      <td data-label={columns[i + 1]} className="p-2" key={i}>
                         {val}
                       </td>
                     ))}
@@ -120,7 +122,7 @@ export function PaperHoldings() {
               </tbody>
             </table>
           </div>
-          {end && last && end.actualGain!==null && (
+          {end && last && end.actualGain !== null && (
             <div className="rounded-lg bg-muted/40 p-3">
               <p>
                 Saved Atlas gain after recorded cash flows <strong>{usd(end.actualGain)}</strong> · Paper

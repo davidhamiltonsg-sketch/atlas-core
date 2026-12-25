@@ -2154,3 +2154,86 @@ a.card-lux:active, button.card-lux:active { transform: translateY(0) scale(0.99)
   .rule-category{flex-wrap:wrap}.rule-category span{margin-left:0;width:100%}
   .chart-tooltip{width:min(220px,calc(100vw - 52px))!important;min-width:0!important;max-width:calc(100vw - 52px)!important}
 }
+
+/* Size the investment views by their panel, including when the sidebar is open. */
+.portfolio-deck { grid-template-columns: minmax(0,1fr); }
+.portfolio-deck > *, .portfolio-deck > .grid > *, #shadow fieldset { min-width:0; }
+#shadow, .deck-ledger { container: ledger / inline-size; }
+#shadow { scroll-margin-top:12px; padding:clamp(12px,2vw,24px); }
+#shadow summary { line-height:1.6; }
+#shadow :is(input:not([type=checkbox]),button,summary) { min-height:44px; }
+#shadow summary { padding-block:10px; }
+#shadow input { min-width:0; max-width:100%; }
+#shadow .shadow-entry button { width:44px; font-size:20px; }
+#shadow .shadow-entry label { display:flex; align-items:center; gap:6px; min-height:44px; }
+#shadow .shadow-entry input[type=checkbox] { width:18px;height:18px; }
+#shadow .tabular-nums strong { overflow-wrap:anywhere; }
+#shadow table[data-responsive] th { letter-spacing:.05em; font-size:11px; }
+#shadow table[data-responsive] tbody th { color:var(--deck-text);font-size:13px; }
+#shadow table[data-responsive] td { font-size:13px; }
+#shadow table[data-responsive] :is(td,th) {padding:12px 8px;}
+.atlas-value-bay { container:balance / inline-size; }
+.command-shell .atlas-total { font-size:clamp(24px,16cqw,60px)!important; }
+@container balance (max-width:359px) {
+  .atlas-value-stats { grid-template-columns:1fr!important; gap:8px; }
+  .atlas-value-stats > div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px; }
+  .atlas-value-stats span { min-height:0; }
+  .atlas-value-stats b { margin:0!important; }
+}
+.atlas-value-stats { container:stats / inline-size; }
+@container stats (min-width:360px) and (max-width:530px) {
+  .atlas-value-stats b {font-size:clamp(16px,4cqw,21px);}
+}
+@container ledger (max-width: 940px) {
+  .command-shell table[data-responsive] { display:block; width:100%; min-width:0!important; white-space:normal; }
+  .command-shell table[data-responsive] thead {
+    position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden;
+  }
+  .command-shell table[data-responsive] tbody {
+    display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,292px),1fr));
+  }
+  .deck-ledger table[data-responsive] tbody { padding:12px; }
+  .command-shell table[data-responsive] tr {
+    display:grid; align-content:start; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
+    border:1px solid var(--deck-line); background:var(--deck-surface); border-radius:14px; padding:14px;
+  }
+  .command-shell :is(#shadow,.deck-ledger) table[data-responsive] tbody tr > :is(th,td) {
+    position:static!important; display:block; text-align:left; padding:0; white-space:normal;
+    border:0; letter-spacing:0; text-transform:none; min-width:0; overflow-wrap:anywhere;
+    font-size:14px; line-height:1.4; box-shadow:none; background:transparent!important;
+  }
+  .command-shell :is(#shadow,.deck-ledger) table[data-responsive] tbody tr > :first-child {
+    grid-column:1/-1; color:var(--deck-accent); font-size:16px; font-weight:650;
+    border-bottom:1px solid var(--deck-line); padding-bottom:9px;
+  }
+  table[data-responsive] tbody [data-label]:not(:first-child)::before {
+    content:attr(data-label);display:block;color:var(--deck-muted);font:500 12px/1.45 var(--font-interface);
+    margin-bottom:3px;
+  }
+  table[data-responsive] td:last-child:nth-child(even), .deck-ledger table[data-responsive] td:nth-child(3) {grid-column:1/-1;}
+  .deck-ledger table[data-responsive] td:nth-child(3) {order:1;}
+  .deck-ledger table[data-responsive] td:last-child {grid-column:auto!important;}
+  #shadow .grid.tabular-nums {grid-template-columns:repeat(auto-fit,minmax(min(100%,153px),1fr));}
+}
+@container ledger (max-width: 500px) {
+  #shadow .shadow-entry {grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 44px;gap:4px;}
+  #shadow .shadow-entry label {grid-column:1/3;}
+  #shadow .shadow-entry button {grid-row:1; grid-column:3}
+  #shadow input[type=date] {display:block;width:100%;}
+  #shadow label:has(input[type=date]) {grid-column:1/-1;}
+  #shadow .grid.tabular-nums {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+  #shadow .grid.tabular-nums > div {padding:9px;}
+  #shadow .grid.tabular-nums strong {font-size:clamp(12px,4.2cqw,16px);}
+  #shadow > summary span {display:block;}
+  #shadow .max-h-56 > div {flex-wrap:wrap;}
+}
+@container ledger (max-width: 300px) {
+  #shadow .grid.tabular-nums, #shadow form .grid:not(.shadow-entry) {grid-template-columns:1fr;}
+}
+@media(max-width:1023px) {
+  .command-stage {scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom));}
+  .command-shell :is(input,textarea):not([type=checkbox],[type=radio],[type=range],[type=file]),
+  .command-stage select {font-size:16px!important;min-height:44px;}
+  .cockpit-toolbar {grid-auto-rows:auto;}
+  .command-shell .atlas-mobile-nav span {font-size:10px;}
+}

@@ -8,6 +8,15 @@ const dollars = (n: number) =>
   (n / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export function ShadowTransition({ book }: { book: ShadowBook }) {
+  const columns = [
+    "Fund",
+    "Saved SGD",
+    "Simulated change SGD",
+    "Shadow SGD",
+    "Shadow USD ≈",
+    "Weight",
+    "Target",
+  ]
   const [trim, setTrim] = useState(true)
   const [cost, setCost] = useState("0")
   const [cash, setCash] = useState(String(book.cash))
@@ -99,20 +108,13 @@ export function ShadowTransition({ book }: { book: ShadowBook }) {
           </div>
           <div className="overflow-x-auto">
             <table
+              data-responsive="holdings"
               aria-label="Proposed holdings"
               className="w-full whitespace-nowrap tabular-nums text-right text-xs"
             >
               <thead>
                 <tr>
-                  {[
-                    "Fund",
-                    "Saved SGD",
-                    "Simulated change SGD",
-                    "Shadow SGD",
-                    "Shadow USD ≈",
-                    "Weight",
-                    "Target",
-                  ].map((h) => (
+                  {columns.map((h) => (
                     <th className="p-2" key={h}>
                       {h}
                     </th>
@@ -126,18 +128,26 @@ export function ShadowTransition({ book }: { book: ShadowBook }) {
                       <span style={{ color: colors[i] }}>● </span>
                       {r.ticker === "DBMF" ? "DBMF UCITS" : r.ticker}
                     </th>
-                    <td className="p-2">{dollars(r.held)}</td>
-                    <td className="p-2">
+                    <td data-label={columns[1]} className="p-2">
+                      {dollars(r.held)}
+                    </td>
+                    <td data-label={columns[2]} className="p-2">
                       {r.change === 0
                         ? "Hold"
                         : (r.change > 0 ? "Buy " : "Sell ") + dollars(Math.abs(r.change))}
                     </td>
-                    <td className="p-2 font-semibold">{dollars(r.value)}</td>
-                    <td className="p-2">{book.fx > 0 ? dollars(r.value / book.fx) : "—"}</td>
-                    <td className="p-2">
+                    <td data-label={columns[3]} className="p-2 font-semibold">
+                      {dollars(r.value)}
+                    </td>
+                    <td data-label={columns[4]} className="p-2">
+                      {book.fx > 0 ? dollars(r.value / book.fx) : "—"}
+                    </td>
+                    <td data-label={columns[5]} className="p-2">
                       {r.pct.toFixed(2)}% {r.review ? "· Review" : ""}
                     </td>
-                    <td className="p-2">{r.target}%</td>
+                    <td data-label={columns[6]} className="p-2">
+                      {r.target}%
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -160,7 +160,7 @@ export function GovernanceComplianceDashboard({
       {riskMetrics && (
         <div className="rounded-xl border border-border bg-card p-5">
           <h3 className="type-h3 mb-4">Risk Metrics</h3>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {/* Colour by VALUE, not by metric. These were hardcoded red/amber/orange, so a
                 perfectly healthy figure still rendered as an alarm — on a page whose whole
                 job is telling the owner whether anything needs attention. Captions were also

@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test"
 
 test("Atlas screenshot shadow validates totals, previews and clears without saving", async ({ page }) => {
+  test.setTimeout(120_000)
   await page.goto("/login")
   await page.fill('input[name="email"]', "davidhamiltonsg@gmail.com")
   await page.fill('input[name="password"]', process.env.CI_ATLAS_PASSWORD ?? "ci-smoke-test-password")
@@ -37,6 +38,28 @@ test("Atlas screenshot shadow validates totals, previews and clears without savi
   await view.getByLabel("Total including cash").fill("1000")
   await view.getByText("Compare targets", { exact: false }).click()
   await expect(view.getByText(/Unallocated new cash/)).toContainText("$4,000.00")
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    const bounds = await view.evaluate((panel) => {
+      const tables = Array.from(panel.querySelectorAll("table"))
+      const cells = Array.from(panel.querySelectorAll("tbody td, tbody th, input, button"))
+      const box = panel.getBoundingClientRect()
+      return {
+        tables: tables.length,
+        clipped: cells.filter((cell) => {
+          const rect = cell.getBoundingClientRect()
+          return rect.width && (rect.left < box.left || rect.right > box.right + 1)
+        }).length,
+        outside: box.left < 0 || box.right > window.innerWidth + 1,
+        layout: getComputedStyle(tables[0].tBodies[0]).display,
+      }
+    })
+    expect(bounds.tables).toBe(3)
+    expect(bounds.clipped, "clipped controls or values at " + width).toBe(0)
+    expect(bounds.outside).toBe(false)
+    if (width <= 768) expect(bounds.layout).toBe("grid")
+    if (width === 1440) expect(bounds.layout).toBe("table-row-group")
+  }
   await view.getByLabel("Settled cash").fill("300")
   await expect(view.getByText(/Unallocated new cash/)).toHaveCount(0)
   await page.reload()

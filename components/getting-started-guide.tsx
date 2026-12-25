@@ -38,7 +38,7 @@ export function GettingStartedGuide() {
       </div>
       <div className="mt-4 pt-4 border-t border-border/50">
         <p className="text-[11px] text-muted-foreground/60 mb-3">TYPICAL WORKFLOW</p>
-        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20 text-primary text-[11px] font-bold">1</span>
             <span>Check compliance</span>

@@ -118,7 +118,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
   return (
     <div
       id={`holding-${h.ticker}`}
-      className={`group grid grid-cols-[44px_1fr] md:grid-cols-[44px_1fr_80px_110px_90px_90px_90px_44px] items-center gap-x-3 gap-y-0.5 px-5 py-3.5 hover:bg-accent/30 transition-colors scroll-mt-4 ${rowAccent} ${saved ? "bg-success/[0.04]" : ""}`}
+      className={`group grid grid-cols-[auto_minmax(0,1fr)] @min-[880px]:grid-cols-[84px_minmax(0,1fr)_80px_110px_90px_90px_90px_44px] items-center gap-x-3 gap-y-0.5 px-5 py-3.5 hover:bg-accent/30 transition-colors scroll-mt-4 ${rowAccent} ${saved ? "bg-success/[0.04]" : ""}`}
     >
       {/* Color dot + ticker */}
       <div className="flex items-center gap-2">
@@ -138,7 +138,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
       <span className="text-xs text-muted-foreground truncate">{h.name}</span>
 
       {/* Sparkline */}
-      <div className="hidden md:flex items-center justify-center">
+      <div className="hidden @min-[880px]:flex items-center justify-center">
         {h.sparklineValues && h.sparklineValues.length >= 2 ? (
           <Sparkline data={[...h.sparklineValues].reverse()} color={h.color} />
         ) : (
@@ -148,14 +148,14 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
 
       {/* Value — editable when in edit mode */}
       {editing ? (
-        <div className="hidden md:flex flex-col gap-1">
+        <div className="hidden @min-[880px]:flex flex-col gap-1">
           <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Preview (fund currency)</span>
           <span className="text-xs font-semibold tabular-nums text-primary">
             {liveValue > 0 ? liveValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
           </span>
         </div>
       ) : (
-        <div className="hidden md:flex flex-col items-end gap-0.5">
+        <div className="hidden @min-[880px]:flex flex-col items-end gap-0.5">
           <span className="text-xs font-semibold tabular-nums">
             S${h.value.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
@@ -193,7 +193,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
       )}
 
       {/* Actual % */}
-      <div className="hidden md:flex flex-col items-end gap-1">
+      <div className="hidden @min-[880px]:flex flex-col items-end gap-1">
         <span className="text-xs font-semibold tabular-nums">{h.actualPct.toFixed(1)}%</span>
         <div className="w-full h-1 rounded-full bg-muted overflow-hidden">
           <div className="h-full rounded-full bar-fill transition-all" style={{ width: `${Math.min(100, h.actualPct / 0.7)}%`, backgroundColor: h.color }} />
@@ -202,7 +202,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
 
       {/* Target % with inline edit inputs */}
       {editing ? (
-        <div className="hidden md:flex flex-col gap-1 col-span-2">
+        <div className="hidden @min-[880px]:flex flex-col gap-1 col-span-2">
           <div className="flex gap-1.5">
             <div className="flex flex-col gap-0.5">
               <label htmlFor="units" className="text-[11px] text-muted-foreground uppercase tracking-wider">Units</label>
@@ -231,7 +231,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
         </div>
       ) : (
         <>
-          <div className="hidden md:flex flex-col items-end gap-1">
+          <div className="hidden @min-[880px]:flex flex-col items-end gap-1">
             {h.legacy ? (
               <span className="text-xs text-muted-foreground tabular-nums">—</span>
             ) : (
@@ -249,9 +249,9 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
 
           {/* Drift — meaningless for a legacy row without a governed target */}
           {h.legacy ? (
-            <div className="hidden md:flex items-center justify-end text-[11px] text-muted-foreground">awaiting sale</div>
+            <div className="hidden @min-[880px]:flex items-center justify-end text-[11px] text-muted-foreground">awaiting sale</div>
           ) : (
-            <div className={`hidden md:flex items-center gap-1 justify-end text-xs font-bold tabular-nums ${driftColor}`}>
+            <div className={`hidden @min-[880px]:flex items-center gap-1 justify-end text-xs font-bold tabular-nums ${driftColor}`}>
               <DriftIcon className="h-3 w-3 shrink-0" />
               {h.drift >= 0 ? "+" : ""}{h.drift.toFixed(1)}%
               {h.overCap && <span className="ml-1 rounded bg-danger/15 px-1 text-[11px] font-bold text-danger">CAP</span>}
@@ -261,7 +261,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
       )}
 
       {/* Action column — edit/save/cancel or status icon */}
-      <div className="hidden md:flex items-center justify-end gap-1">
+      <div className="hidden @min-[880px]:flex items-center justify-end gap-1">
         {editing ? (
           <>
             <button
@@ -319,7 +319,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
       </div>
 
       {/* Mobile row */}
-      <div className="col-span-2 grid grid-cols-2 gap-2 md:hidden text-xs mt-2">
+      <div className="col-span-2 grid grid-cols-2 gap-2 @min-[880px]:hidden text-xs mt-2">
         <div><span className="block text-[11px] uppercase tracking-wider text-muted-foreground">Market value</span><strong>S${h.value.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>
         <div><span className="block text-[11px] uppercase tracking-wider text-muted-foreground">Units · price</span><strong>{h.latestSnapshot?.units?.toLocaleString("en-SG") ?? "—"} · {(() => { const p = sgdUnitPrice(h.latestSnapshot?.units, h.value); return p !== null ? `S$${p.toFixed(2)}` : h.latestSnapshot?.price ? `${h.latestSnapshot.price.toFixed(2)} (fund ccy)` : "—" })()}</strong></div>
         <div><span className="block text-[11px] uppercase tracking-wider text-muted-foreground">Target</span><strong>{h.legacy ? "—" : `${h.targetPct.toFixed(1)}%`}</strong></div>
@@ -335,7 +335,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
 
       {/* Mobile edit inputs */}
       {editing && (
-        <div className="col-span-2 mt-2 md:hidden">
+        <div className="col-span-2 mt-2 @min-[880px]:hidden">
           <div className="flex gap-2 flex-wrap">
             <div className="flex flex-col gap-0.5">
               <label htmlFor="units-2" className="text-[11px] text-muted-foreground uppercase tracking-wider">Units</label>
@@ -372,7 +372,7 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
           advice is meaningless against a 0% placeholder target, so legacy/0-target
           rows never render a suggestion. Derived sleeve targets print at 1 dp. */}
       {!editing && !h.legacy && h.targetPct > 0 && (h.isHard || h.isSoft) && (
-        <div className={`col-span-2 md:col-span-7 mt-1.5 rounded-lg px-3 py-2 text-xs leading-relaxed ${
+        <div className={`col-span-2 @min-[880px]:col-span-7 mt-1.5 rounded-lg px-3 py-2 text-xs leading-relaxed ${
           h.isHard
             ? "bg-danger/[0.08] text-danger border border-danger/20"
             : "bg-warning/[0.08] text-warning border border-warning/20"
@@ -404,11 +404,11 @@ export function HoldingRow({ holding: h }: HoldingRowProps) {
       )}
 
       {removeError && (
-        <div className="col-span-2 md:col-span-7 mt-1 text-[11px] text-danger font-semibold">{removeError}</div>
+        <div className="col-span-2 @min-[880px]:col-span-7 mt-1 text-[11px] text-danger font-semibold">{removeError}</div>
       )}
 
       {saved && (
-        <div className="col-span-2 md:col-span-7 mt-1 text-[11px] text-success font-semibold flex items-center gap-1">
+        <div className="col-span-2 @min-[880px]:col-span-7 mt-1 text-[11px] text-success font-semibold flex items-center gap-1">
           <Check className="h-3 w-3" /> Saved — page will refresh with updated values
         </div>
       )}

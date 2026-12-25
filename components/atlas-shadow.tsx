@@ -14,6 +14,16 @@ const input = "rounded-md border border-border bg-background p-2 w-full min-w-0"
 const button = "rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
 
 export function AtlasShadow({ governing, book }: { governing: string; book: ShadowBook }) {
+  const columns = [
+    "Sleeve",
+    "Current",
+    "v" + governing,
+    "v" + draftVersion,
+    "Units",
+    "Allocation",
+    "After",
+    "Current band · v" + draftVersion,
+  ]
   const [rows, setRows] = useState<Entry[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -98,7 +108,7 @@ export function AtlasShadow({ governing, book }: { governing: string; book: Shad
             const edit = (change: Partial<Entry>) =>
               setRows(rows.map((row, j) => (i === j ? { ...row, ...change } : row)))
             return (
-              <div key={i} className="grid grid-cols-[1fr_1.4fr_auto_auto] gap-2 items-center">
+              <div key={i} className="shadow-entry grid grid-cols-[1fr_1.4fr_auto_auto] gap-2 items-center">
                 <input
                   className={input}
                   required
@@ -201,19 +211,14 @@ export function AtlasShadow({ governing, book }: { governing: string; book: Shad
             Current {usd(plan.before)} · Projected {usd(plan.nav)} · Unallocated new cash {usd(plan.left)}
           </p>
           <div className="overflow-x-auto">
-            <table className="w-full text-right whitespace-nowrap text-xs tabular-nums">
+            <table
+              data-responsive="holdings"
+              aria-label="Contribution comparison"
+              className="w-full text-right whitespace-nowrap text-xs tabular-nums"
+            >
               <thead>
                 <tr>
-                  {[
-                    "Sleeve",
-                    "Current",
-                    "v" + governing,
-                    "v" + draftVersion,
-                    "Units",
-                    "Allocation",
-                    "After",
-                    "Current band · v" + draftVersion,
-                  ].map((h) => (
+                  {columns.map((h) => (
                     <th className="p-2" key={h}>
                       {h}
                     </th>
@@ -236,7 +241,7 @@ export function AtlasShadow({ governing, book }: { governing: string; book: Shad
                         (((value + (r?.spent ?? 0)) * 100) / plan.nav).toFixed(2) + "%",
                         r?.status ?? "Excluded",
                       ].map((v, i) => (
-                        <td className="p-2" key={i}>
+                        <td data-label={columns[i]} className="p-2" key={i}>
                           {v}
                         </td>
                       ))}

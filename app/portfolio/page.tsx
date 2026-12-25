@@ -404,7 +404,7 @@ export default async function Portfolio() {
       )
     })()}
 
-    <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+    <div className="grid gap-4 min-[1500px]:grid-cols-[minmax(0,1fr)_320px]">
 
       {/* Left — table + allocation bar */}
       <div className="space-y-4">
@@ -602,7 +602,7 @@ export default async function Portfolio() {
         )}
 
         {/* Holdings table */}
-        <div id="holdings" className="rounded-xl border border-border bg-card overflow-hidden">
+        <div id="holdings" className="@container rounded-xl border border-border bg-card overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4 border-b border-border">
             <div>
               <h2 className="text-sm font-semibold">Holdings</h2>
@@ -612,7 +612,7 @@ export default async function Portfolio() {
           </div>
 
           {/* Column headers */}
-          <div className="hidden md:grid grid-cols-[44px_1fr_80px_110px_90px_90px_90px_44px] gap-3 px-5 py-2.5 border-b border-border bg-muted/30">
+          <div className="hidden @min-[880px]:grid grid-cols-[84px_minmax(0,1fr)_80px_110px_90px_90px_90px_44px] gap-3 px-5 py-2.5 border-b border-border bg-muted/30">
             {["", "Name", "Trend", "Value / P&L", "Actual", "Target", "Drift", ""].map((h, i) => (
               <span key={i} className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{h}</span>
             ))}
@@ -726,7 +726,7 @@ export default async function Portfolio() {
       </div>
 
       {/* Right — donut chart */}
-      <div className="rounded-xl border border-border bg-card p-5 card-elevated self-start sticky top-4">
+      <div className="rounded-xl border border-border bg-card p-5 card-elevated self-start min-[1500px]:sticky top-4">
         <h2 className="text-sm font-semibold mb-1">Allocation Chart</h2>
         <p className="text-[11px] text-muted-foreground mb-4">Outer ring = actual · Inner ring = target</p>
         <AllocationDonut
