@@ -31,9 +31,7 @@ function isRateLimited(ip: string): boolean {
 export async function forgotPasswordAction(formData: FormData) {
   const headerStore = await headers()
   const ip =
-    headerStore.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    headerStore.get("x-real-ip") ??
-    "unknown"
+    headerStore.get("x-forwarded-for")?.split(",")[0]?.trim() ?? headerStore.get("x-real-ip") ?? "unknown"
 
   // Rate-limited requests still return success — no enumeration signal.
   if (isRateLimited(ip)) return { success: true }
@@ -49,29 +47,36 @@ export async function forgotPasswordAction(formData: FormData) {
   // Always return success to avoid email enumeration
   if (!user || isBlockedEmail(user.email)) return { success: true }
 
-  // Delete any existing tokens for this user
-  await db.passwordResetToken.deleteMany({ where: { userId: user.id } })
+  // Keep the last working link until the provider accepts its replacement.
+  const previous = await db.passwordResetToken.findMany({
+    where: { userId: user.id },
+    select: { id: true },
+  })
 
   // Create a new token (1-hour expiry)
   const token = crypto.randomBytes(32).toString("hex")
   const expiresAt = new Date(Date.now() + 60 * 60 * 1000)
 
   // Only the digest is stored, so a database leak does not hand out usable reset links.
-  await db.passwordResetToken.create({
+  const pending = await db.passwordResetToken.create({
     data: { userId: user.id, token: hashResetToken(token), expiresAt },
   })
 
   try {
-    await sendPasswordResetEmail(user.email, user.name, token)
+    const delivery = await sendPasswordResetEmail(user.email, user.name, token)
+    if (delivery?.skipped) throw new Error("Reset mail unavailable")
   } catch (err) {
-    // Logged server-side only. Returning an error here would leak registration:
-    // this branch is reachable ONLY when the email belongs to a real user (an
-    // unregistered email returns success above, before any send is attempted),
-    // so a visible failure would confirm the address is registered. The page
-    // already says "If that email is registered, you'll receive a reset link
-    // shortly" — the honest wording for both cases.
-    console.error("Failed to send reset email:", err)
+    await db.passwordResetToken.deleteMany({ where: { id: pending.id } })
+    console.error(
+      "[reset-mail] Delivery failed",
+      err instanceof Error && err.message.startsWith("Reset mail") ? err.message : "provider unavailable",
+    )
+    return { success: true }
   }
-
+  if (previous.length) {
+    await db.passwordResetToken.deleteMany({
+      where: { userId: user.id, id: { in: previous.map((row) => row.id) } },
+    })
+  }
   return { success: true }
 }

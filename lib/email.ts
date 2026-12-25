@@ -445,23 +445,12 @@ export async function sendPasswordResetEmail(
   toName: string,
   token: string
 ) {
-  // Like every other sender in this file: no key → skip, don't throw. (This
-  // function used to be the one exception — instantiating Resend with no key
-  // throws — which the forgot-password action then surfaced as an error that
-  // only a registered address could ever see, leaking registration.)
   if (!emailConfigured()) return { skipped: true as const, reason: "RESEND_API_KEY not set" }
-
-  // Resend sender (16 Nov 2026): FROM defaults to onboarding@resend.dev unless
-  // EMAIL_FROM is set. Resend's test domain only delivers to the Resend
-  // account owner's own address — mail to any other address (e.g. a second
-  // user) is rejected by Resend, not by the recipient. To deliver password
-  // resets to every Atlas user, EMAIL_FROM must be a sender on a verified
-  // domain. That is a Vercel env-var decision for the owner, not a code change;
-  // nothing here rotates or invents a key.
-  const resetUrl = `${APP_URL}/reset-password?token=${token}`
-
-  const { error } = await getResend().emails.send({
-    from: FROM,
+  const resetUrl = new URL("/reset-password", APP_URL)
+  resetUrl.searchParams.set("token", token)
+  const mail = getResend().emails
+  const send = (from: string) => mail.send({
+    from,
     to: toEmail,
     subject: "Reset your Atlas Core password",
     html: `
@@ -523,5 +512,16 @@ export async function sendPasswordResetEmail(
     `.trim(),
   })
 
-  if (error) throw new Error(error.message)
+  const fallback = "Atlas Core <onboarding@resend.dev>"
+  let result = await send(FROM)
+  // Resend restricts its built-in sender to its account owner. Never change
+  // the recipient or retry ambiguous timeouts that might have delivered.
+  if (result.error && /domain is not verified/i.test(result.error.message) &&
+      !FROM.toLowerCase().includes("@resend.dev")) {
+    result = await send(fallback)
+    if (!result.error) console.info("[reset-mail] Resend accepted owner fallback")
+  }
+  if (result.error || !result.data?.id) {
+    throw new Error("Reset mail rejected: " + (result.error?.name ?? "missing receipt"))
+  }
 }
