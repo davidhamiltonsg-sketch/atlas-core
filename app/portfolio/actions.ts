@@ -18,6 +18,8 @@ import { valueConsistentPrice } from "@/lib/unit-price"
 import { findDuplicateGroups } from "@/lib/holding-duplicates"
 import { getCachedUsdSgdRate, getCachedEurSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
 import { describeExtractionError } from "@/lib/extraction-error"
+import { parseExtractedHoldings, uploadProblem, type UploadMimeType } from "@/lib/extraction-guards"
+import { limitedFor, recordHit } from "@/lib/rate-limit"
 import { foldDuplicateExtractedRows, resolveScreenshotCostBasis, isCostBasisPlausible, type ExtractedRowInput } from "@/lib/screenshot-import"
 import { recordSyncAttempt } from "@/lib/sync-status"
 import { canSyncWithIbkr, getTimeUntilNextIbkrSync, formatTimeRemaining, recordIbkrSync } from "@/lib/ibkr-rate-limiter"
@@ -1012,8 +1014,13 @@ export async function reconcileCostBasisManually(entries: ManualCostBasisEntry[]
 }
 
 type ExtractResult =
-  | { success: true; data: Array<{ ticker: string; units: number; price: number; value: number }> }
+  | { success: true; data: ExtractedRowInput[] }
   | { success: false; error: string }
+
+// Each upload is a paid API call. The counter is per server instance (lib/rate-limit.ts), so
+// this slows a runaway account; the hard cap is the spend limit in the Claude Console.
+const MAX_EXTRACTIONS = 20
+const EXTRACTION_WINDOW_MS = 60 * 60 * 1000
 
 // Holdings import: extract holdings data from an IBKR screenshot (Claude vision) or a
 // PDF statement (Claude document reading) — same prompt, same downstream guards.
@@ -1026,12 +1033,25 @@ export async function extractFromScreenshot(payload: {
   mimeType: string
 }): Promise<ExtractResult> {
   try {
-    const { imageBase64, mimeType } = payload
     const session = await getSession()
     if (!session) return { success: false, error: "Not authenticated" }
+    const active = await activePortfolioContext(session)
+    try { assertCanMutateOwner(session, active.owner.id) } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : "Read-only access." }
+    }
+
+    const problem = uploadProblem(payload)
+    if (problem) return { success: false, error: problem }
+    const { imageBase64 } = payload
+    const mimeType = payload.mimeType as UploadMimeType
 
     const apiKey = process.env.ANTHROPIC_API_KEY
     if (!apiKey) return { success: false, error: "ANTHROPIC_API_KEY is not configured on this server" }
+
+    const limitKey = `extract:${session.userId}`
+    const wait = limitedFor(limitKey, MAX_EXTRACTIONS)
+    if (wait > 0) return { success: false, error: `Too many uploads. Try again in ${wait} minute${wait === 1 ? "" : "s"}, or use Manual entry.` }
+    recordHit(limitKey, EXTRACTION_WINDOW_MS)
 
     const client = new Anthropic({ apiKey })
 
@@ -1042,14 +1062,14 @@ export async function extractFromScreenshot(payload: {
             type: "image",
             source: {
               type: "base64",
-              media_type: mimeType as "image/jpeg" | "image/png" | "image/gif" | "image/webp",
+              media_type: mimeType,
               data: imageBase64,
             },
           } as const)
 
     const message = await client.messages.create({
       model: "claude-opus-4-8",
-      max_tokens: 1024,
+      max_tokens: 3000,
       messages: [
         {
           role: "user",
@@ -1080,12 +1100,8 @@ Example (a USD-denominated position, value not converted to any base currency): 
       ],
     })
 
-    const text = message.content[0].type === "text" ? message.content[0].text : ""
-    const jsonMatch = text.match(/\[[\s\S]*\]/)
-    if (!jsonMatch) return { success: false, error: "Claude could not find holdings data in the screenshot" }
-
-    const data = JSON.parse(jsonMatch[0])
-    return { success: true, data }
+    const text = message.content.map((block) => (block.type === "text" ? block.text : "")).join("")
+    return { success: true, data: parseExtractedHoldings(text, { truncated: message.stop_reason === "max_tokens" }) }
   } catch (err) {
     // The dialog gets a plain sentence; the full API error (status, request id) goes to the
     // runtime log — it was previously returned to the client only, so failures left no trace.
