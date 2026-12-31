@@ -63,8 +63,10 @@ ok("E2E spec covers unauthenticated / redirecting to /login",
   e2e.includes('page.goto("/")') && e2e.includes("/login"))
 ok("E2E spec covers David login opening Atlas Core",
   e2e.includes("davidhamiltonsg@gmail.com") && e2e.includes("Atlas Core"))
-ok("E2E spec covers Dami login opening SBR",
-  e2e.includes("dutszm@gmail.com") && e2e.includes("Silicon Brick Road"))
+ok("E2E spec covers the SBR owner login opening SBR",
+  e2e.includes("SBR owner login opens") && e2e.includes("Silicon Brick Road"))
+ok("E2E spec covers a blocked account being refused",
+  e2e.includes("dutszm@gmail.com") && e2e.includes("blocked account is refused"))
 ok("E2E spec covers the SBR owner not being able to switch to Atlas",
   e2e.includes("active_portfolio") && e2e.includes("cannot switch"))
 

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test"
+import { CI_ATLAS, CI_SBR } from "./accounts"
 
 // Part 4 — SBR "Aqua Ground" theme + cockpit entrance. Verifies the live,
 // computed behaviour the unit tests cannot: the shell actually carries the
@@ -8,8 +9,8 @@ import { test, expect, type Page } from "@playwright/test"
 // by scripts/screenshot-theme.mjs (same logins, same viewports), not here —
 // this spec asserts behaviour, so it stays fast and deterministic in CI.
 
-const ATLAS = { email: "davidhamiltonsg@gmail.com", password: process.env.CI_ATLAS_PASSWORD ?? "ci-smoke-test-password", theme: "atlas-core" }
-const SBR = { email: "dutszm@gmail.com", password: process.env.CI_SBR_PASSWORD ?? "ci-smoke-test-password", theme: "sbr" }
+const ATLAS = { ...CI_ATLAS, theme: "atlas-core" }
+const SBR = { ...CI_SBR, theme: "sbr" }
 
 async function login(page: Page, user: typeof ATLAS) {
   await page.goto(`/login?portfolio=${user.theme}`)

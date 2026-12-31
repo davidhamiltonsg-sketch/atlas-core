@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test"
+import { CI_SBR } from "./e2e/accounts"
 
 // CI smoke suite only — not a full E2E harness. Runs against a throwaway local SQLite DB
 // (see scripts/ci-seed.ts), never against production. webServer starts `next start` itself
@@ -24,6 +25,7 @@ export default defineConfig({
     // better-sqlite3 (not a project dependency). The DB is already prepared by
     // `prisma db push` + scripts/ci-seed.ts before this runs.
     command: "npx next start -p 3100",
+    env: { SBR_OWNER_EMAIL: CI_SBR.email },
     url: "http://127.0.0.1:3100/login",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

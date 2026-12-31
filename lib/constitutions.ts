@@ -100,7 +100,11 @@ export function canViewAllPortfolios(email: string | undefined | null, role?: st
 
 export function constitutionIdForEmail(email: string | undefined | null): ConstitutionId {
   if (!email) return "atlas-core"
-  return CONSTITUTION_BY_EMAIL[email.trim().toLowerCase()] ?? "atlas-core"
+  const address = email.trim().toLowerCase()
+  // SBR_OWNER_EMAIL already decides whose holdings the SBR portfolio shows
+  // (lib/active-portfolio.ts); that owner's login has to open the same portfolio.
+  if (address === process.env.SBR_OWNER_EMAIL?.trim().toLowerCase()) return "silicon-brick-road"
+  return CONSTITUTION_BY_EMAIL[address] ?? "atlas-core"
 }
 
 // Small readers so a rule card can quote a governed number without a second copy of it

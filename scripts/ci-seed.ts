@@ -1,9 +1,8 @@
 /**
  * CI-only seed: provisions one Atlas Core user and one Silicon Brick Road user into a
  * throwaway local SQLite database (DATABASE_URL=file:...), for the Playwright smoke suite.
- * Never point this at production — it upserts the same well-known emails the app already
- * routes to each constitution (lib/constitutions.ts CONSTITUTION_BY_EMAIL), which is safe
- * here only because the CI database is freshly created per run and discarded after.
+ * Never point this at production — it upserts a well-known login with a known password
+ * (e2e/accounts.ts has the addresses), which is safe here only because the CI database is freshly created per run and discarded after.
  */
 import { PrismaClient } from "@prisma/client"
 import { PrismaLibSql } from "@prisma/adapter-libsql"
@@ -11,13 +10,14 @@ import bcrypt from "bcryptjs"
 import "dotenv/config"
 import { HOLDINGS_SEED } from "./../prisma/governance-data"
 import { provisionDami } from "../lib/provision-dami"
+import { CI_ATLAS, CI_SBR } from "../e2e/accounts"
 
 const url = process.env.DATABASE_URL
 if (!url) throw new Error("DATABASE_URL is not set")
 const prisma = new PrismaClient({ adapter: new PrismaLibSql({ url }) })
 
-const ATLAS_EMAIL = "davidhamiltonsg@gmail.com"
-const ATLAS_PASSWORD = process.env.CI_ATLAS_PASSWORD ?? "ci-smoke-test-password"
+const ATLAS_EMAIL = CI_ATLAS.email
+const ATLAS_PASSWORD = CI_ATLAS.password
 
 async function seedAtlas() {
   const passwordHash = await bcrypt.hash(ATLAS_PASSWORD, 12)
@@ -48,11 +48,13 @@ async function seedAtlas() {
 }
 
 async function seedSbr() {
-  process.env.DAMI_KEY = process.env.CI_SBR_PASSWORD ?? "ci-smoke-test-password"
-  const result = await provisionDami(prisma)
+  process.env.DAMI_KEY = CI_SBR.password
+  // The blocked account, with a valid password, so the auth spec can prove it is refused.
+  await provisionDami(prisma)
+  const result = await provisionDami(prisma, CI_SBR.email)
   if (!result.ok) throw new Error(`[ci-seed] SBR provisioning failed: ${result.error}`)
   // provisionDami sets up holdings at 0 units — give them a nominal position too.
-  const user = await prisma.user.findUniqueOrThrow({ where: { email: "dutszm@gmail.com" } })
+  const user = await prisma.user.findUniqueOrThrow({ where: { email: CI_SBR.email } })
   const holdings = await prisma.holding.findMany({ where: { userId: user.id } })
   const now = new Date()
   for (const h of holdings) {

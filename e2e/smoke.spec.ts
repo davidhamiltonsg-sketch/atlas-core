@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test"
+import { CI_ATLAS, CI_SBR } from "./accounts"
 
 // Smoke suite — not exhaustive coverage. Verifies the golden path any real portfolio
 // change should never break: login, dashboard renders, forecast renders without the
@@ -6,8 +7,8 @@ import { test, expect, type Page } from "@playwright/test"
 // page even when IBKR isn't configured (CI has no Flex credentials — a graceful "not
 // configured" state is the correct, and only testable, outcome here).
 
-const ATLAS = { email: "davidhamiltonsg@gmail.com", password: process.env.CI_ATLAS_PASSWORD ?? "ci-smoke-test-password", portfolio: "atlas-core" }
-const SBR = { email: "dutszm@gmail.com", password: process.env.CI_SBR_PASSWORD ?? "ci-smoke-test-password", portfolio: "silicon-brick-road" }
+const ATLAS = { ...CI_ATLAS, portfolio: "atlas-core" }
+const SBR = { ...CI_SBR, portfolio: "silicon-brick-road" }
 
 async function login(page: Page, user: typeof ATLAS) {
   await page.goto(`/login?portfolio=${user.portfolio}`)
