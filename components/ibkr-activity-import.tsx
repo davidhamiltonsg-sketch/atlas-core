@@ -251,17 +251,17 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
           )}
 
           {state === "error" && (
-            <div className="rounded-xl bg-danger dark:bg-danger/10 border border-danger dark:border-danger/20 p-4">
+            <div className="rounded-xl bg-danger/10 border border-danger/20 p-4">
               <div className="flex items-start gap-2 mb-3">
                 <AlertCircle className="h-4 w-4 text-danger shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-semibold text-danger dark:text-danger">Fetch failed</p>
-                  <p className="text-xs text-danger mt-0.5">{errorMsg}</p>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-danger">Fetch failed</p>
+                  <p className="text-xs text-danger mt-0.5 break-words">{errorMsg}</p>
                 </div>
               </div>
               <button
                 onClick={() => { setState("idle"); setErrorMsg(null) }}
-                className="text-xs text-danger dark:text-danger underline"
+                className="text-xs text-danger underline"
               >
                 Try again
               </button>
@@ -269,7 +269,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
           )}
 
           {importResult && (
-            <div className="flex items-center gap-2 rounded-lg bg-success dark:bg-success/10 border border-success dark:border-success/20 px-4 py-3 text-xs font-medium text-success dark:text-success">
+            <div className="flex items-center gap-2 rounded-lg bg-success/10 border border-success/20 px-4 py-3 text-xs font-medium text-success">
               <Check className="h-4 w-4 shrink-0" />
               Imported {importResult.tradesImported} trade{importResult.tradesImported !== 1 ? "s" : ""}, {importResult.dividendsImported} dividend{importResult.dividendsImported !== 1 ? "s" : ""}, and {importResult.ledgerImported ?? 0} cash/adjustment entr{(importResult.ledgerImported ?? 0) === 1 ? "y" : "ies"}
             </div>
@@ -332,7 +332,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
                               <span className="text-xs font-semibold">{e.symbol}</span>
                               <span className="text-[11px] text-muted-foreground">{e.quantity} × ${e.price.toFixed(2)}</span>
                               {!e.holdingKnown && <span className="text-[11px] text-[var(--deck-accent)] italic">new — will be added</span>}
-                              {!isInScope(e.symbol) && <span className="text-[11px] text-warning dark:text-warning font-semibold">not in plan</span>}
+                              {!isInScope(e.symbol) && <span className="text-[11px] text-warning font-semibold">not in plan</span>}
                             </div>
                           </div>
                           <div className="text-right shrink-0">
@@ -401,7 +401,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
                               <span className="text-xs font-semibold">{d.symbol}</span>
                               <span className="text-[11px] text-muted-foreground truncate">{d.description}</span>
                               {!d.holdingKnown && <span className="text-[11px] text-[var(--deck-accent)] italic">new — will be added</span>}
-                              {!isInScope(d.symbol) && <span className="text-[11px] text-warning dark:text-warning font-semibold">not in plan</span>}
+                              {!isInScope(d.symbol) && <span className="text-[11px] text-warning font-semibold">not in plan</span>}
                             </div>
                           </div>
                           <div className="text-right shrink-0">
@@ -483,7 +483,7 @@ export function IBKRActivityImport({ onClose, onImported, policyVersion }: IBKRA
                 />
                 <div className="flex items-start gap-1.5">
                   <ShieldAlert className="h-3.5 w-3.5 text-warning shrink-0 mt-0.5" />
-                  <p className="text-[11px] text-warning dark:text-warning">
+                  <p className="text-[11px] text-warning">
                     <span className="font-semibold">Governance gate:</span> I confirm this sale was reviewed against the investment policy (v{policyVersion}), justified by the Behaviour Log, and does not constitute panic selling or speculation.
                   </p>
                 </div>

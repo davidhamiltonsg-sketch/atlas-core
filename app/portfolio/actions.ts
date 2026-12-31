@@ -17,6 +17,7 @@ import { GOVERNANCE_UNIVERSE } from "@/lib/approved-alternatives"
 import { valueConsistentPrice } from "@/lib/unit-price"
 import { findDuplicateGroups } from "@/lib/holding-duplicates"
 import { getCachedUsdSgdRate, getCachedEurSgdRate, convertToSgd, isConvertibleToSgd } from "@/lib/fx-cache"
+import { describeExtractionError } from "@/lib/extraction-error"
 import { foldDuplicateExtractedRows, resolveScreenshotCostBasis, isCostBasisPlausible, type ExtractedRowInput } from "@/lib/screenshot-import"
 import { recordSyncAttempt } from "@/lib/sync-status"
 import { canSyncWithIbkr, getTimeUntilNextIbkrSync, formatTimeRemaining, recordIbkrSync } from "@/lib/ibkr-rate-limiter"
@@ -1086,7 +1087,9 @@ Example (a USD-denominated position, value not converted to any base currency): 
     const data = JSON.parse(jsonMatch[0])
     return { success: true, data }
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Unknown error"
-    return { success: false, error: msg }
+    // The dialog gets a plain sentence; the full API error (status, request id) goes to the
+    // runtime log — it was previously returned to the client only, so failures left no trace.
+    console.error("[extractFromScreenshot] extraction failed", err)
+    return { success: false, error: describeExtractionError(err) }
   }
 }
